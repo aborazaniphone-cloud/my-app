@@ -1,0 +1,751 @@
+package com.aborazan.asmaai;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.BaseAdapter;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.ProgressBar;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import com.aborazan.asmaai.ContactStore.Group;
+import com.aborazan.asmaai.ContactStore.Person;
+import com.aborazan.asmaai.ContactStore.Stats;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** One screen, four tabs: names, duplicates, statistics, ideas. All views built in code. */
+public class MainActivity extends Activity {
+    static final int GREEN = 0xFF1F3B2D, GREEN2 = 0xFF2F5543, GOLD = 0xFFC9A24A, CREAM = 0xFFF7F2E7,
+            WHITE = 0xFFFFFFFF, INK = 0xFF1B1B1B, MUTED = 0xFF6E6A60, RED = 0xFFB3412E, PALE = 0xFFEDE4CF;
+    private static final int REQ = 1;
+    private static final String[] TABS = {"الأسماء", "المكررات", "إحصائيات", "أفكار"};
+    private static final String[][] FILTERS = {
+            {"all", "الكل"}, {"multi", "أكثر من رقم"}, {"nonum", "بدون رقم"},
+            {"noname", "بدون اسم"}, {"intl", "أرقام دولية"}, {"local", "بدون مفتاح +"}};
+
+    private float d;
+    private FrameLayout body;
+    private TextView subtitle;
+    private final Button[] tabButtons = new Button[TABS.length];
+    private int tab = 0;
+    private ArrayList<Person> all = new ArrayList<>();
+    private boolean loaded, backedUp, byNumber = true, reloadOnResume;
+    private String query = "", filter = "all";
+    private int dupLimit = 40;
+    private SharedPreferences prefs;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private final ExecutorService bg = Executors.newSingleThreadExecutor();
+
+    // =================================================================== lifecycle
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        d = getResources().getDisplayMetrics().density;
+        prefs = getSharedPreferences("asmaai", MODE_PRIVATE);
+        getWindow().setStatusBarColor(GREEN);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(CREAM);
+        root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setBackgroundColor(GREEN);
+        header.setPadding(dp(18), dp(14), dp(18), dp(6));
+        LinearLayout titles = new LinearLayout(this);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        titles.addView(tv("أسمائي", 26, 0xFFF3E9D2, true));
+        subtitle = tv("قراءة وتنظيف جهات الاتصال", 13, 0xFFCFC5AE, false);
+        titles.addView(subtitle);
+        header.addView(titles, new LinearLayout.LayoutParams(0, -2, 1));
+        Button refresh = button("↻", GREEN2, 0xFFF3E9D2, v -> { if (hasPerm()) load(); });
+        refresh.setTextSize(20);
+        header.addView(refresh, new LinearLayout.LayoutParams(dp(48), dp(44)));
+        root.addView(header);
+
+        LinearLayout tabBar = new LinearLayout(this);
+        tabBar.setBackgroundColor(GREEN);
+        tabBar.setPadding(dp(8), 0, dp(8), dp(10));
+        for (int i = 0; i < TABS.length; i++) {
+            final int k = i;
+            Button b = button(TABS[i], GREEN2, 0xFFF3E9D2, v -> selectTab(k));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(40), 1);
+            p.setMargins(dp(3), 0, dp(3), 0);
+            tabBar.addView(b, p);
+            tabButtons[i] = b;
+        }
+        root.addView(tabBar);
+
+        body = new FrameLayout(this);
+        root.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
+        setContentView(root);
+        styleTabs();
+
+        if (hasPerm()) load(); else askScreen(false);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (reloadOnResume && hasPerm()) { reloadOnResume = false; load(); }
+    }
+
+    private boolean hasPerm() {
+        return checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+                && checkSelfPermission(Manifest.permission.WRITE_CONTACTS) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void askScreen(boolean denied) {
+        body.removeAllViews();
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER);
+        col.setPadding(dp(28), dp(28), dp(28), dp(28));
+        TextView t = tv("👋 أهلاً\n\nالتطبيق يحتاج إذن قراءة جهات الاتصال عشان يفرز الأسماء ويطلع المكرر، "
+                + "وإذن التعديل عشان يقدر يحذف المكرر لما تطلب.\n\nما يطلع شي من جوالك — كل شي يصير عندك.",
+                17, INK, false);
+        t.setGravity(Gravity.CENTER);
+        t.setLineSpacing(0, 1.3f);
+        col.addView(t);
+        if (denied) {
+            TextView w = tv("رفضت الإذن. افتح الإعدادات ← الأذونات ← جهات الاتصال ← سماح.", 15, RED, true);
+            w.setGravity(Gravity.CENTER);
+            w.setPadding(0, dp(16), 0, 0);
+            col.addView(w);
+        }
+        Button b = button(denied ? "افتح الإعدادات" : "اسمح بقراءة الأسماء", GOLD, INK, v -> {
+            if (denied && !shouldShowRequestPermissionRationale(Manifest.permission.READ_CONTACTS)) {
+                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", getPackageName(), null)));
+                reloadOnResume = true;
+            } else {
+                requestPermissions(new String[]{Manifest.permission.READ_CONTACTS,
+                        Manifest.permission.WRITE_CONTACTS}, REQ);
+            }
+        });
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(54));
+        p.topMargin = dp(28);
+        col.addView(b, p);
+        body.addView(col, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        if (hasPerm()) load(); else askScreen(true);
+    }
+
+    // =================================================================== loading
+
+    private void load() {
+        showBusy("أقرأ الأسماء…");
+        bg.execute(() -> {
+            try {
+                ArrayList<Person> l = ContactStore.load(getContentResolver());
+                ui.post(() -> {
+                    all = l;
+                    loaded = true;
+                    updateSubtitle();
+                    render();
+                });
+            } catch (Exception e) {
+                ui.post(() -> showError("ما قدرت أقرأ الأسماء: " + e.getMessage()));
+            }
+        });
+    }
+
+    private void updateSubtitle() {
+        int nums = 0;
+        for (Person p : all) nums += p.nums.size();
+        int dups = ContactStore.byNumber(all, ignored()).size() + ContactStore.byName(all, ignored()).size();
+        subtitle.setText(all.size() + " اسم  •  " + nums + " رقم  •  " + dups + " مجموعة مكررة");
+    }
+
+    private void showBusy(String msg) {
+        body.removeAllViews();
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER);
+        col.addView(new ProgressBar(this));
+        TextView t = tv(msg, 16, MUTED, false);
+        t.setPadding(0, dp(12), 0, 0);
+        col.addView(t);
+        body.addView(col, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private void showError(String msg) {
+        body.removeAllViews();
+        TextView t = tv("⚠️ " + msg, 16, RED, false);
+        t.setPadding(dp(24), dp(24), dp(24), dp(24));
+        body.addView(t);
+    }
+
+    private void selectTab(int i) {
+        tab = i;
+        dupLimit = 40;
+        styleTabs();
+        render();
+    }
+
+    private void styleTabs() {
+        for (int i = 0; i < tabButtons.length; i++) {
+            boolean on = i == tab;
+            tabButtons[i].setBackground(round(on ? GOLD : GREEN2, 12));
+            tabButtons[i].setTextColor(on ? INK : 0xFFF3E9D2);
+        }
+    }
+
+    private void render() {
+        if (!loaded) return;
+        body.removeAllViews();
+        switch (tab) {
+            case 0: renderNames(); break;
+            case 1: renderDups(); break;
+            case 2: renderStats(); break;
+            default: renderIdeas(); break;
+        }
+    }
+
+    // =================================================================== tab 1: names
+
+    private void renderNames() {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(12), dp(12), dp(12), 0);
+
+        EditText search = new EditText(this);
+        search.setHint("🔍 ابحث باسم أو رقم…");
+        search.setSingleLine(true);
+        search.setText(query);
+        search.setTextSize(16);
+        search.setBackground(round(WHITE, 14));
+        search.setPadding(dp(14), dp(10), dp(14), dp(10));
+        col.addView(search, new LinearLayout.LayoutParams(-1, dp(50)));
+
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout chips = new LinearLayout(this);
+        chips.setPadding(0, dp(8), 0, dp(4));
+        for (String[] f : FILTERS) {
+            boolean on = f[0].equals(filter);
+            Button c = button(f[1], on ? GOLD : PALE, INK, v -> { filter = f[0]; render(); });
+            c.setTextSize(13);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, dp(36));
+            p.setMarginEnd(dp(6));
+            chips.addView(c, p);
+        }
+        hs.addView(chips);
+        col.addView(hs);
+
+        TextView count = tv("", 13, MUTED, false);
+        count.setPadding(dp(4), dp(4), dp(4), dp(6));
+        col.addView(count);
+
+        ArrayList<Person> shown = new ArrayList<>();
+        NameAdapter adapter = new NameAdapter(shown);
+        ListView lv = new ListView(this);
+        lv.setDivider(null);
+        lv.setAdapter(adapter);
+        lv.setOnItemClickListener((parent, view, pos, id) -> openContact(shown.get(pos)));
+        col.addView(lv, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        Runnable apply = () -> {
+            shown.clear();
+            shown.addAll(filtered());
+            adapter.notifyDataSetChanged();
+            count.setText(shown.size() + " من " + all.size() + "  •  مرتبة أبجدياً  •  اضغط على الاسم يفتحه");
+        };
+        search.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            public void afterTextChanged(Editable s) { query = s.toString(); apply.run(); }
+        });
+        apply.run();
+        body.addView(col, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private ArrayList<Person> filtered() {
+        String qn = Text.norm(query);
+        String qd = query.replaceAll("[^0-9٠-٩]", "");
+        if (!qd.isEmpty()) {
+            StringBuilder sb = new StringBuilder();
+            for (char c : qd.toCharArray()) sb.append(c >= '٠' && c <= '٩' ? (char) ('0' + (c - '٠')) : c);
+            qd = sb.toString();
+            if (qd.startsWith("0")) qd = qd.replaceFirst("^0+", "");
+        }
+        ArrayList<Person> out = new ArrayList<>();
+        for (Person p : all) {
+            switch (filter) {
+                case "multi": if (p.nums.size() < 2) continue; break;
+                case "nonum": if (!p.nums.isEmpty()) continue; break;
+                case "noname": if (!p.noName()) continue; break;
+                case "intl": {
+                    boolean any = false;
+                    for (String n : p.nums) if (n.length() >= 8 && !n.startsWith("966") && !Num.isService(n)) any = true;
+                    if (!any) continue;
+                    break;
+                }
+                case "local": {
+                    boolean any = false;
+                    for (String r : p.raw) if (Num.isLocalFormat(r)) any = true;
+                    if (!any) continue;
+                    break;
+                }
+                default: break;
+            }
+            if (!query.trim().isEmpty()) {
+                boolean hit = !qn.isEmpty() && p.norm.contains(qn);
+                if (!hit && qd.length() >= 3) for (String n : p.nums) if (n.contains(qd)) { hit = true; break; }
+                if (!hit) continue;
+            }
+            out.add(p);
+        }
+        return out;
+    }
+
+    private final class NameAdapter extends BaseAdapter {
+        final List<Person> items;
+        NameAdapter(List<Person> items) { this.items = items; }
+        public int getCount() { return items.size(); }
+        public Object getItem(int i) { return items.get(i); }
+        public long getItemId(int i) { return items.get(i).id; }
+
+        public View getView(int i, View v, ViewGroup parent) {
+            LinearLayout row;
+            if (v instanceof LinearLayout) row = (LinearLayout) v;
+            else {
+                row = new LinearLayout(MainActivity.this);
+                row.setOrientation(LinearLayout.VERTICAL);
+                row.setPadding(dp(14), dp(10), dp(14), dp(10));
+                row.addView(tv("", 17, INK, true));
+                row.addView(tv("", 14, MUTED, false));
+                row.setLayoutParams(new ListView.LayoutParams(-1, -2));
+            }
+            Person p = items.get(i);
+            ((TextView) row.getChildAt(0)).setText(p.shownName());
+            ((TextView) row.getChildAt(1)).setText(p.numbersText());
+            row.setBackground(round(i % 2 == 0 ? WHITE : 0xFFFBF8F1, 10));
+            return row;
+        }
+    }
+
+    // =================================================================== tab 2: duplicates
+
+    private HashSet<String> ignored() {
+        return new HashSet<>(prefs.getStringSet("ignored", new HashSet<>()));
+    }
+
+    private void renderDups() {
+        ScrollView sv = new ScrollView(this);
+        LinearLayout col = column();
+        sv.addView(col);
+
+        HashSet<String> ign = ignored();
+        ArrayList<Group> numG = ContactStore.byNumber(all, ign);
+        ArrayList<Group> nameG = ContactStore.byName(all, ign);
+        int inner = 0;
+        for (Person p : all) inner += p.innerDups;
+
+        LinearLayout top = card();
+        top.addView(tv("💾 قبل أي حذف ينحفظ ملف نسخة احتياطية تلقائياً في: التنزيلات ← Asmaai", 14, MUTED, false));
+        Button bk = button("خذ نسخة احتياطية الحين", GREEN2, WHITE, v -> doBackup(true));
+        top.addView(bk, full(46, 10));
+        col.addView(top);
+
+        LinearLayout seg = new LinearLayout(this);
+        seg.setPadding(0, dp(4), 0, dp(4));
+        Button a = button("📞 نفس الرقم (" + numG.size() + ")", byNumber ? GOLD : PALE, INK,
+                v -> { byNumber = true; dupLimit = 40; render(); });
+        Button b = button("👤 نفس الاسم (" + nameG.size() + ")", byNumber ? PALE : GOLD, INK,
+                v -> { byNumber = false; dupLimit = 40; render(); });
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, dp(46), 1);
+        sp.setMargins(dp(3), 0, dp(3), 0);
+        seg.addView(a, sp);
+        seg.addView(b, new LinearLayout.LayoutParams(sp));
+        col.addView(seg);
+
+        if (inner > 0) {
+            LinearLayout c = card();
+            c.addView(tv("🔁 فيه " + inner + " رقم محفوظ مرتين داخل نفس الاسم", 15, INK, true));
+            final int innerF = inner;
+            c.addView(button("احذف التكرار الداخلي (" + inner + ")", GOLD, INK, v -> confirm(
+                    "تنظيف داخلي", "بيتم حذف " + innerF + " رقم مكرر داخل نفس جهة الاتصال. الاسم يبقى وما ينحذف أي شخص.",
+                    () -> runChange(() -> ContactStore.cleanInner(getContentResolver()) + " رقم انحذف"))), full(46, 8));
+            col.addView(c);
+        }
+
+        ArrayList<Group> groups = byNumber ? numG : nameG;
+        TextView explain = tv(byNumber
+                ? "نفس الرقم محفوظ بأكثر من اسم. اختر الاسم الأصلي (⭐ = المقترح: اللي عنده أرقام أكثر واسمه أكمل)، والباقي ينحذف."
+                : "أسماء متطابقة (بعد تجاهل الهمزات والتشكيل والمسافات). اختر الأصلي، وأرقام الباقين تنتقل له قبل الحذف.",
+                14, MUTED, false);
+        explain.setPadding(dp(6), dp(6), dp(6), dp(6));
+        col.addView(explain);
+
+        if (groups.isEmpty()) {
+            TextView ok = tv("ما فيه مكررات هنا 👌", 18, GREEN, true);
+            ok.setGravity(Gravity.CENTER);
+            ok.setPadding(0, dp(40), 0, dp(40));
+            col.addView(ok);
+        } else {
+            int extra = 0;
+            for (Group g : groups) extra += g.people.size() - 1;
+            final int extraF = extra;
+            col.addView(button("⚡ حل الكل تلقائياً — يحذف " + extra + " ويبقي المقترح", RED, WHITE, v -> confirm(
+                    "حل الكل",
+                    "بيتم حذف " + extraF + " جهة اتصال مكررة، ويبقى الأصلي المختار في كل مجموعة"
+                            + " (وتنتقل له الأرقام الناقصة).\n\nبتنحفظ نسخة احتياطية قبل الحذف.",
+                    () -> runChange(() -> {
+                        int n = 0;
+                        for (Group g : groups) n += ContactStore.resolve(getContentResolver(), g, g.chosen, true);
+                        return n + " مكرر انحذف";
+                    }))), full(50, 4));
+            for (int i = 0; i < groups.size() && i < dupLimit; i++) col.addView(groupCard(groups.get(i)));
+            if (groups.size() > dupLimit) {
+                col.addView(button("عرض المزيد (" + (groups.size() - dupLimit) + " باقي)", PALE, INK,
+                        v -> { dupLimit += 60; render(); }), full(46, 8));
+            }
+        }
+        body.addView(sv, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private View groupCard(Group g) {
+        LinearLayout c = card();
+        c.addView(tv(g.title, 16, INK, true));
+        int best = ContactStore.bestIndex(g.people);
+
+        RadioGroup rg = new RadioGroup(this);
+        rg.setPadding(0, dp(6), 0, dp(4));
+        for (int i = 0; i < g.people.size(); i++) {
+            Person p = g.people.get(i);
+            RadioButton rb = new RadioButton(this);
+            rb.setId(View.generateViewId());
+            rb.setText(p.shownName() + (i == best ? "  ⭐" : "") + "\n" + p.numbersText());
+            rb.setTextSize(15);
+            rb.setTextColor(INK);
+            rb.setPadding(dp(4), dp(6), dp(4), dp(6));
+            final int k = i;
+            rb.setOnClickListener(v -> g.chosen = k);
+            rb.setOnLongClickListener(v -> { openContact(p); return true; });
+            rg.addView(rb);
+            if (i == g.chosen) rb.setChecked(true);
+        }
+        c.addView(rg);
+
+        CheckBox merge = new CheckBox(this);
+        merge.setText("انقل أرقام المحذوفين للأصلي إذا ناقصة");
+        merge.setTextSize(14);
+        merge.setTextColor(MUTED);
+        merge.setChecked(true);
+        c.addView(merge);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setPadding(0, dp(8), 0, 0);
+        Button keep = button("✔ احتفظ بالمختار واحذف الباقي", GREEN, WHITE, v -> {
+            Person k = g.people.get(g.chosen);
+            StringBuilder del = new StringBuilder();
+            for (int i = 0; i < g.people.size(); i++)
+                if (i != g.chosen) del.append("• ").append(g.people.get(i).shownName()).append('\n');
+            confirm("تأكيد", "يبقى: " + k.shownName() + "\n\nينحذف:\n" + del,
+                    () -> runChange(() -> ContactStore.resolve(getContentResolver(), g, g.chosen, merge.isChecked())
+                            + " انحذف، وبقي " + k.shownName()));
+        });
+        keep.setTextSize(14);
+        Button skip = button("مو مكرر", PALE, INK, v -> {
+            HashSet<String> s = ignored();
+            s.add(g.key);
+            prefs.edit().putStringSet("ignored", s).apply();
+            toast("ما راح أعرضها مرة ثانية");
+            updateSubtitle();
+            render();
+        });
+        skip.setTextSize(14);
+        row.addView(keep, new LinearLayout.LayoutParams(0, dp(46), 2.2f));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, dp(46), 1);
+        sp.setMarginStart(dp(8));
+        row.addView(skip, sp);
+        c.addView(row);
+        return c;
+    }
+
+    private interface Change { String run() throws Exception; }
+
+    /** Runs a contacts change in the background after making sure a backup exists, then reloads. */
+    private void runChange(Change change) {
+        showBusy("أنظّف…");
+        bg.execute(() -> {
+            try {
+                String bk = null;
+                if (!backedUp) { bk = ContactStore.backup(this, all); backedUp = true; }
+                String msg = change.run();
+                ArrayList<Person> l = ContactStore.load(getContentResolver());
+                final String m = msg + (bk == null ? "" : "\nالنسخة الاحتياطية: " + bk);
+                ui.post(() -> {
+                    all = l;
+                    updateSubtitle();
+                    render();
+                    new AlertDialog.Builder(this).setTitle("تم ✅").setMessage(m).setPositiveButton("زين", null).show();
+                });
+            } catch (Exception e) {
+                ui.post(() -> { render(); toast("صار خطأ: " + e.getMessage()); });
+            }
+        });
+    }
+
+    private void doBackup(boolean announce) {
+        bg.execute(() -> {
+            try {
+                String path = ContactStore.backup(this, all);
+                backedUp = true;
+                if (announce) ui.post(() -> new AlertDialog.Builder(this).setTitle("انحفظت ✅")
+                        .setMessage(path + "\n\nتقدر ترجعها من تطبيق جهات الاتصال ← استيراد ← ملف vcf")
+                        .setPositiveButton("زين", null).show());
+            } catch (Exception e) {
+                ui.post(() -> toast("ما انحفظت: " + e.getMessage()));
+            }
+        });
+    }
+
+    // =================================================================== tab 3: statistics
+
+    private void renderStats() {
+        ScrollView sv = new ScrollView(this);
+        LinearLayout col = column();
+        sv.addView(col);
+
+        Stats s = ContactStore.stats(all);
+        ArrayList<Group> numG = ContactStore.byNumber(all, new HashSet<>());
+        ArrayList<Group> nameG = ContactStore.byName(all, new HashSet<>());
+        int extraByNum = 0;
+        for (Group g : numG) extraByNum += g.people.size() - 1;
+
+        String[][] tiles = {
+                {String.valueOf(s.persons), "اسم في جوالك"},
+                {String.valueOf(s.numbers), "رقم مختلف"},
+                {String.valueOf(s.nameExtra), "اسم مكرر زيادة\n(في " + s.nameGroups + " مجموعة)"},
+                {String.valueOf(s.numbersShared), "رقم مسجّل بأكثر من اسم"},
+                {String.valueOf(s.innerDups), "رقم مكرر داخل نفس الاسم"},
+                {String.valueOf(s.countries), "دولة في أرقامك"},
+                {String.valueOf(s.noNumber), "اسم بدون رقم"},
+                {String.valueOf(s.noName), "رقم بدون اسم"},
+        };
+        for (int i = 0; i < tiles.length; i += 2) {
+            LinearLayout row = new LinearLayout(this);
+            for (int k = i; k < i + 2 && k < tiles.length; k++) {
+                LinearLayout t = new LinearLayout(this);
+                t.setOrientation(LinearLayout.VERTICAL);
+                t.setGravity(Gravity.CENTER);
+                t.setBackground(round(k < 2 ? GREEN : WHITE, 16));
+                t.setPadding(dp(8), dp(14), dp(8), dp(14));
+                TextView big = tv(tiles[k][0], 30, k < 2 ? GOLD : GREEN, true);
+                big.setGravity(Gravity.CENTER);
+                TextView lab = tv(tiles[k][1], 13, k < 2 ? 0xFFF3E9D2 : MUTED, false);
+                lab.setGravity(Gravity.CENTER);
+                t.addView(big);
+                t.addView(lab);
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1);
+                p.setMargins(dp(4), dp(4), dp(4), dp(4));
+                row.addView(t, p);
+            }
+            col.addView(row);
+        }
+
+        if (s.persons > 0) {
+            int clean = s.persons - extraByNum;
+            double pct = 100.0 * (s.nameExtra + extraByNum) / s.persons;
+            LinearLayout c = card();
+            c.addView(tv("🧹 لو نظّفت المكرر بالرقم", 16, INK, true));
+            c.addView(tv("بيصير عندك تقريباً " + clean + " اسم بدل " + s.persons
+                    + "\nنسبة الفوضى في جوالك: " + String.format(java.util.Locale.US, "%.1f", Math.min(pct, 100)) + "%",
+                    15, MUTED, false));
+            col.addView(c);
+        }
+
+        Insights.Section top = new Insights.Section("🔁 أكثر الأسماء تكراراً", "نفس الاسم محفوظ أكثر من مرة", true);
+        for (int i = 0; i < nameG.size() && i < 12; i++) {
+            Group g = nameG.get(i);
+            top.rows.add(new Insights.Row(g.people.get(0).name, g.people.size(), null));
+        }
+        if (!top.rows.isEmpty()) col.addView(sectionView(top));
+
+        Insights.Section nums = new Insights.Section("📞 أرقام مسجّلة بأكثر من اسم", "الرقم ← الأسماء اللي محفوظ فيها", false);
+        HashMap<String, ArrayList<String>> owners = new HashMap<>();
+        for (Person p : all)
+            for (String n : p.nums) if (n.length() >= 6) owners.computeIfAbsent(n, k -> new ArrayList<>()).add(p.shownName());
+        ArrayList<Map.Entry<String, ArrayList<String>>> multi = new ArrayList<>();
+        for (Map.Entry<String, ArrayList<String>> e : owners.entrySet()) if (e.getValue().size() > 1) multi.add(e);
+        multi.sort((x, y) -> y.getValue().size() - x.getValue().size());
+        for (int i = 0; i < multi.size() && i < 15; i++) {
+            Map.Entry<String, ArrayList<String>> e = multi.get(i);
+            nums.rows.add(new Insights.Row("‎" + Num.pretty(e.getKey()) + "  (" + e.getValue().size() + ")", 0,
+                    String.join("، ", e.getValue())));
+        }
+        if (!nums.rows.isEmpty()) col.addView(sectionView(nums));
+
+        body.addView(sv, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    // =================================================================== tab 4: ideas
+
+    private void renderIdeas() {
+        ScrollView sv = new ScrollView(this);
+        LinearLayout col = column();
+        sv.addView(col);
+        LinearLayout intro = card();
+        intro.setBackground(round(GREEN, 16));
+        intro.addView(tv("💡 أفكار من خارج الصندوق", 18, GOLD, true));
+        intro.addView(tv("وش تقول أرقامك عنك؟ دول، شبكات، عوائل، أرقام مميزة، وأشياء تحتاج تنظيف.",
+                14, 0xFFF3E9D2, false));
+        col.addView(intro);
+        for (Insights.Section s : Insights.compute(all)) col.addView(sectionView(s));
+        body.addView(sv, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private View sectionView(Insights.Section s) {
+        LinearLayout c = card();
+        c.addView(tv(s.title, 17, INK, true));
+        if (s.note != null && !s.note.isEmpty()) {
+            TextView n = tv(s.note, 13, MUTED, false);
+            n.setPadding(0, 0, 0, dp(6));
+            c.addView(n);
+        }
+        int max = 1;
+        for (Insights.Row r : s.rows) max = Math.max(max, r.count);
+        for (Insights.Row r : s.rows) {
+            if (s.bars && r.value == null) {
+                LinearLayout line = new LinearLayout(this);
+                line.setPadding(0, dp(5), 0, 0);
+                line.addView(tv(r.label, 14, INK, false), new LinearLayout.LayoutParams(0, -2, 1));
+                line.addView(tv(String.valueOf(r.count), 14, GREEN, true));
+                c.addView(line);
+                LinearLayout bar = new LinearLayout(this);
+                View fill = new View(this);
+                fill.setBackground(round(GOLD, 4));
+                bar.addView(fill, new LinearLayout.LayoutParams(0, dp(8), r.count));
+                bar.addView(new View(this), new LinearLayout.LayoutParams(0, dp(8), max - r.count));
+                bar.setBackground(round(PALE, 4));
+                c.addView(bar, new LinearLayout.LayoutParams(-1, dp(8)));
+            } else {
+                LinearLayout line = new LinearLayout(this);
+                line.setOrientation(LinearLayout.VERTICAL);
+                line.setPadding(0, dp(6), 0, dp(6));
+                line.addView(tv(r.label, 14, MUTED, false));
+                line.addView(tv(r.value == null ? String.valueOf(r.count) : r.value, 15, INK, true));
+                c.addView(line);
+            }
+        }
+        return c;
+    }
+
+    // =================================================================== helpers
+
+    private void openContact(Person p) {
+        try {
+            reloadOnResume = true;
+            startActivity(new Intent(Intent.ACTION_VIEW, ContactStore.uriOf(p)));
+        } catch (Exception e) {
+            reloadOnResume = false;
+            toast("ما قدرت أفتحه");
+        }
+    }
+
+    private void confirm(String title, String msg, Runnable yes) {
+        new AlertDialog.Builder(this).setTitle(title).setMessage(msg)
+                .setPositiveButton("نفّذ", (dlg, w) -> yes.run())
+                .setNegativeButton("إلغاء", null).show();
+    }
+
+    private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
+
+    private LinearLayout column() {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(10), dp(10), dp(10), dp(30));
+        return col;
+    }
+
+    private LinearLayout card() {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setBackground(round(WHITE, 16));
+        c.setPadding(dp(14), dp(12), dp(14), dp(14));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.setMargins(dp(4), dp(6), dp(4), dp(6));
+        c.setLayoutParams(p);
+        return c;
+    }
+
+    private LinearLayout.LayoutParams full(int h, int top) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(h));
+        p.setMargins(dp(4), dp(top), dp(4), dp(4));
+        return p;
+    }
+
+    private TextView tv(String text, float sp, int color, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextSize(sp);
+        t.setTextColor(color);
+        t.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setLineSpacing(0, 1.15f);
+        return t;
+    }
+
+    private Button button(String text, int bg, int fg, View.OnClickListener l) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setAllCaps(false);
+        b.setTextColor(fg);
+        b.setTextSize(15);
+        b.setBackground(round(bg, 12));
+        b.setPadding(dp(12), 0, dp(12), 0);
+        b.setStateListAnimator(null);
+        b.setOnClickListener(l);
+        return b;
+    }
+
+    private GradientDrawable round(int color, int r) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(dp(r));
+        return g;
+    }
+
+    private int dp(float v) { return (int) (v * d); }
+}

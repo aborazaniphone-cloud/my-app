@@ -1,0 +1,336 @@
+package com.aborazan.asmaai;
+
+import android.content.ContentResolver;
+import android.content.ContentUris;
+import android.content.ContentValues;
+import android.content.Context;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Environment;
+import android.provider.ContactsContract.CommonDataKinds.Phone;
+import android.provider.ContactsContract.Contacts;
+import android.provider.ContactsContract.Data;
+import android.provider.ContactsContract.RawContacts;
+import android.provider.MediaStore;
+
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.text.Collator;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+
+/** Reads the phone book, finds duplicates, merges / deletes, writes backups. */
+final class ContactStore {
+    private ContactStore() {}
+
+    static final class Person {
+        long id;
+        String lookup;
+        String name = "";
+        String norm = "";
+        final ArrayList<String> raw = new ArrayList<>();
+        final ArrayList<String> nums = new ArrayList<>(); // unique canonical numbers
+        int innerDups;
+
+        boolean noName() {
+            for (int i = 0; i < name.length(); i++) if (Character.isLetter(name.charAt(i))) return false;
+            return true;
+        }
+
+        String shownName() { return name.trim().isEmpty() ? "(بدون اسم)" : name; }
+
+        String numbersText() {
+            if (nums.isEmpty()) return "بدون رقم";
+            StringBuilder sb = new StringBuilder();
+            for (String n : nums) {
+                if (sb.length() > 0) sb.append("  ،  ");
+                String f = Num.flag(n);
+                sb.append('\u200E').append(Num.pretty(n));
+                if (!f.isEmpty() && !n.startsWith("966")) sb.append(' ').append(f);
+            }
+            return sb.toString();
+        }
+    }
+
+    static final class Group {
+        String title;
+        final ArrayList<Person> people = new ArrayList<>();
+        int chosen;
+        String key;
+    }
+
+    static final class Stats {
+        int persons, numbers, nameGroups, nameExtra, numberGroups, numbersShared, innerDups, noNumber, noName, countries;
+    }
+
+    // ---------------------------------------------------------------- reading
+
+    static ArrayList<Person> load(ContentResolver cr) {
+        LinkedHashMap<Long, Person> map = new LinkedHashMap<>();
+        Cursor c = cr.query(Contacts.CONTENT_URI,
+                new String[]{Contacts._ID, Contacts.LOOKUP_KEY, Contacts.DISPLAY_NAME_PRIMARY},
+                null, null, null);
+        if (c != null) {
+            try {
+                while (c.moveToNext()) {
+                    Person p = new Person();
+                    p.id = c.getLong(0);
+                    p.lookup = c.getString(1);
+                    String n = c.getString(2);
+                    p.name = n == null ? "" : n.trim();
+                    map.put(p.id, p);
+                }
+            } finally { c.close(); }
+        }
+        Cursor ph = cr.query(Phone.CONTENT_URI, new String[]{Phone.CONTACT_ID, Phone.NUMBER}, null, null, null);
+        if (ph != null) {
+            try {
+                while (ph.moveToNext()) {
+                    Person p = map.get(ph.getLong(0));
+                    String n = ph.getString(1);
+                    if (p == null || n == null || n.trim().isEmpty()) continue;
+                    p.raw.add(n);
+                    String cn = Num.canon(n);
+                    if (cn.isEmpty()) continue;
+                    if (p.nums.contains(cn)) p.innerDups++;
+                    else p.nums.add(cn);
+                }
+            } finally { ph.close(); }
+        }
+        ArrayList<Person> list = new ArrayList<>(map.values());
+        for (Person p : list) p.norm = Text.norm(p.name);
+        sortByName(list);
+        return list;
+    }
+
+    static void sortByName(List<Person> list) {
+        Collator col = Collator.getInstance(new Locale("ar"));
+        Collections.sort(list, (a, b) -> {
+            if (a.noName() != b.noName()) return a.noName() ? 1 : -1;
+            return col.compare(a.name, b.name);
+        });
+    }
+
+    // ---------------------------------------------------------------- analysis
+
+    /** Contacts that share at least one number, chained together (A~B, B~C → one group). */
+    static ArrayList<Group> byNumber(List<Person> all, HashSet<String> ignored) {
+        HashMap<String, ArrayList<Integer>> owners = new HashMap<>();
+        for (int i = 0; i < all.size(); i++)
+            for (String n : all.get(i).nums) {
+                if (n.length() < 6) continue;
+                owners.computeIfAbsent(n, k -> new ArrayList<>()).add(i);
+            }
+        int[] parent = new int[all.size()];
+        for (int i = 0; i < parent.length; i++) parent[i] = i;
+        HashMap<Integer, ArrayList<String>> shared = new HashMap<>();
+        for (java.util.Map.Entry<String, ArrayList<Integer>> e : owners.entrySet()) {
+            ArrayList<Integer> o = e.getValue();
+            if (o.size() < 2) continue;
+            for (int k = 1; k < o.size(); k++) union(parent, o.get(0), o.get(k));
+        }
+        for (java.util.Map.Entry<String, ArrayList<Integer>> e : owners.entrySet()) {
+            if (e.getValue().size() < 2) continue;
+            shared.computeIfAbsent(find(parent, e.getValue().get(0)), k -> new ArrayList<>()).add(e.getKey());
+        }
+        LinkedHashMap<Integer, Group> groups = new LinkedHashMap<>();
+        for (int i = 0; i < all.size(); i++) {
+            int r = find(parent, i);
+            if (!shared.containsKey(r)) continue;
+            Group g = groups.get(r);
+            if (g == null) { g = new Group(); groups.put(r, g); }
+            g.people.add(all.get(i));
+        }
+        ArrayList<Group> out = new ArrayList<>();
+        for (java.util.Map.Entry<Integer, Group> e : groups.entrySet()) {
+            Group g = e.getValue();
+            ArrayList<String> nums = shared.get(e.getKey());
+            Collections.sort(nums);
+            g.key = "n:" + String.join(",", nums);
+            if (ignored.contains(g.key)) continue;
+            StringBuilder t = new StringBuilder("📞 ");
+            for (int k = 0; k < nums.size() && k < 3; k++) {
+                if (k > 0) t.append("  ،  ");
+                t.append('\u200E').append(Num.pretty(nums.get(k)));
+            }
+            if (nums.size() > 3) t.append(" …");
+            t.append("\nمسجّل باسم ").append(g.people.size()).append(" أشخاص");
+            g.title = t.toString();
+            g.chosen = bestIndex(g.people);
+            out.add(g);
+        }
+        Collections.sort(out, (a, b) -> b.people.size() - a.people.size());
+        return out;
+    }
+
+    /** Same name (after removing diacritics, hamza forms, ة/ه, spaces…). */
+    static ArrayList<Group> byName(List<Person> all, HashSet<String> ignored) {
+        LinkedHashMap<String, Group> m = new LinkedHashMap<>();
+        for (Person p : all) {
+            if (p.norm.isEmpty() || p.noName()) continue;
+            Group g = m.get(p.norm);
+            if (g == null) { g = new Group(); g.key = "a:" + p.norm; m.put(p.norm, g); }
+            g.people.add(p);
+        }
+        ArrayList<Group> out = new ArrayList<>();
+        for (Group g : m.values()) {
+            if (g.people.size() < 2 || ignored.contains(g.key)) continue;
+            g.title = "👤 " + g.people.get(0).name + "\nمكرر " + g.people.size() + " مرات";
+            g.chosen = bestIndex(g.people);
+            out.add(g);
+        }
+        Collections.sort(out, (a, b) -> b.people.size() - a.people.size());
+        return out;
+    }
+
+    /** Suggested original: most numbers, then the longest (most complete) name. */
+    static int bestIndex(List<Person> ps) {
+        int best = 0;
+        for (int i = 1; i < ps.size(); i++) {
+            Person a = ps.get(i), b = ps.get(best);
+            if (a.noName() != b.noName()) { if (!a.noName()) best = i; continue; }
+            if (a.nums.size() > b.nums.size()
+                    || (a.nums.size() == b.nums.size() && a.name.length() > b.name.length())) best = i;
+        }
+        return best;
+    }
+
+    static Stats stats(List<Person> all) {
+        Stats s = new Stats();
+        s.persons = all.size();
+        HashMap<String, Integer> numOwners = new HashMap<>();
+        HashMap<String, Integer> names = new HashMap<>();
+        HashSet<String> countries = new HashSet<>();
+        for (Person p : all) {
+            s.numbers += p.nums.size();
+            s.innerDups += p.innerDups;
+            if (p.nums.isEmpty()) s.noNumber++;
+            if (p.noName()) s.noName++;
+            else if (!p.norm.isEmpty()) names.merge(p.norm, 1, Integer::sum);
+            for (String n : p.nums) {
+                if (n.length() >= 6) numOwners.merge(n, 1, Integer::sum);
+                Num.Country c = Num.country(n);
+                if (c != null) countries.add(c.code);
+            }
+        }
+        for (int v : names.values()) if (v > 1) { s.nameGroups++; s.nameExtra += v - 1; }
+        for (int v : numOwners.values()) if (v > 1) s.numbersShared++;
+        s.numberGroups = byNumber(all, new HashSet<>()).size();
+        s.countries = countries.size();
+        return s;
+    }
+
+    // ---------------------------------------------------------------- changes
+
+    static Uri uriOf(Person p) {
+        if (p.lookup != null) return Contacts.getLookupUri(p.id, p.lookup);
+        return ContentUris.withAppendedId(Contacts.CONTENT_URI, p.id);
+    }
+
+    static void delete(ContentResolver cr, Person p) {
+        cr.delete(uriOf(p), null, null);
+    }
+
+    /** Keeps people[keep]; copies any numbers it lacks from the others (if merge), then deletes the others. */
+    static int resolve(ContentResolver cr, Group g, int keep, boolean merge) {
+        Person k = g.people.get(keep);
+        if (merge) {
+            long rawId = rawIdOf(cr, k.id);
+            HashSet<String> have = new HashSet<>(k.nums);
+            for (int i = 0; i < g.people.size(); i++) {
+                if (i == keep) continue;
+                for (String r : g.people.get(i).raw) {
+                    String cn = Num.canon(r);
+                    if (cn.isEmpty() || have.contains(cn) || rawId < 0) continue;
+                    ContentValues v = new ContentValues();
+                    v.put(Data.RAW_CONTACT_ID, rawId);
+                    v.put(Data.MIMETYPE, Phone.CONTENT_ITEM_TYPE);
+                    v.put(Phone.NUMBER, r);
+                    v.put(Phone.TYPE, Phone.TYPE_MOBILE);
+                    cr.insert(Data.CONTENT_URI, v);
+                    have.add(cn);
+                }
+            }
+        }
+        int deleted = 0;
+        for (int i = 0; i < g.people.size(); i++) {
+            if (i == keep) continue;
+            delete(cr, g.people.get(i));
+            deleted++;
+        }
+        return deleted;
+    }
+
+    private static long rawIdOf(ContentResolver cr, long contactId) {
+        Cursor c = cr.query(RawContacts.CONTENT_URI, new String[]{RawContacts._ID},
+                RawContacts.CONTACT_ID + "=? AND " + RawContacts.DELETED + "=0",
+                new String[]{String.valueOf(contactId)}, null);
+        if (c == null) return -1;
+        try { return c.moveToFirst() ? c.getLong(0) : -1; } finally { c.close(); }
+    }
+
+    /** Removes the same number saved twice inside one contact. Returns rows removed. */
+    static int cleanInner(ContentResolver cr) {
+        Cursor c = cr.query(Phone.CONTENT_URI, new String[]{Phone._ID, Phone.CONTACT_ID, Phone.NUMBER},
+                null, null, Phone.CONTACT_ID + " ASC, " + Phone.IS_SUPER_PRIMARY + " DESC, " + Phone._ID + " ASC");
+        if (c == null) return 0;
+        ArrayList<Long> drop = new ArrayList<>();
+        try {
+            HashSet<String> seen = new HashSet<>();
+            while (c.moveToNext()) {
+                String cn = Num.canon(c.getString(2));
+                if (cn.isEmpty()) continue;
+                if (!seen.add(c.getLong(1) + "|" + cn)) drop.add(c.getLong(0));
+            }
+        } finally { c.close(); }
+        for (long id : drop) cr.delete(ContentUris.withAppendedId(Data.CONTENT_URI, id), null, null);
+        return drop.size();
+    }
+
+    /** Writes every name + number to Download/Asmaai/…vcf. Returns the shown path. */
+    static String backup(Context ctx, List<Person> all) throws Exception {
+        StringBuilder sb = new StringBuilder();
+        for (Person p : all) {
+            sb.append("BEGIN:VCARD\r\nVERSION:3.0\r\n");
+            String n = esc(p.name);
+            sb.append("FN:").append(n).append("\r\n");
+            sb.append("N:;").append(n).append(";;;\r\n");
+            for (String r : p.raw) sb.append("TEL;TYPE=CELL:").append(esc(r)).append("\r\n");
+            sb.append("END:VCARD\r\n");
+        }
+        String file = "asmaai-backup-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".vcf";
+        ContentValues v = new ContentValues();
+        v.put(MediaStore.Downloads.DISPLAY_NAME, file);
+        v.put(MediaStore.Downloads.MIME_TYPE, "text/x-vcard");
+        v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Asmaai");
+        ContentResolver cr = ctx.getContentResolver();
+        Uri u = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+        if (u == null) throw new Exception("ما قدرت أنشئ ملف النسخة");
+        try (OutputStream os = cr.openOutputStream(u)) {
+            if (os == null) throw new Exception("ما قدرت أكتب ملف النسخة");
+            os.write(sb.toString().getBytes(StandardCharsets.UTF_8));
+        }
+        return "التنزيلات ← Asmaai ← " + file;
+    }
+
+    private static String esc(String s) {
+        return s.replace("\\", "\\\\").replace(",", "\\,").replace(";", "\\;").replace("\n", " ");
+    }
+
+    private static int find(int[] p, int i) {
+        while (p[i] != i) { p[i] = p[p[i]]; i = p[i]; }
+        return i;
+    }
+
+    private static void union(int[] p, int a, int b) {
+        int ra = find(p, a), rb = find(p, b);
+        if (ra != rb) p[rb] = ra;
+    }
+}
