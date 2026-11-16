@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">لقطة</string>
+    <string name="a11y_desc">تخلي لقطة تكتب الرد الجاهز أو النص المحفوظ مباشرة في خانة الكتابة (واتساب، كروم، وغيرها). لقطة ما تقرأ رسائلك ولا ترسل أي شي.</string>
+    <string name="save_label">حفظ في لقطة</string>
 </resources>

@@ -21,6 +21,7 @@ import android.widget.TextView;
 class CropOverlay {
     interface Listener {
         void onSave(Bitmap crop);
+        void onCopy(Bitmap crop);
         void onShare(Bitmap crop);
         void onCancel();
     }
@@ -47,7 +48,7 @@ class CropOverlay {
         root.addView(cropView, new FrameLayout.LayoutParams(-1, -1));
 
         hint = new TextView(ctx);
-        hint.setText("اسحب بإصبعك على الجزء اللي تبيه");
+        hint.setText("✂  اسحب بإصبعك على الجزء اللي تبيه");
         hint.setTextColor(Color.WHITE);
         hint.setTextSize(16);
         hint.setPadding((int) (16 * d), (int) (10 * d), (int) (16 * d), (int) (10 * d));
@@ -59,19 +60,20 @@ class CropOverlay {
         bar = new LinearLayout(ctx);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER);
+        bar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         bar.setPadding((int) (8 * d), (int) (8 * d), (int) (8 * d), (int) (8 * d));
-        bar.setBackground(round("#D91F3B2D"));
+        bar.setBackground(round("#E613221A"));
         bar.addView(button("حفظ", "#C9A24A", "#1B1B1B", v -> { Bitmap c = crop(); if (c != null) listener.onSave(c); }));
+        bar.addView(button("نسخ", "#C9A24A", "#1B1B1B", v -> { Bitmap c = crop(); if (c != null) listener.onCopy(c); }));
         bar.addView(button("مشاركة", "#C9A24A", "#1B1B1B", v -> { Bitmap c = crop(); if (c != null) listener.onShare(c); }));
-        bar.addView(button("إلغاء", "#555555", "#FFFFFF", v -> listener.onCancel()));
-        FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        bp.bottomMargin = (int) (60 * d);
+        bar.addView(button("إلغاء", "#444444", "#FFFFFF", v -> listener.onCancel()));
+        FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+        bp.bottomMargin = (int) (56 * d);
+        bp.leftMargin = bp.rightMargin = (int) (14 * d);
         root.addView(bar, bp);
 
-        // cancel button always visible before a selection is made
-        bar.setVisibility(View.VISIBLE);
-        bar.getChildAt(0).setVisibility(View.GONE);
-        bar.getChildAt(1).setVisibility(View.GONE);
+        // only cancel is visible until something is selected
+        for (int i = 0; i < 3; i++) bar.getChildAt(i).setVisibility(View.GONE);
 
         WindowManager.LayoutParams p = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
@@ -81,7 +83,9 @@ class CropOverlay {
                         | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
                 PixelFormat.OPAQUE);
         p.gravity = Gravity.TOP | Gravity.START;
-        p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        p.layoutInDisplayCutoutMode = android.os.Build.VERSION.SDK_INT >= 30
+                ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         wm.addView(root, p);
     }
 
@@ -107,7 +111,7 @@ class CropOverlay {
         b.setTextColor(Color.parseColor(fg));
         b.setBackground(round(bg));
         b.setOnClickListener(l);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams((int) (96 * d), (int) (50 * d));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, (int) (50 * d), 1);
         lp.setMargins((int) (5 * d), 0, (int) (5 * d), 0);
         b.setLayoutParams(lp);
         return b;
@@ -194,8 +198,7 @@ class CropOverlay {
                     RectF r = sel();
                     boolean ok = r.width() > 20 * d && r.height() > 20 * d;
                     if (!ok) has = false;
-                    bar.getChildAt(0).setVisibility(ok ? View.VISIBLE : View.GONE);
-                    bar.getChildAt(1).setVisibility(ok ? View.VISIBLE : View.GONE);
+                    for (int i = 0; i < 3; i++) bar.getChildAt(i).setVisibility(ok ? View.VISIBLE : View.GONE);
                     bar.setVisibility(View.VISIBLE);
                     if (!ok) {
                         hint.setVisibility(View.VISIBLE);
