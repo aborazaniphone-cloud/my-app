@@ -10,8 +10,22 @@ android {
         applicationId 'com.aborazan.myapp'
         minSdk 29
         targetSdk 34
-        versionCode 2
-        versionName '1.1'
+        versionCode 3
+        versionName '1.2'
+    }
+
+    signingConfigs {
+        fixed {
+            storeFile file('laqta.keystore')
+            storePassword 'laqta123'
+            keyAlias 'laqta'
+            keyPassword 'laqta123'
+        }
+    }
+
+    buildTypes {
+        debug { signingConfig signingConfigs.fixed }
+        release { signingConfig signingConfigs.fixed }
     }
 
     compileOptions {
