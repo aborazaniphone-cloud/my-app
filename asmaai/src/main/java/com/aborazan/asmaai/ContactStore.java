@@ -39,6 +39,7 @@ final class ContactStore {
         final ArrayList<String> nums = new ArrayList<>(); // unique canonical numbers
         int innerDups;
         final ArrayList<String> emails = new ArrayList<>();
+        final HashMap<String, HashSet<String>> where = new HashMap<>(); // number/email -> accounts holding it
         final ArrayList<String> accounts = new ArrayList<>(); // where this contact's copies live
 
         String accountsText() {
@@ -109,6 +110,21 @@ final class ContactStore {
                 }
             } finally { c.close(); }
         }
+        HashMap<Long, String> rawLabel = new HashMap<>();
+        Cursor rc = cr.query(RawContacts.CONTENT_URI,
+                new String[]{RawContacts.CONTACT_ID, RawContacts.ACCOUNT_TYPE, RawContacts.ACCOUNT_NAME, RawContacts._ID},
+                RawContacts.DELETED + "=0", null, null);
+        if (rc != null) {
+            try {
+                while (rc.moveToNext()) {
+                    Person p = map.get(rc.getLong(0));
+                    if (p == null) continue;
+                    String a = accountLabel(rc.getString(1), rc.getString(2));
+                    rawLabel.put(rc.getLong(3), a);
+                    if (!p.accounts.contains(a)) p.accounts.add(a);
+                }
+            } finally { rc.close(); }
+        }
         Cursor ph = cr.query(Phone.CONTENT_URI, new String[]{Phone.CONTACT_ID, Phone.NUMBER, Phone.RAW_CONTACT_ID},
                 null, null, null);
         HashSet<String> seenInRaw = new HashSet<>();
@@ -125,12 +141,15 @@ final class ContactStore {
                     // The same number in the Google copy and the WhatsApp copy is normal, not a duplicate.
                     if (!seenInRaw.add(ph.getLong(2) + "|" + cn)) p.innerDups++;
                     if (!p.nums.contains(cn)) p.nums.add(cn);
+                    String lab = rawLabel.get(ph.getLong(2));
+                    if (lab != null) p.where.computeIfAbsent(cn, k -> new HashSet<>()).add(lab);
                 }
             } finally { ph.close(); }
         }
         Cursor em = cr.query(android.provider.ContactsContract.CommonDataKinds.Email.CONTENT_URI,
                 new String[]{android.provider.ContactsContract.CommonDataKinds.Email.CONTACT_ID,
-                        android.provider.ContactsContract.CommonDataKinds.Email.ADDRESS}, null, null, null);
+                        android.provider.ContactsContract.CommonDataKinds.Email.ADDRESS,
+                android.provider.ContactsContract.CommonDataKinds.Email.RAW_CONTACT_ID}, null, null, null);
         if (em != null) {
             try {
                 while (em.moveToNext()) {
@@ -139,21 +158,10 @@ final class ContactStore {
                     if (p == null || e == null || e.trim().isEmpty()) continue;
                     String k = e.trim().toLowerCase(Locale.ROOT);
                     if (!p.emails.contains(k)) p.emails.add(k);
+                    String lab = rawLabel.get(em.getLong(2));
+                    if (lab != null) p.where.computeIfAbsent(k, x -> new HashSet<>()).add(lab);
                 }
             } finally { em.close(); }
-        }
-        Cursor rc = cr.query(RawContacts.CONTENT_URI,
-                new String[]{RawContacts.CONTACT_ID, RawContacts.ACCOUNT_TYPE, RawContacts.ACCOUNT_NAME},
-                RawContacts.DELETED + "=0", null, null);
-        if (rc != null) {
-            try {
-                while (rc.moveToNext()) {
-                    Person p = map.get(rc.getLong(0));
-                    if (p == null) continue;
-                    String a = accountLabel(rc.getString(1), rc.getString(2));
-                    if (!p.accounts.contains(a)) p.accounts.add(a);
-                }
-            } finally { rc.close(); }
         }
         ArrayList<Person> list = new ArrayList<>(map.values());
         for (Person p : list) p.norm = Text.norm(p.name);
@@ -396,11 +404,22 @@ final class ContactStore {
     static ArrayList<Person> missingFrom(List<Person> all, String target) {
         ArrayList<Person> out = new ArrayList<>();
         for (Person p : all) {
-            if (p.appOnly() || p.accounts.contains(target)) continue;
-            if (p.nums.isEmpty() && p.emails.isEmpty()) continue;
-            out.add(p);
+            if (p.appOnly() || (p.nums.isEmpty() && p.emails.isEmpty())) continue;
+            boolean lacks = !p.accounts.contains(target);
+            // Already in the target, but some number/email lives only in another account → export it too.
+            for (String n : p.nums) if (!lacks && !inTarget(p, n, target)) lacks = true;
+            for (String e : p.emails) if (!lacks && !inTarget(p, e, target)) lacks = true;
+            if (lacks) out.add(p);
         }
         return out;
+    }
+
+    private static boolean inTarget(Person p, String key, String target) {
+        HashSet<String> w = p.where.get(key);
+        if (w == null) return true; // only known from an app copy (e.g. WhatsApp) — nothing to save
+        if (w.contains(target)) return true;
+        for (String a : w) if (!isAppLabel(a)) return false;
+        return true;
     }
 
     static String exportFor(Context ctx, List<Person> people, String target) throws Exception {
