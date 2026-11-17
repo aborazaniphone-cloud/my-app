@@ -118,9 +118,10 @@ public class MainActivity extends Activity {
     }
 
     private void render() {
-        int[] t = Store.today(this);
-        subtitle.setText((listenerOn() ? "✅ الرادار شغّال" : "⚠️ الرادار متوقف — شغّله من الإعداد")
-                + "  •  اليوم " + t[0] + " رسالة من " + t[1] + " جروب");
+        int[] k = Store.counts(this);
+        String state = !listenerOn() ? "⚠️ الرادار متوقف — شغّله من الإعداد"
+                : RadarService.connected ? "✅ متصل" : "⚠️ مفصول — اضغط \"أعد تشغيل الرادار\" في الإعداد";
+        subtitle.setText(state + "\nاليوم: شاف " + k[0] + " إشعار  •  مسح " + k[1] + "  •  لقط " + k[2]);
         for (int i = 0; i < tabButtons.length; i++) {
             tabButtons[i].setBackground(round(i == tab ? GOLD : GREEN2, 12));
             tabButtons[i].setTextColor(i == tab ? INK : 0xFFF3E9D2);
@@ -527,6 +528,15 @@ public class MainActivity extends Activity {
                             Uri.fromParts("package", getPackageName(), null))))
                     .setNegativeButton("إلغاء", null).show()), full(50, 10));
         }
+        if (on) {
+            s1.addView(tv(RadarService.connected ? "\n✅ متصل ويقرأ الإشعارات." : "\n⚠️ الإذن موجود بس الرادار مفصول. اضغط الزر.",
+                    14, RadarService.connected ? OK : RED, true));
+            s1.addView(button("🔄 أعد تشغيل الرادار", RadarService.connected ? PALE : GOLD, INK, v -> {
+                restartListener();
+                toast("أعدت تشغيله… انتظر ثواني وارجع هنا");
+                ui.postDelayed(this::render, 2500);
+            }), full(46, 8));
+        }
         col.addView(s1);
 
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -563,6 +573,13 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
         cp.topMargin = dp(8);
         s3.addView(clean, cp);
+        CheckBox all = new CheckBox(this);
+        all.setText("امسح إشعارات كل التطبيقات الثانية بعد\n(ما يلمس المكالمات والمنبّه والموسيقى والتحميل والخرائط)");
+        all.setTextSize(14);
+        all.setTextColor(INK);
+        all.setChecked(Store.prefs(this).getBoolean("cleanAll", true));
+        all.setOnCheckedChangeListener((v, c) -> Store.prefs(this).edit().putBoolean("cleanAll", c).apply());
+        s3.addView(all);
         col.addView(s3);
 
         PowerManager pm = getSystemService(PowerManager.class);
@@ -627,6 +644,17 @@ public class MainActivity extends Activity {
     }
 
     // =================================================================== helpers
+
+    /** Re-binds the notification listener (fixes "permission on but not working", often after an update). */
+    private void restartListener() {
+        ComponentName cn = new ComponentName(this, RadarService.class);
+        PackageManager pm = getPackageManager();
+        try {
+            pm.setComponentEnabledSetting(cn, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+            pm.setComponentEnabledSetting(cn, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
+        } catch (Exception ignored) {}
+        try { android.service.notification.NotificationListenerService.requestRebind(cn); } catch (Exception ignored) {}
+    }
 
     private boolean installed(String p) {
         try { getPackageManager().getPackageInfo(p, 0); return true; } catch (Exception e) { return false; }

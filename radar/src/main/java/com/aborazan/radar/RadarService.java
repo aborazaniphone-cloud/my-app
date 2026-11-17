@@ -53,17 +53,35 @@ public class RadarService extends NotificationListenerService {
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
         String pkg = sbn.getPackageName();
-        if (!APPS.contains(pkg)) return;
+        if (pkg.equals(getPackageName())) return;
         Notification n = sbn.getNotification();
         boolean summary = (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0;
-        boolean ongoing = (n.flags & Notification.FLAG_ONGOING_EVENT) != 0;
-        try {
-            if (!summary && !ongoing) read(pkg, n);
-        } catch (Exception ignored) {}
-        boolean call = Notification.CATEGORY_CALL.equals(n.category) || Notification.CATEGORY_MISSED_CALL.equals(n.category);
-        if (Store.prefs(this).getBoolean("clean", true) && !ongoing && !call) {
-            try { cancelNotification(sbn.getKey()); } catch (Exception ignored) {}
+        boolean ongoing = (n.flags & (Notification.FLAG_ONGOING_EVENT | Notification.FLAG_FOREGROUND_SERVICE)) != 0;
+        boolean watched = APPS.contains(pkg);
+        if (!summary) Store.count(this, "seen");
+        if (watched && !summary && !ongoing) {
+            try { read(pkg, n); } catch (Exception ignored) {}
         }
+        boolean clean = watched ? Store.prefs(this).getBoolean("clean", true) : Store.prefs(this).getBoolean("cleanAll", true);
+        if (clean && sbn.isClearable() && !ongoing && !keep(pkg, n)) {
+            try {
+                cancelNotification(sbn.getKey());
+                if (!summary) Store.count(this, "cleared");
+            } catch (Exception ignored) {}
+        }
+    }
+
+    /** Never cleared: calls, alarms, timers, navigation, the phone's own system messages. */
+    private static boolean keep(String pkg, Notification n) {
+        String c = n.category == null ? "" : n.category;
+        if (c.equals(Notification.CATEGORY_CALL) || c.equals(Notification.CATEGORY_MISSED_CALL)
+                || c.equals(Notification.CATEGORY_ALARM) || c.equals(Notification.CATEGORY_STOPWATCH)
+                || c.equals(Notification.CATEGORY_NAVIGATION) || c.equals(Notification.CATEGORY_TRANSPORT)
+                || c.equals(Notification.CATEGORY_PROGRESS) || c.equals(Notification.CATEGORY_SYSTEM)) return true;
+        if (n.fullScreenIntent != null) return true;
+        String p = pkg.toLowerCase();
+        return p.equals("android") || p.equals("com.android.systemui") || p.contains("dialer") || p.contains("telecom")
+                || p.equals("com.android.phone") || p.contains("clock") || p.contains("incallui");
     }
 
     private static String s(CharSequence c) { return c == null ? "" : c.toString().trim(); }
@@ -146,6 +164,7 @@ public class RadarService extends NotificationListenerService {
             o.type = hit.type;
             if (isRepeat(o)) continue;
             Store.add(this, o);
+            Store.count(this, "caught");
             if (n.contentIntent != null) chatLinks.put(o.id, n.contentIntent);
             alert(o);
         }

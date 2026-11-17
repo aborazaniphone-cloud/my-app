@@ -121,6 +121,26 @@ final class Store {
         return new int[]{n, g.size()};
     }
 
+    // ------------------------------------------------------------------ today's counters
+
+    private static String day() {
+        return new java.text.SimpleDateFormat("yyyyMMdd", Locale.US).format(new java.util.Date());
+    }
+
+    static synchronized void count(Context c, String what) {
+        SharedPreferences p = prefs(c);
+        String d = day();
+        if (!d.equals(p.getString("cDay", ""))) p.edit().putString("cDay", d).putInt("c_seen", 0).putInt("c_cleared", 0).putInt("c_caught", 0).apply();
+        p.edit().putInt("c_" + what, p.getInt("c_" + what, 0) + 1).apply();
+    }
+
+    /** {seen, cleared, caught} today. */
+    static int[] counts(Context c) {
+        SharedPreferences p = prefs(c);
+        if (!day().equals(p.getString("cDay", ""))) return new int[]{0, 0, 0};
+        return new int[]{p.getInt("c_seen", 0), p.getInt("c_cleared", 0), p.getInt("c_caught", 0)};
+    }
+
     // ------------------------------------------------------------------ keywords
 
     static String topic(Context c) { return prefs(c).getString("w_topic", DEFAULT_TOPIC); }
