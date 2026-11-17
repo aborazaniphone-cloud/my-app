@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
     private static final String[] TABS = {"الأسماء", "المكررات", "إحصائيات", "أفكار"};
     private static final String[][] FILTERS = {
             {"all", "الكل"}, {"multi", "أكثر من رقم"}, {"nonum", "بدون رقم"},
-            {"noname", "بدون اسم"}, {"intl", "أرقام دولية"}, {"local", "بدون مفتاح +"}};
+            {"noname", "بدون اسم"}, {"apponly", "بس في واتساب/تطبيق"}, {"intl", "أرقام دولية"}, {"local", "بدون مفتاح +"}};
 
     private float d;
     private FrameLayout body;
@@ -314,6 +314,7 @@ public class MainActivity extends Activity {
                 case "multi": if (p.nums.size() < 2) continue; break;
                 case "nonum": if (!p.nums.isEmpty()) continue; break;
                 case "noname": if (!p.noName()) continue; break;
+                case "apponly": if (!p.appOnly()) continue; break;
                 case "intl": {
                     boolean any = false;
                     for (String n : p.nums) if (n.length() >= 8 && !n.startsWith("966") && !Num.isService(n)) any = true;
@@ -421,6 +422,10 @@ public class MainActivity extends Activity {
                 14, MUTED, false);
         explain.setPadding(dp(6), dp(6), dp(6), dp(6));
         col.addView(explain);
+        TextView note = tv("ℹ️ الأسماء الموجودة بس داخل واتساب أو تيليقرام ما تنعرض هنا، لأن حذفها من الجوال ما ينفع: التطبيق يرجّعها. "
+                + "تلقاها في الأسماء ← فلتر \"بس في واتساب/تطبيق\".", 13, MUTED, false);
+        note.setPadding(dp(6), 0, dp(6), dp(6));
+        col.addView(note);
 
         if (groups.isEmpty()) {
             TextView ok = tv("ما فيه مكررات هنا 👌", 18, GREEN, true);

@@ -187,7 +187,7 @@ final class ContactStore {
         HashMap<String, ArrayList<Integer>> owners = new HashMap<>();
         for (int i = 0; i < all.size(); i++)
             for (String n : all.get(i).nums) {
-                if (n.length() < 6) continue;
+                if (n.length() < 6 || all.get(i).appOnly()) continue;
                 owners.computeIfAbsent(n, k -> new ArrayList<>()).add(i);
             }
         int[] parent = new int[all.size()];
@@ -236,7 +236,7 @@ final class ContactStore {
     static ArrayList<Group> byName(List<Person> all, HashSet<String> ignored) {
         LinkedHashMap<String, Group> m = new LinkedHashMap<>();
         for (Person p : all) {
-            if (p.norm.isEmpty() || p.noName()) continue;
+            if (p.norm.isEmpty() || p.noName() || p.appOnly()) continue;
             Group g = m.get(p.norm);
             if (g == null) { g = new Group(); g.key = "a:" + p.norm; m.put(p.norm, g); }
             g.people.add(p);
