@@ -3,6 +3,9 @@ name: Build APK
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - 'oud-bot/**'
+      - 'render.yaml'
   workflow_dispatch:
 
 permissions:

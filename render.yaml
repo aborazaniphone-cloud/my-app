@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: oud-bot
+    runtime: python
+    plan: free
+    rootDir: oud-bot
+    buildCommand: pip install -r requirements.txt
+    startCommand: python bot.py
+    envVars:
+      - key: TELEGRAM_TOKEN
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ALLOWED_USERS
+        sync: false
+      - key: PYTHON_VERSION
+        value: 3.12.7
