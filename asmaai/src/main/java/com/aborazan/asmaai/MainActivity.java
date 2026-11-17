@@ -40,6 +40,7 @@ import com.aborazan.asmaai.ContactStore.Stats;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -60,7 +61,9 @@ public class MainActivity extends Activity {
     private TextView subtitle;
     private final Button[] tabButtons = new Button[TABS.length];
     private int tab = 0;
-    private ArrayList<Person> all = new ArrayList<>();
+    private ArrayList<Person> all = new ArrayList<>();   // what the screens show (maybe one account only)
+    private ArrayList<Person> full = new ArrayList<>();  // everything on the phone
+    private LinearLayout accBar;
     private boolean loaded, backedUp, byNumber = true, reloadOnResume;
     private String query = "", filter = "all";
     private int dupLimit = 40;
@@ -110,6 +113,15 @@ public class MainActivity extends Activity {
             tabButtons[i] = b;
         }
         root.addView(tabBar);
+
+        HorizontalScrollView accScroll = new HorizontalScrollView(this);
+        accScroll.setHorizontalScrollBarEnabled(false);
+        accScroll.setBackgroundColor(GREEN2);
+        accBar = new LinearLayout(this);
+        accBar.setGravity(Gravity.CENTER_VERTICAL);
+        accBar.setPadding(dp(10), dp(6), dp(10), dp(6));
+        accScroll.addView(accBar);
+        root.addView(accScroll);
 
         body = new FrameLayout(this);
         root.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -178,15 +190,47 @@ public class MainActivity extends Activity {
             try {
                 ArrayList<Person> l = ContactStore.load(getContentResolver());
                 ui.post(() -> {
-                    all = l;
+                    full = l;
                     loaded = true;
-                    updateSubtitle();
-                    render();
+                    applyScope();
                 });
             } catch (Exception e) {
                 ui.post(() -> showError("ما قدرت أقرأ الأسماء: " + e.getMessage()));
             }
         });
+    }
+
+    /** Shows either every contact or only those saved in the chosen main account. */
+    private void applyScope() {
+        String only = prefs.getString("only", "");
+        LinkedHashMap<String, Integer> accs = ContactStore.realAccounts(full);
+        if (!only.isEmpty() && !accs.containsKey(only)) only = "";
+        ContactStore.only = only;
+        if (only.isEmpty()) all = full;
+        else {
+            all = new ArrayList<>();
+            for (Person p : full) if (p.accounts.contains(only)) all.add(p);
+        }
+        accBar.removeAllViews();
+        TextView lab = tv("اعرض: ", 13, 0xFFF3E9D2, false);
+        accBar.addView(lab);
+        addScopeChip("كل الحسابات", "", only);
+        for (Map.Entry<String, Integer> e : accs.entrySet()) addScopeChip(e.getKey() + " (" + e.getValue() + ")", e.getKey(), only);
+        updateSubtitle();
+        render();
+    }
+
+    private void addScopeChip(String text, String key, String current) {
+        boolean on = key.equals(current);
+        Button b = button(text, on ? GOLD : GREEN, on ? INK : 0xFFF3E9D2, v -> {
+            prefs.edit().putString("only", key).apply();
+            dupLimit = 40;
+            applyScope();
+        });
+        b.setTextSize(13);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, dp(34));
+        p.setMarginStart(dp(6));
+        accBar.addView(b, p);
     }
 
     private void updateSubtitle() {
@@ -579,14 +623,13 @@ public class MainActivity extends Activity {
         bg.execute(() -> {
             try {
                 String bk = null;
-                if (!backedUp) { bk = ContactStore.backup(this, all); backedUp = true; }
+                if (!backedUp) { bk = ContactStore.backup(this, full); backedUp = true; }
                 String msg = change.run();
                 ArrayList<Person> l = ContactStore.load(getContentResolver());
                 final String m = msg + (bk == null ? "" : "\nالنسخة الاحتياطية: " + bk);
                 ui.post(() -> {
-                    all = l;
-                    updateSubtitle();
-                    render();
+                    full = l;
+                    applyScope();
                     new AlertDialog.Builder(this).setTitle("تم ✅").setMessage(m).setPositiveButton("زين", null).show();
                 });
             } catch (Exception e) {
@@ -598,7 +641,7 @@ public class MainActivity extends Activity {
     private void doBackup(boolean announce) {
         bg.execute(() -> {
             try {
-                String path = ContactStore.backup(this, all);
+                String path = ContactStore.backup(this, full);
                 backedUp = true;
                 if (announce) ui.post(() -> new AlertDialog.Builder(this).setTitle("انحفظت ✅")
                         .setMessage(path + "\n\nتقدر ترجعها من تطبيق جهات الاتصال ← استيراد ← ملف vcf")
@@ -709,10 +752,10 @@ public class MainActivity extends Activity {
         LinearLayout c = card();
         c.addView(tv("📦 اجمع كل أسماءك في حساب واحد", 17, INK, true));
         c.addView(tv("اختر الحساب اللي تبي تخليه. أطلع لك ملف فيه كل الأسماء اللي ناقصته "
-                + "(بدون المكرر وبدون نسخ واتساب)، تستورده فيه، وبعدها تحذف باقي الحسابات.", 14, MUTED, false));
-        for (Map.Entry<String, Integer> e : ContactStore.realAccounts(all).entrySet()) {
+                + "(بدون المكرر وبدون نسخ واتساب)، تستورده فيه، وبعدها توقف مزامنة جهات الاتصال في باقي الحسابات.", 14, MUTED, false));
+        for (Map.Entry<String, Integer> e : ContactStore.realAccounts(full).entrySet()) {
             String acc = e.getKey();
-            int missing = ContactStore.missingFrom(all, acc).size();
+            int missing = ContactStore.missingFrom(full, acc).size();
             Button b = button("خلّها كلها في: " + acc + "  (فيه " + e.getValue() + "، ناقصه " + missing + ")",
                     GREEN2, WHITE, v -> exportTo(acc));
             b.setTextSize(14);
@@ -722,7 +765,7 @@ public class MainActivity extends Activity {
     }
 
     private void exportTo(String acc) {
-        ArrayList<Person> people = ContactStore.missingFrom(all, acc);
+        ArrayList<Person> people = ContactStore.missingFrom(full, acc);
         if (people.isEmpty()) { toast("كل الأسماء موجودة أصلاً في " + acc); return; }
         bg.execute(() -> {
             try {
@@ -732,10 +775,9 @@ public class MainActivity extends Activity {
                                 + "1) افتح تطبيق جهات الاتصال ← الإعدادات ← استيراد/تصدير ← استيراد من ملف.\n"
                                 + "2) اختر الحساب: " + acc + "، وبعدين اختر هذا الملف.\n"
                                 + "3) انتظر لين يخلص، وتأكد إن الأسماء صارت في " + acc + ".\n"
-                                + "4) الإعدادات ← الحسابات ← احذف حسابات Google الثانية (أسماءها تختفي من الجوال، "
-                                + "وتبقى محفوظة في حساباتها على النت).\n"
+                                + "4) الإعدادات ← الحسابات ← كل حساب ثاني ← مزامنة ← طفّي جهات الاتصال بس (الإيميل يبقى).\n"
                                 + "5) في إعدادات جهات الاتصال خلّ " + acc + " هو مكان الحفظ الافتراضي.\n"
-                                + "6) ارجع لأسمائي ← المكررات ونظّف اللي باقي.")
+                                + "6) في أسمائي اضغط فوق على " + acc + " عشان تشوف أسماءه بس، ونظّف مكرراته.")
                         .setPositiveButton("زين", null).show());
             } catch (Exception ex) {
                 ui.post(() -> toast("ما انحفظ الملف: " + ex.getMessage()));

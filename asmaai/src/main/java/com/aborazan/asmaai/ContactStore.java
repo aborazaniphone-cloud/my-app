@@ -39,6 +39,7 @@ final class ContactStore {
         final ArrayList<String> nums = new ArrayList<>(); // unique canonical numbers
         int innerDups;
         final ArrayList<String> emails = new ArrayList<>();
+        final HashMap<Long, String> rawAcc = new HashMap<>(); // raw contact id -> account label
         final HashMap<String, HashSet<String>> where = new HashMap<>(); // number/email -> accounts holding it
         final ArrayList<String> accounts = new ArrayList<>(); // where this contact's copies live
 
@@ -121,6 +122,7 @@ final class ContactStore {
                     if (p == null) continue;
                     String a = accountLabel(rc.getString(1), rc.getString(2));
                     rawLabel.put(rc.getLong(3), a);
+                    p.rawAcc.put(rc.getLong(3), a);
                     if (!p.accounts.contains(a)) p.accounts.add(a);
                 }
             } finally { rc.close(); }
@@ -323,15 +325,21 @@ final class ContactStore {
         return ContentUris.withAppendedId(Contacts.CONTENT_URI, p.id);
     }
 
+    /** When set, changes touch only this account's copy; other accounts' copies are left untouched. */
+    static String only = "";
+
     static void delete(ContentResolver cr, Person p) {
-        cr.delete(uriOf(p), null, null);
+        if (only.isEmpty()) { cr.delete(uriOf(p), null, null); return; }
+        for (java.util.Map.Entry<Long, String> e : p.rawAcc.entrySet())
+            if (e.getValue().equals(only))
+                cr.delete(ContentUris.withAppendedId(RawContacts.CONTENT_URI, e.getKey()), null, null);
     }
 
     /** Keeps people[keep]; copies any numbers it lacks from the others (if merge), then deletes the others. */
     static int resolve(ContentResolver cr, Group g, int keep, boolean merge) {
         Person k = g.people.get(keep);
         if (merge) {
-            long rawId = rawIdOf(cr, k.id);
+            long rawId = rawIdOf(cr, k);
             HashSet<String> have = new HashSet<>(k.nums);
             for (int i = 0; i < g.people.size(); i++) {
                 if (i == keep) continue;
@@ -357,7 +365,11 @@ final class ContactStore {
         return deleted;
     }
 
-    private static long rawIdOf(ContentResolver cr, long contactId) {
+    private static long rawIdOf(ContentResolver cr, Person p) {
+        if (!only.isEmpty())
+            for (java.util.Map.Entry<Long, String> e : p.rawAcc.entrySet())
+                if (e.getValue().equals(only)) return e.getKey();
+        long contactId = p.id;
         Cursor c = cr.query(RawContacts.CONTENT_URI, new String[]{RawContacts._ID},
                 RawContacts.CONTACT_ID + "=? AND " + RawContacts.DELETED + "=0",
                 new String[]{String.valueOf(contactId)}, null);
@@ -402,24 +414,29 @@ final class ContactStore {
 
     /** Contacts that are NOT yet in the target account (and are not app-only ghosts). */
     static ArrayList<Person> missingFrom(List<Person> all, String target) {
+        // Every number/email the target account already holds, in any contact.
+        HashSet<String> inTarget = new HashSet<>();
+        for (Person p : all)
+            for (java.util.Map.Entry<String, HashSet<String>> e : p.where.entrySet())
+                if (e.getValue().contains(target)) inTarget.add(e.getKey());
         ArrayList<Person> out = new ArrayList<>();
         for (Person p : all) {
             if (p.appOnly() || (p.nums.isEmpty() && p.emails.isEmpty())) continue;
-            boolean lacks = !p.accounts.contains(target);
-            // Already in the target, but some number/email lives only in another account → export it too.
-            for (String n : p.nums) if (!lacks && !inTarget(p, n, target)) lacks = true;
-            for (String e : p.emails) if (!lacks && !inTarget(p, e, target)) lacks = true;
+            boolean lacks = false;
+            for (String n : p.nums) if (!lacks && needs(p, n, target, inTarget)) lacks = true;
+            for (String e : p.emails) if (!lacks && needs(p, e, target, inTarget)) lacks = true;
             if (lacks) out.add(p);
         }
         return out;
     }
 
-    private static boolean inTarget(Person p, String key, String target) {
+    /** A number/email needs exporting if a real account holds it but the target account doesn't have it anywhere. */
+    private static boolean needs(Person p, String key, String target, HashSet<String> inTarget) {
+        if (inTarget.contains(key)) return false;
         HashSet<String> w = p.where.get(key);
-        if (w == null) return true; // only known from an app copy (e.g. WhatsApp) — nothing to save
-        if (w.contains(target)) return true;
-        for (String a : w) if (!isAppLabel(a)) return false;
-        return true;
+        if (w == null) return false;
+        for (String a : w) if (!isAppLabel(a) && !a.equals(target)) return true;
+        return false;
     }
 
     static String exportFor(Context ctx, List<Person> people, String target) throws Exception {
