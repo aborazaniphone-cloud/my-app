@@ -51,7 +51,7 @@ public class MainActivity extends Activity {
     static final int GREEN = 0xFF1F3B2D, GREEN2 = 0xFF2F5543, GOLD = 0xFFC9A24A, CREAM = 0xFFF7F2E7,
             WHITE = 0xFFFFFFFF, INK = 0xFF1B1B1B, MUTED = 0xFF6E6A60, RED = 0xFFB3412E, PALE = 0xFFEDE4CF;
     private static final int REQ = 1;
-    private static final String[] TABS = {"الأسماء", "المكررات", "إحصائيات", "أفكار"};
+    private static final String[] TABS = {"الأسماء", "المكررات", "إحصائيات", "أفكار", "الفقاعة"};
     private static final String[][] FILTERS = {
             {"all", "الكل"}, {"multi", "أكثر من رقم"}, {"nonum", "بدون رقم"},
             {"noname", "بدون اسم"}, {"apponly", "بس في واتساب/تطبيق"}, {"intl", "أرقام دولية"}, {"local", "بدون مفتاح +"}};
@@ -107,8 +107,10 @@ public class MainActivity extends Activity {
         for (int i = 0; i < TABS.length; i++) {
             final int k = i;
             Button b = button(TABS[i], GREEN2, 0xFFF3E9D2, v -> selectTab(k));
+            b.setTextSize(13);
+            b.setPadding(dp(2), 0, dp(2), 0);
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(40), 1);
-            p.setMargins(dp(3), 0, dp(3), 0);
+            p.setMargins(dp(2), 0, dp(2), 0);
             tabBar.addView(b, p);
             tabButtons[i] = b;
         }
@@ -134,6 +136,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (loaded && tab == 4) render();
         if (reloadOnResume && hasPerm()) { reloadOnResume = false; load(); }
     }
 
@@ -281,7 +284,8 @@ public class MainActivity extends Activity {
             case 0: renderNames(); break;
             case 1: renderDups(); break;
             case 2: renderStats(); break;
-            default: renderIdeas(); break;
+            case 3: renderIdeas(); break;
+            default: renderBubble(); break;
         }
     }
 
@@ -783,6 +787,106 @@ public class MainActivity extends Activity {
                 ui.post(() -> toast("ما انحفظ الملف: " + ex.getMessage()));
             }
         });
+    }
+
+    // =================================================================== tab 5: bubble & labels
+
+    private boolean serviceOn() {
+        String s = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        return s != null && s.contains(getPackageName() + "/");
+    }
+
+    private void renderBubble() {
+        ScrollView sv = new ScrollView(this);
+        LinearLayout col = column();
+        sv.addView(col);
+
+        LinearLayout c = card();
+        c.setBackground(round(GREEN, 16));
+        c.addView(tv("🫧 فقاعة جمع الأرقام", 19, GOLD, true));
+        c.addView(tv("افتح أي جروب في فيسبوك أو واتساب أو تيليقرام، واضغط الفقاعة: تنزّل الصفحة لحالها وتلقط كل رقم "
+                + "مع اسم صاحبه. اضغطها مرة ثانية عشان توقف، وبعدها تختار البادئة والحساب والمجموعة وتحفظ.\n\n"
+                + "• اسحب الفقاعة لأي مكان   • ضغطة مطوّلة = إخفاء", 14, 0xFFF3E9D2, false));
+        boolean on = serviceOn();
+        CollectorService svc = CollectorService.instance;
+        if (!on || svc == null) {
+            c.addView(tv("\nالفقاعة تحتاج إذن \"إمكانية الوصول\" مرة وحدة.", 15, GOLD, true));
+            c.addView(button("فعّل الفقاعة", GOLD, INK, v -> new AlertDialog.Builder(this).setTitle("تفعيل الفقاعة")
+                    .setMessage("1) بتنفتح لك إعدادات إمكانية الوصول.\n"
+                            + "2) ادخل \"التطبيقات المثبتة\" (أو \"الخدمات\") ← أسمائي ← شغّله ← سماح.\n\n"
+                            + "إذا طلع لك إنه \"إعداد مقيّد\": ارجع لمعلومات تطبيق أسمائي ← النقاط الثلاث ⋮ فوق ← "
+                            + "\"السماح بالإعدادات المقيدة\"، وبعدها جرّب مرة ثانية.\n\n"
+                            + "الفقاعة تقرأ الشاشة بس وقت ما تضغطها للجمع، وما يطلع شي من جوالك.")
+                    .setPositiveButton("افتح الإعدادات", (x, y) -> {
+                        reloadOnResume = true;
+                        startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                    })
+                    .setNeutralButton("معلومات التطبيق", (x, y) -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", getPackageName(), null))))
+                    .setNegativeButton("إلغاء", null).show()), full(50, 10));
+        } else if (!svc.bubbleShown()) {
+            c.addView(button("أظهر الفقاعة", GOLD, INK, v -> { svc.showBubble(); render(); }), full(50, 10));
+        } else {
+            c.addView(tv("\n✅ الفقاعة شغّالة — روح للجروب واضغطها.", 15, GOLD, true));
+            c.addView(button("أخفِ الفقاعة", GREEN2, WHITE, v -> { svc.hideBubble(); render(); }), full(46, 8));
+        }
+        col.addView(c);
+
+        int pending = CollectorService.found.size();
+        if (pending > 0) {
+            LinearLayout pc = card();
+            pc.addView(tv("📋 عندك " + pending + " رقم مجموع وما انحفظ", 16, INK, true));
+            pc.addView(button("راجعها واحفظها", GOLD, INK,
+                    v -> startActivity(new Intent(this, ReviewActivity.class))), full(48, 8));
+            col.addView(pc);
+        }
+
+        TextView gt = tv("🏷️ المجموعات (التصنيفات)", 18, INK, true);
+        gt.setPadding(dp(8), dp(14), dp(8), dp(4));
+        col.addView(gt);
+        LinearLayout groups = new LinearLayout(this);
+        groups.setOrientation(LinearLayout.VERTICAL);
+        groups.addView(tv("أقرأ المجموعات…", 14, MUTED, false));
+        col.addView(groups);
+        body.addView(sv, new FrameLayout.LayoutParams(-1, -1));
+
+        bg.execute(() -> {
+            ArrayList<ContactStore.Label> ls = ContactStore.labels(getContentResolver());
+            ui.post(() -> {
+                if (tab != 4) return;
+                groups.removeAllViews();
+                boolean any = false;
+                for (ContactStore.Label l : ls) {
+                    if (l.members.isEmpty()) continue;
+                    any = true;
+                    groups.addView(labelCard(l));
+                }
+                if (!any) groups.addView(tv("ما فيه مجموعات للحين. أول ما تحفظ أرقام من الفقاعة بتطلع هنا.", 14, MUTED, false));
+            });
+        });
+    }
+
+    private View labelCard(ContactStore.Label l) {
+        LinearLayout c = card();
+        c.addView(tv(l.title, 17, INK, true));
+        c.addView(tv(l.members.size() + " اسم  •  📁 " + l.account, 14, MUTED, false));
+        LinearLayout row = new LinearLayout(this);
+        row.setPadding(0, dp(8), 0, 0);
+        Button delAll = button("🗑 احذفهم كلهم (" + l.members.size() + ")", RED, WHITE, v -> confirm("حذف المجموعة",
+                "بينحذف " + l.members.size() + " اسم اللي في مجموعة \"" + l.title + "\" من حساب " + l.account
+                        + "، والمجموعة نفسها.\n\nبتنحفظ نسخة احتياطية قبل.",
+                () -> runChange(() -> ContactStore.deleteLabel(getContentResolver(), l, true) + " اسم انحذف من \"" + l.title + "\"")));
+        delAll.setTextSize(14);
+        Button delLabel = button("احذف التصنيف بس", PALE, INK, v -> confirm("حذف التصنيف",
+                "يشيل التصنيف \"" + l.title + "\" بس، والأسماء تبقى.",
+                () -> runChange(() -> { ContactStore.deleteLabel(getContentResolver(), l, false); return "انشال التصنيف، والأسماء باقية"; })));
+        delLabel.setTextSize(14);
+        row.addView(delAll, new LinearLayout.LayoutParams(0, dp(46), 1.3f));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, dp(46), 1);
+        sp.setMarginStart(dp(8));
+        row.addView(delLabel, sp);
+        c.addView(row);
+        return c;
     }
 
     // =================================================================== tab 4: ideas

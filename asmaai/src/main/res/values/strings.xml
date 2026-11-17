@@ -1,3 +1,6 @@
 <resources>
     <string name="app_name">أسمائي</string>
+    <string name="collector_name">فقاعة أسمائي</string>
+    <string name="collector_summary">فقاعة تجمع أرقام الجوال من الجروبات والصفحات</string>
+    <string name="collector_desc">فقاعة تطفو فوق التطبيقات. لما تضغطها تقرأ الكلام الظاهر في الشاشة وتنزّل الصفحة لحالها، وتلقط أرقام الجوال مع أسماء أصحابها عشان تحفظها في جهات الاتصال. ما تقرأ شي إلا وقت ما تضغطها، وما يطلع أي شي من جوالك.</string>
 </resources>

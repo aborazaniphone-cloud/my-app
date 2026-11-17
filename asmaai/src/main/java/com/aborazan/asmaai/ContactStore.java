@@ -377,6 +377,141 @@ final class ContactStore {
         try { return c.moveToFirst() ? c.getLong(0) : -1; } finally { c.close(); }
     }
 
+    // ---------------------------------------------------------------- accounts & labels (groups)
+
+    /** Real accounts on the phone (Google, phone storage…): label -> {type, name}. Most contacts first. */
+    static LinkedHashMap<String, String[]> accountList(ContentResolver cr) {
+        HashMap<String, String[]> acc = new HashMap<>();
+        HashMap<String, Integer> count = new HashMap<>();
+        Cursor c = cr.query(RawContacts.CONTENT_URI, new String[]{RawContacts.ACCOUNT_TYPE, RawContacts.ACCOUNT_NAME},
+                RawContacts.DELETED + "=0", null, null);
+        if (c != null) {
+            try {
+                while (c.moveToNext()) {
+                    String l = accountLabel(c.getString(0), c.getString(1));
+                    if (isAppLabel(l) || l.equals("SIM")) continue;
+                    acc.putIfAbsent(l, new String[]{c.getString(0), c.getString(1)});
+                    count.merge(l, 1, Integer::sum);
+                }
+            } finally { c.close(); }
+        }
+        ArrayList<String> keys = new ArrayList<>(acc.keySet());
+        Collections.sort(keys, (a, b) -> count.get(b) - count.get(a));
+        LinkedHashMap<String, String[]> out = new LinkedHashMap<>();
+        for (String k : keys) out.put(k, acc.get(k));
+        return out;
+    }
+
+    /** Every canonical number already on the phone. */
+    static HashSet<String> allNumbers(ContentResolver cr) {
+        HashSet<String> s = new HashSet<>();
+        Cursor c = cr.query(Phone.CONTENT_URI, new String[]{Phone.NUMBER}, null, null, null);
+        if (c != null) {
+            try { while (c.moveToNext()) { String cn = Num.canon(c.getString(0)); if (!cn.isEmpty()) s.add(cn); } }
+            finally { c.close(); }
+        }
+        return s;
+    }
+
+    private static long groupId(ContentResolver cr, String title, String type, String name) {
+        String sel = android.provider.ContactsContract.Groups.TITLE + "=? AND "
+                + android.provider.ContactsContract.Groups.DELETED + "=0 AND "
+                + (type == null ? android.provider.ContactsContract.Groups.ACCOUNT_TYPE + " IS NULL"
+                                : android.provider.ContactsContract.Groups.ACCOUNT_TYPE + "=? AND "
+                                  + android.provider.ContactsContract.Groups.ACCOUNT_NAME + "=?");
+        String[] args = type == null ? new String[]{title} : new String[]{title, type, name};
+        Cursor c = cr.query(android.provider.ContactsContract.Groups.CONTENT_URI,
+                new String[]{android.provider.ContactsContract.Groups._ID}, sel, args, null);
+        if (c != null) {
+            try { if (c.moveToFirst()) return c.getLong(0); } finally { c.close(); }
+        }
+        ContentValues v = new ContentValues();
+        v.put(android.provider.ContactsContract.Groups.TITLE, title);
+        v.put(android.provider.ContactsContract.Groups.GROUP_VISIBLE, 1);
+        v.put(android.provider.ContactsContract.Groups.ACCOUNT_TYPE, type);
+        v.put(android.provider.ContactsContract.Groups.ACCOUNT_NAME, name);
+        Uri u = cr.insert(android.provider.ContactsContract.Groups.CONTENT_URI, v);
+        return u == null ? -1 : ContentUris.parseId(u);
+    }
+
+    /** Saves {displayName, number} pairs as new contacts in one account, all under one label. Returns how many. */
+    static int saveAll(ContentResolver cr, List<String[]> people, String type, String name, String label) throws Exception {
+        long gid = label == null || label.trim().isEmpty() ? -1 : groupId(cr, label.trim(), type, name);
+        int saved = 0;
+        ArrayList<android.content.ContentProviderOperation> ops = new ArrayList<>();
+        for (String[] p : people) {
+            int back = ops.size();
+            ops.add(android.content.ContentProviderOperation.newInsert(RawContacts.CONTENT_URI)
+                    .withValue(RawContacts.ACCOUNT_TYPE, type).withValue(RawContacts.ACCOUNT_NAME, name).build());
+            ops.add(android.content.ContentProviderOperation.newInsert(Data.CONTENT_URI)
+                    .withValueBackReference(Data.RAW_CONTACT_ID, back)
+                    .withValue(Data.MIMETYPE, android.provider.ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE)
+                    .withValue(android.provider.ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, p[0]).build());
+            ops.add(android.content.ContentProviderOperation.newInsert(Data.CONTENT_URI)
+                    .withValueBackReference(Data.RAW_CONTACT_ID, back)
+                    .withValue(Data.MIMETYPE, Phone.CONTENT_ITEM_TYPE)
+                    .withValue(Phone.NUMBER, p[1]).withValue(Phone.TYPE, Phone.TYPE_MOBILE).build());
+            if (gid > 0)
+                ops.add(android.content.ContentProviderOperation.newInsert(Data.CONTENT_URI)
+                        .withValueBackReference(Data.RAW_CONTACT_ID, back)
+                        .withValue(Data.MIMETYPE, android.provider.ContactsContract.CommonDataKinds.GroupMembership.CONTENT_ITEM_TYPE)
+                        .withValue(android.provider.ContactsContract.CommonDataKinds.GroupMembership.GROUP_ROW_ID, gid).build());
+            saved++;
+            if (ops.size() > 300) { cr.applyBatch(android.provider.ContactsContract.AUTHORITY, ops); ops.clear(); }
+        }
+        if (!ops.isEmpty()) cr.applyBatch(android.provider.ContactsContract.AUTHORITY, ops);
+        return saved;
+    }
+
+    static final class Label {
+        long id; String title, account;
+        final ArrayList<Long> members = new ArrayList<>(); // raw contact ids
+    }
+
+    /** The user's own labels (not the built-in "My contacts" etc.) with their members. */
+    static ArrayList<Label> labels(ContentResolver cr) {
+        LinkedHashMap<Long, Label> m = new LinkedHashMap<>();
+        Cursor c = cr.query(android.provider.ContactsContract.Groups.CONTENT_URI,
+                new String[]{android.provider.ContactsContract.Groups._ID, android.provider.ContactsContract.Groups.TITLE,
+                        android.provider.ContactsContract.Groups.ACCOUNT_TYPE, android.provider.ContactsContract.Groups.ACCOUNT_NAME},
+                android.provider.ContactsContract.Groups.DELETED + "=0 AND "
+                        + android.provider.ContactsContract.Groups.SYSTEM_ID + " IS NULL", null,
+                android.provider.ContactsContract.Groups.TITLE + " ASC");
+        if (c != null) {
+            try {
+                while (c.moveToNext()) {
+                    Label l = new Label();
+                    l.id = c.getLong(0);
+                    l.title = c.getString(1) == null ? "(بدون اسم)" : c.getString(1);
+                    l.account = accountLabel(c.getString(2), c.getString(3));
+                    m.put(l.id, l);
+                }
+            } finally { c.close(); }
+        }
+        Cursor d = cr.query(Data.CONTENT_URI,
+                new String[]{android.provider.ContactsContract.CommonDataKinds.GroupMembership.GROUP_ROW_ID, Data.RAW_CONTACT_ID},
+                Data.MIMETYPE + "=?",
+                new String[]{android.provider.ContactsContract.CommonDataKinds.GroupMembership.CONTENT_ITEM_TYPE}, null);
+        if (d != null) {
+            try {
+                while (d.moveToNext()) {
+                    Label l = m.get(d.getLong(0));
+                    if (l != null && !l.members.contains(d.getLong(1))) l.members.add(d.getLong(1));
+                }
+            } finally { d.close(); }
+        }
+        return new ArrayList<>(m.values());
+    }
+
+    /** Deletes every contact in the label (only these copies), then the label itself. */
+    static int deleteLabel(ContentResolver cr, Label l, boolean withMembers) {
+        int n = 0;
+        if (withMembers)
+            for (long id : l.members) n += cr.delete(ContentUris.withAppendedId(RawContacts.CONTENT_URI, id), null, null);
+        cr.delete(ContentUris.withAppendedId(android.provider.ContactsContract.Groups.CONTENT_URI, l.id), null, null);
+        return n;
+    }
+
     /** Removes the same number saved twice inside one contact. Returns rows removed. */
     static int cleanInner(ContentResolver cr) {
         Cursor c = cr.query(Phone.CONTENT_URI, new String[]{Phone._ID, Phone.RAW_CONTACT_ID, Phone.NUMBER},
