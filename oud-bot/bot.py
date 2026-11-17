@@ -8,6 +8,7 @@
 - على الجوال (Termux) أو أي جهاز: وضع Polling
 """
 
+import asyncio
 import logging
 import os
 import secrets
@@ -109,14 +110,17 @@ async def ask_gemini(image: bytes, mime: str, text: str) -> str:
     last_err = None
     for model in MODELS:
         try:
-            resp = await client.aio.models.generate_content(
-                model=model,
-                contents=[types.Part.from_bytes(data=image, mime_type=mime), text],
-                config=types.GenerateContentConfig(
-                    system_instruction=SYSTEM_PROMPT,
-                    max_output_tokens=2000,
-                    temperature=0.4,
+            resp = await asyncio.wait_for(
+                client.aio.models.generate_content(
+                    model=model,
+                    contents=[types.Part.from_bytes(data=image, mime_type=mime), text],
+                    config=types.GenerateContentConfig(
+                        system_instruction=SYSTEM_PROMPT,
+                        max_output_tokens=8000,
+                        temperature=0.4,
+                    ),
                 ),
+                timeout=60,
             )
             if resp.text:
                 log.info("answered with %s", model)
@@ -174,7 +178,9 @@ async def analyze(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception as e:
         log.exception("analysis failed")
         err = str(e)
-        if "429" in err or "RESOURCE_EXHAUSTED" in err:
+        if isinstance(e, asyncio.TimeoutError) or "Timeout" in type(e).__name__:
+            note = "الفحص طوّل أكثر من اللازم ⏳ أرسل الصورة مرة ثانية."
+        elif "429" in err or "RESOURCE_EXHAUSTED" in err:
             note = "خلص حد الاستخدام المجاني مؤقتًا ⏳ جرب بعد دقيقة."
         else:
             note = "صار خطأ أثناء الفحص 😕 جرب مرة ثانية."
