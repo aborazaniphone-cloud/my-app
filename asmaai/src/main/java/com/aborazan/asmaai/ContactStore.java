@@ -503,6 +503,36 @@ final class ContactStore {
         return new ArrayList<>(m.values());
     }
 
+    /** Name + first phone number of each contact in the label, in label order. */
+    static ArrayList<SendQueue.Person> labelMembers(ContentResolver cr, Label l) {
+        HashMap<Long, String> names = new HashMap<>(), nums = new HashMap<>();
+        for (int from = 0; from < l.members.size(); from += 400) {
+            List<Long> part = l.members.subList(from, Math.min(l.members.size(), from + 400));
+            StringBuilder in = new StringBuilder();
+            for (long id : part) { if (in.length() > 0) in.append(','); in.append(id); }
+            Cursor c = cr.query(Data.CONTENT_URI, new String[]{Data.RAW_CONTACT_ID, Data.MIMETYPE, Data.DATA1},
+                    Data.RAW_CONTACT_ID + " IN (" + in + ") AND " + Data.MIMETYPE + " IN (?,?)",
+                    new String[]{Phone.CONTENT_ITEM_TYPE,
+                            android.provider.ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE}, null);
+            if (c == null) continue;
+            try {
+                while (c.moveToNext()) {
+                    long id = c.getLong(0);
+                    String v = c.getString(2);
+                    if (v == null) continue;
+                    if (Phone.CONTENT_ITEM_TYPE.equals(c.getString(1))) nums.putIfAbsent(id, v);
+                    else names.putIfAbsent(id, v);
+                }
+            } finally { c.close(); }
+        }
+        ArrayList<SendQueue.Person> out = new ArrayList<>();
+        for (long id : l.members) {
+            String n = nums.get(id);
+            if (n != null && !Num.canon(n).isEmpty()) out.add(new SendQueue.Person(id, names.getOrDefault(id, ""), n));
+        }
+        return out;
+    }
+
     /** Deletes every contact in the label (only these copies), then the label itself. */
     static int deleteLabel(ContentResolver cr, Label l, boolean withMembers) {
         int n = 0;

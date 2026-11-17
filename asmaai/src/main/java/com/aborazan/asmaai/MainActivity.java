@@ -870,6 +870,9 @@ public class MainActivity extends Activity {
         LinearLayout c = card();
         c.addView(tv(l.title, 17, INK, true));
         c.addView(tv(l.members.size() + " اسم  •  📁 " + l.account, 14, MUTED, false));
+        Button send = button("📨 أرسل لهم رسالة واتساب", GREEN, WHITE, v -> startActivity(
+                new Intent(this, SendActivity.class).putExtra("label", l.id).putExtra("title", l.title)));
+        c.addView(send, full(48, 8));
         LinearLayout row = new LinearLayout(this);
         row.setPadding(0, dp(8), 0, 0);
         Button delAll = button("🗑 احذفهم كلهم (" + l.members.size() + ")", RED, WHITE, v -> confirm("حذف المجموعة",

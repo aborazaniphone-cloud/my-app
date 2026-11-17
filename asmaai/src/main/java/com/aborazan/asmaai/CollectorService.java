@@ -161,9 +161,20 @@ public class CollectorService extends AccessibilityService {
                     return moved[0];
             }
         });
-        bubble.setOnClickListener(v -> { if (running) stop(true); else start(); });
+        bubble.setOnClickListener(v -> {
+            if (running) stop(true);
+            else if (SendQueue.active()) {
+                if (!SendQueue.openNext(this)) toast("خلصت المجموعة ✅");
+                else if (!SendQueue.active()) toast("هذا آخر واحد ✅");
+            } else start();
+        });
         bubble.setOnLongClickListener(v -> {
             if (moved[0]) return false;
+            if (SendQueue.active() && !running) {
+                SendQueue.stop();
+                toast("وقفت الإرسال. تكمل بعدين من أسمائي ← الفقاعة");
+                return true;
+            }
             if (running) stop(true);
             hideBubble();
             toast("انقفلت الفقاعة. ترجعها من أسمائي ← الفقاعة");
@@ -181,15 +192,24 @@ public class CollectorService extends AccessibilityService {
 
     boolean bubbleShown() { return bubble != null; }
 
+    /** Repaint after the send queue changes (shows "Next 3/40"). */
+    void refresh() { h.post(this::paintBubble); }
+
     private void paintBubble() {
         if (bubble == null) return;
         GradientDrawable g = new GradientDrawable();
         g.setShape(GradientDrawable.OVAL);
-        g.setColor(running ? RED : GOLD);
+        boolean sending = !running && SendQueue.active();
+        g.setColor(running ? RED : sending ? 0xFF2F8F5B : GOLD);
         g.setStroke(dp(3), GREEN);
         bubble.setBackground(g);
-        bubble.setTextColor(running ? 0xFFFFFFFF : 0xFF1B1B1B);
-        bubble.setText(running ? "⏹\n" + found.size() : "جمع\n" + (found.isEmpty() ? "📞" : String.valueOf(found.size())));
+        bubble.setTextColor(running || sending ? 0xFFFFFFFF : 0xFF1B1B1B);
+        if (sending) {
+            int next = SendQueue.nextIndex(null);
+            bubble.setText("التالي\n" + (next + 1) + "/" + SendQueue.people.size());
+        } else {
+            bubble.setText(running ? "⏹\n" + found.size() : "جمع\n" + (found.isEmpty() ? "📞" : String.valueOf(found.size())));
+        }
     }
 
     // ------------------------------------------------------------------ collecting
