@@ -25,23 +25,36 @@ final class Store {
     static final int NEW = 0, DONE = 1, IGNORED = 2;
     private static final int MAX = 1000;
 
-    static final String DEFAULT_INCLUDE = String.join("\n",
-            "gaharu", "gubal", "kemedangan", "teri", "super", "double super", "siap jual", "ready", "ready stok",
-            "stok", "sortir", "kalimantan", "papua", "merauke", "sumatra", "bangka", "kg", "agarwood", "oud", "عود");
-    static final String DEFAULT_EXCLUDE = String.join("\n",
-            "pohon", "bibit", "tanam", "budidaya", "inokulasi", "inokulan", "suntik", "benih", "tunas",
-            "dicari", "butuh", "cari gaharu", "siap beli", "mau beli");
+    // Arabic only. A message counts when it talks about oud (TOPIC) AND either asks to buy (BUY) or offers to sell (SELL).
+    static final String DEFAULT_TOPIC = String.join("\n",
+            "عود", "دهن", "دهن عود", "بخور", "كمبودي", "هندي", "ماليزي", "سيوفي", "بورنيو", "كلمنتان", "كلمنتاني",
+            "اندونيسي", "ميروكي", "بابوا", "سومطره", "لاوسي", "تايلندي", "فيتنامي", "سريلانكي", "ترات", "تولة", "كيلو");
+    static final String DEFAULT_BUY = String.join("\n",
+            "مطلوب", "ابحث عن", "ادور", "ادور على", "ابي", "ابغى", "ابغي", "ودي", "احتاج", "من عنده", "مين عنده",
+            "مين يبيع", "احد عنده", "شراء", "اشتري", "نشتري", "بكم", "كم سعر", "كم السعر", "السعر كم");
+    static final String DEFAULT_SELL = String.join("\n",
+            "للبيع", "متوفر", "متوفره", "جاهز", "عرض", "عروض", "تخفيض", "خصم", "السعر", "بسعر", "كميه", "ريال",
+            "للطلب", "للتواصل");
+    static final String DEFAULT_EXCLUDE = String.join("\n", "اشجار", "شتلات", "مزرعه", "تلقيح", "وظيفه");
+
+    static final String BUY = "buy", SELL = "sell";
+
+    /** What matched in a message. */
+    static final class Hit {
+        final String type; final List<String> words;
+        Hit(String type, List<String> words) { this.type = type; this.words = words; }
+    }
 
     static final class Offer {
         long id, time;
-        String app = "", group = "", sender = "", number = "", text = "", hits = "";
+        String app = "", group = "", sender = "", number = "", text = "", hits = "", type = BUY;
         int status = NEW;
         boolean saved;
 
         JSONObject json() throws Exception {
             return new JSONObject().put("id", id).put("time", time).put("app", app).put("group", group)
                     .put("sender", sender).put("number", number).put("text", text).put("hits", hits)
-                    .put("status", status).put("saved", saved);
+                    .put("status", status).put("saved", saved).put("type", type);
         }
 
         static Offer of(JSONObject o) {
@@ -49,7 +62,7 @@ final class Store {
             f.id = o.optLong("id"); f.time = o.optLong("time");
             f.app = o.optString("app"); f.group = o.optString("group"); f.sender = o.optString("sender");
             f.number = o.optString("number"); f.text = o.optString("text"); f.hits = o.optString("hits");
-            f.status = o.optInt("status"); f.saved = o.optBoolean("saved");
+            f.status = o.optInt("status"); f.saved = o.optBoolean("saved"); f.type = o.optString("type", BUY);
             return f;
         }
     }
@@ -110,46 +123,68 @@ final class Store {
 
     // ------------------------------------------------------------------ keywords
 
-    static String include(Context c) { return prefs(c).getString("include", DEFAULT_INCLUDE); }
-    static String exclude(Context c) { return prefs(c).getString("exclude", DEFAULT_EXCLUDE); }
+    static String topic(Context c) { return prefs(c).getString("w_topic", DEFAULT_TOPIC); }
+    static String buy(Context c) { return prefs(c).getString("w_buy", DEFAULT_BUY); }
+    static String sell(Context c) { return prefs(c).getString("w_sell", DEFAULT_SELL); }
+    static String exclude(Context c) { return prefs(c).getString("w_exclude", DEFAULT_EXCLUDE); }
+    static boolean watchBuy(Context c) { return prefs(c).getBoolean("watchBuy", true); }
+    static boolean watchSell(Context c) { return prefs(c).getBoolean("watchSell", true); }
 
     private static String cacheKey = null;
-    private static final ArrayList<String[]> inc = new ArrayList<>();   // {word, unused}
-    private static final ArrayList<Pattern> incP = new ArrayList<>();
-    private static final ArrayList<Pattern> excP = new ArrayList<>();
+    private static final ArrayList<String> topW = new ArrayList<>(), buyW = new ArrayList<>(), sellW = new ArrayList<>();
+    private static final ArrayList<Pattern> topP = new ArrayList<>(), buyP = new ArrayList<>(), sellP = new ArrayList<>(),
+            excP = new ArrayList<>();
 
     static String norm(String s) {
         return s.toLowerCase(Locale.ROOT)
                 .replaceAll("[أإآ]", "ا").replace('ة', 'ه').replace('ى', 'ي')
-                .replaceAll("[ً-ْـ]", "");
+                .replaceAll("[\u064B-\u0652\u0640]", "");
     }
 
+    /** Whole word; Arabic words may carry و ف ب ك ل ال بال وال لل in front ("بالعود", "والدهن"). */
     private static Pattern pat(String w) {
         String k = norm(w.trim());
-        boolean arabic = k.matches(".*[؀-ۿ].*");
-        // Arabic words often come with "ال" / "بال" in front, so only the end is a word edge for them.
-        return Pattern.compile((arabic ? "" : "(?<![\\p{L}\\p{N}])") + Pattern.quote(k) + "(?![\\p{L}\\p{N}])");
+        boolean arabic = k.matches(".*[\u0600-\u06FF].*");
+        String pre = arabic ? "(?<![\\p{L}\\p{N}])(?:وبال|وال|بال|فال|كال|لل|ال|و|ف|ب|ك|ل)?" : "(?<![\\p{L}\\p{N}])";
+        return Pattern.compile(pre + Pattern.quote(k) + "(?![\\p{L}\\p{N}])");
+    }
+
+    private static void fill(String list, ArrayList<String> words, ArrayList<Pattern> pats) {
+        for (String w : list.split("[\\n,،]")) if (!w.trim().isEmpty()) { if (words != null) words.add(w.trim()); pats.add(pat(w)); }
     }
 
     private static synchronized void compile(Context c) {
-        String in = include(c), ex = exclude(c);
-        String key = in + "\u0000" + ex;
+        String key = topic(c) + "\u0000" + buy(c) + "\u0000" + sell(c) + "\u0000" + exclude(c);
         if (key.equals(cacheKey)) return;
-        inc.clear(); incP.clear(); excP.clear();
-        for (String w : in.split("[\\n,،]")) if (!w.trim().isEmpty()) { inc.add(new String[]{w.trim()}); incP.add(pat(w)); }
-        for (String w : ex.split("[\\n,،]")) if (!w.trim().isEmpty()) excP.add(pat(w));
+        topW.clear(); buyW.clear(); sellW.clear(); topP.clear(); buyP.clear(); sellP.clear(); excP.clear();
+        fill(topic(c), topW, topP);
+        fill(buy(c), buyW, buyP);
+        fill(sell(c), sellW, sellP);
+        fill(exclude(c), null, excP);
         cacheKey = key;
     }
 
-    /** The keywords that matched, or null when nothing matched or an excluded word is there. */
-    static synchronized List<String> match(Context c, String text) {
+    private static ArrayList<String> find(String t, ArrayList<String> words, ArrayList<Pattern> pats) {
+        ArrayList<String> out = new ArrayList<>();
+        for (int i = 0; i < pats.size(); i++) if (pats.get(i).matcher(t).find()) out.add(words.get(i));
+        return out;
+    }
+
+    /**
+     * Buy request when it mentions oud and a "want to buy" word; sale offer when it mentions oud and a "for sale" word.
+     * Buying wins if both appear. Null when nothing matched, an excluded word is there, or that kind is switched off.
+     */
+    static synchronized Hit match(Context c, String text) {
         if (text == null || text.trim().isEmpty()) return null;
         compile(c);
         String t = norm(text);
         for (Pattern p : excP) if (p.matcher(t).find()) return null;
-        ArrayList<String> hits = new ArrayList<>();
-        for (int i = 0; i < incP.size(); i++) if (incP.get(i).matcher(t).find()) hits.add(inc.get(i)[0]);
-        return hits.isEmpty() ? null : hits;
+        ArrayList<String> top = find(t, topW, topP);
+        if (!topP.isEmpty() && top.isEmpty()) return null;
+        ArrayList<String> b = find(t, buyW, buyP), s = find(t, sellW, sellP);
+        if (!b.isEmpty() && watchBuy(c)) { top.addAll(b); return new Hit(BUY, top); }
+        if (!s.isEmpty() && watchSell(c)) { top.addAll(s); return new Hit(SELL, top); }
+        return null;
     }
 
     // ------------------------------------------------------------------ numbers

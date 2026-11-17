@@ -132,8 +132,8 @@ public class RadarService extends NotificationListenerService {
             if (!seen.add(key)) continue;
             if (seen.size() > 3000) { Iterator<String> it = seen.iterator(); it.next(); it.remove(); }
 
-            List<String> hits = Store.match(this, text);
-            if (hits == null) continue;
+            Store.Hit hit = Store.match(this, text);
+            if (hit == null) continue;
             Store.Offer o = new Store.Offer();
             o.id = System.currentTimeMillis() * 10 + (key.hashCode() & 7);
             o.time = System.currentTimeMillis();
@@ -142,7 +142,8 @@ public class RadarService extends NotificationListenerService {
             o.sender = sender.replaceFirst("^~\\s*", "");
             o.number = Store.findNumber(sender, text);
             o.text = text;
-            o.hits = String.join("، ", hits);
+            o.hits = String.join("، ", hit.words);
+            o.type = hit.type;
             if (isRepeat(o)) continue;
             Store.add(this, o);
             if (n.contentIntent != null) chatLinks.put(o.id, n.contentIntent);
@@ -168,7 +169,7 @@ public class RadarService extends NotificationListenerService {
         Notification note = new Notification.Builder(this, CH_OFFERS)
                 .setSmallIcon(R.drawable.ic_stat)
                 .setColor(0xFFC9A24A)
-                .setContentTitle("🎯 عرض من " + o.group)
+                .setContentTitle((Store.BUY.equals(o.type) ? "🛒 طلب شراء في " : "🏷️ عرض بيع في ") + o.group)
                 .setContentText(who + o.text)
                 .setStyle(new Notification.BigTextStyle().bigText(who + o.text + "\n\nالكلمات: " + o.hits))
                 .setContentIntent(pi)
@@ -180,8 +181,8 @@ public class RadarService extends NotificationListenerService {
 
     static void channels(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
-        NotificationChannel a = new NotificationChannel(CH_OFFERS, "عروض العود", NotificationManager.IMPORTANCE_HIGH);
-        a.setDescription("تنبيه لما الرادار يلقى عرض");
+        NotificationChannel a = new NotificationChannel(CH_OFFERS, "طلبات وعروض العود", NotificationManager.IMPORTANCE_HIGH);
+        a.setDescription("تنبيه لما الرادار يلقى أحد يبي يشتري أو يعرض عود");
         a.enableVibration(true);
         nm.createNotificationChannel(a);
         NotificationChannel b = new NotificationChannel(CH_SUMMARY, "ملخص اليوم", NotificationManager.IMPORTANCE_DEFAULT);

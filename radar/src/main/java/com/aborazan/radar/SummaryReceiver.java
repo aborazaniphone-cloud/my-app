@@ -20,7 +20,7 @@ public class SummaryReceiver extends BroadcastReceiver {
                 .setSmallIcon(R.drawable.ic_stat)
                 .setColor(0xFFC9A24A)
                 .setContentTitle("📡 ملخص اليوم")
-                .setContentText("اليوم " + t[0] + " عرض من " + t[1] + " جروب")
+                .setContentText("اليوم " + t[0] + " رسالة (طلبات وعروض) من " + t[1] + " جروب")
                 .setContentIntent(pi)
                 .setAutoCancel(true)
                 .build();

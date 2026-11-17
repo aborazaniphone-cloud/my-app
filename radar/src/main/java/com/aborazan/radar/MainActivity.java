@@ -53,7 +53,7 @@ import java.util.List;
 public class MainActivity extends Activity {
     static final int GREEN = 0xFF1F3B2D, GREEN2 = 0xFF2F5543, GOLD = 0xFFC9A24A, CREAM = 0xFFF7F2E7,
             WHITE = 0xFFFFFFFF, INK = 0xFF1B1B1B, MUTED = 0xFF6E6A60, PALE = 0xFFEDE4CF, RED = 0xFFB3412E, OK = 0xFF2F8F5B;
-    private static final String[] TABS = {"العروض", "الكلمات", "الإعداد"};
+    private static final String[] TABS = {"الرادار", "الكلمات", "الإعداد"};
 
     private float d;
     private FrameLayout body;
@@ -61,6 +61,7 @@ public class MainActivity extends Activity {
     private final Button[] tabButtons = new Button[TABS.length];
     private int tab = 0;
     private boolean onlyNew = true;
+    private String kind = "";   // "", buy, sell
     private Runnable afterContacts;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
@@ -82,7 +83,7 @@ public class MainActivity extends Activity {
         header.setOrientation(LinearLayout.VERTICAL);
         header.setBackgroundColor(GREEN);
         header.setPadding(dp(18), dp(14), dp(18), dp(8));
-        header.addView(tv("📡 رادار العروض", 26, 0xFFF3E9D2, true));
+        header.addView(tv("📡 رادار العود", 26, 0xFFF3E9D2, true));
         subtitle = tv("", 13, 0xFFCFC5AE, false);
         header.addView(subtitle);
         root.addView(header);
@@ -119,7 +120,7 @@ public class MainActivity extends Activity {
     private void render() {
         int[] t = Store.today(this);
         subtitle.setText((listenerOn() ? "✅ الرادار شغّال" : "⚠️ الرادار متوقف — شغّله من الإعداد")
-                + "  •  اليوم " + t[0] + " عرض من " + t[1] + " جروب");
+                + "  •  اليوم " + t[0] + " رسالة من " + t[1] + " جروب");
         for (int i = 0; i < tabButtons.length; i++) {
             tabButtons[i].setBackground(round(i == tab ? GOLD : GREEN2, 12));
             tabButtons[i].setTextColor(i == tab ? INK : 0xFFF3E9D2);
@@ -148,15 +149,28 @@ public class MainActivity extends Activity {
         chips.addView(b, new LinearLayout.LayoutParams(sp));
         col.addView(chips);
 
+        LinearLayout kinds = new LinearLayout(this);
+        kinds.setPadding(0, 0, 0, dp(6));
+        String[][] ks = {{"", "الكل"}, {Store.BUY, "🛒 يبون يشترون"}, {Store.SELL, "🏷️ يعرضون"}};
+        for (String[] k : ks) {
+            Button kb = button(k[1], kind.equals(k[0]) ? GREEN2 : PALE, kind.equals(k[0]) ? WHITE : INK, v -> { kind = k[0]; render(); });
+            kb.setTextSize(13);
+            LinearLayout.LayoutParams kp = new LinearLayout.LayoutParams(0, dp(38), 1);
+            kp.setMargins(dp(3), 0, dp(3), 0);
+            kinds.addView(kb, kp);
+        }
+        col.addView(kinds);
+
         int shown = 0;
         for (Store.Offer o : all) {
+            if (!kind.isEmpty() && !kind.equals(o.type)) continue;
             if (onlyNew && o.status != Store.NEW) continue;
             if (onlyNew || o.status != Store.IGNORED) { col.addView(offerCard(o)); shown++; }
             if (shown >= 200) break;
         }
         if (shown == 0) {
             TextView e = tv(!listenerOn() ? "الرادار متوقف. روح للإعداد وشغّله."
-                    : onlyNew ? "ما فيه عروض جديدة 👌\nأول ما ينزل عرض في أي جروب بيطلع هنا ويوصلك تنبيه."
+                    : onlyNew ? "ما فيه شي جديد 👌\nأول ما أحد يطلب أو يعرض عود في أي جروب بيطلع هنا ويوصلك تنبيه."
                     : "ما فيه عروض للحين.", 16, MUTED, false);
             e.setGravity(Gravity.CENTER);
             e.setPadding(dp(20), dp(50), dp(20), dp(50));
@@ -175,6 +189,13 @@ public class MainActivity extends Activity {
     private View offerCard(Store.Offer o) {
         LinearLayout c = card();
         if (o.status != Store.NEW) c.setBackground(round(0xFFF3EEE3, 16));
+        boolean buyer = Store.BUY.equals(o.type);
+        TextView badge = tv(buyer ? "🛒 يبي يشتري" : "🏷️ يعرض للبيع", 13, buyer ? WHITE : INK, true);
+        badge.setBackground(round(buyer ? OK : GOLD, 10));
+        badge.setPadding(dp(10), dp(3), dp(10), dp(3));
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-2, -2);
+        bl.bottomMargin = dp(6);
+        c.addView(badge, bl);
         c.addView(tv("👥 " + o.group + "  •  " + appName(o.app) + "  •  " + ago(o.time), 13, MUTED, false));
         String who = o.sender.isEmpty() ? "" : o.sender;
         if (!o.number.isEmpty() && !who.replaceAll("\\D", "").contains(o.number.substring(Math.max(0, o.number.length() - 6))))
@@ -384,29 +405,45 @@ public class MainActivity extends Activity {
         LinearLayout col = column();
         sv.addView(col);
 
-        LinearLayout c1 = card();
-        c1.addView(tv("🎯 كلمات العروض", 17, INK, true));
-        c1.addView(tv("أي رسالة فيها وحدة من هذي الكلمات تعتبر عرض. كل كلمة في سطر.", 13, MUTED, false));
-        EditText inc = multi(Store.include(this));
-        c1.addView(inc, boxLp());
-        col.addView(c1);
+        LinearLayout how = card();
+        how.setBackground(round(0xFFFFF4DC, 16));
+        how.addView(tv("الرادار يلقط الرسالة إذا فيها كلمة من \"كلمات العود\" ومعها كلمة طلب أو كلمة بيع. "
+                + "كل كلمة في سطر. الهمزات والتاء المربوطة ما تفرق، و\"عود\" يلقط \"العود\" و\"بالعود\".", 14, INK, false));
+        col.addView(how);
 
-        LinearLayout c2 = card();
-        c2.addView(tv("🚫 كلمات الاستبعاد", 17, INK, true));
-        c2.addView(tv("أي رسالة فيها وحدة من هذي الكلمات يتجاهلها، حتى لو فيها كلمات عروض (أشجار، شتلات، ناس تبي تشتري).",
-                13, MUTED, false));
-        EditText exc = multi(Store.exclude(this));
-        c2.addView(exc, boxLp());
-        col.addView(c2);
+        CheckBox wb = new CheckBox(this);
+        wb.setText("🛒 نبّهني على اللي يبون يشترون");
+        wb.setTextSize(15);
+        wb.setTextColor(INK);
+        wb.setChecked(Store.watchBuy(this));
+        wb.setOnCheckedChangeListener((v, c) -> Store.prefs(this).edit().putBoolean("watchBuy", c).apply());
+        CheckBox ws = new CheckBox(this);
+        ws.setText("🏷️ نبّهني على اللي يعرضون للبيع");
+        ws.setTextSize(15);
+        ws.setTextColor(INK);
+        ws.setChecked(Store.watchSell(this));
+        ws.setOnCheckedChangeListener((v, c) -> Store.prefs(this).edit().putBoolean("watchSell", c).apply());
+        LinearLayout tg = card();
+        tg.addView(wb);
+        tg.addView(ws);
+        col.addView(tg);
+
+        EditText top = wordBox(col, "🪵 كلمات العود", "لازم وحدة منها تكون في الرسالة.", Store.topic(this));
+        EditText buy = wordBox(col, "🛒 كلمات الطلب (يبي يشتري)", "مطلوب، ابي، ابحث عن…", Store.buy(this));
+        EditText sell = wordBox(col, "🏷️ كلمات البيع (يعرض)", "للبيع، متوفر، السعر…", Store.sell(this));
+        EditText exc = wordBox(col, "🚫 كلمات الاستبعاد", "أي رسالة فيها وحدة منها يتجاهلها.", Store.exclude(this));
 
         LinearLayout row = new LinearLayout(this);
         row.setPadding(0, dp(6), 0, 0);
         Button save = button("💾 احفظ الكلمات", GOLD, INK, v -> {
-            Store.prefs(this).edit().putString("include", inc.getText().toString())
-                    .putString("exclude", exc.getText().toString()).apply();
+            Store.prefs(this).edit().putString("w_topic", top.getText().toString()).putString("w_buy", buy.getText().toString())
+                    .putString("w_sell", sell.getText().toString()).putString("w_exclude", exc.getText().toString()).apply();
             toast("انحفظت ✅");
         });
-        Button def = button("رجّع الافتراضي", PALE, INK, v -> { inc.setText(Store.DEFAULT_INCLUDE); exc.setText(Store.DEFAULT_EXCLUDE); });
+        Button def = button("رجّع الافتراضي", PALE, INK, v -> {
+            top.setText(Store.DEFAULT_TOPIC); buy.setText(Store.DEFAULT_BUY);
+            sell.setText(Store.DEFAULT_SELL); exc.setText(Store.DEFAULT_EXCLUDE);
+        });
         row.addView(save, new LinearLayout.LayoutParams(0, dp(48), 1.4f));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(48), 1);
         p.setMarginStart(dp(8));
@@ -415,9 +452,9 @@ public class MainActivity extends Activity {
 
         LinearLayout c3 = card();
         c3.addView(tv("🧪 جرّب رسالة", 17, INK, true));
-        c3.addView(tv("الصق أي رسالة من جروب وشوف هل الرادار بيلقطها (احفظ الكلمات أول).", 13, MUTED, false));
+        c3.addView(tv("الصق أي رسالة من جروباتك وشوف وش بيسوي الرادار (احفظ الكلمات أول).", 13, MUTED, false));
         EditText test = multi("");
-        test.setHint("مثال: Ready gaharu super kalimantan 2 kg, harga nego");
+        test.setHint("مثال: مطلوب دهن عود كمبودي كمية، من عنده يكلمني خاص");
         c3.addView(test, boxLp());
         TextView res = tv("", 15, INK, true);
         res.setPadding(0, dp(8), 0, 0);
@@ -427,13 +464,25 @@ public class MainActivity extends Activity {
             public void onTextChanged(CharSequence s, int a, int b, int cc) {}
             public void afterTextChanged(Editable s) {
                 if (s.toString().trim().isEmpty()) { res.setText(""); return; }
-                List<String> h = Store.match(MainActivity.this, s.toString());
+                Store.Hit h = Store.match(MainActivity.this, s.toString());
                 res.setTextColor(h == null ? RED : OK);
-                res.setText(h == null ? "✕ ما راح يلقطها" : "✓ بيلقطها — الكلمات: " + String.join("، ", h));
+                res.setText(h == null ? "✕ ما راح يلقطها"
+                        : (Store.BUY.equals(h.type) ? "✓ بيلقطها كـ 🛒 طلب شراء" : "✓ بيلقطها كـ 🏷️ عرض بيع")
+                        + "\nالكلمات: " + String.join("، ", h.words));
             }
         });
         col.addView(c3);
         body.addView(sv, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private EditText wordBox(LinearLayout col, String title, String note, String text) {
+        LinearLayout c = card();
+        c.addView(tv(title, 17, INK, true));
+        c.addView(tv(note, 13, MUTED, false));
+        EditText e = multi(text);
+        c.addView(e, boxLp());
+        col.addView(c);
+        return e;
     }
 
     // =================================================================== setup
@@ -446,7 +495,7 @@ public class MainActivity extends Activity {
 
         LinearLayout s1 = card();
         s1.addView(tv((on ? "✅ " : "1️⃣ ") + "إذن قراءة الإشعارات", 17, INK, true));
-        s1.addView(tv("الرادار يقرأ إشعارات الواتساب والتيليقرام وفيسبوك أول ما توصل، ويدوّر فيها على العروض. "
+        s1.addView(tv("الرادار يقرأ إشعارات الواتساب والتيليقرام وفيسبوك أول ما توصل، ويدوّر فيها على اللي يطلبون أو يعرضون عود. "
                 + "كل شي داخل جوالك وما يطلع منه شي.", 14, MUTED, false));
         if (!on) {
             s1.addView(button("فعّل الرادار", GOLD, INK, v -> new AlertDialog.Builder(this).setTitle("تفعيل الرادار")
@@ -463,7 +512,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             LinearLayout s2 = card();
             s2.addView(tv("2️⃣ اسمح للرادار ينبّهك", 17, INK, true));
-            s2.addView(tv("عشان يوصلك تنبيه لما يلقى عرض.", 14, MUTED, false));
+            s2.addView(tv("عشان يوصلك تنبيه لما يلقى طلب أو عرض.", 14, MUTED, false));
             s2.addView(button("اسمح بالتنبيهات", GOLD, INK,
                     v -> requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 5)), full(48, 8));
             col.addView(s2);
@@ -472,7 +521,7 @@ public class MainActivity extends Activity {
         LinearLayout s3 = card();
         s3.addView(tv("🔕 إشعارات الواتساب: صامتة وتنمسح", 17, INK, true));
         s3.addView(tv("الرادار ما يشوف شي إذا إشعارات الواتساب مقفلة. افتحها وخلها صامتة، والرادار يمسحها أول ما يقراها، "
-                + "فيبقى جوالك هادي مثل الحين، وما يوصلك إلا تنبيه العروض.\n\n"
+                + "فيبقى جوالك هادي مثل الحين، وما يوصلك إلا تنبيه الرادار.\n\n"
                 + "1) اضغط الزر تحت ← شغّل الإشعارات.\n"
                 + "2) ادخل \"إشعارات المجموعات\" وخلها \"صامتة\" (بدون صوت ولا نافذة منبثقة).\n"
                 + "3) داخل الواتساب: الجروبات اللي تبي الرادار يراقبها لا تكون مكتومة.\n"
