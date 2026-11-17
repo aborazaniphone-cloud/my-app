@@ -354,11 +354,13 @@ public class MainActivity extends Activity {
                 row.setPadding(dp(14), dp(10), dp(14), dp(10));
                 row.addView(tv("", 17, INK, true));
                 row.addView(tv("", 14, MUTED, false));
+                row.addView(tv("", 12, 0xFF8A7A50, false));
                 row.setLayoutParams(new ListView.LayoutParams(-1, -2));
             }
             Person p = items.get(i);
             ((TextView) row.getChildAt(0)).setText(p.shownName());
             ((TextView) row.getChildAt(1)).setText(p.numbersText());
+            ((TextView) row.getChildAt(2)).setText(p.accountsText());
             row.setBackground(round(i % 2 == 0 ? WHITE : 0xFFFBF8F1, 10));
             return row;
         }
@@ -380,6 +382,9 @@ public class MainActivity extends Activity {
         ArrayList<Group> nameG = ContactStore.byName(all, ign);
         int inner = 0;
         for (Person p : all) inner += p.innerDups;
+
+        ArrayList<Person> back = returned();
+        if (!back.isEmpty()) col.addView(returnedCard(back));
 
         LinearLayout top = card();
         top.addView(tv("💾 قبل أي حذف ينحفظ ملف نسخة احتياطية تلقائياً في: التنزيلات ← Asmaai", 14, MUTED, false));
@@ -432,7 +437,7 @@ public class MainActivity extends Activity {
                             + " (وتنتقل له الأرقام الناقصة).\n\nبتنحفظ نسخة احتياطية قبل الحذف.",
                     () -> runChange(() -> {
                         int n = 0;
-                        for (Group g : groups) n += ContactStore.resolve(getContentResolver(), g, g.chosen, true);
+                        for (Group g : groups) n += logAndResolve(g, g.chosen, true);
                         return n + " مكرر انحذف";
                     }))), full(50, 4));
             for (int i = 0; i < groups.size() && i < dupLimit; i++) col.addView(groupCard(groups.get(i)));
@@ -455,7 +460,7 @@ public class MainActivity extends Activity {
             Person p = g.people.get(i);
             RadioButton rb = new RadioButton(this);
             rb.setId(View.generateViewId());
-            rb.setText(p.shownName() + (i == best ? "  ⭐" : "") + "\n" + p.numbersText());
+            rb.setText(p.shownName() + (i == best ? "  ⭐" : "") + "\n" + p.numbersText() + "\n" + p.accountsText());
             rb.setTextSize(15);
             rb.setTextColor(INK);
             rb.setPadding(dp(4), dp(6), dp(4), dp(6));
@@ -482,7 +487,7 @@ public class MainActivity extends Activity {
             for (int i = 0; i < g.people.size(); i++)
                 if (i != g.chosen) del.append("• ").append(g.people.get(i).shownName()).append('\n');
             confirm("تأكيد", "يبقى: " + k.shownName() + "\n\nينحذف:\n" + del,
-                    () -> runChange(() -> ContactStore.resolve(getContentResolver(), g, g.chosen, merge.isChecked())
+                    () -> runChange(() -> logAndResolve(g, g.chosen, merge.isChecked())
                             + " انحذف، وبقي " + k.shownName()));
         });
         keep.setTextSize(14);
@@ -500,6 +505,64 @@ public class MainActivity extends Activity {
         sp.setMarginStart(dp(8));
         row.addView(skip, sp);
         c.addView(row);
+        return c;
+    }
+
+    /** Remembers what was deleted / kept, so we can spot contacts that come back. */
+    private int logAndResolve(Group g, int keep, boolean merge) {
+        HashSet<String> gone = new HashSet<>(prefs.getStringSet("gone", new HashSet<>()));
+        HashSet<String> kept = new HashSet<>(prefs.getStringSet("kept", new HashSet<>()));
+        for (int i = 0; i < g.people.size(); i++) (i == keep ? kept : gone).add(g.people.get(i).sig());
+        prefs.edit().putStringSet("gone", gone).putStringSet("kept", kept).apply();
+        return ContactStore.resolve(getContentResolver(), g, keep, merge);
+    }
+
+    /** Contacts that were deleted by this app but are on the phone again. */
+    private ArrayList<Person> returned() {
+        HashSet<String> gone = new HashSet<>(prefs.getStringSet("gone", new HashSet<>()));
+        HashSet<String> kept = new HashSet<>(prefs.getStringSet("kept", new HashSet<>()));
+        ArrayList<Person> out = new ArrayList<>();
+        if (gone.isEmpty()) return out;
+        HashMap<String, ArrayList<Person>> bySig = new HashMap<>();
+        for (Person p : all) {
+            String sg = p.sig();
+            if (gone.contains(sg)) bySig.computeIfAbsent(sg, k -> new ArrayList<>()).add(p);
+        }
+        for (Map.Entry<String, ArrayList<Person>> e : bySig.entrySet()) {
+            ArrayList<Person> ps = e.getValue();
+            ps.sort((x, y) -> Boolean.compare(y.appOnly(), x.appOnly())); // app-only copies first
+            int allowed = kept.contains(e.getKey()) ? 1 : 0;
+            for (int i = 0; i < ps.size() - allowed; i++) out.add(ps.get(i));
+        }
+        return out;
+    }
+
+    private View returnedCard(ArrayList<Person> back) {
+        LinearLayout c = card();
+        c.setBackground(round(0xFFFBE9E4, 16));
+        c.addView(tv("🔁 " + back.size() + " اسم حذفته ورجع!", 17, RED, true));
+        HashMap<String, Integer> src = new HashMap<>();
+        int appOnly = 0;
+        for (Person p : back) {
+            if (p.appOnly()) appOnly++;
+            for (String a : p.accounts) src.merge(a, 1, Integer::sum);
+        }
+        ArrayList<Map.Entry<String, Integer>> l = new ArrayList<>(src.entrySet());
+        l.sort((x, y) -> y.getValue() - x.getValue());
+        StringBuilder sb = new StringBuilder("رجع من:\n");
+        for (Map.Entry<String, Integer> e : l) sb.append("• ").append(e.getKey()).append(": ").append(e.getValue()).append('\n');
+        if (appOnly > 0)
+            sb.append("\n").append(appOnly).append(" منها موجودة بس داخل تطبيق (واتساب/تيليقرام…). "
+                    + "التطبيق نفسه يرجّعها لأنه يحتفظ بنسخته من الأسماء.");
+        c.addView(tv(sb.toString(), 14, INK, false));
+        StringBuilder names = new StringBuilder("\nأمثلة:\n");
+        for (int i = 0; i < back.size() && i < 8; i++)
+            names.append("• ").append(back.get(i).shownName()).append("  ").append(back.get(i).accountsText()).append('\n');
+        c.addView(tv(names.toString(), 13, MUTED, false));
+        c.addView(button("صوّر هذي البطاقة وأرسلها لي، وبعدها امسح السجل", PALE, INK, v -> {
+            prefs.edit().remove("gone").remove("kept").apply();
+            render();
+        }), full(46, 6));
         return c;
     }
 
@@ -595,6 +658,20 @@ public class MainActivity extends Activity {
                     15, MUTED, false));
             col.addView(c);
         }
+
+        Insights.Section srcS = new Insights.Section("📁 من وين جاية أسماءك؟",
+                "كل حساب أو تطبيق وكم اسم فيه (الاسم الواحد ممكن يكون في أكثر من حساب)", true);
+        HashMap<String, Integer> src = new HashMap<>();
+        int appOnly = 0;
+        for (Person p : all) {
+            if (p.appOnly()) appOnly++;
+            for (String a : p.accounts) src.merge(a, 1, Integer::sum);
+        }
+        ArrayList<Map.Entry<String, Integer>> srcL = new ArrayList<>(src.entrySet());
+        srcL.sort((x, y) -> y.getValue() - x.getValue());
+        for (Map.Entry<String, Integer> e : srcL) srcS.rows.add(new Insights.Row(e.getKey(), e.getValue(), null));
+        if (appOnly > 0) srcS.rows.add(new Insights.Row("⚠️ أسماء موجودة بس داخل تطبيقات", appOnly, null));
+        if (!srcS.rows.isEmpty()) col.addView(sectionView(srcS));
 
         Insights.Section top = new Insights.Section("🔁 أكثر الأسماء تكراراً", "نفس الاسم محفوظ أكثر من مرة", true);
         for (int i = 0; i < nameG.size() && i < 12; i++) {

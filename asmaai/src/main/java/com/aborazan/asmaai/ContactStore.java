@@ -38,6 +38,25 @@ final class ContactStore {
         final ArrayList<String> raw = new ArrayList<>();
         final ArrayList<String> nums = new ArrayList<>(); // unique canonical numbers
         int innerDups;
+        final ArrayList<String> accounts = new ArrayList<>(); // where this contact's copies live
+
+        String accountsText() {
+            return accounts.isEmpty() ? "📁 ؟" : "📁 " + String.join("  •  ", accounts);
+        }
+
+        /** True when every copy belongs to an app (WhatsApp, Telegram…) — no real phone/Google entry. */
+        boolean appOnly() {
+            if (accounts.isEmpty()) return false;
+            for (String a : accounts) if (!isAppLabel(a)) return false;
+            return true;
+        }
+
+        /** Name + numbers, used to notice a deleted contact that came back. */
+        String sig() {
+            ArrayList<String> n = new ArrayList<>(nums);
+            Collections.sort(n);
+            return norm + "|" + String.join(",", n);
+        }
 
         boolean noName() {
             for (int i = 0; i < name.length(); i++) if (Character.isLetter(name.charAt(i))) return false;
@@ -104,10 +123,53 @@ final class ContactStore {
                 }
             } finally { ph.close(); }
         }
+        Cursor rc = cr.query(RawContacts.CONTENT_URI,
+                new String[]{RawContacts.CONTACT_ID, RawContacts.ACCOUNT_TYPE, RawContacts.ACCOUNT_NAME},
+                RawContacts.DELETED + "=0", null, null);
+        if (rc != null) {
+            try {
+                while (rc.moveToNext()) {
+                    Person p = map.get(rc.getLong(0));
+                    if (p == null) continue;
+                    String a = accountLabel(rc.getString(1), rc.getString(2));
+                    if (!p.accounts.contains(a)) p.accounts.add(a);
+                }
+            } finally { rc.close(); }
+        }
         ArrayList<Person> list = new ArrayList<>(map.values());
         for (Person p : list) p.norm = Text.norm(p.name);
         sortByName(list);
         return list;
+    }
+
+    static final String WA = "واتساب", WAB = "واتساب أعمال", TG = "تيليقرام", MEET = "Meet";
+
+    /** Short readable name for an account: Google → part before @, apps → their name. */
+    static String accountLabel(String type, String name) {
+        String t = type == null ? "" : type.toLowerCase(Locale.ROOT);
+        if (t.isEmpty()) return "الجوال";
+        if (t.equals("com.whatsapp.w4b")) return WAB;
+        if (t.startsWith("com.whatsapp")) return WA;
+        if (t.contains("telegram")) return TG;
+        if (t.contains("meet") || t.contains("tachyon") || t.contains("duo")) return MEET;
+        if (t.contains("sim")) return "SIM";
+        if (t.equals("com.google") && name != null) {
+            int at = name.indexOf('@');
+            return at > 0 ? name.substring(0, at) : name;
+        }
+        if (t.contains("phone") || t.contains("local") || t.contains("device")) return "الجوال";
+        if (t.contains("viber")) return "Viber";
+        if (t.contains("signal")) return "Signal";
+        if (t.contains("imo")) return "imo";
+        if (t.contains("botim")) return "Botim";
+        if (name != null && !name.isEmpty()) return name;
+        int dot = t.lastIndexOf('.');
+        return dot >= 0 ? t.substring(dot + 1) : t;
+    }
+
+    static boolean isAppLabel(String a) {
+        return a.equals(WA) || a.equals(WAB) || a.equals(TG) || a.equals(MEET) || a.equals("Viber")
+                || a.equals("Signal") || a.equals("imo") || a.equals("Botim");
     }
 
     static void sortByName(List<Person> list) {
