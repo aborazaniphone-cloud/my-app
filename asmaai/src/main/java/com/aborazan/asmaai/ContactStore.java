@@ -108,7 +108,9 @@ final class ContactStore {
                 }
             } finally { c.close(); }
         }
-        Cursor ph = cr.query(Phone.CONTENT_URI, new String[]{Phone.CONTACT_ID, Phone.NUMBER}, null, null, null);
+        Cursor ph = cr.query(Phone.CONTENT_URI, new String[]{Phone.CONTACT_ID, Phone.NUMBER, Phone.RAW_CONTACT_ID},
+                null, null, null);
+        HashSet<String> seenInRaw = new HashSet<>();
         if (ph != null) {
             try {
                 while (ph.moveToNext()) {
@@ -118,8 +120,10 @@ final class ContactStore {
                     p.raw.add(n);
                     String cn = Num.canon(n);
                     if (cn.isEmpty()) continue;
-                    if (p.nums.contains(cn)) p.innerDups++;
-                    else p.nums.add(cn);
+                    // A real duplicate is the same number twice inside ONE account copy.
+                    // The same number in the Google copy and the WhatsApp copy is normal, not a duplicate.
+                    if (!seenInRaw.add(ph.getLong(2) + "|" + cn)) p.innerDups++;
+                    if (!p.nums.contains(cn)) p.nums.add(cn);
                 }
             } finally { ph.close(); }
         }
@@ -340,8 +344,8 @@ final class ContactStore {
 
     /** Removes the same number saved twice inside one contact. Returns rows removed. */
     static int cleanInner(ContentResolver cr) {
-        Cursor c = cr.query(Phone.CONTENT_URI, new String[]{Phone._ID, Phone.CONTACT_ID, Phone.NUMBER},
-                null, null, Phone.CONTACT_ID + " ASC, " + Phone.IS_SUPER_PRIMARY + " DESC, " + Phone._ID + " ASC");
+        Cursor c = cr.query(Phone.CONTENT_URI, new String[]{Phone._ID, Phone.RAW_CONTACT_ID, Phone.NUMBER},
+                null, null, Phone.RAW_CONTACT_ID + " ASC, " + Phone.IS_SUPER_PRIMARY + " DESC, " + Phone._ID + " ASC");
         if (c == null) return 0;
         ArrayList<Long> drop = new ArrayList<>();
         try {
