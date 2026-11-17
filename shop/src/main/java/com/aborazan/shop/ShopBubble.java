@@ -1,0 +1,293 @@
+package com.aborazan.shop;
+
+import android.Manifest;
+import android.accessibilityservice.AccessibilityService;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.graphics.PixelFormat;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.provider.ContactsContract;
+import android.util.DisplayMetrics;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
+import android.widget.CheckBox;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static com.aborazan.shop.Ui.*;
+
+/** The 🛍️ bubble: shows only inside WhatsApp; pick items and they go into the open chat. */
+public class ShopBubble extends AccessibilityService {
+    private WindowManager wm;
+    private TextView bubble;
+    private View panel;
+    private WindowManager.LayoutParams lp;
+    private String waPkg = "";
+
+    @Override
+    protected void onServiceConnected() { wm = (WindowManager) getSystemService(WINDOW_SERVICE); }
+
+    @Override
+    public void onAccessibilityEvent(AccessibilityEvent e) {
+        if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || e.getPackageName() == null) return;
+        String p = e.getPackageName().toString();
+        if (p.equals(Data.WA) || p.equals(Data.WAB)) { waPkg = p; showBubble(); return; }
+        if (p.equals(getPackageName()) || p.equals("com.android.systemui") || p.contains("inputmethod")
+                || p.contains("keyboard") || p.contains("honeyboard") || p.equals("android")) return;
+        hideAll();
+    }
+
+    @Override public void onInterrupt() {}
+
+    @Override
+    public boolean onUnbind(Intent i) { hideAll(); return super.onUnbind(i); }
+
+    private int px(float v) { return dp(this, v); }
+
+    // ------------------------------------------------------------------ bubble
+
+    private void showBubble() {
+        if (bubble != null || wm == null) return;
+        bubble = new TextView(this);
+        bubble.setText("🛍️");
+        bubble.setTextSize(24);
+        bubble.setGravity(Gravity.CENTER);
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setColor(GOLD);
+        g.setStroke(px(3), GREEN);
+        bubble.setBackground(g);
+        lp = new WindowManager.LayoutParams(px(56), px(56), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.TOP | Gravity.START;
+        lp.x = Data.prefs(this).getInt("bx", px(10));
+        lp.y = Data.prefs(this).getInt("by", px(180));
+        final float[] d = new float[4];
+        final boolean[] moved = {false};
+        bubble.setOnTouchListener((v, ev) -> {
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    d[0] = ev.getRawX(); d[1] = ev.getRawY(); d[2] = lp.x; d[3] = lp.y; moved[0] = false;
+                    return false;
+                case MotionEvent.ACTION_MOVE:
+                    float dx = ev.getRawX() - d[0], dy = ev.getRawY() - d[1];
+                    if (Math.abs(dx) + Math.abs(dy) > px(8)) moved[0] = true;
+                    if (moved[0]) {
+                        lp.x = (int) (d[2] + dx); lp.y = (int) (d[3] + dy);
+                        try { wm.updateViewLayout(bubble, lp); } catch (Exception ignored) {}
+                    }
+                    return moved[0];
+                case MotionEvent.ACTION_UP:
+                    if (moved[0]) Data.prefs(this).edit().putInt("bx", lp.x).putInt("by", lp.y).apply();
+                    return moved[0];
+                default:
+                    return moved[0];
+            }
+        });
+        bubble.setOnClickListener(v -> { if (panel == null) showPanel(); else hidePanel(); });
+        try { wm.addView(bubble, lp); } catch (Exception ex) { bubble = null; }
+    }
+
+    private void hideAll() {
+        hidePanel();
+        if (bubble != null) { try { wm.removeView(bubble); } catch (Exception ignored) {} bubble = null; }
+    }
+
+    // ------------------------------------------------------------------ panel
+
+    private void hidePanel() {
+        if (panel != null) { try { wm.removeView(panel); } catch (Exception ignored) {} panel = null; }
+    }
+
+    private void showPanel() {
+        ArrayList<Data.Entry> items = Data.load(this, Data.ITEMS), posts = Data.load(this, Data.POSTS);
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        box.setBackground(round(this, CREAM, 18));
+        box.setElevation(px(12));
+        box.setPadding(px(14), px(12), px(14), px(12));
+        box.addView(tv(this, "🛍️ متجري — اختر وش ترسل", 17, INK, true));
+        String chat = chatTitle();
+        if (!chat.isEmpty()) box.addView(tv(this, "المحادثة: " + chat, 13, MUTED, false));
+
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        ArrayList<CheckBox> boxes = new ArrayList<>();
+        ArrayList<Data.Entry> entries = new ArrayList<>();
+        ArrayList<Boolean> isItem = new ArrayList<>();
+        if (items.isEmpty() && posts.isEmpty())
+            list.addView(tv(this, "\nما فيه أصناف للحين. افتح تطبيق متجري وأضف أصنافك.", 14, MUTED, false));
+        if (!items.isEmpty()) list.addView(head("الأصناف"));
+        for (Data.Entry e : items) { addRow(list, boxes, e, (e.price.isEmpty() ? "" : "💰 " + e.price + "  ") + photosLabel(e)); entries.add(e); isItem.add(true); }
+        if (!posts.isEmpty()) list.addView(head("العروض الجاهزة"));
+        for (Data.Entry e : posts) { addRow(list, boxes, e, photosLabel(e)); entries.add(e); isItem.add(false); }
+        ScrollView sv = new ScrollView(this);
+        sv.addView(list);
+        box.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        LinearLayout row = new LinearLayout(this);
+        row.setPadding(0, px(8), 0, 0);
+        row.addView(button(this, "✍️ اكتب الكلام", PALE, INK, v -> {
+            List<Data.Entry> sel = selected(boxes, entries);
+            if (sel.isEmpty()) { toast("اختر صنف"); return; }
+            writeText(Data.joinText(sel, allItems(boxes, isItem)));
+            hidePanel();
+        }), new LinearLayout.LayoutParams(0, px(46), 1));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, px(46), 1.2f);
+        sp.setMarginStart(px(6));
+        row.addView(button(this, "🖼️ مع الصور", OK, WHITE, v -> {
+            List<Data.Entry> sel = selected(boxes, entries);
+            if (sel.isEmpty()) { toast("اختر صنف"); return; }
+            sendWithPhotos(sel, allItems(boxes, isItem));
+            hidePanel();
+        }), sp);
+        box.addView(row);
+        box.addView(button(this, "إغلاق", GREEN2, 0xFFF3E9D2, v -> hidePanel()), full(this, 40, 6));
+
+        WindowManager.LayoutParams p = new WindowManager.LayoutParams((int) (dm.widthPixels * 0.9), (int) (dm.heightPixels * 0.62),
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+                PixelFormat.TRANSLUCENT);
+        p.gravity = Gravity.CENTER;
+        panel = box;
+        try { wm.addView(panel, p); } catch (Exception ex) { panel = null; }
+    }
+
+    private static String photosLabel(Data.Entry e) { return e.images.isEmpty() ? "" : "📷 " + e.images.size(); }
+
+    private TextView head(String t) {
+        TextView h = tv(this, t, 13, 0xFF8A7A50, true);
+        h.setPadding(0, px(10), 0, px(2));
+        return h;
+    }
+
+    private void addRow(LinearLayout list, ArrayList<CheckBox> boxes, Data.Entry e, String sub) {
+        CheckBox cb = new CheckBox(this);
+        cb.setText(e.title + (sub.isEmpty() ? "" : "\n" + sub));
+        cb.setTextSize(15);
+        cb.setTextColor(INK);
+        cb.setTypeface(Typeface.DEFAULT);
+        cb.setPadding(px(4), px(6), px(4), px(6));
+        list.addView(cb);
+        boxes.add(cb);
+    }
+
+    private static List<Data.Entry> selected(ArrayList<CheckBox> boxes, ArrayList<Data.Entry> entries) {
+        ArrayList<Data.Entry> out = new ArrayList<>();
+        for (int i = 0; i < boxes.size(); i++) if (boxes.get(i).isChecked()) out.add(entries.get(i));
+        return out;
+    }
+
+    /** Items get "name / description / price"; if only posts are picked, their text goes as it is. */
+    private static boolean allItems(ArrayList<CheckBox> boxes, ArrayList<Boolean> isItem) {
+        for (int i = 0; i < boxes.size(); i++) if (boxes.get(i).isChecked() && !isItem.get(i)) return false;
+        return true;
+    }
+
+    // ------------------------------------------------------------------ WhatsApp
+
+    private AccessibilityNodeInfo waRoot() {
+        try {
+            for (AccessibilityWindowInfo w : getWindows()) {
+                if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                AccessibilityNodeInfo r = w.getRoot();
+                if (r != null && r.getPackageName() != null && r.getPackageName().toString().startsWith("com.whatsapp")) return r;
+            }
+        } catch (Exception ignored) {}
+        return getRootInActiveWindow();
+    }
+
+    private String chatTitle() {
+        AccessibilityNodeInfo r = waRoot();
+        if (r == null) return "";
+        List<AccessibilityNodeInfo> l = r.findAccessibilityNodeInfosByViewId(waPkg + ":id/conversation_contact_name");
+        if (l != null && !l.isEmpty() && l.get(0).getText() != null) return l.get(0).getText().toString().trim();
+        return "";
+    }
+
+    /** Puts the words into WhatsApp's message box (after anything already typed). */
+    private void writeText(String text) {
+        AccessibilityNodeInfo r = waRoot();
+        AccessibilityNodeInfo entry = null;
+        if (r != null) {
+            List<AccessibilityNodeInfo> l = r.findAccessibilityNodeInfosByViewId(waPkg + ":id/entry");
+            if (l != null && !l.isEmpty()) entry = l.get(0);
+            if (entry == null) entry = findEditable(r, 0);
+        }
+        if (entry != null) {
+            CharSequence old = entry.getText();
+            String hint = entry.getHintText() == null ? "" : entry.getHintText().toString();
+            String before = old == null || old.toString().equals(hint) ? "" : old.toString();
+            Bundle b = new Bundle();
+            b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, before.isEmpty() ? text : before + "\n" + text);
+            if (entry.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b)) { toast("انكتب ✅ — اضغط إرسال"); return; }
+        }
+        ClipboardManager cm = getSystemService(ClipboardManager.class);
+        cm.setPrimaryClip(ClipData.newPlainText("متجري", text));
+        toast("نسخته — الصقه في الرسالة");
+    }
+
+    private AccessibilityNodeInfo findEditable(AccessibilityNodeInfo n, int depth) {
+        if (n == null || depth > 40) return null;
+        if (n.isEditable()) return n;
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo f = findEditable(n.getChild(i), depth + 1);
+            if (f != null) return f;
+        }
+        return null;
+    }
+
+    /** Photos + words: straight into this chat when we know its number, else WhatsApp asks which chat. */
+    private void sendWithPhotos(List<Data.Entry> sel, boolean items) {
+        String jid = "";
+        String chat = chatTitle();
+        String num = chat.replaceAll("[^0-9+]", "");
+        if (num.replace("+", "").length() >= 9) num = Num.canon(num);
+        else num = numberByName(chat);
+        if (!num.isEmpty()) jid = num + "@s.whatsapp.net";
+        try {
+            Intent i = Data.share(this, sel, items, jid);
+            i.setPackage(waPkg.isEmpty() ? Data.waPkg(this) : waPkg);
+            startActivity(i);
+            if (jid.isEmpty()) toast("اختر المحادثة (أول وحدة فوق غالباً) واضغط إرسال");
+        } catch (Exception e) {
+            toast("ما قدرت أرسل: " + e.getMessage());
+        }
+    }
+
+    private String numberByName(String name) {
+        if (name.isEmpty() || checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return "";
+        Cursor c = getContentResolver().query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                new String[]{ContactsContract.CommonDataKinds.Phone.NUMBER},
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + "=?", new String[]{name}, null);
+        if (c == null) return "";
+        try {
+            while (c.moveToNext()) {
+                String cn = Num.canon(c.getString(0));
+                if (cn.length() >= 10) return cn;
+            }
+        } finally { c.close(); }
+        return "";
+    }
+
+    private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
+}

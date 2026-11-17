@@ -215,18 +215,23 @@ public class MainActivity extends Activity {
 
         LinearLayout row = new LinearLayout(this);
         row.setPadding(0, dp(8), 0, 0);
-        Button open = button("💬 افتح", GREEN, WHITE, v -> openChat(o));
-        row.addView(open, new LinearLayout.LayoutParams(0, dp(44), 1.2f));
+        Button rep = button(o.replied ? "↩️ رديت" : "↩️ رد", o.replied ? PALE : OK, o.replied ? INK : WHITE,
+                v -> { ReplyActivity.reply(this, o); render(); });
+        row.addView(rep, new LinearLayout.LayoutParams(0, dp(44), 1.1f));
+        Button open = button("💬 الجروب", GREEN, WHITE, v -> openChat(o));
+        LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(0, dp(44), 1.1f);
+        op.setMarginStart(dp(6));
+        row.addView(open, op);
         if (!o.number.isEmpty()) {
-            Button save = button(o.saved ? "✓ محفوظ" : "👤 احفظه", o.saved ? PALE : GOLD, INK, v -> { if (!o.saved) saveSeller(o); });
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(44), 1.2f);
+            Button save = button(o.saved ? "✓" : "👤 احفظ", o.saved ? PALE : GOLD, INK, v -> { if (!o.saved) saveSeller(o); });
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(44), o.saved ? 0.5f : 1f);
             p.setMarginStart(dp(6));
             row.addView(save, p);
         }
         if (o.status == Store.NEW) {
             Button done = button("✓", PALE, OK, v -> { o.status = Store.DONE; Store.update(this, o); render(); });
             Button no = button("✕", PALE, RED, v -> { o.status = Store.IGNORED; Store.update(this, o); render(); });
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(44), 0.6f);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(44), 0.5f);
             p.setMarginStart(dp(6));
             row.addView(done, p);
             row.addView(no, new LinearLayout.LayoutParams(p));
@@ -449,6 +454,21 @@ public class MainActivity extends Activity {
         p.setMarginStart(dp(8));
         row.addView(def, p);
         col.addView(row);
+
+        LinearLayout rc = card();
+        rc.addView(tv("↩️ الردود الجاهزة", 17, INK, true));
+        rc.addView(tv("تنكتب لك في الخاص لما تضغط \"رد\". {الاسم} = اسم الشخص، {الجروب} = اسم الجروب.", 13, MUTED, false));
+        rc.addView(tv("\n🛒 للي يبي يشتري:", 14, INK, true));
+        EditText rb = multi(Store.prefs(this).getString("replyBuy", ReplyActivity.DEFAULT_BUY));
+        rc.addView(rb, boxLp());
+        rc.addView(tv("\n🏷️ للي يعرض:", 14, INK, true));
+        EditText rs = multi(Store.prefs(this).getString("replySell", ReplyActivity.DEFAULT_SELL));
+        rc.addView(rs, boxLp());
+        rc.addView(button("💾 احفظ الردود", GOLD, INK, v -> {
+            Store.prefs(this).edit().putString("replyBuy", rb.getText().toString()).putString("replySell", rs.getText().toString()).apply();
+            toast("انحفظت ✅");
+        }), full(46, 10));
+        col.addView(rc);
 
         LinearLayout c3 = card();
         c3.addView(tv("🧪 جرّب رسالة", 17, INK, true));

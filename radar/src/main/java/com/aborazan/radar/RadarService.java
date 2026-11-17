@@ -175,6 +175,12 @@ public class RadarService extends NotificationListenerService {
                 .setContentIntent(pi)
                 .setAutoCancel(true)
                 .setGroup("offers")
+                .addAction(new Notification.Action.Builder(
+                        android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_stat), "↩️ رد عليه",
+                        PendingIntent.getActivity(this, (int) (o.id % 100000) + 10,
+                                new Intent(this, ReplyActivity.class).putExtra("id", o.id)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION),
+                                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build())
                 .build();
         try { nm.notify((int) (o.id % Integer.MAX_VALUE), note); } catch (Exception ignored) {}
     }

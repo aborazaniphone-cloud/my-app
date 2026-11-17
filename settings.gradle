@@ -9,3 +9,4 @@ rootProject.name = "MyApp"
 include ':app'
 include ':asmaai'
 include ':radar'
+include ':shop'

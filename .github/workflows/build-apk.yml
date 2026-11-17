@@ -34,6 +34,7 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk Laqta.apk
           cp asmaai/build/outputs/apk/debug/asmaai-debug.apk Asmaai.apk
           cp radar/build/outputs/apk/debug/radar-debug.apk Radar.apk
+          cp shop/build/outputs/apk/debug/shop-debug.apk Shop.apk
 
       - uses: actions/upload-artifact@v4
         with:
@@ -42,6 +43,7 @@ jobs:
             Laqta.apk
             Asmaai.apk
             Radar.apk
+            Shop.apk
 
       - name: Publish to Releases (latest)
         uses: softprops/action-gh-release@v2
@@ -52,4 +54,5 @@ jobs:
             Laqta.apk
             Asmaai.apk
             Radar.apk
+            Shop.apk
           make_latest: true

@@ -49,12 +49,12 @@ final class Store {
         long id, time;
         String app = "", group = "", sender = "", number = "", text = "", hits = "", type = BUY;
         int status = NEW;
-        boolean saved;
+        boolean saved, replied;
 
         JSONObject json() throws Exception {
             return new JSONObject().put("id", id).put("time", time).put("app", app).put("group", group)
                     .put("sender", sender).put("number", number).put("text", text).put("hits", hits)
-                    .put("status", status).put("saved", saved).put("type", type);
+                    .put("status", status).put("saved", saved).put("type", type).put("replied", replied);
         }
 
         static Offer of(JSONObject o) {
@@ -62,7 +62,7 @@ final class Store {
             f.id = o.optLong("id"); f.time = o.optLong("time");
             f.app = o.optString("app"); f.group = o.optString("group"); f.sender = o.optString("sender");
             f.number = o.optString("number"); f.text = o.optString("text"); f.hits = o.optString("hits");
-            f.status = o.optInt("status"); f.saved = o.optBoolean("saved"); f.type = o.optString("type", BUY);
+            f.status = o.optInt("status"); f.saved = o.optBoolean("saved"); f.type = o.optString("type", BUY); f.replied = o.optBoolean("replied");
             return f;
         }
     }
