@@ -678,6 +678,8 @@ public class MainActivity extends Activity {
         if (appOnly > 0) srcS.rows.add(new Insights.Row("⚠️ أسماء موجودة بس داخل تطبيقات", appOnly, null));
         if (!srcS.rows.isEmpty()) col.addView(sectionView(srcS));
 
+        col.addView(oneAccountCard());
+
         Insights.Section top = new Insights.Section("🔁 أكثر الأسماء تكراراً", "نفس الاسم محفوظ أكثر من مرة", true);
         for (int i = 0; i < nameG.size() && i < 12; i++) {
             Group g = nameG.get(i);
@@ -700,6 +702,45 @@ public class MainActivity extends Activity {
         if (!nums.rows.isEmpty()) col.addView(sectionView(nums));
 
         body.addView(sv, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    /** Gather every contact into one chosen account: export the missing ones to a file to import there. */
+    private View oneAccountCard() {
+        LinearLayout c = card();
+        c.addView(tv("📦 اجمع كل أسماءك في حساب واحد", 17, INK, true));
+        c.addView(tv("اختر الحساب اللي تبي تخليه. أطلع لك ملف فيه كل الأسماء اللي ناقصته "
+                + "(بدون المكرر وبدون نسخ واتساب)، تستورده فيه، وبعدها تحذف باقي الحسابات.", 14, MUTED, false));
+        for (Map.Entry<String, Integer> e : ContactStore.realAccounts(all).entrySet()) {
+            String acc = e.getKey();
+            int missing = ContactStore.missingFrom(all, acc).size();
+            Button b = button("خلّها كلها في: " + acc + "  (فيه " + e.getValue() + "، ناقصه " + missing + ")",
+                    GREEN2, WHITE, v -> exportTo(acc));
+            b.setTextSize(14);
+            c.addView(b, full(50, 8));
+        }
+        return c;
+    }
+
+    private void exportTo(String acc) {
+        ArrayList<Person> people = ContactStore.missingFrom(all, acc);
+        if (people.isEmpty()) { toast("كل الأسماء موجودة أصلاً في " + acc); return; }
+        bg.execute(() -> {
+            try {
+                String path = ContactStore.exportFor(this, people, acc);
+                ui.post(() -> new AlertDialog.Builder(this).setTitle("الملف جاهز ✅ (" + people.size() + " اسم)")
+                        .setMessage(path + "\n\nالخطوات:\n"
+                                + "1) افتح تطبيق جهات الاتصال ← الإعدادات ← استيراد/تصدير ← استيراد من ملف.\n"
+                                + "2) اختر الحساب: " + acc + "، وبعدين اختر هذا الملف.\n"
+                                + "3) انتظر لين يخلص، وتأكد إن الأسماء صارت في " + acc + ".\n"
+                                + "4) الإعدادات ← الحسابات ← احذف حسابات Google الثانية (أسماءها تختفي من الجوال، "
+                                + "وتبقى محفوظة في حساباتها على النت).\n"
+                                + "5) في إعدادات جهات الاتصال خلّ " + acc + " هو مكان الحفظ الافتراضي.\n"
+                                + "6) ارجع لأسمائي ← المكررات ونظّف اللي باقي.")
+                        .setPositiveButton("زين", null).show());
+            } catch (Exception ex) {
+                ui.post(() -> toast("ما انحفظ الملف: " + ex.getMessage()));
+            }
+        });
     }
 
     // =================================================================== tab 4: ideas

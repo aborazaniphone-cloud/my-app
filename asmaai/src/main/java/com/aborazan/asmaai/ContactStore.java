@@ -38,6 +38,7 @@ final class ContactStore {
         final ArrayList<String> raw = new ArrayList<>();
         final ArrayList<String> nums = new ArrayList<>(); // unique canonical numbers
         int innerDups;
+        final ArrayList<String> emails = new ArrayList<>();
         final ArrayList<String> accounts = new ArrayList<>(); // where this contact's copies live
 
         String accountsText() {
@@ -126,6 +127,20 @@ final class ContactStore {
                     if (!p.nums.contains(cn)) p.nums.add(cn);
                 }
             } finally { ph.close(); }
+        }
+        Cursor em = cr.query(android.provider.ContactsContract.CommonDataKinds.Email.CONTENT_URI,
+                new String[]{android.provider.ContactsContract.CommonDataKinds.Email.CONTACT_ID,
+                        android.provider.ContactsContract.CommonDataKinds.Email.ADDRESS}, null, null, null);
+        if (em != null) {
+            try {
+                while (em.moveToNext()) {
+                    Person p = map.get(em.getLong(0));
+                    String e = em.getString(1);
+                    if (p == null || e == null || e.trim().isEmpty()) continue;
+                    String k = e.trim().toLowerCase(Locale.ROOT);
+                    if (!p.emails.contains(k)) p.emails.add(k);
+                }
+            } finally { em.close(); }
         }
         Cursor rc = cr.query(RawContacts.CONTENT_URI,
                 new String[]{RawContacts.CONTACT_ID, RawContacts.ACCOUNT_TYPE, RawContacts.ACCOUNT_NAME},
@@ -362,16 +377,56 @@ final class ContactStore {
 
     /** Writes every name + number to Download/Asmaai/…vcf. Returns the shown path. */
     static String backup(Context ctx, List<Person> all) throws Exception {
+        return writeVcf(ctx, all, "asmaai-backup-" + stamp() + ".vcf");
+    }
+
+    /** Google/phone accounts (not WhatsApp & co.) with how many contacts each holds. */
+    static LinkedHashMap<String, Integer> realAccounts(List<Person> all) {
+        HashMap<String, Integer> m = new HashMap<>();
+        for (Person p : all)
+            for (String a : p.accounts) if (!isAppLabel(a) && !a.equals("SIM")) m.merge(a, 1, Integer::sum);
+        ArrayList<java.util.Map.Entry<String, Integer>> l = new ArrayList<>(m.entrySet());
+        Collections.sort(l, (x, y) -> y.getValue() - x.getValue());
+        LinkedHashMap<String, Integer> out = new LinkedHashMap<>();
+        for (java.util.Map.Entry<String, Integer> e : l) out.put(e.getKey(), e.getValue());
+        return out;
+    }
+
+    /** Contacts that are NOT yet in the target account (and are not app-only ghosts). */
+    static ArrayList<Person> missingFrom(List<Person> all, String target) {
+        ArrayList<Person> out = new ArrayList<>();
+        for (Person p : all) {
+            if (p.appOnly() || p.accounts.contains(target)) continue;
+            if (p.nums.isEmpty() && p.emails.isEmpty()) continue;
+            out.add(p);
+        }
+        return out;
+    }
+
+    static String exportFor(Context ctx, List<Person> people, String target) throws Exception {
+        return writeVcf(ctx, people, "asmaai-to-" + target.replaceAll("[^A-Za-z0-9._-]", "_") + "-" + stamp() + ".vcf");
+    }
+
+    private static String stamp() {
+        return new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
+    }
+
+    private static String writeVcf(Context ctx, List<Person> all, String file) throws Exception {
         StringBuilder sb = new StringBuilder();
         for (Person p : all) {
             sb.append("BEGIN:VCARD\r\nVERSION:3.0\r\n");
             String n = esc(p.name);
             sb.append("FN:").append(n).append("\r\n");
             sb.append("N:;").append(n).append(";;;\r\n");
-            for (String r : p.raw) sb.append("TEL;TYPE=CELL:").append(esc(r)).append("\r\n");
+            HashSet<String> done = new HashSet<>();
+            for (String r : p.raw) {
+                String cn = Num.canon(r);
+                if (!cn.isEmpty() && !done.add(cn)) continue;
+                sb.append("TEL;TYPE=CELL:").append(esc(r)).append("\r\n");
+            }
+            for (String e : p.emails) sb.append("EMAIL:").append(esc(e)).append("\r\n");
             sb.append("END:VCARD\r\n");
         }
-        String file = "asmaai-backup-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".vcf";
         ContentValues v = new ContentValues();
         v.put(MediaStore.Downloads.DISPLAY_NAME, file);
         v.put(MediaStore.Downloads.MIME_TYPE, "text/x-vcard");
