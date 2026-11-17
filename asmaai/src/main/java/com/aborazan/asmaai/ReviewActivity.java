@@ -42,7 +42,7 @@ public class ReviewActivity extends Activity {
     private LinkedHashMap<String, String[]> accounts = new LinkedHashMap<>();
     private String account = "";
     private EditText prefix, label;
-    private CheckBox useName;
+    private final java.util.HashMap<Found, Integer> seq = new java.util.HashMap<>();
     private Button save;
     private LinearLayout accRow;
 
@@ -98,27 +98,27 @@ public class ReviewActivity extends Activity {
         root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
 
         LinearLayout opts = card();
-        opts.addView(tv("البادئة (تنكتب قبل كل اسم)", 14, MUTED, false));
+        opts.addView(tv("اسم الجروب — ينكتب بين قوسين بعد كل اسم، وبنفسه تنحفظ المجموعة عشان تحذفهم مرة وحدة", 14, MUTED, false));
+        String title = CollectorService.sourceTitle == null || CollectorService.sourceTitle.isEmpty()
+                ? prefs.getString("label", "") : CollectorService.sourceTitle;
+        label = input(title, "مثال: تجار عود بنكة");
+        opts.addView(label, new LinearLayout.LayoutParams(-1, dp(50)));
+
+        TextView pt = tv("البادئة — للي ما لقيت اسمه (يتبعها رقم تسلسل)", 14, MUTED, false);
+        pt.setPadding(0, dp(10), 0, 0);
+        opts.addView(pt);
         prefix = input(prefs.getString("prefix", ""), "مثال: تاجر بنكة");
         opts.addView(prefix, new LinearLayout.LayoutParams(-1, dp(50)));
-        useName = new CheckBox(this);
-        useName.setText("حط اسم صاحب البوست بعد البادئة (وإذا ما فيه اسم، الرقم)");
-        useName.setTextSize(14);
-        useName.setTextColor(INK);
-        useName.setChecked(prefs.getBoolean("useName", true));
-        useName.setOnCheckedChangeListener((v, c) -> refreshNames());
-        opts.addView(useName);
-        prefix.addTextChangedListener(new android.text.TextWatcher() {
+        android.text.TextWatcher tw = new android.text.TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b2, int c) {}
             public void onTextChanged(CharSequence s, int a, int b2, int c) {}
             public void afterTextChanged(android.text.Editable s) { refreshNames(); }
-        });
-
-        TextView lt = tv("اسم المجموعة (التصنيف) — عشان تقدر تحذفهم كلهم مرة وحدة", 14, MUTED, false);
-        lt.setPadding(0, dp(10), 0, 0);
-        opts.addView(lt);
-        label = input(prefs.getString("label", ""), "مثال: تجار بنكة");
-        opts.addView(label, new LinearLayout.LayoutParams(-1, dp(50)));
+        };
+        prefix.addTextChangedListener(tw);
+        label.addTextChangedListener(tw);
+        TextView hint = tv("مثال: أحمد (تجار عود بنكة)  •  تاجر بنكة 1 (تجار عود بنكة)\nاضغط مطوّل على أي اسم عشان تعدّله.", 13, MUTED, false);
+        hint.setPadding(0, dp(6), 0, 0);
+        opts.addView(hint);
 
         TextView at = tv("احفظهم في حساب:", 14, MUTED, false);
         at.setPadding(0, dp(10), 0, dp(4));
@@ -151,7 +151,8 @@ public class ReviewActivity extends Activity {
             cb.setTextSize(15);
             cb.setTextColor(exists ? MUTED : INK);
             cb.setChecked(!exists);
-            cb.setOnCheckedChangeListener((v, c) -> countSelected());
+            cb.setOnCheckedChangeListener((v, c) -> { refreshNames(); countSelected(); });
+            cb.setOnLongClickListener(v -> { editName(f); return true; });
             row.addView(cb);
             LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
             rp.setMargins(0, dp(3), 0, dp(3));
@@ -178,19 +179,39 @@ public class ReviewActivity extends Activity {
         countSelected();
     }
 
+    /** "Name (Group)" — or "Prefix 1 (Group)" when no name was found. The phone number never goes in the name. */
     private String finalName(Found f) {
-        String p = prefix == null ? "" : prefix.getText().toString().trim();
-        String n = useName != null && useName.isChecked() && f.name != null && !f.name.isEmpty() ? f.name : Num.pretty(f.canon);
-        return p.isEmpty() ? n : p + " " + n;
+        String g = label == null ? "" : label.getText().toString().trim();
+        String base;
+        if (f.name != null && !f.name.isEmpty()) base = f.name;
+        else {
+            String p = prefix == null ? "" : prefix.getText().toString().trim();
+            Integer n = seq.get(f);
+            base = (p.isEmpty() ? "بدون اسم" : p) + " " + (n == null ? 1 : n);
+        }
+        return g.isEmpty() ? base : base + " (" + g + ")";
     }
 
     private void refreshNames() {
+        seq.clear();
+        int k = 0;
+        for (int i = 0; i < boxes.size(); i++) {
+            Found f = items.get(i);
+            if ((f.name == null || f.name.isEmpty()) && boxes.get(i).isChecked()) seq.put(f, ++k);
+        }
         for (int i = 0; i < boxes.size(); i++) {
             Found f = items.get(i);
             boolean exists = boxes.get(i).getCurrentTextColor() == MUTED;
-            boxes.get(i).setText(finalName(f) + "\n‎" + Num.pretty(f.canon)
+            boxes.get(i).setText(finalName(f) + "\n\u200E" + Num.pretty(f.canon)
                     + (f.app.isEmpty() ? "" : "   •  " + f.app) + (exists ? "   •  محفوظ عندك" : ""));
         }
+    }
+
+    private void editName(Found f) {
+        EditText e = input(f.name == null ? "" : f.name, "الاسم");
+        new AlertDialog.Builder(this).setTitle("عدّل الاسم").setView(e)
+                .setPositiveButton("تمام", (x, y) -> { f.name = e.getText().toString().trim(); refreshNames(); })
+                .setNegativeButton("إلغاء", null).show();
     }
 
     private void countSelected() {
@@ -223,11 +244,10 @@ public class ReviewActivity extends Activity {
         }
         if (people.isEmpty()) { toast("ما حددت ولا رقم"); return; }
         String lab = label.getText().toString().trim();
-        if (lab.isEmpty()) lab = prefix.getText().toString().trim();
         String[] acc = accounts.get(account);
         final String labF = lab;
         prefs.edit().putString("prefix", prefix.getText().toString()).putString("label", lab)
-                .putBoolean("useName", useName.isChecked()).putString("saveTo", account).apply();
+                .putString("saveTo", account).apply();
         save.setEnabled(false);
         save.setText("أحفظ…");
         new Thread(() -> {

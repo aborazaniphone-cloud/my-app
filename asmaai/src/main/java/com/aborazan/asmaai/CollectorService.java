@@ -6,6 +6,11 @@ import android.content.Intent;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
+import android.graphics.RectF;
+import android.os.Bundle;
+import android.os.Parcelable;
+import android.text.Spanned;
+import android.text.style.ClickableSpan;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
@@ -23,6 +28,7 @@ import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -37,14 +43,35 @@ public class CollectorService extends AccessibilityService {
 
     /** One phone number found on screen, with the best guess of whose it is. */
     static final class Found {
-        final String canon, raw; String name; final String app;
-        Found(String canon, String raw, String name, String app) {
-            this.canon = canon; this.raw = raw; this.name = name; this.app = app;
+        final String canon, raw; String name; final String app, group;
+        Found(String canon, String raw, String name, String app, String group) {
+            this.canon = canon; this.raw = raw; this.name = name; this.app = app; this.group = group;
         }
     }
 
     static CollectorService instance;
     static final LinkedHashMap<String, Found> found = new LinkedHashMap<>();
+    /** Title of the group / chat the bubble was started in (read from the top of the screen). */
+    static String sourceTitle = "";
+
+    /** One piece of text on screen; link = the author-name kind (clickable or a heading). */
+    private static final class Item {
+        final String text; final boolean link;
+        Item(String text, boolean link) { this.text = text; this.link = link; }
+    }
+
+    private static final String[] MORE = {"see more", "عرض المزيد", "قراءة المزيد", "اقرأ المزيد", "read more", "المزيد", "more"};
+    private static final HashSet<String> NOT_NAME = new HashSet<>(Arrays.asList(
+            "السلام", "عليكم", "مرحبا", "هلا", "للبيع", "بيع", "للتواصل", "التواصل", "تواصل", "متوفر", "متوفره", "متوفرة",
+            "سعر", "السعر", "عود", "العود", "دهن", "بخور", "عطر", "واتساب", "واتس", "جوال", "الجوال", "رقم", "الرقم", "اتصال",
+            "للطلب", "الطلب", "خاص", "الخاص", "جديد", "جديدة", "عرض", "عروض", "كمية", "جملة", "كيلو", "تولة", "شحن",
+            "dijual", "jual", "ready", "stok", "harga", "wa", "hubungi", "call", "contact", "price", "sale", "gaharu",
+            "info", "order", "minat", "kirim", "agarwood", "oud", "new", "available"));
+    private static final Pattern NAME_IN_TEXT = Pattern.compile(
+            "(?:الاسم|الإسم|اسمي|nama saya|nama|name|my name is)\\s*[:：\\-]?\\s*([\\p{L}]+(?:\\s[\\p{L}]+){0,2})"
+            + "|((?:Pak|Bapak|Ibu|Bu|Mas|Haji|H\\.|أبو|ابو)\\s+[\\p{L}]{2,20}(?:\\s[\\p{L}]{2,20})?)",
+            Pattern.CASE_INSENSITIVE);
+    private final HashMap<String, Integer> tried = new HashMap<>();
 
     private static final int GOLD = 0xFFC9A24A, RED = 0xFFB3412E, GREEN = 0xFF1F3B2D;
     private static final long STEP_MS = 1900, MAX_MS = 20 * 60 * 1000;
@@ -53,7 +80,8 @@ public class CollectorService extends AccessibilityService {
             "أعجبني", "تعليق", "مشاركة", "إرسال", "رد", "متابعة", "انضمام", "عرض المزيد", "المزيد", "عرض الترجمة",
             "like", "comment", "share", "send", "reply", "follow", "join", "see more", "more", "see translation",
             "الكل", "مسؤول", "مشرف", "admin", "moderator", "top contributor", "مساهم بارز", "الآن", "just now",
-            "اكتب تعليقًا", "write a comment", "مجموعة عامة", "public group", "منشور", "post"));
+            "اكتب تعليقًا", "write a comment", "مجموعة عامة", "public group", "منشور", "post",
+            "بحث", "البحث", "search", "رجوع", "back", "القائمة", "menu", "الإشعارات", "notifications"));
 
     private WindowManager wm;
     private TextView bubble;
@@ -171,8 +199,10 @@ public class CollectorService extends AccessibilityService {
         startedAt = System.currentTimeMillis();
         sameCount = 0;
         lastScreen = "";
+        tried.clear();
+        sourceTitle = screenTitle();
         paintBubble();
-        toast("بدأت أجمع وأنزّل… اضغط الفقاعة عشان توقف");
+        toast("بدأت أجمع" + (sourceTitle.isEmpty() ? "" : " من: " + sourceTitle) + " … اضغط الفقاعة عشان توقف");
         h.postDelayed(tick, 400);
     }
 
@@ -180,6 +210,7 @@ public class CollectorService extends AccessibilityService {
         if (!running) return;
         running = false;
         h.removeCallbacks(tick);
+        h.removeCallbacks(readAndScroll);
         paintBubble();
         if (!openReview) return;
         if (found.isEmpty()) { toast("ما لقيت أرقام في هذي الصفحة"); return; }
@@ -191,15 +222,22 @@ public class CollectorService extends AccessibilityService {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (!running) return;
+            int opened = expandSeeMore();
+            h.postDelayed(readAndScroll, opened > 0 ? 1000 : 0);
+        }
+    };
+
+    private final Runnable readAndScroll = new Runnable() {
+        @Override public void run() {
+            if (!running) return;
             String screen = scan();
             paintBubble();
             if (screen.equals(lastScreen)) sameCount++; else sameCount = 0;
             lastScreen = screen;
             if (sameCount >= 3) { toast("وصلت للآخر ✅"); stop(true); return; }
             if (System.currentTimeMillis() - startedAt > MAX_MS) { toast("وقفت بعد 20 دقيقة"); stop(true); return; }
-            expandSeeMore();
             scrollDown();
-            h.postDelayed(this, STEP_MS);
+            h.postDelayed(tick, STEP_MS);
         }
     };
 
@@ -226,34 +264,41 @@ public class CollectorService extends AccessibilityService {
         StringBuilder sig = new StringBuilder();
         for (AccessibilityNodeInfo root : appRoots()) {
             String app = root.getPackageName() == null ? currentApp : root.getPackageName().toString();
-            ArrayList<String> items = new ArrayList<>();
+            ArrayList<Item> items = new ArrayList<>();
             collect(root, items, 0);
             for (int i = 0; i < items.size(); i++) {
-                String t = items.get(i);
+                String t = items.get(i).text;
                 sig.append(t.length() > 40 ? t.substring(0, 40) : t).append('|');
                 Matcher m = NUM.matcher(t);
                 while (m.find()) {
                     String raw = m.group().trim();
                     String cn = Num.canon(raw);
-                    if (!looksLikePhone(raw, cn) || found.containsKey(cn)) continue;
-                    found.put(cn, new Found(cn, raw, guessName(items, i, t), appName(app)));
+                    if (!looksLikePhone(raw, cn)) continue;
+                    Found old = found.get(cn);
+                    if (old != null) {
+                        if (old.name.isEmpty()) old.name = guessName(items, i, t);
+                        continue;
+                    }
+                    found.put(cn, new Found(cn, raw, guessName(items, i, t), appName(app), sourceTitle));
                 }
             }
         }
         return String.valueOf(sig.toString().hashCode());
     }
 
-    private void collect(AccessibilityNodeInfo n, ArrayList<String> out, int depth) {
+    private void collect(AccessibilityNodeInfo n, ArrayList<Item> out, int depth) {
         if (n == null || depth > 60) return;
         CharSequence t = n.getText(), d = n.getContentDescription();
-        if (t != null && t.length() > 0) out.add(t.toString());
-        if (d != null && d.length() > 0 && (t == null || !d.toString().equals(t.toString()))) out.add(d.toString());
+        AccessibilityNodeInfo par = n.getParent();
+        boolean link = n.isClickable() || n.isHeading() || (par != null && par.isClickable() && par.getChildCount() <= 3);
+        if (t != null && t.length() > 0) out.add(new Item(t.toString(), link));
+        if (d != null && d.length() > 0 && (t == null || !d.toString().equals(t.toString()))) out.add(new Item(d.toString(), link));
         for (int i = 0; i < n.getChildCount(); i++) collect(n.getChild(i), out, depth + 1);
     }
 
     static boolean looksLikePhone(String raw, String cn) {
         if (cn.length() < 9 || cn.length() > 15 || Num.isService(cn)) return false;
-        String t = raw.replaceAll("[\\s\\-\\.() ‎‏]", "");
+        String t = raw.replaceAll("[\\s\\-\\.()\u00A0\u200E\u200F]", "");
         boolean intl = t.startsWith("+") || t.startsWith("00");
         if (cn.startsWith("966")) return cn.length() == 12 && (cn.charAt(3) == '5' || cn.charAt(3) == '1');
         if (cn.startsWith("62")) return cn.length() >= 10 && cn.length() <= 14 && cn.charAt(2) == '8';
@@ -262,12 +307,32 @@ public class CollectorService extends AccessibilityService {
         return intl && cn.length() >= 10;
     }
 
-    /** The poster's name: first line of the same text if it looks like a name, else the nearest name-like text above. */
-    private static String guessName(ArrayList<String> items, int at, String text) {
-        String[] lines = text.split("[\\n·•|]");
+    /**
+     * Best guess of the real name, in this order:
+     * WhatsApp "~Name" next to the number → "Name: …" / "Pak …" inside the text → first line of the same post
+     * → the nearest author-style (clickable) name above → the nearest plain name-like text just above.
+     */
+    private static String guessName(ArrayList<Item> items, int at, String text) {
+        for (int j = Math.max(0, at - 3); j <= Math.min(items.size() - 1, at + 3); j++) {
+            String c = items.get(j).text.trim();
+            if (c.startsWith("~")) {
+                String n = clean(c.substring(1));
+                if (isNameLike(n)) return n;
+            }
+        }
+        Matcher m = NAME_IN_TEXT.matcher(text);
+        while (m.find()) {
+            String n = clean(m.group(1) != null ? m.group(1) : m.group(2));
+            if (isNameLike(n)) return n;
+        }
+        String[] lines = text.split("[\\n·•|،,]");
         if (lines.length > 1 && isNameLike(lines[0])) return clean(lines[0]);
         for (int j = at - 1; j >= 0 && j >= at - 25; j--) {
-            String c = items.get(j);
+            Item c = items.get(j);
+            if (c.link && isNameLike(c.text)) return clean(c.text);
+        }
+        for (int j = at - 1; j >= 0 && j >= at - 6; j--) {
+            String c = items.get(j).text;
             if (isNameLike(c)) return clean(c);
         }
         return "";
@@ -276,13 +341,50 @@ public class CollectorService extends AccessibilityService {
     private static boolean isNameLike(String s) {
         String t = clean(s);
         if (t.length() < 2 || t.length() > 35) return false;
-        if (t.matches(".*[0-9٠-٩].*") || t.contains("http") || t.contains("@") || t.contains("؟") || t.contains("?")) return false;
+        if (t.matches(".*[0-9٠-٩].*") || t.contains("http") || t.contains("@") || t.contains("؟") || t.contains("?")
+                || t.contains(":") || t.contains("!")) return false;
         if (UI_WORDS.contains(t.toLowerCase())) return false;
         String[] w = t.split(" ");
-        if (w.length > 5) return false;
+        if (w.length > 4) return false;
+        for (String x : w) if (NOT_NAME.contains(x.toLowerCase()) || NOT_NAME.contains(x.replace("ال", ""))) return false;
         int letters = 0;
         for (int i = 0; i < t.length(); i++) if (Character.isLetter(t.charAt(i))) letters++;
-        return letters >= t.replace(" ", "").length() * 0.8;
+        return letters >= t.replace(" ", "").length() * 0.85;
+    }
+
+    /** Group or chat name from the top of the screen (WhatsApp header, Facebook group title…). */
+    private String screenTitle() {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        for (AccessibilityNodeInfo root : appRoots()) {
+            String pkg = root.getPackageName() == null ? "" : root.getPackageName().toString();
+            if (pkg.contains("whatsapp")) {
+                List<AccessibilityNodeInfo> l = root.findAccessibilityNodeInfosByViewId(pkg + ":id/conversation_contact_name");
+                if (l != null && !l.isEmpty() && l.get(0).getText() != null) return clean(l.get(0).getText().toString());
+            }
+            String best = "";
+            int bestTop = Integer.MAX_VALUE;
+            ArrayList<AccessibilityNodeInfo> stack = new ArrayList<>();
+            stack.add(root);
+            int guard = 0;
+            while (!stack.isEmpty() && guard++ < 3000) {
+                AccessibilityNodeInfo n = stack.remove(stack.size() - 1);
+                if (n == null) continue;
+                CharSequence t = n.getText();
+                if (t != null) {
+                    String c = clean(t.toString());
+                    Rect r = new Rect();
+                    n.getBoundsInScreen(r);
+                    if (c.length() >= 3 && c.length() <= 60 && !c.contains("http") && !UI_WORDS.contains(c.toLowerCase())
+                            && r.top > dm.heightPixels * 0.03 && r.top < dm.heightPixels * 0.25 && r.top < bestTop) {
+                        best = c;
+                        bestTop = r.top;
+                    }
+                }
+                for (int i = 0; i < n.getChildCount(); i++) stack.add(n.getChild(i));
+            }
+            if (!best.isEmpty()) return best;
+        }
+        return "";
     }
 
     private static String clean(String s) {
@@ -299,23 +401,102 @@ public class CollectorService extends AccessibilityService {
         return pkg;
     }
 
-    /** Opens "See more" on cut posts so their numbers become readable. */
-    private void expandSeeMore() {
-        int clicks = 0;
+    /** Opens every "See more / المزيد" on screen. Returns how many it opened. */
+    private int expandSeeMore() {
+        int opened = 0;
         for (AccessibilityNodeInfo root : appRoots()) {
-            for (String label : new String[]{"عرض المزيد", "See more", "…المزيد", "... المزيد"}) {
-                List<AccessibilityNodeInfo> hits = root.findAccessibilityNodeInfosByText(label);
-                if (hits == null) continue;
-                for (AccessibilityNodeInfo n : hits) {
-                    if (clicks >= 3) return;
-                    CharSequence t = n.getText() == null ? n.getContentDescription() : n.getText();
-                    if (t == null || t.toString().trim().length() > label.length() + 3) continue;
-                    AccessibilityNodeInfo c = n;
-                    for (int k = 0; k < 2 && c != null && !c.isClickable(); k++) c = c.getParent();
-                    if (c != null && c.isClickable() && c.performAction(AccessibilityNodeInfo.ACTION_CLICK)) clicks++;
+            ArrayList<AccessibilityNodeInfo> stack = new ArrayList<>();
+            stack.add(root);
+            int guard = 0;
+            while (!stack.isEmpty() && guard++ < 4000 && opened < 15) {
+                AccessibilityNodeInfo n = stack.remove(stack.size() - 1);
+                if (n == null) continue;
+                for (int i = 0; i < n.getChildCount(); i++) stack.add(n.getChild(i));
+                CharSequence t = n.getText();
+                if (t == null) t = n.getContentDescription();
+                if (t == null || t.length() == 0) continue;
+                int[] hit = moreAt(t.toString());
+                if (hit == null) continue;
+                String key = t.length() > 60 ? t.subSequence(0, 60).toString() : t.toString();
+                int tries = tried.containsKey(key) ? tried.get(key) : 0;
+                if (tries >= 2) continue;
+                tried.put(key, tries + 1);
+                if (openMore(n, t, hit[0], hit[1])) opened++;
+            }
+        }
+        return opened;
+    }
+
+    /** Where "see more" sits in the text: {start, length}, only if it is the whole text or at its very end. */
+    private static int[] moreAt(String text) {
+        String low = text.toLowerCase();
+        String trimmed = low.trim();
+        for (String m : MORE) {
+            int i = low.lastIndexOf(m);
+            if (i < 0) continue;
+            boolean whole = trimmed.equals(m) || trimmed.equals("… " + m) || trimmed.equals("..." + m) || trimmed.equals("…" + m);
+            boolean atEnd = i + m.length() >= low.replaceAll("\\s+$", "").length() - 1;
+            boolean ownWord = i == 0 || !Character.isLetter(low.charAt(i - 1));
+            if ((whole || (atEnd && text.length() > m.length() + 15)) && ownWord) return new int[]{i, m.length()};
+        }
+        return null;
+    }
+
+    private boolean openMore(AccessibilityNodeInfo n, CharSequence t, int start, int len) {
+        // 1) The link inside the text itself (how Facebook and WhatsApp put it).
+        if (t instanceof Spanned) {
+            ClickableSpan[] spans = ((Spanned) t).getSpans(0, t.length(), ClickableSpan.class);
+            for (ClickableSpan sp : spans) {
+                int s0 = ((Spanned) t).getSpanStart(sp), s1 = ((Spanned) t).getSpanEnd(sp);
+                if (s1 > start && s0 < start + len) {
+                    try { sp.onClick(null); return true; } catch (Exception ignored) {}
                 }
             }
         }
+        // 2) Tap exactly on the words, using where the app says those letters are drawn.
+        try {
+            List<String> keys = n.getAvailableExtraData();
+            if (keys != null && keys.contains(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY)) {
+                Bundle args = new Bundle();
+                args.putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_START_INDEX, start);
+                args.putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_LENGTH, len);
+                if (n.refreshWithExtraData(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY, args)) {
+                    Parcelable[] rs = n.getExtras().getParcelableArray(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY);
+                    if (rs != null) for (Parcelable p : rs) {
+                        if (p instanceof RectF && !((RectF) p).isEmpty()) {
+                            RectF r = (RectF) p;
+                            tap(r.centerX(), r.centerY());
+                            return true;
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        // 3) A small "See more" button on its own.
+        if (t.length() <= len + 4) {
+            AccessibilityNodeInfo c = n;
+            for (int k = 0; k < 2 && c != null && !c.isClickable(); k++) c = c.getParent();
+            if (c != null && c.isClickable()) return c.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        }
+        // 4) Last try: tap the end of the text box, where "See more" is drawn.
+        Rect b = new Rect();
+        n.getBoundsInScreen(b);
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        if (b.height() > 0 && b.bottom < dm.heightPixels * 0.92 && b.top > dm.heightPixels * 0.08) {
+            boolean rtl = t.toString().matches("(?s).*[\\u0600-\\u06FF].*") && start > 0
+                    && t.toString().substring(start).matches("(?s).*[\\u0600-\\u06FF].*");
+            float x = rtl ? b.left + b.width() * 0.12f : b.right - b.width() * 0.12f;
+            tap(x, b.bottom - Math.min(b.height() / 2f, 30));
+            return true;
+        }
+        return false;
+    }
+
+    private void tap(float x, float y) {
+        Path p = new Path();
+        p.moveTo(x, y);
+        dispatchGesture(new GestureDescription.Builder()
+                .addStroke(new GestureDescription.StrokeDescription(p, 0, 60)).build(), null, null);
     }
 
     private void scrollDown() {
