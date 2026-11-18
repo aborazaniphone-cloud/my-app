@@ -56,10 +56,24 @@ public class ShopBubble extends AccessibilityService {
         boolean wa = p.equals(Data.WA) || p.equals(Data.WAB);
         if (wa && Publish.selecting) { h.removeCallbacks(pick); h.postDelayed(pick, 700); }
         if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
-        if (wa) { waPkg = p; showBubble(); paintBubble(); return; }
+        if (wa) {
+            waPkg = p;
+            if (shouldShow()) { showBubble(); paintBubble(); } else hideAll();
+            return;
+        }
         if (p.equals(getPackageName()) || p.equals("com.android.systemui") || p.contains("inputmethod")
                 || p.contains("keyboard") || p.contains("honeyboard") || p.equals("android")) return;
+        hiddenForNow = false;
         hideAll();
+    }
+
+    /** Hidden "until I leave WhatsApp" — back next time WhatsApp opens. */
+    private boolean hiddenForNow;
+
+    /** The user can hide the bubble; it still comes back by itself while an offer is being posted to groups. */
+    private boolean shouldShow() {
+        if (Publish.selecting || Publish.active(this)) return true;
+        return Data.prefs(this).getBoolean("bubbleShow", true) && !hiddenForNow;
     }
 
     @Override public void onInterrupt() {}
@@ -637,6 +651,21 @@ public class ShopBubble extends AccessibilityService {
         cp.setMarginStart(px(6));
         row2.addView(button(this, "إغلاق", GREEN2, 0xFFF3E9D2, v -> hidePanel()), cp);
         box.addView(row2);
+        LinearLayout row3 = new LinearLayout(this);
+        row3.setPadding(0, px(6), 0, 0);
+        row3.addView(button(this, "🙈 إخفاء لين أطلع", PALE, INK, v -> {
+            hiddenForNow = true;
+            hideAll();
+            toast("ترجع المرة الجاية اللي تفتح فيها الواتساب");
+        }), new LinearLayout.LayoutParams(0, px(40), 1));
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(0, px(40), 1);
+        hp.setMarginStart(px(6));
+        row3.addView(button(this, "🚫 إخفاء دايماً", PALE, RED, v -> {
+            Data.prefs(this).edit().putBoolean("bubbleShow", false).apply();
+            hideAll();
+            toast("انخفت. ترجعها من متجري ← الإعداد");
+        }), hp);
+        box.addView(row3);
 
         WindowManager.LayoutParams p = new WindowManager.LayoutParams((int) (dm.widthPixels * 0.9), (int) (dm.heightPixels * 0.62),
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,

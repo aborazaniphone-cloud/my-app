@@ -283,6 +283,18 @@ public class MainActivity extends Activity {
                             Uri.fromParts("package", getPackageName(), null))))
                     .setNegativeButton("إلغاء", null).show()), full(this, 48, 10));
         }
+        if (bubbleOn()) {
+            CheckBox show = new CheckBox(this);
+            show.setText("أظهر الفقاعة داخل الواتساب");
+            show.setTextSize(15);
+            show.setTextColor(INK);
+            show.setChecked(Data.prefs(this).getBoolean("bubbleShow", true));
+            show.setOnCheckedChangeListener((v, c) -> Data.prefs(this).edit().putBoolean("bubbleShow", c).apply());
+            LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
+            sp.topMargin = dp(this, 8);
+            b1.addView(show, sp);
+            b1.addView(tv(this, "وقت النشر في الجروبات تظهر لحالها حتى لو مخفية.", 12, MUTED, false));
+        }
         if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
             b1.addView(tv(this, "\nلو سمحت بجهات الاتصال، الفقاعة ترسل الصور على طول لنفس المحادثة بدون ما تختارها.", 13, MUTED, false));
             b1.addView(button(this, "اسمح بجهات الاتصال", PALE, INK,
