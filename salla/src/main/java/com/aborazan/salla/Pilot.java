@@ -81,7 +81,7 @@ final class Pilot {
     static String nz(String s) { return Order.norm(s == null ? "" : s).replaceAll("[\u064B-\u0652\u0670]", ""); }
 
     /** Words worth using as a label: real letters or digits, not icon glyphs like "㑑" or "*". */
-    private static boolean meaningful(String s) { return s.matches(".*[\u0621-\u064A A-Za-z0-9].*") && s.replaceAll("[^\u0621-\u064AA-Za-z0-9]", "").length() >= 2; }
+    private static boolean meaningful(String s) { return s.replaceAll("[^\u0621-\u064AA-Za-z]", "").length() >= 2; } // "+966" or "㑑" are not labels
 
     /** Where the box we last typed in is NOW (the page scrolls when the keyboard opens). */
     private AccessibilityNodeInfo lastTyped;
@@ -120,6 +120,10 @@ final class Pilot {
         collect(root, ns, new String[]{""}, 0);
         String sig = signature(ns);
         if (!sig.equals(lastSig)) { lastSig = sig; logScreen(ns); }
+
+        // "تأكيد الانتقال": never leave the order page half done
+        N stay = findText(ns, "البقاء في هذه الصفحة");
+        if (stay != null) { tap(stay, "البقاء في هذه الصفحة"); return; }
 
         // a Salla error message on screen?
         if (step >= 9) {
@@ -280,7 +284,7 @@ final class Pilot {
                 String last = order.lastName().isEmpty() ? order.firstName() : order.lastName();
                 type(n, last, "الاسم الأخير"); filledLast = true; return true;
             }
-            if (!filledMobile && (l.contains("جوال") || l.contains("000-000"))) { type(n, mobile, "رقم الجوال"); filledMobile = true; return true; }
+            if (!filledMobile && (l.contains("جوال") || l.contains("000-000") || l.contains("966"))) { type(n, mobile, "رقم الجوال"); filledMobile = true; return true; }
         }
         return false;
     }
@@ -531,7 +535,18 @@ final class Pilot {
         if (best != null) {
             if (best.checked) { log("already chosen: " + why); return; }
             tap(best, why + " (الدائرة)");
-        } else tap(text, why);
+            return;
+        }
+        // Salla's circles aren't readable: tap the words, then the circle just to their right (Arabic pages)
+        tap(text, why);
+        final Rect r = new Rect(text.r);
+        final int gap = (int) (24 * svc.getResources().getDisplayMetrics().density);
+        final int w = svc.getResources().getDisplayMetrics().widthPixels;
+        h.postDelayed(() -> {
+            int x = Math.min(r.right + gap, w - gap / 2);
+            gesture(x, r.exactCenterY());
+            log("tap " + why + " (الدائرة) at " + x + "," + r.centerY());
+        }, 450);
     }
 
     private boolean gesture(float x, float y) {
