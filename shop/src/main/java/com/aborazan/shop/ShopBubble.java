@@ -302,7 +302,11 @@ public class ShopBubble extends AccessibilityService {
             if (Publish.batch.isEmpty()) {
                 Publish.selecting = false;
                 clearSearch(r);
-                toast("✅ اخترت الجروبات — اضغط إرسال");
+                if (Publish.auto(ShopBubble.this)) {
+                    Publish.sending = true;
+                    presses = 0; sendTries = 0;
+                    h.postDelayed(send, 700);
+                } else toast("✅ اخترت الجروبات — اضغط إرسال");
                 return;
             }
             String name = Publish.batch.get(0);
@@ -366,6 +370,74 @@ public class ShopBubble extends AccessibilityService {
             h.postDelayed(this, 700);
         }
     };
+
+    // ------------------------------------------------------------------ automatic send
+
+    private int presses, sendTries;
+    private final java.util.Random rnd = new java.util.Random();
+
+    /** Presses WhatsApp's green send button (the picker's, then the photo preview's if there is one). */
+    private final Runnable send = new Runnable() {
+        @Override public void run() {
+            if (!Publish.sending) return;
+            AccessibilityNodeInfo r = waRoot();
+            AccessibilityNodeInfo btn = r == null ? null : sendButton(r);
+            if (btn != null && presses < 3) {
+                if (!clickable(btn).performAction(AccessibilityNodeInfo.ACTION_CLICK)) tapOn(btn);
+                presses++;
+                sendTries = 0;
+                h.postDelayed(this, 1300);
+                return;
+            }
+            if (presses > 0 && (btn == null || presses >= 3) && ++sendTries >= 2) {
+                Publish.sending = false;
+                nextAutoRound();
+                return;
+            }
+            if (presses == 0 && ++sendTries > 10) {
+                Publish.sending = false;
+                Publish.stop(ShopBubble.this);
+                paintBubble();
+                toast("ما لقيت زر الإرسال — وقفت. اضغطه بنفسك");
+                return;
+            }
+            h.postDelayed(this, 800);
+        }
+    };
+
+    private AccessibilityNodeInfo sendButton(AccessibilityNodeInfo r) {
+        for (String id : new String[]{":id/send", ":id/send_media_btn", ":id/send_btn"}) {
+            List<AccessibilityNodeInfo> l = r.findAccessibilityNodeInfosByViewId(waPkg + id);
+            if (l != null) for (AccessibilityNodeInfo n : l) if (n.isVisibleToUser()) return n;
+        }
+        for (String w : new String[]{"Send", "إرسال", "ارسال"}) {
+            List<AccessibilityNodeInfo> l = r.findAccessibilityNodeInfosByText(w);
+            if (l == null) continue;
+            for (AccessibilityNodeInfo n : l) {
+                CharSequence d = n.getContentDescription();
+                if (d != null && d.toString().trim().equalsIgnoreCase(w) && n.isVisibleToUser() && !n.isEditable()) return n;
+            }
+        }
+        return null;
+    }
+
+    /** After a short random rest (3–5 s), opens the next round by itself. */
+    private void nextAutoRound() {
+        paintBubble();
+        if (!Publish.active(this)) { toast("✅ خلص النشر في كل الجروبات"); return; }
+        h.postDelayed(() -> {
+            if (!Publish.active(this) || !Publish.auto(this)) return;
+            try {
+                ArrayList<String> now = Publish.next(this);
+                if (now != null && !now.isEmpty()) toast("🤖 الدفعة الجاية: " + String.join("، ", now));
+            } catch (IllegalStateException ex) {
+                toast(ex.getMessage());
+                paintBubble();
+            } catch (Exception ex) {
+                toast("افتح متجري عشان أكمّل");
+            }
+        }, 3000 + rnd.nextInt(2000));
+    }
 
     /** A list row whose text is the group name (compared without emoji / tatweel), not the search box. */
     private AccessibilityNodeInfo findRow(AccessibilityNodeInfo r, String name) {
@@ -512,7 +584,7 @@ public class ShopBubble extends AccessibilityService {
         bubble.setBackground(g);
         if (pub) {
             int left = Publish.remaining(this, Publish.post(this)).size();
-            bubble.setText("📣\n" + left);
+            bubble.setText((Publish.auto(this) ? "🤖\n" : "📣\n") + left);
             bubble.setTextSize(13);
             bubble.setTextColor(WHITE);
         } else {
@@ -565,6 +637,14 @@ public class ShopBubble extends AccessibilityService {
             }
         });
         bubble.setOnClickListener(v -> {
+            if (Publish.active(this) && Publish.auto(this)) {
+                Publish.stop(this);
+                h.removeCallbacks(send);
+                h.removeCallbacks(pick);
+                paintBubble();
+                toast("⏹ وقفت الإرسال التلقائي");
+                return;
+            }
             if (Publish.active(this) && panel == null) {
                 try {
                     java.util.ArrayList<String> now = Publish.next(this);

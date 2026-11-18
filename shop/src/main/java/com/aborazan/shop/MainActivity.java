@@ -80,6 +80,8 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         render();
+        if (Publish.active(this) && Publish.auto(this) && !Publish.selecting && !Publish.sending)
+            body.postDelayed(() -> { if (Publish.active(this) && Publish.auto(this)) nextRound(); }, 3500);
     }
 
     private void render() {
@@ -179,6 +181,11 @@ public class MainActivity extends Activity {
             c.addView(d);
         }
         if (item && !e.price.isEmpty()) c.addView(tv(this, "💰 " + e.price, 15, GREEN, true));
+        if (!item && !e.doneGroups.isEmpty()) {
+            c.addView(button(this, "🔄 ابدأ من جديد (رجّع كل الجروبات)", PALE, INK, v -> {
+                e.doneGroups.clear(); Data.put(this, Data.POSTS, e); render();
+            }), full(this, 38, 6));
+        }
         if (!item && e.published > 0) {
             int all = Data.groups(this).size();
             c.addView(tv(this, "📣 نشرته " + e.published + " مرة" + (all > 0 ? "  •  وصل " + e.doneGroups.size() + " من " + all + " جروب" : ""),
@@ -234,14 +241,29 @@ public class MainActivity extends Activity {
                     if (on) e.doneGroups.add(names[i]); else e.doneGroups.remove(names[i]);
                     Data.put(this, Data.POSTS, e);
                 })
-                .setPositiveButton("5 في كل مرة", (x, y) -> { if (leftF > 0) begin(e, 5); })
-                .setNegativeButton("واحد واحد", (x, y) -> { if (leftF > 0) begin(e, 1); })
-                .setNeutralButton("ابدأ من جديد", (x, y) -> { e.doneGroups.clear(); Data.put(this, Data.POSTS, e); render(); })
+                .setPositiveButton("🤖 تلقائي", (x, y) -> { if (leftF > 0) confirmAuto(e, leftF); })
+                .setNegativeButton("5 في كل مرة", (x, y) -> { if (leftF > 0) begin(e, 5, false); })
+                .setNeutralButton("واحد واحد", (x, y) -> { if (leftF > 0) begin(e, 1, false); })
                 .show();
     }
 
-    private void begin(Data.Entry e, int mode) {
-        Publish.start(this, e.id, mode);
+    private void confirmAuto(Data.Entry e, int left) {
+        if (!ShopBubble.on()) {
+            Toast.makeText(this, "فعّل فقاعة متجري من الإعداد أول", Toast.LENGTH_LONG).show();
+            return;
+        }
+        int today = Publish.sentToday(this), cap = Publish.cap(this);
+        new AlertDialog.Builder(this).setTitle("🤖 إرسال تلقائي")
+                .setMessage("بيرسل \"" + e.title + "\" لـ" + Math.min(left, Math.max(0, cap - today)) + " جروب لحاله، "
+                        + "5 في كل دفعة، وبين الدفعات 3 إلى 5 ثواني.\n\n"
+                        + "أرسلت اليوم تلقائياً: " + today + " من " + cap + ".\n\n"
+                        + "توقفه في أي لحظة بضغطة على الفقاعة 🤖.")
+                .setPositiveButton("ابدأ", (x, y) -> begin(e, 5, true))
+                .setNegativeButton("إلغاء", null).show();
+    }
+
+    private void begin(Data.Entry e, int mode, boolean auto) {
+        Publish.start(this, e.id, mode, auto);
         if (!ShopBubble.on())
             Toast.makeText(this, "💡 فعّل فقاعة متجري من الإعداد عشان تختار الجروبات لك", Toast.LENGTH_LONG).show();
         nextRound();
@@ -251,8 +273,12 @@ public class MainActivity extends Activity {
         try {
             ArrayList<String> now = Publish.next(this);
             if (now == null) { Toast.makeText(this, "✅ خلصت كل الجروبات", Toast.LENGTH_LONG).show(); render(); return; }
+            if (now.isEmpty()) return; // a round is already running
             Toast.makeText(this, (ShopBubble.on() ? "الفقاعة بتختار: " : "اختر: ") + String.join("، ", now)
                     + " — وبعدها اضغط إرسال", Toast.LENGTH_LONG).show();
+        } catch (IllegalStateException ex) {
+            Toast.makeText(this, ex.getMessage(), Toast.LENGTH_LONG).show();
+            render();
         } catch (Exception ex) {
             Toast.makeText(this, "ما لقيت الواتساب", Toast.LENGTH_LONG).show();
         }
@@ -335,6 +361,22 @@ public class MainActivity extends Activity {
             Data.prefs(this).edit().putString("groups", groups.getText().toString()).apply();
             Toast.makeText(this, "انحفظت ✅", Toast.LENGTH_SHORT).show();
         }), full(this, 44, 8));
+        LinearLayout capRow = new LinearLayout(this);
+        capRow.setPadding(0, dp(this, 10), 0, 0);
+        capRow.addView(tv(this, "🤖 حد الإرسال التلقائي في اليوم:  ", 14, INK, true));
+        for (int v0 : new int[]{50, 100, 150, 1000}) {
+            boolean on0 = Publish.cap(this) == v0;
+            Button cb = button(this, v0 == 1000 ? "بدون" : String.valueOf(v0), on0 ? GOLD : PALE, INK, v -> {
+                Data.prefs(this).edit().putInt("autoCap", v0).apply(); render();
+            });
+            cb.setTextSize(13);
+            LinearLayout.LayoutParams cpl = new LinearLayout.LayoutParams(-2, dp(this, 36));
+            cpl.setMarginEnd(dp(this, 4));
+            capRow.addView(cb, cpl);
+        }
+        HorizontalScrollView capScroll = new HorizontalScrollView(this);
+        capScroll.addView(capRow);
+        b3.addView(capScroll);
         col.addView(b3);
 
         LinearLayout b4 = card(this);

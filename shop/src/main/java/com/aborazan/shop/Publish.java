@@ -14,8 +14,23 @@ final class Publish {
 
     /** Groups the bubble still has to tick in the WhatsApp picker right now. */
     static final ArrayList<String> batch = new ArrayList<>();
-    static volatile boolean selecting;
-    static long deadline;
+    static volatile boolean selecting, sending;
+    static long deadline, lastNext;
+
+    // ---------------------------------------------------------------- automatic sending
+    static boolean auto(Context c) { return p(c).getBoolean("pubAuto", false); }
+    static int cap(Context c) { return p(c).getInt("autoCap", 100); }
+
+    static int sentToday(Context c) {
+        String d = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(new java.util.Date());
+        return d.equals(p(c).getString("autoDay", "")) ? p(c).getInt("autoCount", 0) : 0;
+    }
+
+    private static void addToday(Context c, int n) {
+        String d = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(new java.util.Date());
+        int cur = d.equals(p(c).getString("autoDay", "")) ? p(c).getInt("autoCount", 0) : 0;
+        p(c).edit().putString("autoDay", d).putInt("autoCount", cur + n).apply();
+    }
 
     private static SharedPreferences p(Context c) { return Data.prefs(c); }
 
@@ -39,14 +54,16 @@ final class Publish {
         return e != null && !remaining(c, e).isEmpty();
     }
 
-    static void start(Context c, String id, int mode) {
-        p(c).edit().putString("pubPost", id).putInt("pubMode", mode).apply();
+    static void start(Context c, String id, int mode, boolean auto) {
+        p(c).edit().putString("pubPost", id).putInt("pubMode", mode).putBoolean("pubAuto", auto).apply();
+        lastNext = 0;
     }
 
     static void stop(Context c) {
-        p(c).edit().remove("pubPost").apply();
+        p(c).edit().remove("pubPost").putBoolean("pubAuto", false).apply();
         batch.clear();
         selecting = false;
+        sending = false;
     }
 
     /**
@@ -54,11 +71,20 @@ final class Publish {
      * The groups are marked as sent now; untick them in the app if you didn't send.
      * Returns the names for this round, or null when all groups are done.
      */
-    static ArrayList<String> next(Context c) {
+    static synchronized ArrayList<String> next(Context c) {
         Data.Entry e = post(c);
         ArrayList<String> rest = remaining(c, e);
         if (e == null || rest.isEmpty()) { stop(c); return null; }
+        // Ignore a second call while a round is still running (the app and the bubble can both ask).
+        if (selecting || sending || System.currentTimeMillis() - lastNext < 4000) return new ArrayList<>();
         int n = Math.min(mode(c), rest.size());
+        if (auto(c)) {
+            int left = cap(c) - sentToday(c);
+            if (left <= 0) { stop(c); throw new IllegalStateException("وصلت حد اليوم (" + cap(c) + " جروب)"); }
+            n = Math.min(n, left);
+            addToday(c, n);
+        }
+        lastNext = System.currentTimeMillis();
         ArrayList<String> now = new ArrayList<>(rest.subList(0, n));
         e.doneGroups.addAll(now);
         e.published++;
