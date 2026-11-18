@@ -271,11 +271,20 @@ final class Pilot {
                 seek("حفظ الدفع");
                 return;
 
-            case 20: // the payment box folds up once saved
-                if (++wait < 3) return;
-                if (findText(ns, "تحويل بنكي") != null && wait < 8) return;
-                go(12);
+            case 20: { // the payment box folds up once saved; if not, press its حفظ again (finger, then click)
+                wait++;
+                N method = findText(ns, "تحويل بنكي");
+                if (method == null && wait >= 2) { log("payment saved"); go(12); return; }
+                if (method != null && (wait == 4 || wait == 8)) {
+                    N save = buttonBelow(ns, "حفظ", method.r.top);
+                    if (save != null) {
+                        if (wait == 4) tap(save, "حفظ الدفع مرة ثانية");
+                        else clickNode(save, "حفظ الدفع (أمر)");
+                    }
+                }
+                if (wait > 12) { log("payment box still open — going on"); go(12); }
                 return;
+            }
 
             case 12: // ابحث عن عميل
                 n = edit(ns, "عميل");
@@ -303,8 +312,13 @@ final class Pilot {
                 seek("بيانات العميل");
                 return;
 
-            case 15: // إنشاء الطلب
+            case 15: // إنشاء الطلب — but first save any section still open (Salla refuses otherwise)
                 if (++wait < 2) return;
+                if (openSaves < 2) {
+                    N pending = null;
+                    for (N x : ns) if (!x.edit && x.norm.equals("حفظ") && x.enabled && !inBar(x)) { pending = x; break; }
+                    if (pending != null) { openSaves++; tap(pending, "حفظ قسم مفتوح"); wait = 0; return; }
+                }
                 n = button(ns, "إنشاء الطلب");
                 if (n == null) n = button(ns, "انشاء الطلب");
                 if (n != null) { tap(n, "إنشاء الطلب"); go(16); return; }
@@ -343,9 +357,16 @@ final class Pilot {
     }
 
     /** Scroll down the long order page to find something, then back up; give up after that. */
+    private String sigBeforeSeek = "";
+
     private void seek(String what) {
         AccessibilityNodeInfo r = root();
         AccessibilityNodeInfo sc = r == null ? null : biggestScrollable(r);
+        if (scrollsDown > 0 && scrollsDown < 10 && scrollsUp == 0 && lastSig.equals(sigBeforeSeek)) {
+            log("bottom of the page — turning back up");
+            scrollsDown = 10;
+        }
+        sigBeforeSeek = lastSig;
         if (scrollsDown < 10) {
             scrollsDown++;
             if (sc == null || !sc.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) swipe(true);
@@ -483,16 +504,19 @@ final class Pilot {
             default: { float x = Math.max(n.r.left - 20 * d, 4); gesture(x, y); log("tap " + why + " left at " + (int) x); }
         }
     }
-    private int paymentTop;
+    private int paymentTop, openSaves;
+
+    private void clickNode(N n, String why) {
+        AccessibilityNodeInfo c = n.node;
+        for (int i = 0; i < 4 && c != null; i++, c = c.getParent())
+            if (c.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { log("click " + why + " (level " + i + ")"); return; }
+        log("click " + why + " failed");
+    }
 
     /** Scroll the page back to the top so Salla's top bar shows again. */
     private void revealHeader() {
-        AccessibilityNodeInfo r = root();
-        AccessibilityNodeInfo sc = r == null ? null : biggestScrollable(r);
-        boolean ok = false;
-        for (int i = 0; i < 4 && sc != null; i++) ok |= sc.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
-        if (!ok) swipe(false);
-        log("scroll to top for «طلب جديد»");
+        swipe(false);
+        log("finger drag down to show «طلب جديد»");
     }
 
     /** A tick box: use its state when Salla shows it; otherwise tap the box right of the words, once. */
