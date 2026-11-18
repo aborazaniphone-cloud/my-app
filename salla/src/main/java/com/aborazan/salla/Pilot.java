@@ -77,6 +77,27 @@ final class Pilot {
 
     private String sigAtStep = "";
 
+    /** Order.norm plus no tashkeel: "مدفوع كاملًا" → "مدفوع كاملا". */
+    static String nz(String s) { return Order.norm(s == null ? "" : s).replaceAll("[\u064B-\u0652\u0670]", ""); }
+
+    /** Words worth using as a label: real letters or digits, not icon glyphs like "㑑" or "*". */
+    private static boolean meaningful(String s) { return s.matches(".*[\u0621-\u064A A-Za-z0-9].*") && s.replaceAll("[^\u0621-\u064AA-Za-z0-9]", "").length() >= 2; }
+
+    /** Where the box we last typed in is NOW (the page scrolls when the keyboard opens). */
+    private AccessibilityNodeInfo lastTyped;
+
+    private int typedTop() {
+        if (lastTyped != null) {
+            try {
+                lastTyped.refresh();
+                Rect r = new Rect();
+                lastTyped.getBoundsInScreen(r);
+                if (!r.isEmpty()) return r.top;
+            } catch (Exception ignored) {}
+        }
+        return lastTypedTop;
+    }
+
     private N firstEdit(ArrayList<N> ns) {
         for (N n : ns) if (n.edit) return n;
         return null;
@@ -135,7 +156,7 @@ final class Pilot {
                 return;
 
             case 3: // tap the product card
-                n = valueBelow(ns, product, lastTypedTop);
+                n = valueBelow(ns, product, typedTop());
                 if (n != null && wait >= 1) { tap(n, "المنتج " + product); go(4); return; }
                 if (++wait > 8) stop("ما لقيت المنتج «" + product + "». تأكد إنه موجود وفيه كمية");
                 return;
@@ -179,7 +200,8 @@ final class Pilot {
                 return;
 
             case 9: // حفظ (the address form)
-                n = buttonBelow(ns, "حفظ", lastTypedTop - 50);
+                n = byId(ns, "form-address_form-submit-button");
+                if (n == null) n = buttonBelow(ns, "حفظ", typedTop() - 50);
                 if (n == null) n = button(ns, "حفظ");
                 if (n != null) { tap(n, "حفظ العنوان"); go(10); return; }
                 seek("حفظ");
@@ -214,7 +236,7 @@ final class Pilot {
             case 14: // new customer form
                 if (fillCustomer(ns)) return;
                 if (filledFirst && filledLast && filledMobile) {
-                    n = buttonBelow(ns, "حفظ", lastTypedTop);
+                    n = buttonBelow(ns, "حفظ", typedTop());
                     if (n == null) n = lowest(ns, "حفظ");
                     if (n != null) { tap(n, "حفظ العميل"); go(15); return; }
                 }
@@ -249,7 +271,7 @@ final class Pilot {
     private boolean fillCustomer(ArrayList<N> ns) {
         for (N n : ns) {
             if (!n.edit) continue;
-            String l = Order.norm(n.label);
+            String l = nz(n.label);
             if (!filledFirst && l.contains("الاسم الاول")) { type(n, order.firstName(), "الاسم الأول"); filledFirst = true; return true; }
             if (!filledLast && (l.contains("الاسم الاخير") || l.contains("العائله"))) {
                 String last = order.lastName().isEmpty() ? order.firstName() : order.lastName();
@@ -289,7 +311,7 @@ final class Pilot {
     }
 
     private N button(ArrayList<N> ns, String w) {
-        String nw = Order.norm(w);
+        String nw = nz(w);
         for (N n : ns) if (!n.edit && !n.norm.isEmpty() && n.norm.length() <= nw.length() + 6 && n.norm.contains(nw)) return n;
         return null;
     }
@@ -300,7 +322,7 @@ final class Pilot {
     }
 
     private N buttonBelow(ArrayList<N> ns, String w, int y) {
-        String nw = Order.norm(w);
+        String nw = nz(w);
         N best = null;
         for (N n : ns)
             if (!n.edit && n.norm.equals(nw) && n.r.top >= y && (best == null || n.r.top < best.r.top)) best = n;
@@ -308,14 +330,14 @@ final class Pilot {
     }
 
     private N lowest(ArrayList<N> ns, String w) {
-        String nw = Order.norm(w);
+        String nw = nz(w);
         N best = null;
         for (N n : ns) if (!n.edit && n.norm.equals(nw) && (best == null || n.r.top > best.r.top)) best = n;
         return best;
     }
 
     private N findText(ArrayList<N> ns, String w) {
-        String nw = Order.norm(w);
+        String nw = nz(w);
         for (N n : ns) if (!n.edit && n.norm.contains(nw) && n.norm.length() < nw.length() + 30) return n;
         return null;
     }
@@ -323,15 +345,15 @@ final class Pilot {
     /** The first box whose label has the first word; if none, the second word… */
     private N edit(ArrayList<N> ns, String... words) {
         for (String w : words) {
-            String nw = Order.norm(w);
-            for (N n : ns) if (n.edit && Order.norm(n.label).contains(nw)) return n;
+            String nw = nz(w);
+            for (N n : ns) if (n.edit && nz(n.label).contains(nw)) return n;
         }
         return null;
     }
 
     /** The product card under the search box. */
     private N valueBelow(ArrayList<N> ns, String v, int y) {
-        String nv = Order.norm(v);
+        String nv = nz(v);
         for (N n : ns)
             if (!n.edit && n.r.top > y + 20 && (n.norm.equals(nv) || n.norm.startsWith(nv + " ")
                     || (n.norm.contains(nv) && n.norm.length() < nv.length() + 30))) return n;
@@ -340,7 +362,11 @@ final class Pilot {
 
     private N suggestion(ArrayList<N> ns) {
         String c = code.toLowerCase(Locale.ROOT);
-        for (N n : ns) if (!n.edit && n.norm.contains(c) && n.r.top > lastTypedTop) return n;
+        // Salla lists the matches under the box (#predictions-list); never the box itself
+        int top = typedTop();
+        N best = null;
+        for (N n : ns) if (!n.edit && n.norm.contains(c) && n.r.top >= top && (best == null || n.norm.length() > best.norm.length())) best = n;
+        return best;
         return null;
     }
 
@@ -349,8 +375,8 @@ final class Pilot {
         String c = code.toLowerCase(Locale.ROOT);
         for (N n : ns) {
             if (n.edit) {
-                String l = Order.norm(n.label);
-                if ((l.contains("الشارع") || l.contains("رقم المبني") || l.contains("الرمز البريدي")) && !n.text.isEmpty() && !Order.norm(n.text).equals(l)) return true;
+                String l = nz(n.label);
+                if ((l.contains("الشارع") || l.contains("رقم المبني") || l.contains("الرمز البريدي")) && !n.text.isEmpty() && !nz(n.text).equals(l)) return true;
             } else if (n.norm.contains("العنوان الوطني") && n.norm.contains(c)) return true;
         }
         return false;
@@ -365,7 +391,7 @@ final class Pilot {
         for (N n : ns) {
             if (n.edit) continue;
             String digits = n.norm.replaceAll("\\D", "");
-            if (digits.endsWith(mobile) && n.r.top > lastTypedTop) return n;
+            if (digits.endsWith(mobile) && n.r.top > typedTop()) return n;
         }
         return null;
     }
@@ -419,8 +445,8 @@ final class Pilot {
             } else {
                 String words = (!t.isEmpty() ? t : d).replace('\n', ' ').trim();
                 n.label = words;
-                n.norm = Order.norm(words);
-                if (!words.isEmpty() && words.length() < 50) lastText[0] = words;
+                n.norm = nz(words);
+                if (!words.isEmpty() && words.length() < 50 && meaningful(words)) lastText[0] = words;
             }
             out.add(n);
         }
@@ -462,6 +488,7 @@ final class Pilot {
         b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, v);
         boolean ok = n.node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
         lastTypedTop = n.r.top;
+        lastTyped = n.node;
         log("type " + what + " [" + n.label + "] = " + v + (ok ? "" : " (FAILED)"));
     }
 
