@@ -221,7 +221,10 @@ final class Data {
     }
 
     /** WhatsApp share with photos + text. jid (number@s.whatsapp.net) sends straight into that chat. */
-    static Intent share(Context c, List<Entry> list, boolean items, String jid) {
+    static Intent share(Context c, List<Entry> list, boolean items, String jid) { return share(c, list, items, jid, ""); }
+
+    /** greeting goes before the offer text (e.g. "هلا أبو فهد 👋"). */
+    static Intent share(Context c, List<Entry> list, boolean items, String jid, String greeting) {
         ArrayList<Uri> uris = new ArrayList<>();
         boolean hasImg = false, hasVid = false;
         for (Entry e : list) {
@@ -244,11 +247,28 @@ final class Data {
             i.setClipData(cd);
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         }
+        if (greeting != null && !greeting.isEmpty()) text = greeting + (text.isEmpty() ? "" : "\n\n" + text);
         i.putExtra(Intent.EXTRA_TEXT, text);
         if (jid != null && !jid.isEmpty()) i.putExtra("jid", jid);
         i.setPackage(waPkg(c));
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         return i;
+    }
+
+    /** People to send offers to: one per line, "number" or "number، name" (either order). {canonical number, name} */
+    static ArrayList<String[]> people(Context c) {
+        ArrayList<String[]> out = new ArrayList<>();
+        java.util.HashSet<String> seen = new java.util.HashSet<>();
+        for (String line : prefs(c).getString("people", "").split("\n")) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?:\\+|00)?[0-9٠-٩][0-9٠-٩ \\-()]{6,}[0-9٠-٩]").matcher(line);
+            if (!m.find()) continue;
+            String num = Num.canon(m.group());
+            if (num.length() < 9 || !seen.add(num)) continue;
+            String name = (line.substring(0, m.start()) + " " + line.substring(m.end()))
+                    .replaceAll("[،,:\\-|]", " ").replaceAll("\\s+", " ").trim();
+            out.add(new String[]{num, name});
+        }
+        return out;
     }
 
     static ArrayList<String> groups(Context c) {

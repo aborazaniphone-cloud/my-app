@@ -81,7 +81,8 @@ public class MainActivity extends Activity {
         super.onResume();
         render();
         if (Publish.active(this) && Publish.auto(this) && !Publish.selecting && !Publish.sending)
-            body.postDelayed(() -> { if (Publish.active(this) && Publish.auto(this)) nextRound(); }, 3500);
+            body.postDelayed(() -> { if (Publish.active(this) && Publish.auto(this)) nextRound(); },
+                    Math.max(3500, Publish.waitMs(this) + 500));
     }
 
     private void render() {
@@ -107,7 +108,7 @@ public class MainActivity extends Activity {
             b.setBackground(round(this, 0xFFDDF1E4, 16));
             b.addView(tv(this, "📣 تنشر الحين: " + cur.title, 16, INK, true));
             b.addView(tv(this, "باقي " + rest.size() + " جروب  •  الجاي: " + String.join("، ",
-                    rest.subList(0, Math.min(Publish.mode(this), rest.size()))), 14, MUTED, false));
+                    names(rest.subList(0, Math.min(Publish.mode(this), rest.size())))), 14, MUTED, false));
             LinearLayout br = new LinearLayout(this);
             br.setPadding(0, dp(this, 8), 0, 0);
             br.addView(button(this, "▶️ التالي", OK, WHITE, v -> nextRound()), new LinearLayout.LayoutParams(0, dp(this, 46), 1.5f));
@@ -133,9 +134,59 @@ public class MainActivity extends Activity {
         body.addView(sv, new FrameLayout.LayoutParams(-1, -1));
     }
 
+    private static String openItem = "", openPost = "";
+
+    /** Closed: one line (thumb, title, a hint, arrow). Tap opens it and closes the one that was open. */
     private View entryCard(String kind, Data.Entry e) {
         boolean item = Data.ITEMS.equals(kind);
+        boolean open = e.id.equals(item ? openItem : openPost);
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(dp(this, 10), dp(this, 10), dp(this, 10), dp(this, 10));
+        int ts = dp(this, 48);
+        ImageView th = new ImageView(this);
+        th.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        Bitmap tb = !e.images.isEmpty() ? Data.thumb(this, e.images.get(0), ts)
+                : !e.videos.isEmpty() ? Data.videoThumb(this, e.videos.get(0), ts) : null;
+        if (tb != null) th.setImageBitmap(tb);
+        th.setClipToOutline(true);
+        th.setBackground(round(this, PALE, 10));
+        head.addView(th, new LinearLayout.LayoutParams(ts, ts));
+        LinearLayout tt = new LinearLayout(this);
+        tt.setOrientation(LinearLayout.VERTICAL);
+        tt.setPadding(dp(this, 10), 0, dp(this, 6), 0);
+        TextView title = tv(this, e.title, 16, INK, true);
+        title.setMaxLines(1);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        tt.addView(title);
+        String hint = item ? (e.price.isEmpty() ? Data.mediaLabel(e) : "💰 " + e.price)
+                : (e.published > 0 ? "📣 نشرته " + e.published + " مرة" : "ما نشرته للحين") + "  " + Data.mediaLabel(e);
+        tt.addView(tv(this, hint, 13, MUTED, false));
+        head.addView(tt, new LinearLayout.LayoutParams(0, -2, 1));
+        head.addView(tv(this, open ? "▴" : "▾", 22, GOLD, true));
+        head.setOnClickListener(v -> {
+            if (item) openItem = open ? "" : e.id; else openPost = open ? "" : e.id;
+            render();
+        });
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(round(this, open ? WHITE : 0xFFFBF8F1, 16));
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2);
+        bl.setMargins(dp(this, 4), dp(this, 4), dp(this, 4), dp(this, 4));
+        box.setLayoutParams(bl);
+        box.addView(head);
+        if (!open) return box;
+        View full = entryBody(kind, e);
+        full.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
+        box.addView(full);
+        return box;
+    }
+
+    private View entryBody(String kind, Data.Entry e) {
+        boolean item = Data.ITEMS.equals(kind);
         LinearLayout c = card(this);
+        c.setBackground(null);
+        c.setPadding(dp(this, 14), 0, dp(this, 14), dp(this, 14));
         if (!e.images.isEmpty() || !e.videos.isEmpty()) {
             HorizontalScrollView hs = new HorizontalScrollView(this);
             LinearLayout row = new LinearLayout(this);
@@ -171,9 +222,6 @@ public class MainActivity extends Activity {
             hs.addView(row);
             c.addView(hs);
         }
-        TextView t = tv(this, e.title, 17, INK, true);
-        t.setPadding(0, dp(this, 6), 0, 0);
-        c.addView(t);
         if (!e.desc.isEmpty()) {
             TextView d = tv(this, e.desc, 14, MUTED, false);
             d.setMaxLines(3);
@@ -187,8 +235,11 @@ public class MainActivity extends Activity {
             }), full(this, 38, 6));
         }
         if (!item && e.published > 0) {
-            int all = Data.groups(this).size();
-            c.addView(tv(this, "📣 نشرته " + e.published + " مرة" + (all > 0 ? "  •  وصل " + e.doneGroups.size() + " من " + all + " جروب" : ""),
+            int all = Data.groups(this).size(), allP = Data.people(this).size(), dg = 0, dp = 0;
+            for (String k : e.doneGroups) if (k.startsWith("p:")) dp++; else dg++;
+            c.addView(tv(this, "📣 نشرته " + e.published + " مرة"
+                    + (all > 0 ? "  •  " + dg + " من " + all + " جروب" : "")
+                    + (allP > 0 ? "  •  " + dp + " من " + allP + " شخص" : ""),
                     13, 0xFF8A7A50, false));
         }
         LinearLayout row = new LinearLayout(this);
@@ -218,55 +269,80 @@ public class MainActivity extends Activity {
     }
 
     /** Publish to groups: one group at a time, or 5 at a time (WhatsApp's limit). The bubble ticks the groups. */
+    /** Groups or people? (asks only when both lists exist) */
     private void publish(Data.Entry e) {
-        ArrayList<String> groups = Data.groups(this);
-        if (groups.isEmpty()) {
+        boolean g = !Data.groups(this).isEmpty(), pp = !Data.people(this).isEmpty();
+        if (g && pp) {
+            new AlertDialog.Builder(this).setTitle("📣 تنشر لمين؟")
+                    .setItems(new String[]{"👥 الجروبات (" + Data.groups(this).size() + ")",
+                            "👤 الأفراد (" + Data.people(this).size() + ")"}, (x, w) -> publishTo(e, w == 1))
+                    .show();
+        } else if (pp) publishTo(e, true);
+        else publishTo(e, false);
+    }
+
+    private void publishTo(Data.Entry e, boolean people) {
+        ArrayList<String> keys = new ArrayList<>();
+        ArrayList<String> labels = new ArrayList<>();
+        if (people) for (String[] p : Data.people(this)) { keys.add("p:" + p[0]); labels.add(p[1].isEmpty() ? "+" + p[0] : p[1] + "  (+" + p[0] + ")"); }
+        else for (String gname : Data.groups(this)) { keys.add(gname); labels.add(gname); }
+        if (keys.isEmpty()) {
             new AlertDialog.Builder(this).setTitle("📣 انشر")
-                    .setMessage("اكتب أسماء جروباتك في الإعداد (بالضبط مثل ما هي في الواتساب)، "
-                            + "وفقاعة متجري تختارها لك وأنت تضغط إرسال بس.\n\nأو افتح الواتساب الحين واختارها بنفسك.")
+                    .setMessage("اكتب أسماء جروباتك أو أرقام الأفراد في الإعداد، والفقاعة ترسل لهم.\n\nأو افتح الواتساب الحين واختار بنفسك.")
                     .setPositiveButton("افتح الواتساب", (x, y) -> send(java.util.Collections.singletonList(e), false))
                     .setNeutralButton("روح للإعداد", (x, y) -> { tab = 2; render(); })
                     .setNegativeButton("إلغاء", null).show();
             return;
         }
-        String[] names = groups.toArray(new String[0]);
+        String[] names = labels.toArray(new String[0]);
         boolean[] done = new boolean[names.length];
         int left = 0;
-        for (int i = 0; i < names.length; i++) { done[i] = e.doneGroups.contains(names[i]); if (!done[i]) left++; }
+        for (int i = 0; i < names.length; i++) { done[i] = e.doneGroups.contains(keys.get(i)); if (!done[i]) left++; }
         final int leftF = left;
-        new AlertDialog.Builder(this)
-                .setTitle(left == 0 ? "✅ وصل كل الجروبات — ابدأ من جديد عشان تنشره مرة ثانية"
-                        : "📣 باقي " + left + " من " + names.length + " جروب (المعلّم = انرسل له)")
+        String unit = people ? " شخص" : " جروب";
+        AlertDialog.Builder b = new AlertDialog.Builder(this)
+                .setTitle(left == 0 ? "✅ وصل للكل — اضغط \"ابدأ من جديد\" على العرض عشان تنشره مرة ثانية"
+                        : "📣 باقي " + left + " من " + names.length + unit + " (المعلّم = انرسل له)")
                 .setMultiChoiceItems(names, done, (dlg, i, on) -> {
-                    if (on) e.doneGroups.add(names[i]); else e.doneGroups.remove(names[i]);
+                    if (on) e.doneGroups.add(keys.get(i)); else e.doneGroups.remove(keys.get(i));
                     Data.put(this, Data.POSTS, e);
                 })
-                .setPositiveButton("🤖 تلقائي", (x, y) -> { if (leftF > 0) confirmAuto(e, leftF); })
-                .setNegativeButton("5 في كل مرة", (x, y) -> { if (leftF > 0) begin(e, 5, false); })
-                .setNeutralButton("واحد واحد", (x, y) -> { if (leftF > 0) begin(e, 1, false); })
-                .show();
+                .setPositiveButton("🤖 تلقائي", (x, y) -> { if (leftF > 0) confirmAuto(e, leftF, people); });
+        if (people) b.setNegativeButton("واحد واحد", (x, y) -> { if (leftF > 0) begin(e, 1, false, true); });
+        else b.setNegativeButton("5 في كل مرة", (x, y) -> { if (leftF > 0) begin(e, 5, false, false); })
+                .setNeutralButton("واحد واحد", (x, y) -> { if (leftF > 0) begin(e, 1, false, false); });
+        b.show();
     }
 
-    private void confirmAuto(Data.Entry e, int left) {
+    private void confirmAuto(Data.Entry e, int left, boolean people) {
         if (!ShopBubble.on()) {
             Toast.makeText(this, "فعّل فقاعة متجري من الإعداد أول", Toast.LENGTH_LONG).show();
             return;
         }
-        int today = Publish.sentToday(this), cap = Publish.cap(this);
+        int today = Publish.sentTodayFor(this, people), cap = Publish.capFor(this, people);
+        int n = Math.min(left, Math.max(0, cap - today));
         new AlertDialog.Builder(this).setTitle("🤖 إرسال تلقائي")
-                .setMessage("بيرسل \"" + e.title + "\" لـ" + Math.min(left, Math.max(0, cap - today)) + " جروب لحاله، "
-                        + "5 في كل دفعة، وبين الدفعات 3 إلى 5 ثواني.\n\n"
-                        + "أرسلت اليوم تلقائياً: " + today + " من " + cap + ".\n\n"
+                .setMessage("بيرسل \"" + e.title + "\" لـ" + n + (people ? " شخص" : " جروب") + " لحاله، "
+                        + (people ? "واحد واحد في الخاص، وبين كل شخص والثاني 20 إلى 60 ثانية.\n"
+                                + "واللي له اسم تبدأ رسالته بـ\"هلا فلان 👋\"."
+                                : "5 في كل دفعة، وبين الدفعات 3 إلى 5 ثواني.")
+                        + "\n\nأرسلت اليوم تلقائياً: " + today + " من " + cap + ".\n\n"
                         + "توقفه في أي لحظة بضغطة على الفقاعة 🤖.")
-                .setPositiveButton("ابدأ", (x, y) -> begin(e, 5, true))
+                .setPositiveButton("ابدأ", (x, y) -> begin(e, 5, true, people))
                 .setNegativeButton("إلغاء", null).show();
     }
 
-    private void begin(Data.Entry e, int mode, boolean auto) {
-        Publish.start(this, e.id, mode, auto);
+    private void begin(Data.Entry e, int mode, boolean auto, boolean people) {
+        Publish.start(this, e.id, mode, auto, people);
         if (!ShopBubble.on())
-            Toast.makeText(this, "💡 فعّل فقاعة متجري من الإعداد عشان تختار الجروبات لك", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "💡 فعّل فقاعة متجري من الإعداد عشان تساعدك في الإرسال", Toast.LENGTH_LONG).show();
         nextRound();
+    }
+
+    private ArrayList<String> names(java.util.List<String> keys) {
+        ArrayList<String> out = new ArrayList<>();
+        for (String k : keys) out.add(Publish.nameOf(this, k));
+        return out;
     }
 
     private void nextRound() {
@@ -361,11 +437,38 @@ public class MainActivity extends Activity {
             Data.prefs(this).edit().putString("groups", groups.getText().toString()).apply();
             Toast.makeText(this, "انحفظت ✅", Toast.LENGTH_SHORT).show();
         }), full(this, 44, 8));
+        LinearLayout pb = card(this);
+        pb.addView(tv(this, "👤 الأفراد (التجار اللي ينتظرون عروضك)", 17, INK, true));
+        pb.addView(tv(this, "كل شخص في سطر: الرقم، وبعده الاسم إذا تبي. مثال:\n0551234567، أبو فهد\n+62 812 3456 789، Pak Budi\n"
+                + "اللي له اسم تبدأ رسالته بـ\"هلا أبو فهد 👋\".", 13, MUTED, false));
+        EditText people = input(this, Data.prefs(this).getString("people", ""), "0551234567، أبو فهد", true);
+        LinearLayout.LayoutParams ppl = new LinearLayout.LayoutParams(-1, -2);
+        ppl.topMargin = dp(this, 8);
+        pb.addView(people, ppl);
+        pb.addView(button(this, "💾 احفظ", GOLD, INK, v -> {
+            Data.prefs(this).edit().putString("people", people.getText().toString()).apply();
+            Toast.makeText(this, "انحفظت ✅ (" + Data.people(this).size() + " شخص)", Toast.LENGTH_SHORT).show();
+        }), full(this, 44, 8));
+        LinearLayout capP = new LinearLayout(this);
+        capP.setPadding(0, dp(this, 10), 0, 0);
+        capP.addView(tv(this, "🤖 حد الأفراد في اليوم:  ", 14, INK, true));
+        for (int v0 : new int[]{100, 200, 300}) {
+            boolean on0 = Publish.capFor(this, true) == v0;
+            Button cb = button(this, String.valueOf(v0), on0 ? GOLD : PALE, INK, v -> {
+                Data.prefs(this).edit().putInt("autoCapP", v0).apply(); render();
+            });
+            cb.setTextSize(13);
+            LinearLayout.LayoutParams cpl = new LinearLayout.LayoutParams(-2, dp(this, 36));
+            cpl.setMarginEnd(dp(this, 4));
+            capP.addView(cb, cpl);
+        }
+        pb.addView(capP);
+
         LinearLayout capRow = new LinearLayout(this);
         capRow.setPadding(0, dp(this, 10), 0, 0);
         capRow.addView(tv(this, "🤖 حد الإرسال التلقائي في اليوم:  ", 14, INK, true));
         for (int v0 : new int[]{50, 100, 150, 1000}) {
-            boolean on0 = Publish.cap(this) == v0;
+            boolean on0 = Publish.capFor(this, false) == v0;
             Button cb = button(this, v0 == 1000 ? "بدون" : String.valueOf(v0), on0 ? GOLD : PALE, INK, v -> {
                 Data.prefs(this).edit().putInt("autoCap", v0).apply(); render();
             });
@@ -378,6 +481,7 @@ public class MainActivity extends Activity {
         capScroll.addView(capRow);
         b3.addView(capScroll);
         col.addView(b3);
+        col.addView(pb);
 
         LinearLayout b4 = card(this);
         b4.addView(tv(this, "⏰ تذكير النشر كل أسبوع", 17, INK, true));

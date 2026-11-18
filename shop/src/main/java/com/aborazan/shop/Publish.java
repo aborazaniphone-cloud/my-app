@@ -19,17 +19,45 @@ final class Publish {
 
     // ---------------------------------------------------------------- automatic sending
     static boolean auto(Context c) { return p(c).getBoolean("pubAuto", false); }
-    static int cap(Context c) { return p(c).getInt("autoCap", 100); }
 
-    static int sentToday(Context c) {
+    /** "groups" or "people". */
+    static String target(Context c) { return p(c).getString("pubTarget", "groups"); }
+    static boolean people(Context c) { return "people".equals(target(c)); }
+    private static String sfx(Context c) { return people(c) ? "P" : ""; }
+
+    static int cap(Context c) { return capFor(c, people(c)); }
+    static int capFor(Context c, boolean people) { return p(c).getInt(people ? "autoCapP" : "autoCap", people ? 200 : 100); }
+
+    static int sentToday(Context c) { return sentTodayFor(c, people(c)); }
+    static int sentTodayFor(Context c, boolean people) {
+        String k = people ? "P" : "";
         String d = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(new java.util.Date());
-        return d.equals(p(c).getString("autoDay", "")) ? p(c).getInt("autoCount", 0) : 0;
+        return d.equals(p(c).getString("autoDay" + k, "")) ? p(c).getInt("autoCount" + k, 0) : 0;
     }
 
     private static void addToday(Context c, int n) {
+        String k = sfx(c);
         String d = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(new java.util.Date());
-        int cur = d.equals(p(c).getString("autoDay", "")) ? p(c).getInt("autoCount", 0) : 0;
-        p(c).edit().putString("autoDay", d).putInt("autoCount", cur + n).apply();
+        int cur = d.equals(p(c).getString("autoDay" + k, "")) ? p(c).getInt("autoCount" + k, 0) : 0;
+        p(c).edit().putString("autoDay" + k, d).putInt("autoCount" + k, cur + n).apply();
+    }
+
+    /** Rest between rounds: a few seconds for groups, 20–60 s between people (WhatsApp watches private chats more). */
+    static long gap(Context c) { return people(c) ? 20_000 : 4_000; }
+
+    /** Keys of everyone to reach: group names, or "p:" + number for people. */
+    static ArrayList<String> targets(Context c) {
+        ArrayList<String> out = new ArrayList<>();
+        if (people(c)) for (String[] pp : Data.people(c)) out.add("p:" + pp[0]);
+        else out.addAll(Data.groups(c));
+        return out;
+    }
+
+    static String nameOf(Context c, String key) {
+        if (!key.startsWith("p:")) return key;
+        String num = key.substring(2);
+        for (String[] pp : Data.people(c)) if (pp[0].equals(num)) return pp[1].isEmpty() ? "+" + num : pp[1];
+        return "+" + num;
     }
 
     private static SharedPreferences p(Context c) { return Data.prefs(c); }
@@ -45,7 +73,7 @@ final class Publish {
     static ArrayList<String> remaining(Context c, Data.Entry e) {
         ArrayList<String> out = new ArrayList<>();
         if (e == null) return out;
-        for (String g : Data.groups(c)) if (!e.doneGroups.contains(g)) out.add(g);
+        for (String g : targets(c)) if (!e.doneGroups.contains(g)) out.add(g);
         return out;
     }
 
@@ -54,10 +82,14 @@ final class Publish {
         return e != null && !remaining(c, e).isEmpty();
     }
 
-    static void start(Context c, String id, int mode, boolean auto) {
-        p(c).edit().putString("pubPost", id).putInt("pubMode", mode).putBoolean("pubAuto", auto).apply();
+    static void start(Context c, String id, int mode, boolean auto, boolean people) {
+        p(c).edit().putString("pubPost", id).putInt("pubMode", people ? 1 : mode).putBoolean("pubAuto", auto)
+                .putString("pubTarget", people ? "people" : "groups").apply();
         lastNext = 0;
     }
+
+    /** How long until the next round may start. */
+    static long waitMs(Context c) { return Math.max(0, gap(c) - (System.currentTimeMillis() - lastNext)); }
 
     static void stop(Context c) {
         p(c).edit().remove("pubPost").putBoolean("pubAuto", false).apply();
@@ -76,7 +108,7 @@ final class Publish {
         ArrayList<String> rest = remaining(c, e);
         if (e == null || rest.isEmpty()) { stop(c); return null; }
         // Ignore a second call while a round is still running (the app and the bubble can both ask).
-        if (selecting || sending || System.currentTimeMillis() - lastNext < 4000) return new ArrayList<>();
+        if (selecting || sending || System.currentTimeMillis() - lastNext < gap(c)) return new ArrayList<>();
         int n = Math.min(mode(c), rest.size());
         if (auto(c)) {
             int left = cap(c) - sentToday(c);
@@ -90,6 +122,18 @@ final class Publish {
         e.published++;
         e.lastPublished = System.currentTimeMillis();
         Data.put(c, Data.POSTS, e);
+        if (people(c)) {
+            // Straight into that person's chat, with a greeting by name.
+            String key = now.get(0), num = key.substring(2), name = nameOf(c, key);
+            String hi = name.startsWith("+") ? "" : "هلا " + name + " 👋";
+            batch.clear();
+            selecting = false;
+            c.startActivity(Data.share(c, java.util.Collections.singletonList(e), false, num + "@s.whatsapp.net", hi));
+            if (auto(c)) ShopBubble.sendSoon();
+            ArrayList<String> shown = new ArrayList<>();
+            shown.add(name);
+            return shown;
+        }
         batch.clear();
         batch.addAll(now);
         selecting = ShopBubble.on();

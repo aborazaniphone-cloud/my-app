@@ -46,6 +46,18 @@ public class ShopBubble extends AccessibilityService {
 
     static boolean on() { return instance != null; }
 
+    /** A person's chat is opening with the offer: press Send when it's there. */
+    static void sendSoon() {
+        ShopBubble b = instance;
+        if (b == null) return;
+        b.h.post(() -> {
+            Publish.sending = true;
+            b.presses = 0;
+            b.sendTries = 0;
+            b.h.postDelayed(b.send, 2000);
+        });
+    }
+
     @Override
     protected void onServiceConnected() { wm = (WindowManager) getSystemService(WINDOW_SERVICE); instance = this; }
 
@@ -429,14 +441,14 @@ public class ShopBubble extends AccessibilityService {
             if (!Publish.active(this) || !Publish.auto(this)) return;
             try {
                 ArrayList<String> now = Publish.next(this);
-                if (now != null && !now.isEmpty()) toast("🤖 الدفعة الجاية: " + String.join("، ", now));
+                if (now != null && !now.isEmpty()) toast("🤖 " + (Publish.people(this) ? "التالي: " : "الدفعة الجاية: ") + String.join("، ", now));
             } catch (IllegalStateException ex) {
                 toast(ex.getMessage());
                 paintBubble();
             } catch (Exception ex) {
                 toast("افتح متجري عشان أكمّل");
             }
-        }, 3000 + rnd.nextInt(2000));
+        }, Publish.people(this) ? 20_000 + rnd.nextInt(40_000) : 3000 + rnd.nextInt(2000));
     }
 
     /** A list row whose text is the group name (compared without emoji / tatweel), not the search box. */
