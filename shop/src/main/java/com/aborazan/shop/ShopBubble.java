@@ -11,6 +11,8 @@ import android.graphics.PixelFormat;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.ContactsContract;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
@@ -38,15 +40,23 @@ public class ShopBubble extends AccessibilityService {
     private View panel;
     private WindowManager.LayoutParams lp;
     private String waPkg = "";
+    private static ShopBubble instance;
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private int tries;
+
+    static boolean on() { return instance != null; }
 
     @Override
-    protected void onServiceConnected() { wm = (WindowManager) getSystemService(WINDOW_SERVICE); }
+    protected void onServiceConnected() { wm = (WindowManager) getSystemService(WINDOW_SERVICE); instance = this; }
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
-        if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || e.getPackageName() == null) return;
+        if (e.getPackageName() == null) return;
         String p = e.getPackageName().toString();
-        if (p.equals(Data.WA) || p.equals(Data.WAB)) { waPkg = p; showBubble(); return; }
+        boolean wa = p.equals(Data.WA) || p.equals(Data.WAB);
+        if (wa && Publish.selecting) { h.removeCallbacks(pick); h.postDelayed(pick, 700); }
+        if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
+        if (wa) { waPkg = p; showBubble(); paintBubble(); return; }
         if (p.equals(getPackageName()) || p.equals("com.android.systemui") || p.contains("inputmethod")
                 || p.contains("keyboard") || p.contains("honeyboard") || p.equals("android")) return;
         hideAll();
@@ -55,7 +65,124 @@ public class ShopBubble extends AccessibilityService {
     @Override public void onInterrupt() {}
 
     @Override
-    public boolean onUnbind(Intent i) { hideAll(); return super.onUnbind(i); }
+    public boolean onUnbind(Intent i) { hideAll(); instance = null; return super.onUnbind(i); }
+
+    // ------------------------------------------------------------------ picking groups in WhatsApp's "send to"
+
+    private static String clean(CharSequence c) {
+        return c == null ? "" : c.toString().replaceAll("[\\u200E\\u200F\\u202A-\\u202E]", "").trim();
+    }
+
+    private final Runnable pick = new Runnable() {
+        @Override public void run() {
+            if (!Publish.selecting) return;
+            if (System.currentTimeMillis() > Publish.deadline) {
+                Publish.selecting = false;
+                if (!Publish.batch.isEmpty()) toast("ما قدرت أختار: " + String.join("، ", Publish.batch) + " — اخترها بنفسك");
+                return;
+            }
+            AccessibilityNodeInfo r = waRoot();
+            if (r == null) { h.postDelayed(this, 700); return; }
+            if (Publish.batch.isEmpty()) {
+                Publish.selecting = false;
+                clearSearch(r);
+                toast("✅ اخترت الجروبات — اضغط إرسال");
+                return;
+            }
+            String name = Publish.batch.get(0);
+            AccessibilityNodeInfo row = findRow(r, name);
+            if (row != null) {
+                row.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                Publish.batch.remove(0);
+                tries = 0;
+                clearSearch(r);
+                h.postDelayed(this, 650);
+                return;
+            }
+            AccessibilityNodeInfo edit = searchField(r);
+            if (edit != null) {
+                if (!name.equals(clean(edit.getText()))) {
+                    Bundle b = new Bundle();
+                    b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, name);
+                    edit.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+                } else if (++tries > 4) {
+                    toast("ما لقيت جروب: " + name);
+                    Publish.batch.remove(0);
+                    tries = 0;
+                    clearSearch(r);
+                }
+                h.postDelayed(this, 800);
+                return;
+            }
+            AccessibilityNodeInfo icon = searchIcon(r);
+            if (icon != null) icon.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+            h.postDelayed(this, 800);
+        }
+    };
+
+    /** A list row whose text is exactly the group name (not the search box itself). */
+    private AccessibilityNodeInfo findRow(AccessibilityNodeInfo r, String name) {
+        List<AccessibilityNodeInfo> hits = r.findAccessibilityNodeInfosByText(name);
+        if (hits == null) return null;
+        for (AccessibilityNodeInfo n : hits) {
+            if (n.isEditable()) continue;
+            String t = clean(n.getText() != null ? n.getText() : n.getContentDescription());
+            if (!t.equalsIgnoreCase(name)) continue;
+            AccessibilityNodeInfo c = n;
+            for (int k = 0; k < 5 && c != null && !c.isClickable(); k++) c = c.getParent();
+            if (c != null && c.isClickable()) return c;
+        }
+        return null;
+    }
+
+    private AccessibilityNodeInfo searchField(AccessibilityNodeInfo r) {
+        AccessibilityNodeInfo e = findEditable(r, 0);
+        if (e == null) return null;
+        String id = e.getViewIdResourceName() == null ? "" : e.getViewIdResourceName();
+        if (id.endsWith(":id/entry")) return null; // that's the chat's message box, not the search
+        return e;
+    }
+
+    private AccessibilityNodeInfo searchIcon(AccessibilityNodeInfo r) {
+        for (String w : new String[]{"بحث", "Search", "البحث"}) {
+            List<AccessibilityNodeInfo> l = r.findAccessibilityNodeInfosByText(w);
+            if (l != null) for (AccessibilityNodeInfo n : l) {
+                AccessibilityNodeInfo c = n;
+                for (int k = 0; k < 2 && c != null && !c.isClickable(); k++) c = c.getParent();
+                if (c != null && c.isClickable() && !n.isEditable()) return c;
+            }
+        }
+        List<AccessibilityNodeInfo> l = r.findAccessibilityNodeInfosByViewId(waPkg + ":id/menuitem_search");
+        return l != null && !l.isEmpty() ? l.get(0) : null;
+    }
+
+    private void clearSearch(AccessibilityNodeInfo r) {
+        AccessibilityNodeInfo e = searchField(r);
+        if (e == null) return;
+        Bundle b = new Bundle();
+        b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "");
+        e.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+    }
+
+    /** Gold 🛍️ normally; green with what's left while an offer is being posted to groups. */
+    private void paintBubble() {
+        if (bubble == null) return;
+        boolean pub = Publish.active(this);
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setColor(pub ? OK : GOLD);
+        g.setStroke(px(3), GREEN);
+        bubble.setBackground(g);
+        if (pub) {
+            int left = Publish.remaining(this, Publish.post(this)).size();
+            bubble.setText("📣\n" + left);
+            bubble.setTextSize(13);
+            bubble.setTextColor(WHITE);
+        } else {
+            bubble.setText("🛍️");
+            bubble.setTextSize(24);
+        }
+    }
 
     private int px(float v) { return dp(this, v); }
 
@@ -100,8 +227,26 @@ public class ShopBubble extends AccessibilityService {
                     return moved[0];
             }
         });
-        bubble.setOnClickListener(v -> { if (panel == null) showPanel(); else hidePanel(); });
+        bubble.setOnClickListener(v -> {
+            if (Publish.active(this) && panel == null) {
+                try {
+                    java.util.ArrayList<String> now = Publish.next(this);
+                    if (now != null) toast("أختار: " + String.join("، ", now));
+                } catch (Exception ex) { toast("افتح متجري وكمّل من هناك"); }
+                paintBubble();
+                return;
+            }
+            if (panel == null) showPanel(); else hidePanel();
+        });
+        bubble.setOnLongClickListener(v -> {
+            if (!Publish.active(this)) { if (panel == null) showPanel(); return true; }
+            Publish.stop(this);
+            paintBubble();
+            toast("وقفت النشر");
+            return true;
+        });
         try { wm.addView(bubble, lp); } catch (Exception ex) { bubble = null; }
+        paintBubble();
     }
 
     private void hideAll() {
@@ -137,9 +282,9 @@ public class ShopBubble extends AccessibilityService {
         if (items.isEmpty() && posts.isEmpty())
             list.addView(tv(this, "\nما فيه أصناف للحين. افتح تطبيق متجري وأضف أصنافك.", 14, MUTED, false));
         if (!items.isEmpty()) list.addView(head("الأصناف"));
-        for (Data.Entry e : items) { addRow(list, boxes, e, (e.price.isEmpty() ? "" : "💰 " + e.price + "  ") + photosLabel(e)); entries.add(e); isItem.add(true); }
+        for (Data.Entry e : items) { addRow(list, boxes, e, (e.price.isEmpty() ? "" : "💰 " + e.price + "  ") + Data.mediaLabel(e)); entries.add(e); isItem.add(true); }
         if (!posts.isEmpty()) list.addView(head("العروض الجاهزة"));
-        for (Data.Entry e : posts) { addRow(list, boxes, e, photosLabel(e)); entries.add(e); isItem.add(false); }
+        for (Data.Entry e : posts) { addRow(list, boxes, e, Data.mediaLabel(e)); entries.add(e); isItem.add(false); }
         ScrollView sv = new ScrollView(this);
         sv.addView(list);
         box.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));

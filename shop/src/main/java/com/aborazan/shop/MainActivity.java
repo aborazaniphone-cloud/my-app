@@ -98,6 +98,23 @@ public class MainActivity extends Activity {
         ScrollView sv = new ScrollView(this);
         LinearLayout col = column(this);
         sv.addView(col);
+        if (!item && Publish.active(this)) {
+            Data.Entry cur = Publish.post(this);
+            ArrayList<String> rest = Publish.remaining(this, cur);
+            LinearLayout b = card(this);
+            b.setBackground(round(this, 0xFFDDF1E4, 16));
+            b.addView(tv(this, "📣 تنشر الحين: " + cur.title, 16, INK, true));
+            b.addView(tv(this, "باقي " + rest.size() + " جروب  •  الجاي: " + String.join("، ",
+                    rest.subList(0, Math.min(Publish.mode(this), rest.size()))), 14, MUTED, false));
+            LinearLayout br = new LinearLayout(this);
+            br.setPadding(0, dp(this, 8), 0, 0);
+            br.addView(button(this, "▶️ التالي", OK, WHITE, v -> nextRound()), new LinearLayout.LayoutParams(0, dp(this, 46), 1.5f));
+            LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, dp(this, 46), 1);
+            sp.setMarginStart(dp(this, 6));
+            br.addView(button(this, "⏹ وقّف", PALE, INK, v -> { Publish.stop(this); render(); }), sp);
+            b.addView(br);
+            col.addView(b);
+        }
         col.addView(button(this, item ? "➕ صنف جديد" : "➕ عرض جديد", GOLD, INK,
                 v -> startActivity(new Intent(this, EditActivity.class).putExtra("kind", kind))), full(this, 50, 0));
         ArrayList<Data.Entry> list = Data.load(this, kind);
@@ -117,11 +134,28 @@ public class MainActivity extends Activity {
     private View entryCard(String kind, Data.Entry e) {
         boolean item = Data.ITEMS.equals(kind);
         LinearLayout c = card(this);
-        if (!e.images.isEmpty()) {
+        if (!e.images.isEmpty() || !e.videos.isEmpty()) {
             HorizontalScrollView hs = new HorizontalScrollView(this);
             LinearLayout row = new LinearLayout(this);
             int s = dp(this, 76);
-            for (int i = 0; i < e.images.size() && i < 6; i++) {
+            int shown = 0;
+            for (int i = 0; i < e.videos.size() && shown < 6; i++, shown++) {
+                FrameLayout f = new FrameLayout(this);
+                ImageView iv = new ImageView(this);
+                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                Bitmap bm = Data.videoThumb(this, e.videos.get(i), s);
+                if (bm != null) iv.setImageBitmap(bm);
+                iv.setClipToOutline(true);
+                iv.setBackground(round(this, GREEN2, 10));
+                f.addView(iv, new FrameLayout.LayoutParams(s, s));
+                TextView pl = tv(this, "🎬", 22, WHITE, false);
+                pl.setGravity(Gravity.CENTER);
+                f.addView(pl, new FrameLayout.LayoutParams(s, s));
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(s, s);
+                p.setMarginEnd(dp(this, 6));
+                row.addView(f, p);
+            }
+            for (int i = 0; i < e.images.size() && shown < 6; i++, shown++) {
                 ImageView iv = new ImageView(this);
                 iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 Bitmap bm = Data.thumb(this, e.images.get(i), s);
@@ -170,14 +204,15 @@ public class MainActivity extends Activity {
         catch (Exception ex) { Toast.makeText(this, "ما لقيت الواتساب", Toast.LENGTH_LONG).show(); }
     }
 
-    /** Publish to groups: WhatsApp lets you pick up to 5 chats at a time; we tick off the groups done. */
+    /** Publish to groups: one group at a time, or 5 at a time (WhatsApp's limit). The bubble ticks the groups. */
     private void publish(Data.Entry e) {
         ArrayList<String> groups = Data.groups(this);
         if (groups.isEmpty()) {
             new AlertDialog.Builder(this).setTitle("📣 انشر")
-                    .setMessage("بينفتح الواتساب والعرض جاهز. اختر الجروبات (5 في كل مرة) واضغط إرسال.\n\n"
-                            + "💡 لو كتبت أسماء جروباتك في الإعداد، أتابع معك وين وصلت.")
-                    .setPositiveButton("افتح الواتساب", (x, y) -> openPublish(e))
+                    .setMessage("اكتب أسماء جروباتك في الإعداد (بالضبط مثل ما هي في الواتساب)، "
+                            + "وفقاعة متجري تختارها لك وأنت تضغط إرسال بس.\n\nأو افتح الواتساب الحين واختارها بنفسك.")
+                    .setPositiveButton("افتح الواتساب", (x, y) -> send(java.util.Collections.singletonList(e), false))
+                    .setNeutralButton("روح للإعداد", (x, y) -> { tab = 2; render(); })
                     .setNegativeButton("إلغاء", null).show();
             return;
         }
@@ -185,27 +220,36 @@ public class MainActivity extends Activity {
         boolean[] done = new boolean[names.length];
         int left = 0;
         for (int i = 0; i < names.length; i++) { done[i] = e.doneGroups.contains(names[i]); if (!done[i]) left++; }
-        StringBuilder next = new StringBuilder();
-        int k = 0;
-        for (int i = 0; i < names.length && k < 5; i++) if (!done[i]) { next.append(k == 0 ? "" : "، ").append(names[i]); k++; }
+        final int leftF = left;
         new AlertDialog.Builder(this)
-                .setTitle(left == 0 ? "✅ نشرته في كل الجروبات" : "📣 باقي " + left + " جروب — الدفعة الجاية: " + next)
+                .setTitle(left == 0 ? "✅ وصل كل الجروبات — ابدأ من جديد عشان تنشره مرة ثانية"
+                        : "📣 باقي " + left + " من " + names.length + " جروب (المعلّم = انرسل له)")
                 .setMultiChoiceItems(names, done, (dlg, i, on) -> {
                     if (on) e.doneGroups.add(names[i]); else e.doneGroups.remove(names[i]);
                     Data.put(this, Data.POSTS, e);
                 })
-                .setPositiveButton("افتح الواتساب", (x, y) -> openPublish(e))
+                .setPositiveButton("5 في كل مرة", (x, y) -> { if (leftF > 0) begin(e, 5); })
+                .setNegativeButton("واحد واحد", (x, y) -> { if (leftF > 0) begin(e, 1); })
                 .setNeutralButton("ابدأ من جديد", (x, y) -> { e.doneGroups.clear(); Data.put(this, Data.POSTS, e); render(); })
-                .setNegativeButton("إغلاق", (x, y) -> render())
                 .show();
     }
 
-    private void openPublish(Data.Entry e) {
-        e.published++;
-        e.lastPublished = System.currentTimeMillis();
-        Data.put(this, Data.POSTS, e);
-        Toast.makeText(this, "اختر حتى 5 جروبات واضغط إرسال، وارجع علّم عليها", Toast.LENGTH_LONG).show();
-        send(java.util.Collections.singletonList(e), false);
+    private void begin(Data.Entry e, int mode) {
+        Publish.start(this, e.id, mode);
+        if (!ShopBubble.on())
+            Toast.makeText(this, "💡 فعّل فقاعة متجري من الإعداد عشان تختار الجروبات لك", Toast.LENGTH_LONG).show();
+        nextRound();
+    }
+
+    private void nextRound() {
+        try {
+            ArrayList<String> now = Publish.next(this);
+            if (now == null) { Toast.makeText(this, "✅ خلصت كل الجروبات", Toast.LENGTH_LONG).show(); render(); return; }
+            Toast.makeText(this, (ShopBubble.on() ? "الفقاعة بتختار: " : "اختر: ") + String.join("، ", now)
+                    + " — وبعدها اضغط إرسال", Toast.LENGTH_LONG).show();
+        } catch (Exception ex) {
+            Toast.makeText(this, "ما لقيت الواتساب", Toast.LENGTH_LONG).show();
+        }
     }
 
     // =================================================================== setup
@@ -263,8 +307,8 @@ public class MainActivity extends Activity {
 
         LinearLayout b3 = card(this);
         b3.addView(tv(this, "👥 جروباتك (للنشر)", 17, INK, true));
-        b3.addView(tv(this, "اكتب أسماء الجروبات اللي تنشر فيها، كل جروب في سطر. عشان أطلع لك الدفعة الجاية وأعلّم اللي خلصت.",
-                13, MUTED, false));
+        b3.addView(tv(this, "اكتب أسماء الجروبات اللي تنشر فيها، كل جروب في سطر، بالضبط مثل ما هي مكتوبة في الواتساب. "
+                + "الفقاعة تدوّر عليها بالاسم وتختارها لك.", 13, MUTED, false));
         EditText groups = input(this, Data.prefs(this).getString("groups", ""), "تجار العود\nسوق البخور\n…", true);
         LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(-1, -2);
         gp.topMargin = dp(this, 8);

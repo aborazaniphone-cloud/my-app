@@ -32,6 +32,7 @@ final class Data {
     static final class Entry {
         String id = UUID.randomUUID().toString(), title = "", desc = "", price = "";
         final ArrayList<String> images = new ArrayList<>();
+        final ArrayList<String> videos = new ArrayList<>(); // content:// links to the gallery (not copied)
         final HashSet<String> doneGroups = new HashSet<>();
         int published;
         long lastPublished;
@@ -41,8 +42,10 @@ final class Data {
             for (String s : images) im.put(s);
             JSONArray dg = new JSONArray();
             for (String s : doneGroups) dg.put(s);
+            JSONArray vd = new JSONArray();
+            for (String s : videos) vd.put(s);
             return new JSONObject().put("id", id).put("title", title).put("desc", desc).put("price", price)
-                    .put("images", im).put("done", dg).put("published", published).put("last", lastPublished);
+                    .put("images", im).put("videos", vd).put("done", dg).put("published", published).put("last", lastPublished);
         }
 
         static Entry of(JSONObject o) {
@@ -51,6 +54,8 @@ final class Data {
             e.price = o.optString("price"); e.published = o.optInt("published"); e.lastPublished = o.optLong("last");
             JSONArray im = o.optJSONArray("images");
             if (im != null) for (int i = 0; i < im.length(); i++) e.images.add(im.optString(i));
+            JSONArray vd = o.optJSONArray("videos");
+            if (vd != null) for (int i = 0; i < vd.length(); i++) e.videos.add(vd.optString(i));
             JSONArray dg = o.optJSONArray("done");
             if (dg != null) for (int i = 0; i < dg.length(); i++) e.doneGroups.add(dg.optString(i));
             return e;
@@ -132,6 +137,25 @@ final class Data {
         return name;
     }
 
+    /** Is the video still in the gallery? */
+    static boolean videoOk(Context c, String uri) {
+        try (android.os.ParcelFileDescriptor f = c.getContentResolver().openFileDescriptor(Uri.parse(uri), "r")) {
+            return f != null;
+        } catch (Exception e) { return false; }
+    }
+
+    static Bitmap videoThumb(Context c, String uri, int px) {
+        try { return c.getContentResolver().loadThumbnail(Uri.parse(uri), new android.util.Size(px, px), null); }
+        catch (Exception e) { return null; }
+    }
+
+    static String mediaLabel(Entry e) {
+        StringBuilder sb = new StringBuilder();
+        if (!e.images.isEmpty()) sb.append("📷 ").append(e.images.size());
+        if (!e.videos.isEmpty()) sb.append(sb.length() > 0 ? "  " : "").append("🎬 ").append(e.videos.size());
+        return sb.toString();
+    }
+
     static Bitmap thumb(Context c, String name, int px) {
         File f = img(c, name);
         BitmapFactory.Options o = new BitmapFactory.Options();
@@ -179,15 +203,20 @@ final class Data {
     /** WhatsApp share with photos + text. jid (number@s.whatsapp.net) sends straight into that chat. */
     static Intent share(Context c, List<Entry> list, boolean items, String jid) {
         ArrayList<Uri> uris = new ArrayList<>();
-        for (Entry e : list) for (String im : e.images) if (img(c, im).exists()) uris.add(uri(im));
+        boolean hasImg = false, hasVid = false;
+        for (Entry e : list) {
+            for (String im : e.images) if (img(c, im).exists()) { uris.add(uri(im)); hasImg = true; }
+            for (String v : e.videos) if (videoOk(c, v)) { uris.add(Uri.parse(v)); hasVid = true; }
+        }
+        String type = hasImg && hasVid ? "*/*" : hasVid ? "video/*" : "image/jpeg";
         String text = joinText(list, items);
         Intent i;
         if (uris.isEmpty()) {
             i = new Intent(Intent.ACTION_SEND).setType("text/plain");
         } else if (uris.size() == 1) {
-            i = new Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, uris.get(0));
+            i = new Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, uris.get(0));
         } else {
-            i = new Intent(Intent.ACTION_SEND_MULTIPLE).setType("image/jpeg").putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+            i = new Intent(Intent.ACTION_SEND_MULTIPLE).setType(type).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
         }
         if (!uris.isEmpty()) {
             ClipData cd = ClipData.newRawUri("", uris.get(0));
