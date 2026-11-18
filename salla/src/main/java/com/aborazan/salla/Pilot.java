@@ -367,7 +367,6 @@ final class Pilot {
         N best = null;
         for (N n : ns) if (!n.edit && n.norm.contains(c) && n.r.top >= top && (best == null || n.norm.length() > best.norm.length())) best = n;
         return best;
-        return null;
     }
 
     /** After the short address is accepted Salla shows "العنوان الوطني: XXXX0000" and fills the street. */
