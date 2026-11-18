@@ -28,14 +28,14 @@ final class Pilot {
     private static final String[] STEP_NAME = {
             "فتح طلب جديد", "فتح طلب جديد", "البحث عن المنتج", "اختيار المنتج", "شحن وتوصيل", "العنوان المختصر",
             "اختيار العنوان", "شحن مدفوع", "سمسا", "حفظ العنوان", "التأكد من العنوان", "مدفوع كاملاً",
-            "البحث عن العميل", "اختيار العميل", "عميل جديد", "إنشاء الطلب", "التأكد من الطلب"};
+            "البحث عن العميل", "اختيار العميل", "عميل جديد", "إنشاء الطلب", "التأكد من الطلب", "سمسا مرة ثانية"};
 
     private final AccessibilityService svc;
     private final Host host;
     private final Order order;
     private final String product, code, mobile;
     private final Handler h = new Handler(Looper.getMainLooper());
-    private boolean running, triedOrdersTab, triedMapSearch;
+    private boolean running, triedOrdersTab;
     private int step, ticks, wait, scrollsDown, scrollsUp, lastTypedTop;
     private String lastSig = "";
     static final StringBuilder LOG = new StringBuilder();
@@ -174,29 +174,32 @@ final class Pilot {
                 seek("العنوان الوطني المختصر");
                 return;
 
-            case 6: // pick the suggestion, then wait for Salla to fill the street, city…
+            case 6: // pick the suggestion, then wait for Salla to fill the address and load the couriers
                 if (addressResolved(ns)) { log("address resolved"); go(7); return; }
                 n = suggestion(ns);
-                if (n != null && wait % 3 == 1) { tap(n, "اقتراح " + code); }
-                if (++wait == 7 && !triedMapSearch) {
-                    N m = edit(ns, "بحث عن عنوان");
-                    if (m != null) { triedMapSearch = true; type(m, code, "بحث الخريطة"); }
-                }
-                if (wait > 14) stop("⛔ سلة ما لقت العنوان المختصر " + code + ". تأكد منه أو حدد الموقع بيدك");
+                if (n != null && wait % 3 == 1) { tap(n, "اقتراح " + code); pickedSuggestion = true; }
+                if (++wait > 14) stop("⛔ سلة ما لقت العنوان المختصر " + code + ". تأكد منه أو حدد الموقع بيدك");
                 return;
 
-            case 7: // شحن مدفوع
+            case 7: // سمسا (Salla shows the couriers once the address is known)
+                n = smsa(ns);
+                if (n != null) { choose(ns, n, "سمسا"); go(8); return; }
+                if (++wait < 3) return;
+                seek("سمسا");
+                return;
+
+            case 8: // شحن مدفوع — Salla picks "شحن مجاني" by itself, so this comes after the courier
+                if (++wait < 2) return;
                 n = findText(ns, "شحن مدفوع");
-                if (n != null) { choose(ns, n, "شحن مدفوع"); go(8); return; }
+                if (n != null) { choose(ns, n, "شحن مدفوع"); go(17); return; }
                 seek("شحن مدفوع");
                 return;
 
-            case 8: // سمسا
+            case 17: // سمسا again, in case choosing paid shipping cleared it
+                if (++wait < 2) return;
                 n = smsa(ns);
-                if (n != null && wait >= 1) { choose(ns, n, "سمسا"); go(9); return; }
-                if (n != null) { wait++; return; } // companies load after choosing paid shipping
-                if (++wait < 4) return;
-                seek("سمسا");
+                if (n != null) choose(ns, n, "سمسا مرة ثانية");
+                go(9);
                 return;
 
             case 9: // حفظ (the address form)
@@ -370,8 +373,14 @@ final class Pilot {
     }
 
     /** After the short address is accepted Salla shows "العنوان الوطني: XXXX0000" and fills the street. */
+    private boolean pickedSuggestion;
+
     private boolean addressResolved(ArrayList<N> ns) {
         String c = code.toLowerCase(Locale.ROOT);
+        // the couriers (سمسا) only show once Salla knows the address
+        if (smsa(ns) != null) return true;
+        // the suggestion was tapped and the list closed
+        if (pickedSuggestion && suggestion(ns) == null && wait >= 3) return true;
         for (N n : ns) {
             if (n.edit) {
                 String l = nz(n.label);
