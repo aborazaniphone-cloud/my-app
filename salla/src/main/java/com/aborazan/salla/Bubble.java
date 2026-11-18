@@ -173,10 +173,26 @@ public class Bubble extends AccessibilityService {
                 paint();
                 Toast.makeText(Bubble.this, why, Toast.LENGTH_LONG).show();
             }
+            @Override public void passThrough() { letTouchesThrough(); }
         }, o);
         pilot.start();
         paint();
     }
+
+    /** For half a second the bubble doesn't catch touches, so the autopilot's finger reaches Salla underneath. */
+    private void letTouchesThrough() {
+        if (bubble == null || lp == null) return;
+        lp.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        try { wm.updateViewLayout(bubble, lp); } catch (Exception ignored) {}
+        h.removeCallbacks(touchBack);
+        h.postDelayed(touchBack, 600);
+    }
+
+    private final Runnable touchBack = () -> {
+        if (bubble == null || lp == null) return;
+        lp.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        try { wm.updateViewLayout(bubble, lp); } catch (Exception ignored) {}
+    };
 
     // ------------------------------------------------------------------ panel inside Salla
 

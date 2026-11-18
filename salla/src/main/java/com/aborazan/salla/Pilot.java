@@ -23,7 +23,7 @@ import java.util.Locale;
  * Every screen and every tap goes to a log that can be sent with 📄.
  */
 final class Pilot {
-    interface Host { void say(String s); void stopped(String why); }
+    interface Host { void say(String s); void stopped(String why); /** let a finger tap pass through the bubble */ void passThrough(); }
 
     private static final String[] STEP_NAME = {
             "فتح طلب جديد", "فتح طلب جديد", "البحث عن المنتج", "اختيار المنتج", "شحن وتوصيل", "العنوان المختصر",
@@ -124,10 +124,14 @@ final class Pilot {
                 return;
 
             case 2: // ابحث عن منتج
+                if (lastSig.equals(sigAtStep) && (wait == 3 || wait == 6)) { // the page didn't open: press again
+                    N again = byId(ns, "add-new");
+                    if (again != null) { tap(again, "طلب جديد مرة ثانية"); wait++; return; }
+                }
                 n = edit(ns, "منتج");
                 if (n == null && wait >= 3 && !lastSig.equals(sigAtStep)) n = firstEdit(ns); // a new page with one search box
                 if (n != null) { type(n, product, "منتج"); go(3); return; }
-                if (++wait > 8) stop("ما لقيت خانة «ابحث عن منتج»");
+                if (++wait > 10) stop("ما لقيت خانة «ابحث عن منتج»");
                 return;
 
             case 3: // tap the product card
@@ -461,12 +465,21 @@ final class Pilot {
         log("type " + what + " [" + n.label + "] = " + v + (ok ? "" : " (FAILED)"));
     }
 
+    /**
+     * A real finger tap on the middle of the thing. Salla's pages ignore the "click" that
+     * accessibility sends (the button reports success and nothing happens), so the finger comes first.
+     */
     private void tap(N n, String why) {
-        AccessibilityNodeInfo c = n.node;
-        for (int i = 0; i < 5 && c != null && !c.isClickable(); i++) c = c.getParent();
-        boolean ok = c != null && c.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-        if (!ok) gesture(n.r.exactCenterX(), n.r.exactCenterY());
-        log("tap " + why + " → \"" + n.label + "\"" + (ok ? "" : " (finger)"));
+        DisplayMetrics m = svc.getResources().getDisplayMetrics();
+        Rect r = n.r;
+        boolean onScreen = !r.isEmpty() && r.centerX() > 0 && r.centerY() > 0 && r.centerX() < m.widthPixels && r.centerY() < m.heightPixels;
+        boolean finger = onScreen && gesture(r.exactCenterX(), r.exactCenterY());
+        if (!finger) {
+            AccessibilityNodeInfo c = n.node;
+            for (int i = 0; i < 5 && c != null && !c.isClickable(); i++) c = c.getParent();
+            if (c != null) c.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        }
+        log("tap " + why + " → \"" + n.label + "\" at " + r.centerX() + "," + r.centerY() + (finger ? " (finger)" : " (click)"));
     }
 
     /** A radio choice: tap its circle on the same row if there is one, else the words. */
@@ -486,18 +499,20 @@ final class Pilot {
         } else tap(text, why);
     }
 
-    private void gesture(float x, float y) {
+    private boolean gesture(float x, float y) {
+        host.passThrough();
         Path p = new Path();
         p.moveTo(x, y);
         try {
-            svc.dispatchGesture(new GestureDescription.Builder()
-                    .addStroke(new GestureDescription.StrokeDescription(p, 0, 60)).build(), null, null);
-        } catch (Exception ignored) {}
+            return svc.dispatchGesture(new GestureDescription.Builder()
+                    .addStroke(new GestureDescription.StrokeDescription(p, 0, 80)).build(), null, null);
+        } catch (Exception e) { return false; }
     }
 
     private void swipe(boolean down) {
         DisplayMetrics m = svc.getResources().getDisplayMetrics();
         float x = m.widthPixels / 2f, a = m.heightPixels * 0.70f, b = m.heightPixels * 0.35f;
+        host.passThrough();
         Path p = new Path();
         p.moveTo(x, down ? a : b);
         p.lineTo(x, down ? b : a);
