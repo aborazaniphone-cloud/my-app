@@ -178,6 +178,28 @@ public class MainActivity extends Activity {
         how.addView(tv(this, "1) افتح الجروب في الواتساب\n2) ⋮ ← المزيد ← تصدير الدردشة\n3) بدون وسائط\n4) اختر \"رادار\" من قائمة المشاركة\n\n"
                 + "إذا صدّرت نفس الجروب مرة ثانية، ينحدّث بالرسائل الجديدة.", 14, INK, false));
         col.addView(how);
+
+        LinearLayout rb = card(this);
+        rb.addView(tv(this, "📖 جروب يمنع التصدير؟", 17, INK, true));
+        rb.addView(tv(this, "فقاعة القراءة: تفتح الجروب، تضغطها، وتختار الفترة، فتطلع لفوق وتقرأ الرسائل لحالها. "
+                + "ما تطلع إلا لما تشغّلها من هنا، وما تشتغل في الخلفية.", 13, MUTED, false));
+        ReaderService rs = ReaderService.instance;
+        if (rs == null) {
+            rb.addView(button(this, "فعّل فقاعة القراءة", GOLD, INK, v -> new AlertDialog.Builder(this).setTitle("تفعيل")
+                    .setMessage("الإعدادات ← إمكانية الوصول ← التطبيقات المثبتة ← رادار ← شغّله.\n\n"
+                            + "إذا طلع \"إعداد مقيّد\": معلومات تطبيق رادار ← ⋮ ← \"السماح بالإعدادات المقيدة\".")
+                    .setPositiveButton("افتح", (x, y) -> startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)))
+                    .setNeutralButton("معلومات التطبيق", (x, y) -> startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", getPackageName(), null))))
+                    .setNegativeButton("إلغاء", null).show()), full(this, 46, 8));
+        } else if (!rs.shown()) {
+            rb.addView(button(this, "أظهر فقاعة القراءة", GOLD, INK, v -> { rs.show(); render(); }), full(this, 46, 8));
+        } else {
+            rb.addView(button(this, "أخفِ فقاعة القراءة", GREEN2, WHITE, v -> { rs.hide(); render(); }), full(this, 46, 8));
+        }
+        rb.addView(button(this, "📋 الصق رسائل منسوخة", PALE, INK, v -> paste()), full(this, 44, 6));
+        col.addView(rb);
+
         if (infos.isEmpty()) {
             TextView t = tv(this, "ما فيه جروبات للحين.", 16, MUTED, false);
             t.setGravity(Gravity.CENTER);
@@ -205,6 +227,41 @@ public class MainActivity extends Activity {
                 .setMessage("تمسح كل المحادثات من الرادار؟ (ما تنمسح من الواتساب)")
                 .setPositiveButton("امسح", (x, y) -> { Chats.removeAll(this); render(); })
                 .setNegativeButton("لا", null).show()), full(this, 44, 12));
+    }
+
+    /** Messages copied from WhatsApp (long-press → select → copy) pasted in with the group name. */
+    private void paste() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(this, 18), dp(this, 8), dp(this, 18), 0);
+        android.widget.EditText g = input(this, "", "اسم الجروب", false);
+        android.widget.EditText t = input(this, "", "الصق الرسائل هنا", true);
+        ClipboardManager cm = getSystemService(ClipboardManager.class);
+        if (cm.hasPrimaryClip() && cm.getPrimaryClip().getItemCount() > 0 && cm.getPrimaryClip().getItemAt(0).getText() != null)
+            t.setText(cm.getPrimaryClip().getItemAt(0).getText());
+        box.addView(g);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = dp(this, 8);
+        box.addView(t, p);
+        new AlertDialog.Builder(this).setTitle("📋 الصق رسائل").setView(box)
+                .setPositiveButton("أضف", (x, y) -> {
+                    String name = g.getText().toString().trim();
+                    if (name.isEmpty()) { Toast.makeText(this, "اكتب اسم الجروب", Toast.LENGTH_LONG).show(); return; }
+                    try {
+                        int n = Chats.addText(this, name, t.getText().toString());
+                        Toast.makeText(this, "انضاف " + n + " رسالة ✅", Toast.LENGTH_LONG).show();
+                    } catch (Exception e) {
+                        Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show();
+                    }
+                    render();
+                })
+                .setNegativeButton("إلغاء", null).show();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (tab == 0 && body != null && body.getChildCount() > 0) render();
     }
 
     // ---------------------------------------------------------------- tab 2: analysis

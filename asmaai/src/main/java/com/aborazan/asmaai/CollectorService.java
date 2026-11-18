@@ -99,7 +99,7 @@ public class CollectorService extends AccessibilityService {
     protected void onServiceConnected() {
         instance = this;
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
-        showBubble();
+        // No bubble at start-up: it shows only when you press "أظهر الفقاعة" in the app.
     }
 
     @Override

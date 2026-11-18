@@ -1,4 +1,6 @@
 <resources>
     <string name="app_name">رادار</string>
-    <string name="listener_name">رادار العروض</string>
+        <string name="reader_name">فقاعة قراءة الجروبات</string>
+    <string name="reader_summary">تقرأ رسائل جروب واتساب يمنع التصدير، وقت ما تضغطها</string>
+    <string name="reader_desc">فقاعة تطلع بس لما تشغّلها من تطبيق رادار. تفتح جروب في الواتساب وتضغطها، فتطلع لفوق في المحادثة وتقرأ الرسائل للفترة اللي تختارها، وتحفظها في الرادار عشان التحليل. ما تقرأ شي إلا وقت ما تضغطها، وما يطلع أي شي من جوالك.</string>
 </resources>

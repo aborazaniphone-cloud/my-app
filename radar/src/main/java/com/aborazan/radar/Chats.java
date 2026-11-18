@@ -103,6 +103,32 @@ final class Chats {
         return new String[]{group, String.valueOf(msgs.size())};
     }
 
+    /** Splits export text into whole messages (a dated line plus its continuation lines). */
+    private static ArrayList<String> blocks(String text) {
+        ArrayList<String> out = new ArrayList<>();
+        StringBuilder cur = null;
+        for (String l : text.split("\\r?\\n")) {
+            if (head(clean(l)) != null) {
+                if (cur != null) out.add(cur.toString());
+                cur = new StringBuilder(l);
+            } else if (cur != null) cur.append('\n').append(l);
+        }
+        if (cur != null) out.add(cur.toString());
+        return out;
+    }
+
+    /** Adds messages (in export format) to a group, keeping what's already there and skipping repeats. */
+    static int addText(Context c, String group, String text) throws Exception {
+        if (parse(text, group).isEmpty()) throw new Exception("ما لقيت رسائل في النص");
+        File f = fileFor(c, group);
+        java.util.LinkedHashSet<String> all = new java.util.LinkedHashSet<>();
+        if (f.exists()) all.addAll(blocks(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8)));
+        int before = all.size();
+        all.addAll(blocks(text));
+        try (FileOutputStream o = new FileOutputStream(f)) { o.write(String.join("\n", all).getBytes(StandardCharsets.UTF_8)); }
+        return all.size() - before;
+    }
+
     private static String displayName(ContentResolver cr, Uri u) {
         try (Cursor q = cr.query(u, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
             if (q != null && q.moveToFirst()) return q.getString(0);
@@ -162,6 +188,23 @@ final class Chats {
 
     // ------------------------------------------------------------------ parsing
 
+    /** Copied messages: "[2:37 PM, 18/11/2026] Sender: text" (time first). */
+    private static final Pattern HEAD2 = Pattern.compile(
+            "^\\[(\\d{1,2}):(\\d{2})(?::\\d{2})?\\s*([AaPp]\\.?\\s?[Mm]\\.?|ص|م)?,\\s*(\\d{1,4})[/.\\-](\\d{1,2})[/.\\-](\\d{1,4})\\]\\s*(.*)$");
+
+    /** {a, b, c, hour, min} + am/pm + rest of the line, from either line format; null if not a message start. */
+    private static Object[] head(String line) {
+        Matcher m = HEAD.matcher(line);
+        if (m.matches())
+            return new Object[]{Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)),
+                    Integer.parseInt(m.group(4)), Integer.parseInt(m.group(5)), m.group(6), m.group(7), m.group(1).length() == 4};
+        m = HEAD2.matcher(line);
+        if (m.matches())
+            return new Object[]{Integer.parseInt(m.group(4)), Integer.parseInt(m.group(5)), Integer.parseInt(m.group(6)),
+                    Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), m.group(3), m.group(7), m.group(4).length() == 4};
+        return null;
+    }
+
     private static final Pattern HEAD = Pattern.compile(
             "^\\[?(\\d{1,4})[/.\\-](\\d{1,2})[/.\\-](\\d{1,4}),?\\s+(\\d{1,2}):(\\d{2})(?::\\d{2})?\\s*([AaPp]\\.?\\s?[Mm]\\.?|ص|م)?\\]?\\s*-?\\s*(.*)$");
 
@@ -191,11 +234,11 @@ final class Chats {
         int max1 = 0, max2 = 0;
         boolean ymd = false;
         for (String raw : lines) {
-            Matcher m = HEAD.matcher(clean(raw));
-            if (!m.matches()) continue;
-            if (m.group(1).length() == 4) ymd = true;
-            max1 = Math.max(max1, Integer.parseInt(m.group(1)));
-            max2 = Math.max(max2, Integer.parseInt(m.group(2)));
+            Object[] h = head(clean(raw));
+            if (h == null) continue;
+            if ((Boolean) h[7]) ymd = true;
+            max1 = Math.max(max1, (Integer) h[0]);
+            max2 = Math.max(max2, (Integer) h[1]);
         }
         boolean mdy = !ymd && max2 > 12 && max1 <= 12;
 
@@ -203,20 +246,20 @@ final class Chats {
         Msg cur = null;
         for (String raw : lines) {
             String line = clean(raw);
-            Matcher m = HEAD.matcher(line);
-            if (m.matches()) {
+            Object[] h = head(line);
+            if (h != null) {
                 cur = null;
-                String rest = m.group(7);
+                String rest = (String) h[6];
                 int idx = rest.indexOf(": ");
                 if (idx <= 0 || idx > 60) continue; // "X joined", "Messages are end-to-end encrypted"…
-                int a = Integer.parseInt(m.group(1)), b = Integer.parseInt(m.group(2)), c = Integer.parseInt(m.group(3));
+                int a = (Integer) h[0], b = (Integer) h[1], c = (Integer) h[2];
                 int day, month, year;
                 if (ymd) { year = a; month = b; day = c; }
                 else if (mdy) { month = a; day = b; year = c; }
                 else { day = a; month = b; year = c; }
                 if (year < 100) year += 2000;
-                int hour = Integer.parseInt(m.group(4)), min = Integer.parseInt(m.group(5));
-                String ap = m.group(6) == null ? "" : m.group(6).toLowerCase().replace(".", "").replace(" ", "");
+                int hour = (Integer) h[3], min = (Integer) h[4];
+                String ap = h[5] == null ? "" : ((String) h[5]).toLowerCase().replace(".", "").replace(" ", "");
                 if ((ap.equals("pm") || ap.equals("م")) && hour < 12) hour += 12;
                 if ((ap.equals("am") || ap.equals("ص")) && hour == 12) hour = 0;
                 Calendar k = Calendar.getInstance();
