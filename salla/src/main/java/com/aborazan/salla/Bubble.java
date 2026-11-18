@@ -161,6 +161,10 @@ public class Bubble extends AccessibilityService {
     private void startPilot() {
         Order o = Order.current(this);
         if (o == null) { toast("ما فيه طلب. شارك رسالة الطلب من الواتساب أول"); return; }
+        if (!o.missing().isEmpty()) {
+            Toast.makeText(this, "⛔ لا يمكن قبول الطلب: ناقص " + String.join(" و", o.missing()), Toast.LENGTH_LONG).show();
+            return;
+        }
         if (piloting()) return;
         hidePanel();
         pilot = new Pilot(this, new Pilot.Host() {

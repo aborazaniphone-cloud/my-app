@@ -28,8 +28,7 @@ public class OrderActivity extends Activity {
         Intent i = getIntent();
         if (Intent.ACTION_SEND.equals(i.getAction())) {
             CharSequence t = i.getCharSequenceExtra(Intent.EXTRA_TEXT);
-            order = Order.parse(t == null ? "" : t.toString());
-            order.save(this);
+            order = Order.receive(this, t == null ? "" : t.toString());
         } else if (i.hasExtra("id")) {
             order = Order.get(this, i.getLongExtra("id", 0));
         } else if (i.getBooleanExtra("clip", false)) {
@@ -62,8 +61,7 @@ public class OrderActivity extends Activity {
             finish();
             return;
         }
-        order = Order.parse(t);
-        order.save(this);
+        order = Order.receive(this, t);
         render();
     }
 
@@ -74,6 +72,15 @@ public class OrderActivity extends Activity {
         head.addView(tv(this, "🧾 " + (order.done ? "طلب مضاف ✅" : "طلب جديد"), 22, WHITE, true));
         head.addView(tv(this, "راجع البيانات وعدّل اللي يحتاج، بعدين أضفه في سلة.", 13, MINT, false));
         col.addView(head);
+
+        java.util.ArrayList<String> miss = order.missing();
+        if (!miss.isEmpty() && !order.done) {
+            LinearLayout warn = card(this);
+            warn.setBackground(round(this, 0xFFFBE3DE, 16));
+            warn.addView(tv(this, "⛔ لا يمكن قبول الطلب: ناقص " + String.join(" و", miss), 15, RED, true));
+            warn.addView(tv(this, "إذا باقي البيانات في رسالة ثانية، شاركها أو انسخها واضغط الفقاعة خلال 10 دقايق، وتنضاف لهذا الطلب.", 13, INK, false));
+            col.addView(warn);
+        }
 
         LinearLayout c = card(this);
         name = field(c, "👤 الاسم", order.name);
@@ -141,6 +148,12 @@ public class OrderActivity extends Activity {
     private void go(boolean app) {
         collect();
         order.save(this);
+        java.util.ArrayList<String> miss = order.missing();
+        if (!miss.isEmpty()) {
+            Toast.makeText(this, "⛔ لا يمكن قبول الطلب: ناقص " + String.join(" و", miss), Toast.LENGTH_LONG).show();
+            render();
+            return;
+        }
         Order.setCurrent(this, order.id);
         if (app) {
             if (!Bubble.on()) {
@@ -154,6 +167,7 @@ public class OrderActivity extends Activity {
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 startActivity(i);
                 Toast.makeText(this, "🤖 أفتح سلة وأسوي الطلب… لا تلمس الشاشة", Toast.LENGTH_LONG).show();
+                finish();
             }
         } else {
             startActivity(new Intent(this, SallaActivity.class).putExtra("id", order.id).putExtra("new", true));

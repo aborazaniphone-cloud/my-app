@@ -7,36 +7,37 @@ import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.TextUtils;
+import android.util.DisplayMetrics;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 
 /**
- * The autopilot inside the Salla app: reads the screen like a person and taps like a finger.
- * 1) press "new order"  2) add the default product  3) the customer and address from the WhatsApp message.
- * It stops before the final "create order" so you look it over and press it yourself.
- * Every screen it sees and every tap is written to a log you can send, to fix any step that misses.
+ * The autopilot in the Salla merchant app — reads the screen like a person and taps like a finger,
+ * following the steps of a real order:
+ *  الطلبات → + طلب جديد → ابحث عن منتج (تيست) → شحن وتوصيل → العنوان الوطني المختصر → شحن مدفوع → سمسا → حفظ
+ *  → مدفوع كاملاً → ابحث عن عميل (الجوال) → العميل أو + عميل جديد (الاسم الأول، الأخير، الجوال، حفظ) → إنشاء الطلب.
+ * Every screen and every tap goes to a log that can be sent with 📄.
  */
 final class Pilot {
     interface Host { void say(String s); void stopped(String why); }
 
-    private static final int OPEN = 0, PRODUCT = 1, CUSTOMER = 2, ADDRESS = 3, END = 4;
-    private static final String[] PHASE_NAME = {"فتح طلب جديد", "اختيار المنتج", "بيانات العميل", "العنوان", "النهاية"};
+    private static final String[] STEP_NAME = {
+            "فتح طلب جديد", "فتح طلب جديد", "البحث عن المنتج", "اختيار المنتج", "شحن وتوصيل", "العنوان المختصر",
+            "اختيار العنوان", "شحن مدفوع", "سمسا", "حفظ العنوان", "التأكد من العنوان", "مدفوع كاملاً",
+            "البحث عن العميل", "اختيار العميل", "عميل جديد", "إنشاء الطلب", "التأكد من الطلب"};
 
     private final AccessibilityService svc;
     private final Host host;
     private final Order order;
-    private final String product;
+    private final String product, code, mobile;
     private final Handler h = new Handler(Looper.getMainLooper());
-    private boolean running;
-    private int phase = OPEN, ticks, idle, scrolls, pickTries;
-    private String pendingPick, lastSig = "";
-    private boolean productTyped, productPicked, customerTouched, ordersTabTried;
-    private final HashSet<String> clicked = new HashSet<>(), filled = new HashSet<>();
+    private boolean running, triedOrdersTab, triedMapSearch;
+    private int step, ticks, wait, scrollsDown, scrollsUp, lastTypedTop;
+    private String lastSig = "";
     static final StringBuilder LOG = new StringBuilder();
 
     Pilot(AccessibilityService svc, Host host, Order order) {
@@ -44,6 +45,8 @@ final class Pilot {
         this.host = host;
         this.order = order;
         this.product = Order.prefs(svc).getString("pName", "تيست");
+        this.code = order.shortAddr.trim().toUpperCase(Locale.ROOT);
+        this.mobile = order.phone9();
     }
 
     boolean running() { return running; }
@@ -51,8 +54,8 @@ final class Pilot {
     void start() {
         running = true;
         LOG.setLength(0);
-        log("=== START " + new java.util.Date() + " order=" + order.title() + " product=" + product);
-        host.say("🤖 بدأت: " + PHASE_NAME[phase] + "… لا تلمس الشاشة");
+        log("=== START " + new java.util.Date() + " | " + order.title() + " | " + order.phone + " | " + code + " | product=" + product);
+        host.say("🤖 بدأت… لا تلمس الشاشة");
         h.postDelayed(tick, 1200);
     }
 
@@ -60,7 +63,7 @@ final class Pilot {
         if (!running) return;
         running = false;
         h.removeCallbacks(tick);
-        log("=== STOP: " + why);
+        log("=== STOP at step " + step + " (" + STEP_NAME[Math.min(step, STEP_NAME.length - 1)] + "): " + why);
         host.stopped(why);
     }
 
@@ -68,235 +71,290 @@ final class Pilot {
         @Override public void run() {
             if (!running) return;
             try { step(); } catch (Exception e) { log("ERR " + e); }
-            if (running) h.postDelayed(this, 1100);
+            if (running) h.postDelayed(this, 1000);
         }
     };
 
-    // ------------------------------------------------------------------ one look at the screen, one move
+    private void go(int next) {
+        log(">> step " + next + " " + STEP_NAME[next]);
+        step = next;
+        wait = 0; scrollsDown = 0; scrollsUp = 0;
+    }
+
+    // ------------------------------------------------------------------ the steps
+
+    private void step() {
+        if (++ticks > 200) { stop("طوّلت كثير ووقفت. أرسل السجل 📄"); return; }
+        AccessibilityNodeInfo root = root();
+        if (root == null) { if (++wait > 8) stop("ما أشوف تطبيق سلة"); return; }
+        ArrayList<N> ns = new ArrayList<>();
+        collect(root, ns, new String[]{""}, 0);
+        String sig = signature(ns);
+        if (!sig.equals(lastSig)) { lastSig = sig; logScreen(ns); }
+
+        // a Salla error message on screen?
+        if (step >= 9) {
+            N err = findText(ns, "تحديد موقع الشحن");
+            if (err != null) { stop("⛔ سلة ما عرفت العنوان المختصر وتبي تحديد الموقع على الخريطة. حدده بيدك وكمّل"); return; }
+        }
+
+        N n;
+        switch (step) {
+            case 0: // home → orders tab
+                n = button(ns, "طلب جديد");
+                if (n != null) { tap(n, "طلب جديد"); go(2); return; }
+                if (!triedOrdersTab && (n = button(ns, "الطلبات")) != null) { triedOrdersTab = true; tap(n, "الطلبات"); go(1); return; }
+                if (++wait > 6) stop("ما لقيت «الطلبات» ولا «طلب جديد»");
+                return;
+
+            case 1: // orders list → + طلب جديد
+                n = button(ns, "طلب جديد");
+                if (n != null) { tap(n, "طلب جديد"); go(2); return; }
+                if (++wait > 8) stop("ما لقيت زر «طلب جديد»");
+                return;
+
+            case 2: // ابحث عن منتج
+                n = edit(ns, "منتج");
+                if (n != null) { type(n, product, "منتج"); go(3); return; }
+                if (++wait > 8) stop("ما لقيت خانة «ابحث عن منتج»");
+                return;
+
+            case 3: // tap the product card
+                n = valueBelow(ns, product, lastTypedTop);
+                if (n != null && wait >= 1) { tap(n, "المنتج " + product); go(4); return; }
+                if (++wait > 8) stop("ما لقيت المنتج «" + product + "». تأكد إنه موجود وفيه كمية");
+                return;
+
+            case 4: // الشحن: شحن وتوصيل
+                n = findText(ns, "شحن وتوصيل");
+                if (n != null) { choose(ns, n, "شحن وتوصيل"); go(5); return; }
+                seek("شحن وتوصيل");
+                return;
+
+            case 5: // العنوان الوطني المختصر
+                n = edit(ns, "ادخل الرمز المختصر", "ابحث عن عنوانك", "الوطني المختصر");
+                if (n != null && wait >= 1) { type(n, code, "العنوان المختصر"); go(6); return; }
+                if (n != null) { wait++; return; } // let the shipping form open fully
+                seek("العنوان الوطني المختصر");
+                return;
+
+            case 6: // pick the suggestion, then wait for Salla to fill the street, city…
+                if (addressResolved(ns)) { log("address resolved"); go(7); return; }
+                n = suggestion(ns);
+                if (n != null && wait % 3 == 1) { tap(n, "اقتراح " + code); }
+                if (++wait == 7 && !triedMapSearch) {
+                    N m = edit(ns, "بحث عن عنوان");
+                    if (m != null) { triedMapSearch = true; type(m, code, "بحث الخريطة"); }
+                }
+                if (wait > 14) stop("⛔ سلة ما لقت العنوان المختصر " + code + ". تأكد منه أو حدد الموقع بيدك");
+                return;
+
+            case 7: // شحن مدفوع
+                n = findText(ns, "شحن مدفوع");
+                if (n != null) { choose(ns, n, "شحن مدفوع"); go(8); return; }
+                seek("شحن مدفوع");
+                return;
+
+            case 8: // سمسا
+                n = smsa(ns);
+                if (n != null && wait >= 1) { choose(ns, n, "سمسا"); go(9); return; }
+                if (n != null) { wait++; return; } // companies load after choosing paid shipping
+                if (++wait < 4) return;
+                seek("سمسا");
+                return;
+
+            case 9: // حفظ (the address form)
+                n = buttonBelow(ns, "حفظ", lastTypedTop - 50);
+                if (n == null) n = button(ns, "حفظ");
+                if (n != null) { tap(n, "حفظ العنوان"); go(10); return; }
+                seek("حفظ");
+                return;
+
+            case 10: // give Salla a moment to complain
+                if (++wait >= 2) go(11);
+                return;
+
+            case 11: // الدفع: مدفوع كاملاً
+                n = findText(ns, "مدفوع كاملا");
+                if (n != null) { choose(ns, n, "مدفوع كاملاً"); go(12); return; }
+                seek("مدفوع كاملاً");
+                return;
+
+            case 12: // ابحث عن عميل
+                n = edit(ns, "عميل");
+                if (n != null) { type(n, mobile, "ابحث عن عميل"); go(13); return; }
+                seek("ابحث عن عميل");
+                return;
+
+            case 13: // an existing customer with this number, or + عميل جديد
+                n = customerRow(ns);
+                if (n != null && wait >= 1) { tap(n, "العميل الموجود"); go(15); return; }
+                if (++wait >= 4) {
+                    N b = button(ns, "عميل جديد");
+                    if (b != null) { tap(b, "عميل جديد"); go(14); return; }
+                }
+                if (wait > 10) stop("ما لقيت العميل ولا زر «عميل جديد»");
+                return;
+
+            case 14: // new customer form
+                if (fillCustomer(ns)) return;
+                if (filledFirst && filledLast && filledMobile) {
+                    n = buttonBelow(ns, "حفظ", lastTypedTop);
+                    if (n == null) n = lowest(ns, "حفظ");
+                    if (n != null) { tap(n, "حفظ العميل"); go(15); return; }
+                }
+                seek("بيانات العميل");
+                return;
+
+            case 15: // إنشاء الطلب
+                if (++wait < 2) return;
+                n = button(ns, "إنشاء الطلب");
+                if (n == null) n = button(ns, "انشاء الطلب");
+                if (n != null) { tap(n, "إنشاء الطلب"); go(16); return; }
+                if (wait > 8) stop("ما لقيت زر «إنشاء الطلب»");
+                return;
+
+            case 16: // did it go through?
+                wait++;
+                N e = problem(ns);
+                if (e != null) { stop("⛔ سلة رفضت: " + e.label); return; }
+                if (wait >= 3 && button(ns, "إنشاء الطلب") == null && button(ns, "انشاء الطلب") == null) {
+                    order.done = true;
+                    order.save(svc);
+                    stop("✅ تم إنشاء الطلب: " + order.title());
+                    return;
+                }
+                if (wait > 10) stop("ضغطت «إنشاء الطلب» بس ما تأكدت إنه انحفظ. شيّك على الطلبات");
+                return;
+        }
+    }
+
+    private boolean filledFirst, filledLast, filledMobile;
+
+    private boolean fillCustomer(ArrayList<N> ns) {
+        for (N n : ns) {
+            if (!n.edit) continue;
+            String l = Order.norm(n.label);
+            if (!filledFirst && l.contains("الاسم الاول")) { type(n, order.firstName(), "الاسم الأول"); filledFirst = true; return true; }
+            if (!filledLast && (l.contains("الاسم الاخير") || l.contains("العائله"))) {
+                String last = order.lastName().isEmpty() ? order.firstName() : order.lastName();
+                type(n, last, "الاسم الأخير"); filledLast = true; return true;
+            }
+            if (!filledMobile && (l.contains("جوال") || l.contains("000-000"))) { type(n, mobile, "رقم الجوال"); filledMobile = true; return true; }
+        }
+        return false;
+    }
+
+    /** Scroll down the long order page to find something, then back up; give up after that. */
+    private void seek(String what) {
+        AccessibilityNodeInfo r = root();
+        AccessibilityNodeInfo sc = r == null ? null : biggestScrollable(r);
+        if (scrollsDown < 10) {
+            scrollsDown++;
+            if (sc == null || !sc.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) swipe(true);
+            log("scroll ↓ looking for " + what);
+            return;
+        }
+        if (scrollsUp < 12) {
+            scrollsUp++;
+            if (sc == null || !sc.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) swipe(false);
+            log("scroll ↑ looking for " + what);
+            return;
+        }
+        stop("ما لقيت «" + what + "». أرسل السجل 📄");
+    }
+
+    // ------------------------------------------------------------------ finding things
 
     private static final class N {
         AccessibilityNodeInfo node;
         String text = "", label = "", norm = "";
-        boolean edit, click;
+        boolean edit, checkable, checked;
         Rect r = new Rect();
     }
 
-    private void step() {
-        if (++ticks > 90) { stop("طوّلت كثير ووقفت. أرسل السجل 📄"); return; }
-        AccessibilityNodeInfo root = root();
-        if (root == null) { idle(); return; }
-        ArrayList<N> ns = new ArrayList<>();
-        collect(root, ns, new String[]{""}, 0);
-        String sig = signature(ns);
-        if (!sig.equals(lastSig)) { lastSig = sig; scrolls = 0; idle = 0; logScreen(ns); }
-
-        // the last screen: hand over to the person
-        if (phase >= CUSTOMER && find(ns, new String[]{"إنشاء الطلب", "انشاء الطلب", "تأكيد الطلب", "اتمام الطلب", "إتمام الطلب", "حفظ الطلب"}, false) != null
-                && !hasEmptyKnownField(ns)) {
-            stop("✅ خلصت. راجع الطلب واضغط «إنشاء الطلب» بنفسك");
-            return;
-        }
-
-        // 1) after typing in a search/city box: tap the matching result
-        if (pendingPick != null) {
-            N hit = findValue(ns, pendingPick);
-            if (hit != null) {
-                tap(hit, "pick " + pendingPick);
-                if (phase == PRODUCT && pendingPick.equals(product)) productPicked = true;
-                pendingPick = null; pickTries = 0;
-                return;
-            }
-            if (++pickTries > 4) { log("no result for " + pendingPick); pendingPick = null; pickTries = 0; }
-            else return; // give the list time to load
-        }
-
-        // 2) fill every empty box we understand
-        if (fill(ns)) return;
-
-        // 3) press the next button of this phase
-        if (pressNext(ns)) return;
-
-        // 4) maybe the button is further down
-        if (scrolls < 3) {
-            AccessibilityNodeInfo sc = biggestScrollable(root);
-            if (sc != null && sc.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) { scrolls++; log("scroll"); return; }
-        }
-        idle();
-    }
-
-    private void idle() {
-        if (++idle >= 5) stop("وقفت عند: " + PHASE_NAME[phase] + ". ما عرفت الخطوة الجاية. أرسل السجل 📄 عشان أعدّلها");
-    }
-
-    // ------------------------------------------------------------------ buttons
-
-    private static final String[] W_NEW = {"إضافة طلب", "اضافة طلب", "طلب جديد", "إنشاء طلب", "انشاء طلب", "طلب يدوي", "أضف طلب", "اضف طلب"};
-    private static final String[] W_ORDERS = {"الطلبات"};
-    private static final String[] W_PRODUCT = {"إضافة منتج", "اضافة منتج", "إضافة منتجات", "اضافة منتجات", "أضف منتج", "اضف منتج",
-            "اختر المنتجات", "اختيار المنتجات", "اختر منتج", "اختيار منتج", "المنتجات"};
-    private static final String[] W_CONFIRM = {"إضافة", "اضافة", "تأكيد", "تم", "حفظ", "اختيار", "إضافة للطلب", "اضافة للطلب", "متابعة", "التالي"};
-    private static final String[] W_CUSTOMER = {"عميل جديد", "إضافة عميل", "اضافة عميل", "أضف عميل", "اضف عميل", "اختر العميل", "اختيار العميل",
-            "بيانات العميل", "العميل"};
-    private static final String[] W_ADDRESS = {"إضافة عنوان", "اضافة عنوان", "عنوان جديد", "عنوان الشحن", "العنوان", "الشحن"};
-    private static final String[] W_NEXT = {"حفظ", "التالي", "متابعة", "تأكيد", "إضافة", "اضافة"};
-
-    private boolean pressNext(ArrayList<N> ns) {
-        switch (phase) {
-            case OPEN: {
-                N b = find(ns, W_NEW, true);
-                if (b != null) { tap(b, "new order"); phase = PRODUCT; say(); return true; }
-                if (!ordersTabTried) {
-                    N o = find(ns, W_ORDERS, true);
-                    if (o != null) { ordersTabTried = true; tap(o, "orders tab"); return true; }
-                }
-                // already on the add-order screen?
-                if (find(ns, W_PRODUCT, true) != null) { phase = PRODUCT; say(); return true; }
-                return false;
-            }
-            case PRODUCT: {
-                if (productPicked) {
-                    N c = find(ns, W_CONFIRM, true);
-                    if (c != null) { tap(c, "confirm product"); }
-                    phase = CUSTOMER; say();
-                    return c != null;
-                }
-                N b = find(ns, W_PRODUCT, true);
-                if (b != null) { tap(b, "add product"); return true; }
-                // product already on screen without searching?
-                N p = findValue(ns, product);
-                if (p != null) { tap(p, "pick product"); productPicked = true; return true; }
-                return false;
-            }
-            case CUSTOMER: {
-                if (customerTouched) {
-                    N n = find(ns, W_NEXT, true);
-                    if (n != null) { tap(n, "save customer"); phase = ADDRESS; say(); return true; }
-                }
-                N b = find(ns, W_CUSTOMER, true);
-                if (b != null) { tap(b, "customer"); return true; }
-                if (find(ns, W_ADDRESS, true) != null) { phase = ADDRESS; say(); return true; }
-                return false;
-            }
-            case ADDRESS: {
-                N b = find(ns, W_ADDRESS, true);
-                if (b != null) { tap(b, "address"); return true; }
-                N n = find(ns, W_NEXT, true);
-                if (n != null) { tap(n, "next"); return true; }
-                return false;
-            }
-            default: return false;
-        }
-    }
-
-    private void say() { host.say("🤖 " + PHASE_NAME[phase] + "…"); }
-
-    /** A clickable thing whose words match; each button is pressed once per screen. */
-    private N find(ArrayList<N> ns, String[] words, boolean unpressed) {
-        for (String w : words) {
-            String nw = Order.norm(w);
-            for (N n : ns) {
-                if (n.edit || n.norm.isEmpty() || n.norm.length() > 40) continue;
-                boolean match = nw.length() <= 4 ? n.norm.equals(nw) : n.norm.contains(nw);
-                if (!match) continue;
-                if (unpressed && clicked.contains(lastSig + "|" + n.norm)) continue;
-                return n;
-            }
-        }
+    private N button(ArrayList<N> ns, String w) {
+        String nw = Order.norm(w);
+        for (N n : ns) if (!n.edit && !n.norm.isEmpty() && n.norm.length() <= nw.length() + 6 && n.norm.contains(nw)) return n;
         return null;
     }
 
-    /** A result row that shows the value we typed (not the box we typed it in). */
-    private N findValue(ArrayList<N> ns, String v) {
-        String nv = Order.norm(v.trim());
+    private N buttonBelow(ArrayList<N> ns, String w, int y) {
+        String nw = Order.norm(w);
         N best = null;
-        for (N n : ns) {
-            if (n.edit || n.norm.isEmpty()) continue;
-            if (n.norm.equals(nv) || (n.norm.contains(nv) && n.norm.length() < nv.length() + 25)) {
-                if (best == null || n.r.top > best.r.top) best = n; // lower on screen = the list, not a title
-            }
-        }
+        for (N n : ns)
+            if (!n.edit && n.norm.equals(nw) && n.r.top >= y && (best == null || n.r.top < best.r.top)) best = n;
         return best;
     }
 
-    // ------------------------------------------------------------------ boxes
+    private N lowest(ArrayList<N> ns, String w) {
+        String nw = Order.norm(w);
+        N best = null;
+        for (N n : ns) if (!n.edit && n.norm.equals(nw) && (best == null || n.r.top > best.r.top)) best = n;
+        return best;
+    }
 
-    /** Which piece of the order a box wants, from its hint or the words next to it. */
-    private String keyOf(String label) {
-        String s = Order.norm(label);
-        if (s.matches(".*(بريد|email|ايميل).*")) return null;
-        if (s.matches(".*(رمز بريدي|الرمز البريدي|postal|zip).*")) return null;
-        if (s.matches(".*(مختصر|الوطني|short).*")) return "short";
-        if (s.matches(".*(بحث|search|ابحث).*")) return "search";
-        if (s.matches(".*(الاسم الاول|first).*")) return "first";
-        if (s.matches(".*(العائله|الاخير|last|family).*")) return "last";
-        if (s.matches(".*(جوال|هاتف|mobile|phone|رقم التواصل).*")) return "mobile";
-        if (s.matches(".*(مدينه|city).*")) return "city";
-        if (s.matches(".*(الحي|district|neighborhood).*") || s.trim().equals("حي")) return "district";
-        if (s.matches(".*(شارع|street).*")) return "street";
-        if (s.matches(".*(عنوان|address|وصف الموقع).*")) return "address";
-        if (s.matches(".*(اسم المنتج|المنتج|product).*")) return "search";
-        if (s.matches(".*(الاسم|اسم|name).*")) return "name";
+    private N findText(ArrayList<N> ns, String w) {
+        String nw = Order.norm(w);
+        for (N n : ns) if (!n.edit && n.norm.contains(nw) && n.norm.length() < nw.length() + 30) return n;
         return null;
     }
 
-    private String valueOf(String key) {
-        switch (key) {
-            case "short": return order.shortAddr;
-            case "first": return order.firstName();
-            case "last": return order.lastName();
-            case "name": return order.name;
-            case "mobile": return order.phone9();
-            case "city": return order.city;
-            case "district": case "street": return order.district;
-            case "address": return order.district + (order.shortAddr.isEmpty() ? "" : " - " + order.shortAddr);
-            case "search": return phase <= PRODUCT ? product : order.phone9();
-            default: return "";
+    /** The first box whose label has the first word; if none, the second word… */
+    private N edit(ArrayList<N> ns, String... words) {
+        for (String w : words) {
+            String nw = Order.norm(w);
+            for (N n : ns) if (n.edit && Order.norm(n.label).contains(nw)) return n;
         }
+        return null;
     }
 
-    private boolean fill(ArrayList<N> ns) {
-        boolean did = false;
-        for (N n : ns) {
-            if (!n.edit) continue;
-            String key = keyOf(n.label);
-            if (key == null) continue;
-            String slot = phase + ":" + key;
-            if (filled.contains(slot)) continue;
-            if (!n.text.isEmpty() && !n.text.equals(n.label)) { filled.add(slot); continue; } // already has something
-            String v = valueOf(key);
-            if (v == null || v.isEmpty()) { filled.add(slot); continue; }
-            if (key.equals("search") && phase != PRODUCT && phase != CUSTOMER) continue;
-            Bundle b = new Bundle();
-            b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, v);
-            n.node.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
-            boolean ok = n.node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
-            log("type " + key + " [" + n.label + "] = " + v + (ok ? "" : " (FAILED)"));
-            filled.add(slot);
-            did = true;
-            if (phase >= CUSTOMER) customerTouched = true;
-            if (key.equals("search")) {
-                if (phase == PRODUCT) productTyped = true;
-                pendingPick = phase == PRODUCT ? product : null;
-                if (pendingPick == null) { // customer search by phone: pick the row showing the number, if any
-                    pendingPick = order.phone9();
-                }
-                return true;
-            }
-            if (key.equals("city")) { pendingPick = order.city; return true; }
-        }
-        return did;
+    /** The product card under the search box. */
+    private N valueBelow(ArrayList<N> ns, String v, int y) {
+        String nv = Order.norm(v);
+        for (N n : ns)
+            if (!n.edit && n.r.top > y + 20 && (n.norm.equals(nv) || n.norm.startsWith(nv + " ")
+                    || (n.norm.contains(nv) && n.norm.length() < nv.length() + 30))) return n;
+        return null;
     }
 
-    private boolean hasEmptyKnownField(ArrayList<N> ns) {
+    private N suggestion(ArrayList<N> ns) {
+        String c = code.toLowerCase(Locale.ROOT);
+        for (N n : ns) if (!n.edit && n.norm.contains(c) && n.r.top > lastTypedTop) return n;
+        return null;
+    }
+
+    /** After the short address is accepted Salla shows "العنوان الوطني: XXXX0000" and fills the street. */
+    private boolean addressResolved(ArrayList<N> ns) {
+        String c = code.toLowerCase(Locale.ROOT);
         for (N n : ns) {
-            if (!n.edit) continue;
-            String key = keyOf(n.label);
-            if (key == null || key.equals("search")) continue;
-            if (filled.contains(phase + ":" + key)) continue;
-            String v = valueOf(key);
-            if (n.text.isEmpty() && v != null && !v.isEmpty()) return true;
+            if (n.edit) {
+                String l = Order.norm(n.label);
+                if ((l.contains("الشارع") || l.contains("رقم المبني") || l.contains("الرمز البريدي")) && !n.text.isEmpty() && !Order.norm(n.text).equals(l)) return true;
+            } else if (n.norm.contains("العنوان الوطني") && n.norm.contains(c)) return true;
         }
         return false;
+    }
+
+    private N smsa(ArrayList<N> ns) {
+        for (N n : ns) if (!n.edit && (n.norm.contains("سمسا") || n.norm.contains("smsa"))) return n;
+        return null;
+    }
+
+    private N customerRow(ArrayList<N> ns) {
+        for (N n : ns) {
+            if (n.edit) continue;
+            String digits = n.norm.replaceAll("\\D", "");
+            if (digits.endsWith(mobile) && n.r.top > lastTypedTop) return n;
+        }
+        return null;
+    }
+
+    private N problem(ArrayList<N> ns) {
+        for (N n : ns)
+            if (!n.edit && n.norm.length() < 120 && !n.norm.contains("4 حروف") && (n.norm.contains("الرجاء") || n.norm.contains("مطلوب") || n.norm.contains("يجب")
+                    || n.norm.contains("خطا") || n.norm.contains("فشل"))) return n;
+        return null;
     }
 
     // ------------------------------------------------------------------ reading the screen
@@ -314,30 +372,31 @@ final class Pilot {
         return r != null && r.getPackageName() != null && Bubble.isSalla(r.getPackageName().toString()) ? r : null;
     }
 
-    /** Flattens the screen; a box's label is its hint, or the last words shown before it. */
+    /** Flattens the screen; a box's label is its hint/description plus the words shown just before it. */
     private void collect(AccessibilityNodeInfo a, ArrayList<N> out, String[] lastText, int depth) {
-        if (a == null || depth > 45 || out.size() > 800) return;
+        if (a == null || depth > 50 || out.size() > 900) return;
         if (!a.isVisibleToUser()) return;
         String t = a.getText() == null ? "" : a.getText().toString().trim();
         String d = a.getContentDescription() == null ? "" : a.getContentDescription().toString().trim();
         String hint = android.os.Build.VERSION.SDK_INT >= 26 && a.getHintText() != null ? a.getHintText().toString().trim() : "";
         boolean edit = a.isEditable() || (a.getClassName() != null && a.getClassName().toString().contains("EditText"));
-        if (edit || !t.isEmpty() || !d.isEmpty()) {
+        if (edit || !t.isEmpty() || !d.isEmpty() || a.isCheckable()) {
             N n = new N();
             n.node = a;
             n.edit = edit;
             n.text = t;
-            n.click = a.isClickable();
+            n.checkable = a.isCheckable();
+            n.checked = a.isChecked();
             a.getBoundsInScreen(n.r);
             if (edit) {
                 String id = a.getViewIdResourceName() == null ? "" : a.getViewIdResourceName();
                 n.label = (hint + " " + d + " " + id.substring(id.indexOf('/') + 1).replace('_', ' ') + " " + lastText[0]).trim();
-                if (hint.isEmpty() && d.isEmpty() && t.length() > 0 && t.length() < 25 && lastText[0].isEmpty()) n.label = t;
+                if (hint.isEmpty() && d.isEmpty() && !t.isEmpty() && lastText[0].isEmpty()) n.label = t;
             } else {
-                String words = !t.isEmpty() ? t : d;
+                String words = (!t.isEmpty() ? t : d).replace('\n', ' ').trim();
                 n.label = words;
-                n.norm = Order.norm(words.replace('\n', ' ').trim());
-                if (words.length() < 40) lastText[0] = words;
+                n.norm = Order.norm(words);
+                if (!words.isEmpty() && words.length() < 50) lastText[0] = words;
             }
             out.add(n);
         }
@@ -347,7 +406,7 @@ final class Pilot {
     private String signature(ArrayList<N> ns) {
         StringBuilder b = new StringBuilder();
         int k = 0;
-        for (N n : ns) if (!n.edit && k++ < 25) b.append(n.norm).append('|');
+        for (N n : ns) if (!n.edit && k++ < 30) b.append(n.norm).append('|');
         return Integer.toHexString(b.toString().hashCode());
     }
 
@@ -357,7 +416,7 @@ final class Pilot {
         ArrayList<AccessibilityNodeInfo> st = new ArrayList<>();
         st.add(r);
         int guard = 0;
-        while (!st.isEmpty() && guard++ < 3000) {
+        while (!st.isEmpty() && guard++ < 4000) {
             AccessibilityNodeInfo n = st.remove(st.size() - 1);
             if (n == null) continue;
             if (n.isScrollable()) {
@@ -372,40 +431,77 @@ final class Pilot {
 
     // ------------------------------------------------------------------ the finger
 
+    private void type(N n, String v, String what) {
+        n.node.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        n.node.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+        Bundle b = new Bundle();
+        b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, v);
+        boolean ok = n.node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+        lastTypedTop = n.r.top;
+        log("type " + what + " [" + n.label + "] = " + v + (ok ? "" : " (FAILED)"));
+    }
+
     private void tap(N n, String why) {
-        clicked.add(lastSig + "|" + n.norm);
         AccessibilityNodeInfo c = n.node;
         for (int i = 0; i < 5 && c != null && !c.isClickable(); i++) c = c.getParent();
         boolean ok = c != null && c.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-        if (!ok) gesture(n.r);
+        if (!ok) gesture(n.r.exactCenterX(), n.r.exactCenterY());
         log("tap " + why + " → \"" + n.label + "\"" + (ok ? "" : " (finger)"));
-        idle = 0;
     }
 
-    private void gesture(Rect b) {
-        if (b == null || b.isEmpty()) return;
+    /** A radio choice: tap its circle on the same row if there is one, else the words. */
+    private void choose(ArrayList<N> ns, N text, String why) {
+        if (text.checkable && text.checked) { log("already chosen: " + why); return; }
+        N best = null;
+        int cy = text.r.centerY(), dist = Integer.MAX_VALUE;
+        for (N n : ns) {
+            if (!n.checkable || n == text) continue;
+            if (Math.abs(n.r.centerY() - cy) > Math.max(40, text.r.height())) continue;
+            int dx = Math.abs(n.r.centerX() - text.r.centerX());
+            if (dx < dist && (n.r.contains(text.r.centerX(), cy) || dx < text.r.width() + 250)) { dist = dx; best = n; }
+        }
+        if (best != null) {
+            if (best.checked) { log("already chosen: " + why); return; }
+            tap(best, why + " (الدائرة)");
+        } else tap(text, why);
+    }
+
+    private void gesture(float x, float y) {
         Path p = new Path();
-        p.moveTo(b.exactCenterX(), b.exactCenterY());
+        p.moveTo(x, y);
         try {
             svc.dispatchGesture(new GestureDescription.Builder()
                     .addStroke(new GestureDescription.StrokeDescription(p, 0, 60)).build(), null, null);
         } catch (Exception ignored) {}
     }
 
+    private void swipe(boolean down) {
+        DisplayMetrics m = svc.getResources().getDisplayMetrics();
+        float x = m.widthPixels / 2f, a = m.heightPixels * 0.70f, b = m.heightPixels * 0.35f;
+        Path p = new Path();
+        p.moveTo(x, down ? a : b);
+        p.lineTo(x, down ? b : a);
+        try {
+            svc.dispatchGesture(new GestureDescription.Builder()
+                    .addStroke(new GestureDescription.StrokeDescription(p, 0, 350)).build(), null, null);
+        } catch (Exception ignored) {}
+    }
+
     // ------------------------------------------------------------------ log
 
     private static void log(String s) {
-        if (LOG.length() > 60000) return;
+        if (LOG.length() > 80000) return;
         LOG.append(s).append('\n');
     }
 
     private void logScreen(ArrayList<N> ns) {
-        log("--- SCREEN " + lastSig + " phase=" + PHASE_NAME[phase]);
+        log("--- SCREEN " + lastSig + " step=" + step);
         int k = 0;
         for (N n : ns) {
-            if (k++ > 120) { log("  …"); break; }
-            log("  " + (n.edit ? "[EDIT] label=\"" + n.label + "\" text=\"" + n.text + "\"" : (n.click ? "[BTN] " : "") + "\"" + n.label + "\""));
+            if (k++ > 140) { log("  …"); break; }
+            String box = "[" + n.r.left + "," + n.r.top + "]";
+            if (n.edit) log("  [EDIT] " + box + " label=\"" + n.label + "\" text=\"" + n.text + "\"");
+            else log("  " + (n.checkable ? (n.checked ? "(●) " : "(○) ") : "") + box + " \"" + n.label + "\"");
         }
     }
-
 }

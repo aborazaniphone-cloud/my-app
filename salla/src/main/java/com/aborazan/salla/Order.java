@@ -13,7 +13,9 @@ import java.util.regex.Pattern;
 
 /** One order from WhatsApp: read from the message, kept on the phone, typed into Salla. */
 final class Order {
-    long id;
+    long id, at;
+    /** The name was guessed from an unlabelled line (it may really be part of the address). */
+    transient boolean nameGuessed;
     String raw = "", name = "", phone = "", city = "", district = "", shortAddr = "", location = "", notes = "";
     boolean done;
 
@@ -59,6 +61,7 @@ final class Order {
 
     private static final Pattern PHONE = Pattern.compile("(?:\\+?966|00966|0)?5\\d{8}");
     private static final Pattern SHORT = Pattern.compile("(?<![A-Za-z])([A-Za-z]{4})\\s?(\\d{4})(?!\\d)");
+    private static final Pattern WA_PREFIX = Pattern.compile("^\\[[^\\]]{4,40}\\]\\s*(?:[^:：]{1,40}[:：]\\s*)?");
     private static final Pattern URL = Pattern.compile("https?://\\S+");
 
     private static final String[][] LABELS = {
@@ -73,12 +76,17 @@ final class Order {
     static Order parse(String text) {
         Order o = new Order();
         o.id = System.currentTimeMillis();
+        o.at = o.id;
         o.raw = text == null ? "" : text.trim();
         String t = latinDigits(o.raw);
         ArrayList<String> addr = new ArrayList<>();
         String pending = null;
         for (String line0 : t.split("\\r?\\n")) {
-            String line = line0.replace('‏', ' ').replace('‎', ' ').replaceAll("^[\\s*•\\-–▪️🔹🔸📌✅]+", "").trim();
+            String line = line0.replace('\u200f', ' ').replace('\u200e', ' ').replace('\u202a', ' ').replace('\u202c', ' ').trim();
+            // copied from WhatsApp with several messages: "[12:30, 19/11/2026] فلان: النص"
+            Matcher wa = WA_PREFIX.matcher(line);
+            if (wa.find()) line = line.substring(wa.end());
+            line = line.replaceAll("^[\\s*•\\-–▪️🔹🔸📌✅]+", "").trim();
             if (line.isEmpty()) continue;
 
             // "الاسم" on its own line → the next line is the name
@@ -118,7 +126,7 @@ final class Order {
             else if ("short".equals(key)) { if (o.shortAddr.isEmpty()) o.shortAddr = line; }
             else if ("notes".equals(key)) o.notes = o.notes.isEmpty() ? line : o.notes + "\n" + line;
             else if ("phone".equals(key)) { /* number already taken above */ }
-            else if (o.name.isEmpty() && !line.matches(".*\\d.*") && cityIn(line) == null && line.split("\\s+").length <= 6) o.name = line;
+            else if (o.name.isEmpty() && !line.matches(".*\\d.*") && cityIn(line) == null && line.split("\\s+").length <= 6) { o.name = line; o.nameGuessed = true; }
             else addr.add(line);
         }
 
@@ -245,7 +253,7 @@ final class Order {
     JSONObject json() {
         JSONObject j = new JSONObject();
         try {
-            j.put("id", id).put("raw", raw).put("name", name).put("phone", phone).put("city", city)
+            j.put("id", id).put("at", at).put("raw", raw).put("name", name).put("phone", phone).put("city", city)
                     .put("district", district).put("short", shortAddr).put("loc", location).put("notes", notes).put("done", done);
         } catch (Exception ignored) {}
         return j;
@@ -254,6 +262,7 @@ final class Order {
     static Order from(JSONObject j) {
         Order o = new Order();
         o.id = j.optLong("id");
+        o.at = j.optLong("at", o.id);
         o.raw = j.optString("raw"); o.name = j.optString("name"); o.phone = j.optString("phone");
         o.city = j.optString("city"); o.district = j.optString("district"); o.shortAddr = j.optString("short");
         o.location = j.optString("loc"); o.notes = j.optString("notes"); o.done = j.optBoolean("done");
@@ -305,6 +314,48 @@ final class Order {
     }
 
     static void setCurrent(Context c, long id) { prefs(c).edit().putLong("current", id).apply(); }
+
+    /** What's still needed before the order can go to Salla. */
+    ArrayList<String> missing() {
+        ArrayList<String> m = new ArrayList<>();
+        if (name.trim().isEmpty()) m.add("الاسم");
+        if (phone.replaceAll("\\D", "").length() < 9) m.add("رقم الجوال");
+        if (!shortAddr.trim().matches("[A-Za-z]{4}\\d{4}")) m.add("العنوان الوطني المختصر");
+        return m;
+    }
+
+    /**
+     * A message arrived (shared or copied). If an unfinished order came in the last 10 minutes,
+     * this message completes it (orders often come in two messages); otherwise it's a new order.
+     */
+    static Order receive(Context c, String text) {
+        Order n = parse(text);
+        long now = System.currentTimeMillis();
+        for (Order o : all(c)) {
+            if (o.done || now - o.at > 10 * 60_000L || o.missing().isEmpty()) continue;
+            o.merge(n);
+            o.at = now;
+            o.save(c);
+            return o;
+        }
+        n.save(c);
+        return n;
+    }
+
+    void merge(Order n) {
+        raw = raw.isEmpty() ? n.raw : raw + "\n\n" + n.raw;
+        if (!name.isEmpty() && !n.name.isEmpty() && n.nameGuessed) {
+            // a second "name" line is really the address
+            n.district = n.district.isEmpty() ? n.name : n.name + " - " + n.district;
+        } else if (name.isEmpty()) name = n.name;
+        if (phone.isEmpty()) phone = n.phone;
+        if (city.isEmpty()) city = n.city;
+        if (district.isEmpty()) district = n.district;
+        else if (!n.district.isEmpty() && !district.contains(n.district)) district = district + " - " + n.district;
+        if (shortAddr.isEmpty()) shortAddr = n.shortAddr;
+        if (location.isEmpty()) location = n.location;
+        if (!n.notes.isEmpty()) notes = notes.isEmpty() ? n.notes : notes + "\n" + n.notes;
+    }
 
     String title() { return name.isEmpty() ? (phone.isEmpty() ? "طلب بدون اسم" : phone) : name; }
 }
