@@ -211,6 +211,7 @@ final class Pilot {
                 return;
 
             case 9: // حفظ (the address form)
+                if (addressSaved(ns)) { log("address already saved"); go(11); return; }
                 n = byId(ns, "form-address_form-submit-button");
                 if (n == null) n = buttonBelow(ns, "حفظ", typedTop() - 50);
                 if (n == null) n = button(ns, "حفظ");
@@ -218,10 +219,13 @@ final class Pilot {
                 seek("حفظ");
                 return;
 
-            case 10: // the address form must close (saved); if its حفظ is still there, press it again
-                if (++wait < 3) return;
-                if (byId(ns, "form-address_form-submit-button") != null && saveTries < 2) { saveTries++; log("address not saved yet"); go(9); return; }
-                go(11);
+            case 10: // saving takes a few seconds: wait for the form to fold into its summary
+                wait++;
+                if (addressSaved(ns)) { log("address saved"); go(11); return; }
+                if (wait == 8 && saveTries < 1 && byId(ns, "form-address_form-submit-button") != null) {
+                    saveTries++; log("address not saved yet — pressing حفظ again"); go(9); return;
+                }
+                if (wait > 14) { log("no sign of saving — going on"); go(11); }
                 return;
 
             case 11: { // الدفع: غير مدفوع — confirmed only when "طريقة الدفع" opens under it
@@ -408,6 +412,13 @@ final class Pilot {
 
     /** After the short address is accepted Salla shows "العنوان الوطني: XXXX0000" and fills the street. */
     private boolean pickedSuggestion;
+
+    /** After حفظ the form folds into a summary line: "سمسا - شحن عادي - (مدة الشحن: …)". */
+    private boolean addressSaved(ArrayList<N> ns) {
+        if (findText(ns, "تم الحفظ بنجاح") != null) return true;
+        for (N n : ns) if (!n.edit && n.norm.contains("مده الشحن")) return true;
+        return false;
+    }
     private int payAttempt;
 
     /** Salla's payment circles ignore some taps: try a different spot each time until the next part opens. */
