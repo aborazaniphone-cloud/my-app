@@ -79,10 +79,36 @@ public class ShopBubble extends AccessibilityService {
         readNames.clear();
         readScrolls = 0; readSame = 0;
         reading = true;
-        AccessibilityNodeInfo list = biggestScrollable(r);
+        AccessibilityNodeInfo list = chatList(r);
         if (list != null) for (int i = 0; i < 40; i++) if (!list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) break;
         toast("أقرأ الأسماء… لا تلمس الشاشة");
         h.postDelayed(read, 900);
+    }
+
+    /** The list that actually holds the chat rows (not the tab pager around it). */
+    private AccessibilityNodeInfo chatList(AccessibilityNodeInfo r) {
+        List<AccessibilityNodeInfo> l = r.findAccessibilityNodeInfosByViewId(waPkg + ":id/conversations_row_contact_name");
+        AccessibilityNodeInfo start = l != null && !l.isEmpty() ? l.get(0) : null;
+        if (start == null) {
+            ArrayList<AccessibilityNodeInfo> rows = resultRows(r);
+            if (!rows.isEmpty()) start = rows.get(0);
+        }
+        for (AccessibilityNodeInfo c = start; c != null; c = c.getParent()) if (c.isScrollable()) return c;
+        return biggestScrollable(r);
+    }
+
+    /** Scroll a list down one page: the list's own scroll, or a finger swipe over it. */
+    private boolean scrollDown(AccessibilityNodeInfo list) {
+        if (list != null && list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) return true;
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        android.graphics.Rect b = new android.graphics.Rect(0, (int) (dm.heightPixels * 0.25), dm.widthPixels, (int) (dm.heightPixels * 0.8));
+        if (list != null) list.getBoundsInScreen(b);
+        float x = b.exactCenterX();
+        android.graphics.Path p = new android.graphics.Path();
+        p.moveTo(x, b.top + b.height() * 0.85f);
+        p.lineTo(x, b.top + b.height() * 0.2f);
+        return dispatchGesture(new android.accessibilityservice.GestureDescription.Builder()
+                .addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(p, 0, 400)).build(), null, null);
     }
 
     /** Chat names visible in WhatsApp's list right now. */
@@ -111,9 +137,8 @@ public class ShopBubble extends AccessibilityService {
             readNames.addAll(visibleNames(r));
             if (bubble != null) bubble.setText("📋\n" + readNames.size());
             readSame = readNames.size() == before ? readSame + 1 : 0;
-            AccessibilityNodeInfo list = biggestScrollable(r);
-            boolean moved = list != null && list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
-            if (!moved || readSame >= 2 || ++readScrolls > 80) {
+            boolean moved = scrollDown(chatList(r));
+            if (!moved || readSame >= 3 || ++readScrolls > 80) {
                 reading = false;
                 paintBubble();
                 showFound();
@@ -123,18 +148,19 @@ public class ShopBubble extends AccessibilityService {
         }
     };
 
-    /** The names it found, ticked; save adds the ticked ones to the groups list (no duplicates). */
+    /** Every name it found; the ones already in your list say "✓ موجود". Add the ticked ones, or make them your new list. */
     private void showFound() {
+        if (readNames.isEmpty()) {
+            toast("ما لقيت أسماء. افتح قائمة المحادثات (فلتر Groups) وجرب مرة ثانية");
+            return;
+        }
         ArrayList<String> have = Data.groups(this);
         java.util.HashSet<String> haveNorm = new java.util.HashSet<>();
         for (String g : have) haveNorm.add(norm(g));
-        ArrayList<String> fresh = new ArrayList<>();
-        for (String n : readNames) if (!haveNorm.contains(norm(n))) fresh.add(n);
-        if (fresh.isEmpty()) {
-            toast(readNames.isEmpty() ? "ما لقيت أسماء. افتح قائمة المحادثات (فلتر Groups) وجرب مرة ثانية"
-                    : "كل الأسماء (" + readNames.size() + ") موجودة عندك أصلاً ✅");
-            return;
-        }
+        ArrayList<String> names = new ArrayList<>(readNames);
+        int fresh = 0;
+        for (String n : names) if (!haveNorm.contains(norm(n))) fresh++;
+
         DisplayMetrics dm = getResources().getDisplayMetrics();
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -142,16 +168,17 @@ public class ShopBubble extends AccessibilityService {
         box.setBackground(round(this, CREAM, 18));
         box.setElevation(px(12));
         box.setPadding(px(14), px(12), px(14), px(12));
-        box.addView(tv(this, "📋 لقيت " + fresh.size() + " اسم جديد", 17, INK, true));
+        box.addView(tv(this, "📋 لقيت " + names.size() + " جروب  •  " + fresh + " جديد", 17, INK, true));
         box.addView(tv(this, "شيل الصح عن اللي مو جروب بيع (العايلة، الأشخاص…)", 13, MUTED, false));
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         ArrayList<CheckBox> boxes = new ArrayList<>();
-        for (String n : fresh) {
+        for (String n : names) {
+            boolean exists = haveNorm.contains(norm(n));
             CheckBox cb = new CheckBox(this);
-            cb.setText(n);
+            cb.setText(n + (exists ? "   ✓ موجود" : ""));
             cb.setTextSize(15);
-            cb.setTextColor(INK);
+            cb.setTextColor(exists ? MUTED : INK);
             cb.setChecked(true);
             list.addView(cb);
             boxes.add(cb);
@@ -159,26 +186,40 @@ public class ShopBubble extends AccessibilityService {
         ScrollView sv = new ScrollView(this);
         sv.addView(list);
         box.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
+
         LinearLayout row = new LinearLayout(this);
         row.setPadding(0, px(8), 0, 0);
-        row.addView(button(this, "💾 احفظ المختار", GOLD, INK, v -> {
+        row.addView(button(this, "➕ أضف المختار", GOLD, INK, v -> {
             StringBuilder sb = new StringBuilder(Data.prefs(this).getString("groups", "").trim());
             int added = 0;
             for (int i = 0; i < boxes.size(); i++) {
-                if (!boxes.get(i).isChecked()) continue;
+                if (!boxes.get(i).isChecked() || haveNorm.contains(norm(names.get(i)))) continue;
                 if (sb.length() > 0) sb.append('\n');
-                sb.append(fresh.get(i));
+                sb.append(names.get(i));
                 added++;
             }
             Data.prefs(this).edit().putString("groups", sb.toString()).apply();
             hidePanel();
             toast("انضاف " + added + " جروب لقائمتك ✅");
-        }), new LinearLayout.LayoutParams(0, px(46), 1.4f));
-        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, px(46), 1);
-        cp.setMarginStart(px(6));
-        row.addView(button(this, "إلغاء", GREEN2, 0xFFF3E9D2, v -> hidePanel()), cp);
+        }), new LinearLayout.LayoutParams(0, px(46), 1));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, px(46), 1.2f);
+        sp.setMarginStart(px(6));
+        row.addView(button(this, "🔁 خلّها قائمتي الجديدة", OK, WHITE, v -> {
+            StringBuilder sb = new StringBuilder();
+            int n = 0;
+            for (int i = 0; i < boxes.size(); i++) {
+                if (!boxes.get(i).isChecked()) continue;
+                if (sb.length() > 0) sb.append('\n');
+                sb.append(names.get(i));
+                n++;
+            }
+            Data.prefs(this).edit().putString("groups", sb.toString()).apply();
+            hidePanel();
+            toast("صارت قائمتك " + n + " جروب ✅");
+        }), sp);
         box.addView(row);
-        WindowManager.LayoutParams p = new WindowManager.LayoutParams((int) (dm.widthPixels * 0.9), (int) (dm.heightPixels * 0.7),
+        box.addView(button(this, "إلغاء", GREEN2, 0xFFF3E9D2, v -> hidePanel()), full(this, 40, 6));
+        WindowManager.LayoutParams p = new WindowManager.LayoutParams((int) (dm.widthPixels * 0.92), (int) (dm.heightPixels * 0.75),
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
         p.gravity = Gravity.CENTER;
@@ -299,8 +340,8 @@ public class ShopBubble extends AccessibilityService {
 
             // 3) Last try: clear the search and scroll down the whole list looking for it.
             if (scrolls == 0) { lastSeen = seen(r); clearSearch(r); }
-            AccessibilityNodeInfo list = biggestScrollable(r);
-            if (list != null && scrolls < 8 && list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) {
+            AccessibilityNodeInfo list = chatList(r);
+            if (scrolls < 8 && scrollDown(list)) {
                 scrolls++;
                 h.postDelayed(this, 700);
                 return;
