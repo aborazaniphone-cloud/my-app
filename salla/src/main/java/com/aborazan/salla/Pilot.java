@@ -118,6 +118,7 @@ final class Pilot {
         if (root == null) { if (++wait > 8) stop("ما أشوف تطبيق سلة"); return; }
         ArrayList<N> ns = new ArrayList<>();
         collect(root, ns, new String[]{""}, 0);
+        lastNs = ns;
         String sig = signature(ns);
         if (!sig.equals(lastSig)) { lastSig = sig; logScreen(ns); }
 
@@ -214,8 +215,10 @@ final class Pilot {
                 seek("حفظ");
                 return;
 
-            case 10: // give Salla a moment to complain
-                if (++wait >= 2) go(11);
+            case 10: // the address form must close (saved); if its حفظ is still there, press it again
+                if (++wait < 3) return;
+                if (byId(ns, "form-address_form-submit-button") != null && saveTries < 2) { saveTries++; log("address not saved yet"); go(9); return; }
+                go(11);
                 return;
 
             case 11: // الدفع: غير مدفوع
@@ -539,8 +542,31 @@ final class Pilot {
      * A real finger tap on the middle of the thing. Salla's pages ignore the "click" that
      * accessibility sends (the button reports success and nothing happens), so the finger comes first.
      */
-    private void tap(N n, String why) {
+    private ArrayList<N> lastNs = new ArrayList<>();
+    private int saveTries;
+
+    /**
+     * Salla keeps a bar with «إنشاء الطلب» fixed at the bottom (and a header at the top). A button sliding
+     * under it would get the tap meant for it — so first move the page a little, then tap.
+     */
+    private void tap(N n, String why) { tap(n, why, 0); }
+
+    private void tap(N n, String why, int attempt) {
         DisplayMetrics m = svc.getResources().getDisplayMetrics();
+        if (attempt < 3 && !inBar(n)) {
+            int barTop = barTop(m), headerBottom = (int) (m.heightPixels * 0.13f);
+            int cy = n.r.centerY();
+            if (cy > barTop - 20 || cy < headerBottom) {
+                boolean up = cy > barTop - 20;
+                nudge(up);
+                log("move page " + (up ? "up" : "down") + " so «" + why + "» isn't under the bar");
+                h.postDelayed(() -> {
+                    try { n.node.refresh(); n.node.getBoundsInScreen(n.r); } catch (Exception ignored) {}
+                    tap(n, why, attempt + 1);
+                }, 700);
+                return;
+            }
+        }
         Rect r = n.r;
         boolean onScreen = !r.isEmpty() && r.centerX() > 0 && r.centerY() > 0 && r.centerX() < m.widthPixels && r.centerY() < m.heightPixels;
         boolean finger = onScreen && gesture(r.exactCenterX(), r.exactCenterY());
@@ -550,6 +576,34 @@ final class Pilot {
             if (c != null) c.performAction(AccessibilityNodeInfo.ACTION_CLICK);
         }
         log("tap " + why + " → \"" + n.label + "\" at " + r.centerX() + "," + r.centerY() + (finger ? " (finger)" : " (click)"));
+    }
+
+    private boolean inBar(N n) {
+        return n.norm.contains("انشاء الطلب") || n.norm.contains("مسح المسوده") || n.r.top > svc.getResources().getDisplayMetrics().heightPixels * 0.9f;
+    }
+
+    /** Top of the fixed bottom bar («إنشاء الطلب» / «مسح المسودة»), or of the tab bar. */
+    private int barTop(DisplayMetrics m) {
+        int top = (int) (m.heightPixels * 0.92f);
+        for (N x : lastNs)
+            if (!x.edit && x.r.top > m.heightPixels * 0.6f && (x.norm.contains("انشاء الطلب") || x.norm.contains("مسح المسوده")
+                    || x.norm.equals("الرئيسيه") || x.norm.equals("الطلبات")))
+                top = Math.min(top, x.r.top - 40);
+        return top;
+    }
+
+    /** A short drag: up = the page moves up (to bring something from under the bottom bar). */
+    private void nudge(boolean up) {
+        DisplayMetrics m = svc.getResources().getDisplayMetrics();
+        float x = m.widthPixels / 2f, a = m.heightPixels * 0.55f, b = m.heightPixels * 0.35f;
+        host.passThrough();
+        Path p = new Path();
+        p.moveTo(x, up ? a : b);
+        p.lineTo(x, up ? b : a);
+        try {
+            svc.dispatchGesture(new GestureDescription.Builder()
+                    .addStroke(new GestureDescription.StrokeDescription(p, 0, 400)).build(), null, null);
+        } catch (Exception ignored) {}
     }
 
     /** A radio choice: tap its circle on the same row if there is one, else the words. */
