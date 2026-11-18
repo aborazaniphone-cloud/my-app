@@ -149,16 +149,19 @@ final class Pilot {
                 if (++wait > 8) stop("ما لقيت زر «طلب جديد»");
                 return;
 
-            case 2: // ابحث عن منتج
-                if (lastSig.equals(sigAtStep) && (wait == 3 || wait == 6)) { // the page didn't open: press again
-                    N again = byId(ns, "add-new");
-                    if (again != null) { tap(again, "طلب جديد مرة ثانية"); wait++; return; }
+            case 2: { // ابحث عن منتج — only once the orders page (with its own search box) is gone
+                N addNew = byId(ns, "add-new");
+                if (addNew != null) {
+                    if (wait == 5 || wait == 10) tap(addNew, "طلب جديد مرة ثانية"); // the page didn't open: press again
+                    if (++wait > 14) stop("ضغطت «طلب جديد» وما انفتحت صفحة المنتجات");
+                    return;
                 }
                 n = edit(ns, "منتج");
-                if (n == null && wait >= 3 && !lastSig.equals(sigAtStep)) n = firstEdit(ns); // a new page with one search box
-                if (n != null) { type(n, product, "منتج"); go(3); return; }
-                if (++wait > 10) stop("ما لقيت خانة «ابحث عن منتج»");
+                if (n == null) n = firstEdit(ns);
+                if (n != null && !n.id.equals("resource-search")) { type(n, product, "منتج"); go(3); return; }
+                if (++wait > 14) stop("ما لقيت خانة «ابحث عن منتج»");
                 return;
+            }
 
             case 3: // tap the product card
                 n = valueBelow(ns, product, typedTop());
@@ -554,10 +557,10 @@ final class Pilot {
     private void tap(N n, String why, int attempt) {
         DisplayMetrics m = svc.getResources().getDisplayMetrics();
         if (attempt < 3 && !inBar(n)) {
-            int barTop = barTop(m), headerBottom = (int) (m.heightPixels * 0.13f);
+            int barTop = barTop(m);
             int cy = n.r.centerY();
-            if (cy > barTop - 20 || cy < headerBottom) {
-                boolean up = cy > barTop - 20;
+            if (cy > barTop - 20) {
+                boolean up = true;
                 nudge(up);
                 log("move page " + (up ? "up" : "down") + " so «" + why + "» isn't under the bar");
                 h.postDelayed(() -> {
