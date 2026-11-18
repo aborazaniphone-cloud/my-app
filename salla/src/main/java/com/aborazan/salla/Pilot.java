@@ -290,7 +290,7 @@ final class Pilot {
 
             case 21: // «مسح المسودة» in the bottom bar
                 n = button(ns, "مسح المسودة");
-                if (n != null) { clickNode(n, "مسح المسودة"); go(22); return; }
+                if (n != null) { tap(n, "مسح المسودة"); go(22); return; }
                 if (++wait > 6) stop("في مسودة قديمة وما قدرت أمسحها. امسحها بيدك وأعد المحاولة");
                 return;
 
