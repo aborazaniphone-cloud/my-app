@@ -28,7 +28,7 @@ final class Pilot {
     private static final String[] STEP_NAME = {
             "فتح طلب جديد", "فتح طلب جديد", "البحث عن المنتج", "اختيار المنتج", "شحن وتوصيل", "العنوان المختصر",
             "اختيار العنوان", "شحن مدفوع", "سمسا", "حفظ العنوان", "التأكد من العنوان", "مدفوع كاملاً",
-            "البحث عن العميل", "اختيار العميل", "عميل جديد", "إنشاء الطلب", "التأكد من الطلب", "سمسا مرة ثانية"};
+            "البحث عن العميل", "اختيار العميل", "عميل جديد", "إنشاء الطلب", "التأكد من الطلب", "سمسا مرة ثانية", "تحويل بنكي", "حفظ الدفع"};
 
     private final AccessibilityService svc;
     private final Host host;
@@ -218,10 +218,25 @@ final class Pilot {
                 if (++wait >= 2) go(11);
                 return;
 
-            case 11: // الدفع: مدفوع كاملاً
-                n = findText(ns, "مدفوع كاملا");
-                if (n != null) { choose(ns, n, "مدفوع كاملاً"); go(12); return; }
-                seek("مدفوع كاملاً");
+            case 11: // الدفع: غير مدفوع
+                n = findText(ns, "غير مدفوع");
+                if (n != null) { choose(ns, n, "غير مدفوع"); go(18); return; }
+                seek("غير مدفوع");
+                return;
+
+            case 18: // طريقة الدفع: تحويل بنكي (a tick box — tapped once only, a second tap would untick it)
+                if (++wait < 2) return; // the list opens after "غير مدفوع"
+                n = findText(ns, "تحويل بنكي");
+                if (n != null) { tick(ns, n, "تحويل بنكي"); paymentTop = n.r.bottom; go(19); return; }
+                seek("تحويل بنكي");
+                return;
+
+            case 19: // حفظ under the payment methods
+                if (++wait < 2) return;
+                n = buttonBelow(ns, "حفظ", paymentTop);
+                if (n == null) n = button(ns, "حفظ");
+                if (n != null) { tap(n, "حفظ الدفع"); go(12); return; }
+                seek("حفظ الدفع");
                 return;
 
             case 12: // ابحث عن عميل
@@ -378,6 +393,22 @@ final class Pilot {
 
     /** After the short address is accepted Salla shows "العنوان الوطني: XXXX0000" and fills the street. */
     private boolean pickedSuggestion;
+    private int paymentTop;
+
+    /** A tick box: use its state when Salla shows it; otherwise tap the box right of the words, once. */
+    private void tick(ArrayList<N> ns, N text, String why) {
+        int cy = text.r.centerY();
+        for (N n : ns) {
+            if (!n.checkable || Math.abs(n.r.centerY() - cy) > Math.max(40, text.r.height())) continue;
+            if (n.checked) { log("already ticked: " + why); return; }
+            tap(n, why + " (المربع)");
+            return;
+        }
+        int gap = (int) (22 * svc.getResources().getDisplayMetrics().density);
+        int x = Math.min(text.r.right + gap, svc.getResources().getDisplayMetrics().widthPixels - gap / 2);
+        gesture(x, text.r.exactCenterY());
+        log("tap " + why + " (المربع) at " + x + "," + cy);
+    }
 
     private boolean addressResolved(ArrayList<N> ns) {
         String c = code.toLowerCase(Locale.ROOT);
