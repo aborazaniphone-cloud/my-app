@@ -1,0 +1,310 @@
+package com.aborazan.salla;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** One order from WhatsApp: read from the message, kept on the phone, typed into Salla. */
+final class Order {
+    long id;
+    String raw = "", name = "", phone = "", city = "", district = "", shortAddr = "", location = "", notes = "";
+    boolean done;
+
+    // ------------------------------------------------------------------ handy forms
+
+    String firstName() { String[] p = name.trim().split("\\s+", 2); return p.length > 0 ? p[0] : ""; }
+    String lastName() { String[] p = name.trim().split("\\s+", 2); return p.length > 1 ? p[1] : ""; }
+    /** 0534004468 → 534004468 (Salla's mobile box comes after a +966 picker). */
+    String phone9() { return phone.startsWith("0") ? phone.substring(1) : phone; }
+    String phoneIntl() { return phone.isEmpty() ? "" : "+966" + phone9(); }
+    String fullAddress() {
+        StringBuilder b = new StringBuilder();
+        for (String s : new String[]{city, district, shortAddr}) if (!s.isEmpty()) { if (b.length() > 0) b.append(" - "); b.append(s); }
+        return b.toString();
+    }
+
+    /** Label → value pairs shown as chips in the bubble and in the Salla screen. */
+    ArrayList<String[]> chips(Context c) {
+        ArrayList<String[]> l = new ArrayList<>();
+        add(l, "الاسم", name);
+        add(l, "الاسم الأول", firstName());
+        add(l, "اسم العائلة", lastName());
+        add(l, "الجوال 5xx", phone9());
+        add(l, "الجوال 05x", phone);
+        add(l, "المدينة", city);
+        add(l, "الحي والعنوان", district);
+        add(l, "العنوان المختصر", shortAddr);
+        add(l, "الموقع", location);
+        add(l, "العنوان كامل", fullAddress());
+        add(l, "ملاحظات", notes);
+        SharedPreferences p = prefs(c);
+        add(l, "المنتج", p.getString("pName", "تيست"));
+        add(l, "السعر", p.getString("pPrice", "0"));
+        add(l, "الوزن", p.getString("pWeight", "1"));
+        add(l, "التكلفة", p.getString("pCost", "0"));
+        add(l, "الكمية", "1");
+        return l;
+    }
+
+    private static void add(ArrayList<String[]> l, String k, String v) { if (v != null && !v.trim().isEmpty()) l.add(new String[]{k, v.trim()}); }
+
+    // ------------------------------------------------------------------ reading the WhatsApp message
+
+    private static final Pattern PHONE = Pattern.compile("(?:\\+?966|00966|0)?5\\d{8}");
+    private static final Pattern SHORT = Pattern.compile("(?<![A-Za-z])([A-Za-z]{4})\\s?(\\d{4})(?!\\d)");
+    private static final Pattern URL = Pattern.compile("https?://\\S+");
+
+    private static final String[][] LABELS = {
+            {"name", "الاسم", "الإسم", "اسم العميل", "اسم المستلم", "الاسم الكامل", "name"},
+            {"phone", "الجوال", "الجوّال", "رقم الجوال", "جوال", "الهاتف", "رقم الهاتف", "رقم التواصل", "الرقم", "phone", "mobile"},
+            {"city", "المدينة", "المدينه", "city"},
+            {"district", "الحي", "العنوان", "عنوان", "الموقع", "address", "district"},
+            {"short", "العنوان المختصر", "العنوان الوطني", "الرمز المختصر", "الرمز"},
+            {"notes", "ملاحظات", "ملاحظة", "ملاحظه", "الطلب", "notes"},
+    };
+
+    static Order parse(String text) {
+        Order o = new Order();
+        o.id = System.currentTimeMillis();
+        o.raw = text == null ? "" : text.trim();
+        String t = latinDigits(o.raw);
+        ArrayList<String> addr = new ArrayList<>();
+        String pending = null;
+        for (String line0 : t.split("\\r?\\n")) {
+            String line = line0.replace('‏', ' ').replace('‎', ' ').replaceAll("^[\\s*•\\-–▪️🔹🔸📌✅]+", "").trim();
+            if (line.isEmpty()) continue;
+
+            // "الاسم" on its own line → the next line is the name
+            String onlyLabel = labelOf(line.replaceAll("[:：\\-]+$", "").trim(), true);
+            if (onlyLabel != null) { pending = onlyLabel; continue; }
+
+            // "الاسم: فلان"
+            Matcher kv = Pattern.compile("^([^:：]{2,22})\\s*[:：]\\s*(.+)$").matcher(line);
+            String key = null;
+            if (kv.find()) {
+                key = labelOf(kv.group(1).trim(), true);
+                if (key != null) line = kv.group(2).trim();
+            }
+            if (key == null && pending != null) key = pending;
+            pending = null;
+
+            // pull out what we recognise anywhere in the line
+            Matcher u = URL.matcher(line);
+            if (u.find()) { if (o.location.isEmpty()) o.location = u.group(); line = line.replace(u.group(), " ").trim(); }
+            String squashed = line.replaceAll("[\\s\\-()]", "");
+            Matcher ph = PHONE.matcher(squashed);
+            if (ph.find() && o.phone.isEmpty()) {
+                o.phone = normPhone(ph.group());
+                if (squashed.replace(ph.group(), "").replaceAll("[^\\p{L}\\d]", "").isEmpty()) continue;
+                line = removeDigitsRun(line, ph.group());
+            }
+            Matcher sh = SHORT.matcher(line);
+            if (sh.find() && o.shortAddr.isEmpty()) {
+                o.shortAddr = (sh.group(1) + sh.group(2)).toUpperCase(Locale.ROOT);
+                line = line.replace(sh.group(), " ").trim();
+            }
+            if (line.isEmpty()) continue;
+
+            if ("name".equals(key)) { if (o.name.isEmpty()) o.name = line; else addr.add(line); }
+            else if ("city".equals(key)) o.city = line;
+            else if ("district".equals(key)) addr.add(line);
+            else if ("short".equals(key)) { if (o.shortAddr.isEmpty()) o.shortAddr = line; }
+            else if ("notes".equals(key)) o.notes = o.notes.isEmpty() ? line : o.notes + "\n" + line;
+            else if ("phone".equals(key)) { /* number already taken above */ }
+            else if (o.name.isEmpty() && !line.matches(".*\\d.*") && cityIn(line) == null && line.split("\\s+").length <= 6) o.name = line;
+            else addr.add(line);
+        }
+
+        String a = String.join(" - ", addr).trim();
+        if (o.city.isEmpty()) {
+            String[] found = cityIn(a);
+            if (found != null) {
+                o.city = found[0];
+                int at = Integer.parseInt(found[1]), len = Integer.parseInt(found[2]);
+                a = (a.substring(0, at) + " " + a.substring(at + len)).replaceAll("^[\\s\\-،,]+|[\\s\\-،,]+$", "").replaceAll("\\s{2,}", " ");
+            }
+        } else {
+            String[] c = cityIn(o.city);
+            if (c != null) o.city = c[0];
+        }
+        o.district = a;
+        return o;
+    }
+
+    private static String labelOf(String s, boolean exact) {
+        String n = norm(s);
+        for (String[] g : LABELS)
+            for (int i = 1; i < g.length; i++)
+                if (n.equals(norm(g[i]))) return g[0];
+        return null;
+    }
+
+    private static String removeDigitsRun(String line, String digits) {
+        // drop the phone from a line like "عبدالله 0534004468" while keeping the words
+        StringBuilder b = new StringBuilder();
+        for (String w : line.split("\\s+")) if (!w.replaceAll("[\\-()+]", "").matches("\\d{4,}")) b.append(w).append(' ');
+        return b.toString().trim();
+    }
+
+    static String normPhone(String p) {
+        String d = p.replaceAll("\\D", "");
+        if (d.startsWith("00966")) d = d.substring(5);
+        else if (d.startsWith("966")) d = d.substring(3);
+        if (d.startsWith("5") && d.length() == 9) d = "0" + d;
+        return d;
+    }
+
+    static String latinDigits(String s) {
+        StringBuilder b = new StringBuilder(s.length());
+        for (char ch : s.toCharArray()) {
+            if (ch >= '٠' && ch <= '٩') b.append((char) ('0' + ch - '٠'));
+            else if (ch >= '۰' && ch <= '۹') b.append((char) ('0' + ch - '۰'));
+            else b.append(ch);
+        }
+        return b.toString();
+    }
+
+    /** Same length as the input, so positions found in it match the original text. */
+    static String norm(String s) {
+        StringBuilder b = new StringBuilder(s.length());
+        for (char ch : s.toCharArray()) {
+            switch (ch) {
+                case 'أ': case 'إ': case 'آ': b.append('ا'); break;
+                case 'ة': b.append('ه'); break;
+                case 'ى': b.append('ي'); break;
+                case 'ـ': b.append(' '); break;
+                default: b.append(Character.toLowerCase(ch));
+            }
+        }
+        return b.toString();
+    }
+
+    /** {canonical name, spelling variants...}; longer names are checked first. */
+    private static final String[][] CITIES = {
+            {"مكة المكرمة", "مكة المكرمة", "مكه المكرمه", "مكة المكرمه", "مكه المكرمة", "مكة", "مكه"},
+            {"المدينة المنورة", "المدينة المنورة", "المدينه المنوره", "المدينة المنوره", "المدينه المنورة"},
+            {"خميس مشيط", "خميس مشيط", "خميس"},
+            {"حفر الباطن", "حفر الباطن", "حفر"},
+            {"أبو عريش", "أبو عريش", "ابو عريش"},
+            {"الرياض", "الرياض"}, {"جدة", "جدة", "جده"}, {"الدمام", "الدمام"}, {"الخبر", "الخبر"},
+            {"الظهران", "الظهران"}, {"الطائف", "الطائف"}, {"تبوك", "تبوك"}, {"بريدة", "بريدة", "بريده"},
+            {"عنيزة", "عنيزة", "عنيزه"}, {"الرس", "الرس"}, {"حائل", "حائل"}, {"أبها", "أبها", "ابها"},
+            {"جازان", "جازان", "جيزان"}, {"نجران", "نجران"}, {"الباحة", "الباحة", "الباحه"},
+            {"الجبيل", "الجبيل"}, {"الأحساء", "الأحساء", "الاحساء", "الحسا"}, {"الهفوف", "الهفوف"},
+            {"المبرز", "المبرز"}, {"القطيف", "القطيف"}, {"ينبع", "ينبع"}, {"القنفذة", "القنفذة", "القنفذه"},
+            {"الليث", "الليث"}, {"رابغ", "رابغ"}, {"سكاكا", "سكاكا"}, {"عرعر", "عرعر"}, {"القريات", "القريات"},
+            {"الخرج", "الخرج"}, {"المجمعة", "المجمعة", "المجمعه"}, {"الزلفي", "الزلفي"}, {"شقراء", "شقراء"},
+            {"الدوادمي", "الدوادمي"}, {"بيشة", "بيشة", "بيشه"}, {"محايل عسير", "محايل عسير", "محايل"},
+            {"صبيا", "صبيا"}, {"بلجرشي", "بلجرشي"}, {"الوجه", "الوجه"}, {"الدرعية", "الدرعية", "الدرعيه"},
+            {"رفحاء", "رفحاء"}, {"طريف", "طريف"}, {"الخفجي", "الخفجي"}, {"النعيرية", "النعيرية", "النعيريه"},
+            {"بقيق", "بقيق", "أبقيق"}, {"رأس تنورة", "رأس تنورة", "راس تنوره"}, {"العلا", "العلا"},
+            {"المدينة المنورة", "المدينة", "المدينه"},
+    };
+
+    /** {city, start, length} of the first known city in s, or null. */
+    static String[] cityIn(String s) {
+        if (s == null || s.isEmpty()) return null;
+        String n = " " + norm(s) + " ";
+        String[] best = null;
+        int bestAt = Integer.MAX_VALUE;
+        for (String[] c : CITIES)
+            for (int i = 1; i < c.length; i++) {
+                String v = norm(c[i]);
+                int at = indexOfWord(n, v);
+                if (at >= 0 && (at < bestAt || (at == bestAt && best != null && v.length() > Integer.parseInt(best[2])))) {
+                    bestAt = at;
+                    best = new String[]{c[0], String.valueOf(at - 1), String.valueOf(v.length())};
+                }
+            }
+        return best;
+    }
+
+    /** Whole-word match in a space-padded string; "ال" glued to the front is allowed off. */
+    private static int indexOfWord(String padded, String w) {
+        int from = 0;
+        while (true) {
+            int at = padded.indexOf(w, from);
+            if (at < 0) return -1;
+            char before = padded.charAt(at - 1), after = at + w.length() < padded.length() ? padded.charAt(at + w.length()) : ' ';
+            if (!Character.isLetter(before) && !Character.isLetter(after)) return at;
+            from = at + 1;
+        }
+    }
+
+    // ------------------------------------------------------------------ storage
+
+    static SharedPreferences prefs(Context c) { return c.getSharedPreferences("salla", Context.MODE_PRIVATE); }
+
+    JSONObject json() {
+        JSONObject j = new JSONObject();
+        try {
+            j.put("id", id).put("raw", raw).put("name", name).put("phone", phone).put("city", city)
+                    .put("district", district).put("short", shortAddr).put("loc", location).put("notes", notes).put("done", done);
+        } catch (Exception ignored) {}
+        return j;
+    }
+
+    static Order from(JSONObject j) {
+        Order o = new Order();
+        o.id = j.optLong("id");
+        o.raw = j.optString("raw"); o.name = j.optString("name"); o.phone = j.optString("phone");
+        o.city = j.optString("city"); o.district = j.optString("district"); o.shortAddr = j.optString("short");
+        o.location = j.optString("loc"); o.notes = j.optString("notes"); o.done = j.optBoolean("done");
+        return o;
+    }
+
+    /** Newest first. */
+    static ArrayList<Order> all(Context c) {
+        ArrayList<Order> l = new ArrayList<>();
+        try {
+            JSONArray a = new JSONArray(prefs(c).getString("orders", "[]"));
+            for (int i = 0; i < a.length(); i++) l.add(from(a.getJSONObject(i)));
+        } catch (Exception ignored) {}
+        return l;
+    }
+
+    static void saveAll(Context c, ArrayList<Order> l) {
+        JSONArray a = new JSONArray();
+        for (int i = 0; i < l.size() && i < 100; i++) a.put(l.get(i).json());
+        prefs(c).edit().putString("orders", a.toString()).apply();
+    }
+
+    static Order get(Context c, long id) {
+        for (Order o : all(c)) if (o.id == id) return o;
+        return null;
+    }
+
+    void save(Context c) {
+        ArrayList<Order> l = all(c);
+        boolean found = false;
+        for (int i = 0; i < l.size(); i++) if (l.get(i).id == id) { l.set(i, this); found = true; break; }
+        if (!found) l.add(0, this);
+        saveAll(c, l);
+    }
+
+    static void delete(Context c, long id) {
+        ArrayList<Order> l = all(c);
+        for (int i = l.size() - 1; i >= 0; i--) if (l.get(i).id == id) l.remove(i);
+        saveAll(c, l);
+    }
+
+    /** The order the bubble and Salla screen are working on. */
+    static Order current(Context c) {
+        long id = prefs(c).getLong("current", 0);
+        Order o = id == 0 ? null : get(c, id);
+        if (o != null) return o;
+        for (Order x : all(c)) if (!x.done) return x;
+        return null;
+    }
+
+    static void setCurrent(Context c, long id) { prefs(c).edit().putLong("current", id).apply(); }
+
+    String title() { return name.isEmpty() ? (phone.isEmpty() ? "طلب بدون اسم" : phone) : name; }
+}

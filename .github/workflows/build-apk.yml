@@ -35,6 +35,7 @@ jobs:
           cp asmaai/build/outputs/apk/debug/asmaai-debug.apk Asmaai.apk
           cp radar/build/outputs/apk/debug/radar-debug.apk Radar.apk
           cp shop/build/outputs/apk/debug/shop-debug.apk Shop.apk
+          cp salla/build/outputs/apk/debug/salla-debug.apk Salla.apk
 
       - uses: actions/upload-artifact@v4
         with:
@@ -44,6 +45,7 @@ jobs:
             Asmaai.apk
             Radar.apk
             Shop.apk
+            Salla.apk
 
       - name: Publish to Releases (latest)
         uses: softprops/action-gh-release@v2
@@ -55,4 +57,5 @@ jobs:
             Asmaai.apk
             Radar.apk
             Shop.apk
+            Salla.apk
           make_latest: true
