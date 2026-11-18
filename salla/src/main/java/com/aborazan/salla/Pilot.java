@@ -28,7 +28,7 @@ final class Pilot {
     private static final String[] STEP_NAME = {
             "فتح طلب جديد", "فتح طلب جديد", "البحث عن المنتج", "اختيار المنتج", "شحن وتوصيل", "العنوان المختصر",
             "اختيار العنوان", "شحن مدفوع", "سمسا", "حفظ العنوان", "التأكد من العنوان", "مدفوع كاملاً",
-            "البحث عن العميل", "اختيار العميل", "عميل جديد", "إنشاء الطلب", "التأكد من الطلب", "سمسا مرة ثانية", "تحويل بنكي", "حفظ الدفع"};
+            "البحث عن العميل", "اختيار العميل", "عميل جديد", "إنشاء الطلب", "التأكد من الطلب", "سمسا مرة ثانية", "تحويل بنكي", "حفظ الدفع", "التأكد من الدفع"};
 
     private final AccessibilityService svc;
     private final Host host;
@@ -221,7 +221,7 @@ final class Pilot {
 
             case 10: // saving takes a few seconds: wait for the form to fold into its summary
                 wait++;
-                if (addressSaved(ns)) { log("address saved"); go(11); return; }
+                if (addressSaved(ns) || (wait >= 3 && byId(ns, "form-address_form-submit-button") == null)) { log("address saved"); go(11); return; }
                 if (wait == 8 && saveTries < 1 && byId(ns, "form-address_form-submit-button") != null) {
                     saveTries++; log("address not saved yet — pressing حفظ again"); go(9); return;
                 }
@@ -243,19 +243,35 @@ final class Pilot {
                 return;
             }
 
-            case 18: // طريقة الدفع: تحويل بنكي (a tick box — tapped once only, a second tap would untick it)
+            case 18: { // طريقة الدفع: تحويل بنكي — a tick box; Salla's «حفظ» under it lights up once a method is ticked
                 if (++wait < 2) return; // the list opens after "غير مدفوع"
                 n = findText(ns, "تحويل بنكي");
-                if (n != null) { tick(ns, n, "تحويل بنكي"); paymentTop = n.r.bottom; go(19); return; }
-                seek("تحويل بنكي");
+                if (n == null) { seek("تحويل بنكي"); return; }
+                paymentTop = n.r.bottom;
+                N save = buttonBelow(ns, "حفظ", n.r.top);
+                if (tickAttempt == 0) {
+                    payCheckable = save != null && !save.enabled; // we can tell ticked from not ticked
+                    log("payment حفظ " + (save == null ? "not seen" : save.enabled ? "enabled" : "disabled"));
+                }
+                if (tickAttempt > 0 && (!payCheckable || (save != null && save.enabled))) { log("تحويل بنكي ticked"); go(19); return; }
+                if ((wait - 2) % 3 == 0) { // 3 s apart: a slow page must not get a second tap that unticks it
+                    if (tickAttempt > 4) { stop("ما قدرت أختار «تحويل بنكي». أرسل السجل 📄"); return; }
+                    tickTry(n, tickAttempt++);
+                }
                 return;
+            }
 
             case 19: // حفظ under the payment methods
                 if (++wait < 2) return;
                 n = buttonBelow(ns, "حفظ", paymentTop);
-                if (n == null) n = button(ns, "حفظ");
-                if (n != null) { tap(n, "حفظ الدفع"); go(12); return; }
+                if (n != null) { tap(n, "حفظ الدفع"); go(20); return; }
                 seek("حفظ الدفع");
+                return;
+
+            case 20: // the payment box folds up once saved
+                if (++wait < 3) return;
+                if (findText(ns, "تحويل بنكي") != null && wait < 8) return;
+                go(12);
                 return;
 
             case 12: // ابحث عن عميل
@@ -347,7 +363,7 @@ final class Pilot {
     private static final class N {
         AccessibilityNodeInfo node;
         String text = "", label = "", norm = "", id = "";
-        boolean edit, checkable, checked;
+        boolean edit, checkable, checked, enabled = true;
         Rect r = new Rect();
     }
 
@@ -411,7 +427,31 @@ final class Pilot {
     }
 
     /** After the short address is accepted Salla shows "العنوان الوطني: XXXX0000" and fills the street. */
-    private boolean pickedSuggestion;
+    private boolean pickedSuggestion, payCheckable;
+    private int tickAttempt;
+
+    /** Each try hits a different spot of the tick box (right of the words in Arabic pages). */
+    private void tickTry(N n, int attempt) {
+        float d = svc.getResources().getDisplayMetrics().density;
+        int w = svc.getResources().getDisplayMetrics().widthPixels;
+        float y = n.r.exactCenterY();
+        float x;
+        switch (attempt) {
+            case 0: x = n.r.right + 22 * d; break;
+            case 1: x = n.r.exactCenterX(); break;
+            case 2: x = n.r.right + 38 * d; break;
+            case 3: {
+                AccessibilityNodeInfo c = n.node;
+                for (int i = 0; i < 4 && c != null; i++, c = c.getParent())
+                    if (c.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { log("click تحويل بنكي (level " + i + ")"); return; }
+                return;
+            }
+            default: x = n.r.right + 10 * d;
+        }
+        x = Math.min(x, w - 4);
+        gesture(x, y);
+        log("tick تحويل بنكي try " + attempt + " at " + (int) x + "," + (int) y);
+    }
 
     /** After حفظ the form folds into a summary line: "سمسا - شحن عادي - (مدة الشحن: …)". */
     private boolean addressSaved(ArrayList<N> ns) {
@@ -489,7 +529,7 @@ final class Pilot {
     private N problem(ArrayList<N> ns) {
         for (N n : ns)
             if (!n.edit && n.norm.length() < 120 && !n.norm.contains("4 حروف") && (n.norm.contains("الرجاء") || n.norm.contains("مطلوب") || n.norm.contains("يجب")
-                    || n.norm.contains("خطا") || n.norm.contains("فشل"))) return n;
+                    || n.norm.contains("خطا") || n.norm.contains("فشل") || n.norm.contains("اكمل الاقسام"))) return n;
         return null;
     }
 
@@ -527,6 +567,7 @@ final class Pilot {
             n.text = t;
             n.checkable = a.isCheckable();
             n.checked = a.isChecked();
+            n.enabled = a.isEnabled();
             a.getBoundsInScreen(n.r);
             if (edit) {
                 String id = a.getViewIdResourceName() == null ? "" : a.getViewIdResourceName();
@@ -612,7 +653,8 @@ final class Pilot {
             }
         }
         Rect r = n.r;
-        boolean onScreen = !r.isEmpty() && r.centerX() > 0 && r.centerY() > 0 && r.centerX() < m.widthPixels && r.centerY() < m.heightPixels;
+        boolean underBar = !inBar(n) && r.centerY() > barTop(m) - 20;
+        boolean onScreen = !underBar && !r.isEmpty() && r.centerX() > 0 && r.centerY() > 0 && r.centerX() < m.widthPixels && r.centerY() < m.heightPixels;
         boolean finger = onScreen && gesture(r.exactCenterX(), r.exactCenterY());
         if (!finger) {
             AccessibilityNodeInfo c = n.node;
