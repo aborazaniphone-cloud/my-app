@@ -40,6 +40,10 @@ public class Bubble extends AccessibilityService {
     private WindowManager.LayoutParams lp;
     private String where = "", sallaPkg = "";
     private boolean hiddenForNow;
+    private Pilot pilot;
+    /** Set when "add in the Salla app" is pressed: the autopilot starts as soon as Salla is on screen. */
+    static boolean autoStart;
+    private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
 
     static boolean on() { return instance != null; }
 
@@ -63,13 +67,19 @@ public class Bubble extends AccessibilityService {
             String now = isSalla(p) ? "salla" : "wa";
             if (isSalla(p)) sallaPkg = p;
             if (!now.equals(where)) { hidePanel(); where = now; }
+            if (isSalla(p)) hiddenForNow = false;
             if (!hiddenForNow) { showBubble(); paint(); }
+            if (isSalla(p) && autoStart && !piloting()) {
+                autoStart = false;
+                h.postDelayed(this::startPilot, 2500);
+            }
             return;
         }
         if (p.equals(getPackageName()) || p.equals("com.android.systemui") || p.contains("inputmethod")
                 || p.contains("keyboard") || p.contains("honeyboard") || p.equals("android")) return;
         hiddenForNow = false;
         where = "";
+        if (piloting()) pilot.stop("طلعت من سلة فوقفت");
         hideAll();
     }
 
@@ -81,10 +91,10 @@ public class Bubble extends AccessibilityService {
         if (bubble == null) return;
         GradientDrawable g = new GradientDrawable();
         g.setShape(GradientDrawable.OVAL);
-        g.setColor("salla".equals(where) ? MINT : WHITE);
+        g.setColor(piloting() ? GOLD : "salla".equals(where) ? MINT : WHITE);
         g.setStroke(px(3), TEAL);
         bubble.setBackground(g);
-        bubble.setText("salla".equals(where) ? "✍️" : "🧾");
+        bubble.setText(piloting() ? "🤖" : "salla".equals(where) ? "✍️" : "🧾");
     }
 
     private void showBubble() {
@@ -122,6 +132,7 @@ public class Bubble extends AccessibilityService {
             }
         });
         bubble.setOnClickListener(v -> {
+            if (piloting()) { pilot.stop("وقفته أنت"); return; }
             if ("salla".equals(where)) { if (panel == null) showPanel(); else hidePanel(); }
             else {
                 Intent i = new Intent(this, OrderActivity.class).putExtra("clip", true)
@@ -141,6 +152,26 @@ public class Bubble extends AccessibilityService {
     private void hideAll() {
         hidePanel();
         if (bubble != null) { try { wm.removeView(bubble); } catch (Exception ignored) {} bubble = null; }
+    }
+
+    // ------------------------------------------------------------------ autopilot
+
+    private boolean piloting() { return pilot != null && pilot.running(); }
+
+    private void startPilot() {
+        Order o = Order.current(this);
+        if (o == null) { toast("ما فيه طلب. شارك رسالة الطلب من الواتساب أول"); return; }
+        if (piloting()) return;
+        hidePanel();
+        pilot = new Pilot(this, new Pilot.Host() {
+            @Override public void say(String s) { toast(s); paint(); }
+            @Override public void stopped(String why) {
+                paint();
+                Toast.makeText(Bubble.this, why, Toast.LENGTH_LONG).show();
+            }
+        }, o);
+        pilot.start();
+        paint();
     }
 
     // ------------------------------------------------------------------ panel inside Salla
@@ -174,11 +205,12 @@ public class Bubble extends AccessibilityService {
                 showPanel();
             }));
         }
+        if (o != null) top.addView(small("🤖", v -> { hidePanel(); startPilot(); }));
         top.addView(small("📄", v -> dump()));
         top.addView(small("✕", v -> hidePanel()));
         box.addView(top);
 
-        TextView hint = tv(this, "اضغط الخانة في سلة، بعدين اضغط القيمة هنا تنكتب فيها.", 12, MUTED, false);
+        TextView hint = tv(this, "🤖 يسوي الطلب كامل لحاله. أو اضغط الخانة في سلة ثم القيمة هنا. 📄 يرسل السجل.", 12, MUTED, false);
         hint.setPadding(0, px(2), 0, px(6));
         box.addView(hint);
 
@@ -285,6 +317,7 @@ public class Bubble extends AccessibilityService {
         AccessibilityNodeInfo r = sallaRoot();
         if (r == null) { toast("ما قدرت أقرأ الشاشة"); return; }
         StringBuilder b = new StringBuilder();
+        if (Pilot.LOG.length() > 0) b.append(Pilot.LOG).append("\n\n=== NOW\n");
         b.append("SALLA SCREEN — ").append(r.getPackageName()).append(" — Android ").append(Build.VERSION.RELEASE).append('\n');
         walk(r, 0, b, new int[]{0});
         String s = b.toString();

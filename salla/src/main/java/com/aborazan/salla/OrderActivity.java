@@ -94,7 +94,7 @@ public class OrderActivity extends Activity {
 
         boolean hasSallaApp = sallaApp() != null;
         if (hasSallaApp)
-            col.addView(button(this, "📲 أضفه في تطبيق سلة (بالفقاعة)", TEAL, WHITE, v -> go(true)), full(this, 54, 10));
+            col.addView(button(this, "🤖 أضفه في تطبيق سلة تلقائي", TEAL, WHITE, v -> go(true)), full(this, 54, 10));
         col.addView(button(this, "🌐 أضفه في لوحة سلة", hasSallaApp ? TEAL2 : TEAL, WHITE, v -> go(false)), full(this, 54, 8));
 
         LinearLayout row = new LinearLayout(this);
@@ -150,9 +150,10 @@ public class OrderActivity extends Activity {
             }
             Intent i = getPackageManager().getLaunchIntentForPackage(sallaApp());
             if (i != null) {
+                Bubble.autoStart = true;
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 startActivity(i);
-                Toast.makeText(this, "روح للطلبات ← إضافة طلب، واضغط الخانة ثم الفقاعة 🧾", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, "🤖 أفتح سلة وأسوي الطلب… لا تلمس الشاشة", Toast.LENGTH_LONG).show();
             }
         } else {
             startActivity(new Intent(this, SallaActivity.class).putExtra("id", order.id).putExtra("new", true));
