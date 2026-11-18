@@ -102,6 +102,26 @@ final class Data {
         save(c, kind, l);
     }
 
+    /** An independent copy for the other list (its own photo files; videos point to the same gallery files). */
+    static Entry copyTo(Context c, Entry src, String kind) {
+        Entry e = new Entry();
+        e.title = src.title;
+        e.desc = src.desc;
+        e.price = ITEMS.equals(kind) ? src.price : "";
+        if (POSTS.equals(kind) && !src.price.trim().isEmpty() && !src.desc.contains(src.price.trim()))
+            e.desc = (src.desc.trim().isEmpty() ? "" : src.desc.trim() + "\n") + "السعر: " + src.price.trim();
+        for (String im : src.images) {
+            try {
+                String name = UUID.randomUUID().toString() + ".jpg";
+                Files.copy(img(c, im).toPath(), img(c, name).toPath());
+                e.images.add(name);
+            } catch (Exception ignored) {}
+        }
+        e.videos.addAll(src.videos);
+        put(c, kind, e);
+        return e;
+    }
+
     static Entry find(Context c, String kind, String id) {
         for (Entry e : load(c, kind)) if (e.id.equals(id)) return e;
         return null;

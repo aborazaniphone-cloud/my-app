@@ -196,6 +196,12 @@ public class MainActivity extends Activity {
         p.setMarginStart(dp(this, 6));
         row.addView(edit, p);
         c.addView(row);
+        String other = item ? Data.POSTS : Data.ITEMS;
+        c.addView(button(this, item ? "📣 أضفه كعرض" : "🛍️ أضفه كصنف", PALE, INK, v -> {
+            Data.Entry copy = Data.copyTo(this, e, other);
+            Toast.makeText(this, item ? "انضاف للعروض — عدّل نصه" : "انضاف للأصناف — عدّله", Toast.LENGTH_SHORT).show();
+            startActivity(new Intent(this, EditActivity.class).putExtra("kind", other).putExtra("id", copy.id));
+        }), full(this, 40, 6));
         return c;
     }
 
