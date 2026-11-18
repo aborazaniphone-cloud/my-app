@@ -87,10 +87,17 @@ public class ShopBubble extends AccessibilityService {
 
     private int query, scrolls;
 
+    /** The name as WhatsApp spells it, minus emoji and tatweel (WhatsApp's search doesn't treat ة as ه). */
+    static String plain(String c) {
+        return c.replaceAll("[\\p{So}\\p{Sk}\\p{Cs}\\p{Co}\\x{FE0F}\\x{200D}\\x{20E3}\\x{1F1E6}-\\x{1F1FF}\\x{1F3FB}-\\x{1F3FF}]", "")
+                .replaceAll("[\\u0640\\u064B-\\u0652\\u0670\\u200B-\\u200F\\u202A-\\u202E]", "")
+                .replaceAll("\\s+", " ").trim();
+    }
+
     /** What to type in WhatsApp's search for this name: the whole name, then each word (longest first). */
     private static ArrayList<String> queries(String name) {
         ArrayList<String> q = new ArrayList<>();
-        String n = norm(name);
+        String n = plain(name);
         q.add(n);
         ArrayList<String> words = new ArrayList<>();
         for (String w : n.split(" ")) if (w.length() >= 3) words.add(w);
@@ -126,9 +133,9 @@ public class ShopBubble extends AccessibilityService {
             // 1) Already on screen?
             AccessibilityNodeInfo row = findRow(r, name);
             if (row != null) {
-                row.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                if (!clickable(row).performAction(AccessibilityNodeInfo.ACTION_CLICK)) tapOn(row);
                 nextName(r);
-                h.postDelayed(this, 700);
+                h.postDelayed(this, 750);
                 return;
             }
 
@@ -144,7 +151,7 @@ public class ShopBubble extends AccessibilityService {
                     return;
                 }
                 String q = qs.get(query);
-                if (!q.equals(norm(edit.getText()))) {
+                if (!norm(q).equals(norm(edit.getText()))) {
                     Bundle b = new Bundle();
                     b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, q);
                     edit.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
@@ -185,12 +192,32 @@ public class ShopBubble extends AccessibilityService {
             for (int i = 0; i < n.getChildCount(); i++) stack.add(n.getChild(i));
             if (n.isEditable()) continue;
             CharSequence t = n.getText() != null ? n.getText() : n.getContentDescription();
-            if (t == null || !norm(t).equals(want)) continue;
-            AccessibilityNodeInfo c = n;
-            for (int k = 0; k < 5 && c != null && !c.isClickable(); k++) c = c.getParent();
-            if (c != null && c.isClickable()) return c;
+            if (t == null) continue;
+            String got = norm(t);
+            if (got.equals(want) || (got.startsWith(want) && got.length() <= want.length() + 4)) return n;
         }
         return null;
+    }
+
+    /** The row around the name that takes a tap (WhatsApp nests the name deep inside the row). */
+    private static AccessibilityNodeInfo clickable(AccessibilityNodeInfo n) {
+        AccessibilityNodeInfo c = n;
+        for (int k = 0; k < 10 && c != null; k++) {
+            if (c.isClickable() || c.getActionList().contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)) return c;
+            c = c.getParent();
+        }
+        return n;
+    }
+
+    /** Touch the name on screen, like a finger, when nothing reports itself as clickable. */
+    private void tapOn(AccessibilityNodeInfo n) {
+        android.graphics.Rect b = new android.graphics.Rect();
+        n.getBoundsInScreen(b);
+        if (b.isEmpty()) return;
+        android.graphics.Path p = new android.graphics.Path();
+        p.moveTo(b.exactCenterX(), b.exactCenterY());
+        dispatchGesture(new android.accessibilityservice.GestureDescription.Builder()
+                .addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(p, 0, 60)).build(), null, null);
     }
 
     private AccessibilityNodeInfo biggestScrollable(AccessibilityNodeInfo r) {
