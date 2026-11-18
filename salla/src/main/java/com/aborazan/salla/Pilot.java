@@ -78,7 +78,7 @@ final class Pilot {
     private String sigAtStep = "";
 
     /** Order.norm plus no tashkeel: "مدفوع كاملًا" → "مدفوع كاملا". */
-    static String nz(String s) { return Order.norm(s == null ? "" : s).replaceAll("[\u064B-\u0652\u0670]", ""); }
+    static String nz(String s) { return Order.norm(s == null ? "" : s).replaceAll("[\u064B-\u0652\u0670]", "").replaceAll("\\s+", " ").trim(); }
 
     /** Words worth using as a label: real letters or digits, not icon glyphs like "㑑" or "*". */
     private static boolean meaningful(String s) { return s.replaceAll("[^\u0621-\u064AA-Za-z]", "").length() >= 2; } // "+966" or "㑑" are not labels

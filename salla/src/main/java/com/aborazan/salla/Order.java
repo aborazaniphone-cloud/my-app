@@ -187,7 +187,7 @@ final class Order {
                 case 'أ': case 'إ': case 'آ': b.append('ا'); break;
                 case 'ة': b.append('ه'); break;
                 case 'ى': b.append('ي'); break;
-                case 'ـ': b.append(' '); break;
+                case 'ـ': case '\u00A0': case '\u202F': case '\u2009': case '\u200B': case '\u200C': case '\u200D': b.append(' '); break;
                 default: b.append(Character.toLowerCase(ch));
             }
         }
