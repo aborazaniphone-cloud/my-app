@@ -76,7 +76,8 @@ public class ShopBubble extends AccessibilityService {
     /** Compare names the way people read them: no emoji, no tatweel (ـــ), no diacritics, أ=ا, ة=ه, ى=ي. */
     static String norm(CharSequence c) {
         if (c == null) return "";
-        String t = c.toString()
+        // NFKC turns decorated Arabic letters (presentation forms ﻋﻮﺩ) and odd tatweel forms back into plain letters.
+        String t = java.text.Normalizer.normalize(c.toString(), java.text.Normalizer.Form.NFKC)
                 .replaceAll("[\\p{So}\\p{Sk}\\p{Cs}\\p{Co}\\x{FE0F}\\x{200D}\\x{20E3}\\x{1F1E6}-\\x{1F1FF}\\x{1F3FB}-\\x{1F3FF}]", "")
                 .replaceAll("[\\u0640\\u064B-\\u0652\\u0670\\u200B-\\u200F\\u202A-\\u202E]", "")
                 .replaceAll("[أإآٱ]", "ا").replace('ة', 'ه').replace('ى', 'ي')
@@ -86,10 +87,11 @@ public class ShopBubble extends AccessibilityService {
     }
 
     private int query, scrolls;
+    private String lastSeen = "";
 
     /** The name as WhatsApp spells it, minus emoji and tatweel (WhatsApp's search doesn't treat ة as ه). */
     static String plain(String c) {
-        return c.replaceAll("[\\p{So}\\p{Sk}\\p{Cs}\\p{Co}\\x{FE0F}\\x{200D}\\x{20E3}\\x{1F1E6}-\\x{1F1FF}\\x{1F3FB}-\\x{1F3FF}]", "")
+        return java.text.Normalizer.normalize(c, java.text.Normalizer.Form.NFKC).replaceAll("[\\p{So}\\p{Sk}\\p{Cs}\\p{Co}\\x{FE0F}\\x{200D}\\x{20E3}\\x{1F1E6}-\\x{1F1FF}\\x{1F3FB}-\\x{1F3FF}]", "")
                 .replaceAll("[\\u0640\\u064B-\\u0652\\u0670\\u200B-\\u200F\\u202A-\\u202E]", "")
                 .replaceAll("\\s+", " ").trim();
     }
@@ -151,6 +153,17 @@ public class ShopBubble extends AccessibilityService {
                     return;
                 }
                 String q = qs.get(query);
+                if (query == 0 && tries >= 1 && norm(q).equals(norm(edit.getText()))) {
+                    // Searched the full name and WhatsApp shows exactly one chat: that's the group.
+                    ArrayList<AccessibilityNodeInfo> rows = resultRows(r);
+                    if (rows.size() == 1) {
+                        AccessibilityNodeInfo one = rows.get(0);
+                        if (!clickable(one).performAction(AccessibilityNodeInfo.ACTION_CLICK)) tapOn(one);
+                        nextName(r);
+                        h.postDelayed(this, 750);
+                        return;
+                    }
+                }
                 if (!norm(q).equals(norm(edit.getText()))) {
                     Bundle b = new Bundle();
                     b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, q);
@@ -165,14 +178,14 @@ public class ShopBubble extends AccessibilityService {
             }
 
             // 3) Last try: clear the search and scroll down the whole list looking for it.
-            if (scrolls == 0) clearSearch(r);
+            if (scrolls == 0) { lastSeen = seen(r); clearSearch(r); }
             AccessibilityNodeInfo list = biggestScrollable(r);
-            if (list != null && scrolls < 25 && list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) {
+            if (list != null && scrolls < 8 && list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) {
                 scrolls++;
                 h.postDelayed(this, 700);
                 return;
             }
-            toast("ما لقيت جروب: " + name);
+            toast("ما لقيت جروب: " + name + "\nشفت: " + lastSeen);
             if (list != null) for (int i = 0; i < 30; i++) if (!list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) break;
             nextName(r);
             h.postDelayed(this, 700);
@@ -191,12 +204,57 @@ public class ShopBubble extends AccessibilityService {
             if (n == null) continue;
             for (int i = 0; i < n.getChildCount(); i++) stack.add(n.getChild(i));
             if (n.isEditable()) continue;
-            CharSequence t = n.getText() != null ? n.getText() : n.getContentDescription();
-            if (t == null) continue;
-            String got = norm(t);
-            if (got.equals(want) || (got.startsWith(want) && got.length() <= want.length() + 4)) return n;
+            for (CharSequence t : new CharSequence[]{n.getText(), n.getContentDescription()}) {
+                if (t == null || t.length() == 0) continue;
+                if (sameName(t.toString(), want)) return n;
+            }
         }
         return null;
+    }
+
+    /** True when the text is the group name — alone, or as the first part of "Name, last message…". */
+    private static boolean sameName(String text, String want) {
+        String got = norm(text);
+        if (got.equals(want)) return true;
+        for (String part : java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFKC).split("[,،\\n|·:]")) {
+            String p = norm(part);
+            if (!p.isEmpty()) return p.equals(want);
+        }
+        return false;
+    }
+
+    /** Rows of the result list (clickable things that carry some text). */
+    private ArrayList<AccessibilityNodeInfo> resultRows(AccessibilityNodeInfo r) {
+        ArrayList<AccessibilityNodeInfo> rows = new ArrayList<>();
+        AccessibilityNodeInfo list = biggestScrollable(r);
+        if (list == null) return rows;
+        for (int i = 0; i < list.getChildCount(); i++) {
+            AccessibilityNodeInfo c = list.getChild(i);
+            if (c == null || !c.isVisibleToUser()) continue;
+            if (!firstText(c, 0).isEmpty() && (c.isClickable() || c.getChildCount() > 0)) rows.add(c);
+        }
+        return rows;
+    }
+
+    private static String firstText(AccessibilityNodeInfo n, int depth) {
+        if (n == null || depth > 8) return "";
+        if (n.getText() != null && n.getText().length() > 0) return n.getText().toString();
+        for (int i = 0; i < n.getChildCount(); i++) {
+            String t = firstText(n.getChild(i), depth + 1);
+            if (!t.isEmpty()) return t;
+        }
+        return "";
+    }
+
+    /** What the bubble saw, so a failed search can be explained. */
+    private String seen(AccessibilityNodeInfo r) {
+        ArrayList<String> out = new ArrayList<>();
+        for (AccessibilityNodeInfo row : resultRows(r)) {
+            String t = firstText(row, 0).trim();
+            if (!t.isEmpty()) out.add(t.length() > 30 ? t.substring(0, 30) : t);
+            if (out.size() >= 3) break;
+        }
+        return out.isEmpty() ? "ولا شي" : String.join(" | ", out);
     }
 
     /** The row around the name that takes a tap (WhatsApp nests the name deep inside the row). */
