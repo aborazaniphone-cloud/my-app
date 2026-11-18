@@ -224,11 +224,20 @@ final class Pilot {
                 go(11);
                 return;
 
-            case 11: // الدفع: غير مدفوع
+            case 11: { // الدفع: غير مدفوع — confirmed only when "طريقة الدفع" opens under it
+                if (findText(ns, "طريقة الدفع") != null || findText(ns, "تحويل بنكي") != null) { log("غير مدفوع chosen"); go(18); return; }
                 n = findText(ns, "غير مدفوع");
-                if (n != null) { choose(ns, n, "غير مدفوع"); go(18); return; }
+                if (n != null) {
+                    if (wait % 3 == 0) {
+                        if (payAttempt > 5) { stop("ما قدرت أختار «غير مدفوع». أرسل السجل 📄"); return; }
+                        radioTry(n, payAttempt++, "غير مدفوع");
+                    }
+                    wait++;
+                    return;
+                }
                 seek("غير مدفوع");
                 return;
+            }
 
             case 18: // طريقة الدفع: تحويل بنكي (a tick box — tapped once only, a second tap would untick it)
                 if (++wait < 2) return; // the list opens after "غير مدفوع"
@@ -399,6 +408,27 @@ final class Pilot {
 
     /** After the short address is accepted Salla shows "العنوان الوطني: XXXX0000" and fills the street. */
     private boolean pickedSuggestion;
+    private int payAttempt;
+
+    /** Salla's payment circles ignore some taps: try a different spot each time until the next part opens. */
+    private void radioTry(N n, int attempt, String why) {
+        float d = svc.getResources().getDisplayMetrics().density;
+        int w = svc.getResources().getDisplayMetrics().widthPixels;
+        float y = n.r.exactCenterY();
+        switch (attempt) {
+            case 0: tap(n, why); return;
+            case 1: { float x = Math.min(n.r.right + 16 * d, w - 4); gesture(x, y); log("tap " + why + " circle at " + (int) x); return; }
+            case 2: { float x = Math.min(n.r.right + 34 * d, w - 4); gesture(x, y); log("tap " + why + " circle at " + (int) x); return; }
+            case 3: {
+                AccessibilityNodeInfo c = n.node;
+                for (int i = 0; i < 4 && c != null; i++, c = c.getParent())
+                    if (c.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { log("click " + why + " (level " + i + ")"); return; }
+                log("click " + why + " failed");
+                return;
+            }
+            default: { float x = Math.max(n.r.left - 20 * d, 4); gesture(x, y); log("tap " + why + " left at " + (int) x); }
+        }
+    }
     private int paymentTop;
 
     /** A tick box: use its state when Salla shows it; otherwise tap the box right of the words, once. */
