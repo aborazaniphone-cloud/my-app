@@ -73,6 +73,38 @@ public class ShopBubble extends AccessibilityService {
         return c == null ? "" : c.toString().replaceAll("[\\u200E\\u200F\\u202A-\\u202E]", "").trim();
     }
 
+    /** Compare names the way people read them: no emoji, no tatweel (ـــ), no diacritics, أ=ا, ة=ه, ى=ي. */
+    static String norm(CharSequence c) {
+        if (c == null) return "";
+        String t = c.toString()
+                .replaceAll("[\\p{So}\\p{Sk}\\p{Cs}\\p{Co}\\x{FE0F}\\x{200D}\\x{20E3}\\x{1F1E6}-\\x{1F1FF}\\x{1F3FB}-\\x{1F3FF}]", "")
+                .replaceAll("[\\u0640\\u064B-\\u0652\\u0670\\u200B-\\u200F\\u202A-\\u202E]", "")
+                .replaceAll("[أإآٱ]", "ا").replace('ة', 'ه').replace('ى', 'ي')
+                .replaceAll("[^\\p{L}\\p{N}]+", " ")
+                .trim().toLowerCase();
+        return t;
+    }
+
+    private int query, scrolls;
+
+    /** What to type in WhatsApp's search for this name: the whole name, then each word (longest first). */
+    private static ArrayList<String> queries(String name) {
+        ArrayList<String> q = new ArrayList<>();
+        String n = norm(name);
+        q.add(n);
+        ArrayList<String> words = new ArrayList<>();
+        for (String w : n.split(" ")) if (w.length() >= 3) words.add(w);
+        words.sort((a, b) -> b.length() - a.length());
+        for (String w : words) if (!q.contains(w)) q.add(w);
+        return q;
+    }
+
+    private void nextName(AccessibilityNodeInfo r) {
+        Publish.batch.remove(0);
+        query = 0; tries = 0; scrolls = 0;
+        clearSearch(r);
+    }
+
     private final Runnable pick = new Runnable() {
         @Override public void run() {
             if (!Publish.selecting) return;
@@ -90,49 +122,94 @@ public class ShopBubble extends AccessibilityService {
                 return;
             }
             String name = Publish.batch.get(0);
+
+            // 1) Already on screen?
             AccessibilityNodeInfo row = findRow(r, name);
             if (row != null) {
                 row.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-                Publish.batch.remove(0);
-                tries = 0;
-                clearSearch(r);
-                h.postDelayed(this, 650);
+                nextName(r);
+                h.postDelayed(this, 700);
                 return;
             }
-            AccessibilityNodeInfo edit = searchField(r);
-            if (edit != null) {
-                if (!name.equals(clean(edit.getText()))) {
-                    Bundle b = new Bundle();
-                    b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, name);
-                    edit.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
-                } else if (++tries > 4) {
-                    toast("ما لقيت جروب: " + name);
-                    Publish.batch.remove(0);
-                    tries = 0;
-                    clearSearch(r);
+
+            // 2) Search: the whole name first, then single words (names with ـــ or emoji don't match a full search).
+            ArrayList<String> qs = queries(name);
+            if (query < qs.size()) {
+                AccessibilityNodeInfo edit = searchField(r);
+                if (edit == null) {
+                    AccessibilityNodeInfo icon = searchIcon(r);
+                    if (icon != null) icon.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                    if (++tries > 3) query = qs.size(); // no search box here: go to scrolling
+                    h.postDelayed(this, 800);
+                    return;
                 }
-                h.postDelayed(this, 800);
+                String q = qs.get(query);
+                if (!q.equals(norm(edit.getText()))) {
+                    Bundle b = new Bundle();
+                    b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, q);
+                    edit.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+                    tries = 0;
+                } else if (++tries >= 2) {
+                    query++;
+                    tries = 0;
+                }
+                h.postDelayed(this, 900);
                 return;
             }
-            AccessibilityNodeInfo icon = searchIcon(r);
-            if (icon != null) icon.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-            h.postDelayed(this, 800);
+
+            // 3) Last try: clear the search and scroll down the whole list looking for it.
+            if (scrolls == 0) clearSearch(r);
+            AccessibilityNodeInfo list = biggestScrollable(r);
+            if (list != null && scrolls < 25 && list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) {
+                scrolls++;
+                h.postDelayed(this, 700);
+                return;
+            }
+            toast("ما لقيت جروب: " + name);
+            if (list != null) for (int i = 0; i < 30; i++) if (!list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) break;
+            nextName(r);
+            h.postDelayed(this, 700);
         }
     };
 
-    /** A list row whose text is exactly the group name (not the search box itself). */
+    /** A list row whose text is the group name (compared without emoji / tatweel), not the search box. */
     private AccessibilityNodeInfo findRow(AccessibilityNodeInfo r, String name) {
-        List<AccessibilityNodeInfo> hits = r.findAccessibilityNodeInfosByText(name);
-        if (hits == null) return null;
-        for (AccessibilityNodeInfo n : hits) {
+        String want = norm(name);
+        if (want.isEmpty()) return null;
+        ArrayList<AccessibilityNodeInfo> stack = new ArrayList<>();
+        stack.add(r);
+        int guard = 0;
+        while (!stack.isEmpty() && guard++ < 3000) {
+            AccessibilityNodeInfo n = stack.remove(stack.size() - 1);
+            if (n == null) continue;
+            for (int i = 0; i < n.getChildCount(); i++) stack.add(n.getChild(i));
             if (n.isEditable()) continue;
-            String t = clean(n.getText() != null ? n.getText() : n.getContentDescription());
-            if (!t.equalsIgnoreCase(name)) continue;
+            CharSequence t = n.getText() != null ? n.getText() : n.getContentDescription();
+            if (t == null || !norm(t).equals(want)) continue;
             AccessibilityNodeInfo c = n;
             for (int k = 0; k < 5 && c != null && !c.isClickable(); k++) c = c.getParent();
             if (c != null && c.isClickable()) return c;
         }
         return null;
+    }
+
+    private AccessibilityNodeInfo biggestScrollable(AccessibilityNodeInfo r) {
+        AccessibilityNodeInfo best = null;
+        int area = 0;
+        ArrayList<AccessibilityNodeInfo> stack = new ArrayList<>();
+        stack.add(r);
+        int guard = 0;
+        while (!stack.isEmpty() && guard++ < 3000) {
+            AccessibilityNodeInfo n = stack.remove(stack.size() - 1);
+            if (n == null) continue;
+            if (n.isScrollable()) {
+                android.graphics.Rect b = new android.graphics.Rect();
+                n.getBoundsInScreen(b);
+                if (b.width() * b.height() > area) { area = b.width() * b.height(); best = n; }
+            }
+            for (int i = 0; i < n.getChildCount(); i++) stack.add(n.getChild(i));
+        }
+        return best;
     }
 
     private AccessibilityNodeInfo searchField(AccessibilityNodeInfo r) {
