@@ -75,8 +75,16 @@ final class Pilot {
         }
     };
 
+    private String sigAtStep = "";
+
+    private N firstEdit(ArrayList<N> ns) {
+        for (N n : ns) if (n.edit) return n;
+        return null;
+    }
+
     private void go(int next) {
         log(">> step " + next + " " + STEP_NAME[next]);
+        sigAtStep = lastSig;
         step = next;
         wait = 0; scrollsDown = 0; scrollsUp = 0;
     }
@@ -100,21 +108,24 @@ final class Pilot {
 
         N n;
         switch (step) {
-            case 0: // home → orders tab
-                n = button(ns, "طلب جديد");
+            case 0: // home → orders tab (the one in the bar at the bottom)
+                n = byId(ns, "add-new");
+                if (n == null) n = button(ns, "طلب جديد");
                 if (n != null) { tap(n, "طلب جديد"); go(2); return; }
-                if (!triedOrdersTab && (n = button(ns, "الطلبات")) != null) { triedOrdersTab = true; tap(n, "الطلبات"); go(1); return; }
+                if (!triedOrdersTab && (n = lowest(ns, "الطلبات")) != null) { triedOrdersTab = true; tap(n, "الطلبات"); go(1); return; }
                 if (++wait > 6) stop("ما لقيت «الطلبات» ولا «طلب جديد»");
                 return;
 
             case 1: // orders list → + طلب جديد
-                n = button(ns, "طلب جديد");
+                n = byId(ns, "add-new");
+                if (n == null) n = button(ns, "طلب جديد");
                 if (n != null) { tap(n, "طلب جديد"); go(2); return; }
                 if (++wait > 8) stop("ما لقيت زر «طلب جديد»");
                 return;
 
             case 2: // ابحث عن منتج
                 n = edit(ns, "منتج");
+                if (n == null && wait >= 3 && !lastSig.equals(sigAtStep)) n = firstEdit(ns); // a new page with one search box
                 if (n != null) { type(n, product, "منتج"); go(3); return; }
                 if (++wait > 8) stop("ما لقيت خانة «ابحث عن منتج»");
                 return;
@@ -268,7 +279,7 @@ final class Pilot {
 
     private static final class N {
         AccessibilityNodeInfo node;
-        String text = "", label = "", norm = "";
+        String text = "", label = "", norm = "", id = "";
         boolean edit, checkable, checked;
         Rect r = new Rect();
     }
@@ -276,6 +287,11 @@ final class Pilot {
     private N button(ArrayList<N> ns, String w) {
         String nw = Order.norm(w);
         for (N n : ns) if (!n.edit && !n.norm.isEmpty() && n.norm.length() <= nw.length() + 6 && n.norm.contains(nw)) return n;
+        return null;
+    }
+
+    private N byId(ArrayList<N> ns, String id) {
+        for (N n : ns) if (n.id.equals(id)) return n;
         return null;
     }
 
@@ -365,10 +381,11 @@ final class Pilot {
             for (AccessibilityWindowInfo w : ws) {
                 if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
                 AccessibilityNodeInfo r = w.getRoot();
-                if (r != null && r.getPackageName() != null && Bubble.isSalla(r.getPackageName().toString())) return r;
+                if (r != null && r.getPackageName() != null && Bubble.isSalla(r.getPackageName().toString())) { r.refresh(); return r; }
             }
         } catch (Exception ignored) {}
         AccessibilityNodeInfo r = svc.getRootInActiveWindow();
+        if (r != null) r.refresh();
         return r != null && r.getPackageName() != null && Bubble.isSalla(r.getPackageName().toString()) ? r : null;
     }
 
@@ -380,9 +397,12 @@ final class Pilot {
         String d = a.getContentDescription() == null ? "" : a.getContentDescription().toString().trim();
         String hint = android.os.Build.VERSION.SDK_INT >= 26 && a.getHintText() != null ? a.getHintText().toString().trim() : "";
         boolean edit = a.isEditable() || (a.getClassName() != null && a.getClassName().toString().contains("EditText"));
-        if (edit || !t.isEmpty() || !d.isEmpty() || a.isCheckable()) {
+        String vid = a.getViewIdResourceName() == null ? "" : a.getViewIdResourceName();
+        vid = vid.substring(vid.indexOf('/') + 1);
+        if (edit || !t.isEmpty() || !d.isEmpty() || a.isCheckable() || (!vid.isEmpty() && a.isClickable())) {
             N n = new N();
             n.node = a;
+            n.id = vid;
             n.edit = edit;
             n.text = t;
             n.checkable = a.isCheckable();
