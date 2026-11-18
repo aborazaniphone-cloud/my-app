@@ -107,7 +107,7 @@ final class Pilot {
         log(">> step " + next + " " + STEP_NAME[next]);
         sigAtStep = lastSig;
         step = next;
-        wait = 0; scrollsDown = 0; scrollsUp = 0;
+        wait = 0; scrollsDown = 0; scrollsUp = 0; noMove = 0; seekUp = false;
     }
 
     // ------------------------------------------------------------------ the steps
@@ -244,6 +244,7 @@ final class Pilot {
                     wait++;
                     return;
                 }
+                if (scrollsDown + scrollsUp == 0) seekUp = true; // payment sits above where the address leaves the page
                 seek("غير مدفوع");
                 return;
             }
@@ -383,28 +384,34 @@ final class Pilot {
 
     /** Scroll down the long order page to find something, then back up; give up after that. */
     private String sigBeforeSeek = "";
+    private int noMove;
+    private boolean seekUp, seekSwipe;
 
+    /**
+     * Look for something on the long order page: go down, then up. If a scroll doesn't move the page,
+     * try the other way of scrolling (finger drag ↔ scroll command); if neither moves it, turn around.
+     */
     private void seek(String what) {
-        AccessibilityNodeInfo r = root();
-        AccessibilityNodeInfo sc = r == null ? null : biggestScrollable(r);
-        if (scrollsDown > 0 && scrollsDown < 10 && scrollsUp == 0 && lastSig.equals(sigBeforeSeek)) {
-            log("bottom of the page — turning back up");
-            scrollsDown = 10;
+        if (scrollsDown + scrollsUp > 0) {
+            if (lastSig.equals(sigBeforeSeek)) noMove++; else noMove = 0;
+            if (noMove == 1) seekSwipe = !seekSwipe;
+            if (noMove >= 2) {
+                if (!seekUp) { seekUp = true; noMove = 0; log("can't go lower — turning up"); }
+                else { stop("ما لقيت «" + what + "». أرسل السجل 📄"); return; }
+            }
         }
+        if (!seekUp && scrollsDown >= 10) seekUp = true;
+        if (seekUp && scrollsUp >= 14) { stop("ما لقيت «" + what + "». أرسل السجل 📄"); return; }
         sigBeforeSeek = lastSig;
-        if (scrollsDown < 10) {
-            scrollsDown++;
-            if (sc == null || !sc.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) swipe(true);
-            log("scroll ↓ looking for " + what);
-            return;
+        if (seekUp) scrollsUp++; else scrollsDown++;
+        boolean done = false;
+        if (!seekSwipe) {
+            AccessibilityNodeInfo r = root();
+            AccessibilityNodeInfo sc = r == null ? null : biggestScrollable(r);
+            done = sc != null && sc.performAction(seekUp ? AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD : AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
         }
-        if (scrollsUp < 12) {
-            scrollsUp++;
-            if (sc == null || !sc.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) swipe(false);
-            log("scroll ↑ looking for " + what);
-            return;
-        }
-        stop("ما لقيت «" + what + "». أرسل السجل 📄");
+        if (!done) swipe(!seekUp);
+        log((seekUp ? "scroll ↑" : "scroll ↓") + (seekSwipe || !done ? " (finger)" : "") + " looking for " + what);
     }
 
     // ------------------------------------------------------------------ finding things
