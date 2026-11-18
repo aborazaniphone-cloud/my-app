@@ -28,7 +28,7 @@ final class Pilot {
     private static final String[] STEP_NAME = {
             "فتح طلب جديد", "فتح طلب جديد", "البحث عن المنتج", "اختيار المنتج", "شحن وتوصيل", "العنوان المختصر",
             "اختيار العنوان", "شحن مدفوع", "سمسا", "حفظ العنوان", "التأكد من العنوان", "مدفوع كاملاً",
-            "البحث عن العميل", "اختيار العميل", "عميل جديد", "إنشاء الطلب", "التأكد من الطلب", "سمسا مرة ثانية", "تحويل بنكي", "حفظ الدفع", "التأكد من الدفع"};
+            "البحث عن العميل", "اختيار العميل", "عميل جديد", "إنشاء الطلب", "التأكد من الطلب", "سمسا مرة ثانية", "تحويل بنكي", "حفظ الدفع", "التأكد من الدفع", "مسح المسودة القديمة", "تأكيد مسح المسودة"};
 
     private final AccessibilityService svc;
     private final Host host;
@@ -172,7 +172,9 @@ final class Pilot {
                 if (++wait > 8) stop("ما لقيت المنتج «" + product + "». تأكد إنه موجود وفيه كمية");
                 return;
 
-            case 4: // الشحن: شحن وتوصيل
+            case 4: // الشحن: شحن وتوصيل — but first: is this an old draft Salla reopened?
+                if (!draftCleared && looksLikeOldDraft(ns)) { log("old draft found"); go(21); return; }
+                wait++;
                 n = findText(ns, "شحن وتوصيل");
                 if (n != null) { choose(ns, n, "شحن وتوصيل"); go(5); return; }
                 seek("شحن وتوصيل");
@@ -285,6 +287,29 @@ final class Pilot {
                 if (wait > 12) { log("payment box still open — going on"); go(12); }
                 return;
             }
+
+            case 21: // «مسح المسودة» in the bottom bar
+                n = button(ns, "مسح المسودة");
+                if (n != null) { clickNode(n, "مسح المسودة"); go(22); return; }
+                if (++wait > 6) stop("في مسودة قديمة وما قدرت أمسحها. امسحها بيدك وأعد المحاولة");
+                return;
+
+            case 22: { // the dialog: «هل تريد مسح هذه المسودة؟» → مسح المسودة
+                wait++;
+                N confirm = null;
+                if (findText(ns, "هل تريد مسح هذه المسوده") != null || findText(ns, "مسح هذه المسوده") != null)
+                    for (N x : ns) if (!x.edit && x.norm.equals(nz("مسح المسودة")) && !inBar(x)) confirm = x;
+                if (confirm != null) { tap(confirm, "تأكيد مسح المسودة"); draftCleared = true; go(23); return; }
+                if (wait > 6) stop("طلعت رسالة مسح المسودة وما قدرت أأكدها");
+                return;
+            }
+
+            case 23: // Salla goes back to the orders list: start the order again, clean
+                if (++wait < 3) return;
+                log("draft cleared — starting again");
+                triedOrdersTab = false;
+                go(0);
+                return;
 
             case 12: // ابحث عن عميل
                 n = edit(ns, "عميل");
@@ -505,6 +530,14 @@ final class Pilot {
         }
     }
     private int paymentTop, openSaves;
+    private boolean draftCleared;
+
+    /** A fresh order has no address or customer yet: seeing either at this point means Salla reopened an old draft. */
+    private boolean looksLikeOldDraft(ArrayList<N> ns) {
+        if (addressSaved(ns)) return true;
+        for (N n : ns) if (!n.edit && n.norm.replaceAll("\\D", "").startsWith("00966")) return true; // a saved customer
+        return false;
+    }
 
     private void clickNode(N n, String why) {
         AccessibilityNodeInfo c = n.node;
