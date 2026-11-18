@@ -75,12 +75,46 @@ public class Bubble extends AccessibilityService {
             }
             return;
         }
-        if (p.equals(getPackageName()) || p.equals("com.android.systemui") || p.contains("inputmethod")
-                || p.contains("keyboard") || p.contains("honeyboard") || p.equals("android")) return;
+        if (p.equals(getPackageName()) || p.equals("com.android.systemui") || p.equals("android") || isKeyboard(p)) return;
+        if (piloting()) {
+            // a keyboard, a pop-up or a toast can report itself as "another app": only stop if Salla is really gone
+            h.removeCallbacks(checkStillInSalla);
+            h.postDelayed(checkStillInSalla, 1500);
+            return;
+        }
         hiddenForNow = false;
         where = "";
-        if (piloting()) pilot.stop("طلعت من سلة فوقفت");
         hideAll();
+    }
+
+    private final Runnable checkStillInSalla = () -> {
+        if (!piloting()) return;
+        if (sallaOnScreen()) return;
+        pilot.stop("طلعت من سلة فوقفت");
+        where = "";
+        hideAll();
+    };
+
+    private boolean sallaOnScreen() {
+        try {
+            for (AccessibilityWindowInfo w : getWindows()) {
+                if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                AccessibilityNodeInfo r = w.getRoot();
+                if (r != null && r.getPackageName() != null && isSalla(r.getPackageName().toString())) return true;
+            }
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    /** Any keyboard (SwiftKey, Gboard, Honor's…), including whichever one is set as the phone's keyboard. */
+    private boolean isKeyboard(String p) {
+        String l = p.toLowerCase();
+        if (l.contains("inputmethod") || l.contains("keyboard") || l.contains("honeyboard") || l.contains("swiftkey")
+                || l.contains("touchtype") || l.contains("gboard") || l.contains(".ime")) return true;
+        try {
+            String ime = android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.DEFAULT_INPUT_METHOD);
+            return ime != null && ime.startsWith(p + "/");
+        } catch (Exception e) { return false; }
     }
 
     // ------------------------------------------------------------------ bubble
