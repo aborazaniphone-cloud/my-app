@@ -138,6 +138,7 @@ final class Pilot {
                 n = byId(ns, "add-new");
                 if (n == null) n = button(ns, "طلب جديد");
                 if (n != null) { tap(n, "طلب جديد"); go(2); return; }
+                if (findText(ns, "كل الطلبات") != null) { revealHeader(); go(1); return; } // already on orders, header hidden by scrolling
                 if (!triedOrdersTab && (n = lowest(ns, "الطلبات")) != null) { triedOrdersTab = true; tap(n, "الطلبات"); go(1); return; }
                 if (++wait > 6) stop("ما لقيت «الطلبات» ولا «طلب جديد»");
                 return;
@@ -146,7 +147,9 @@ final class Pilot {
                 n = byId(ns, "add-new");
                 if (n == null) n = button(ns, "طلب جديد");
                 if (n != null) { tap(n, "طلب جديد"); go(2); return; }
-                if (++wait > 8) stop("ما لقيت زر «طلب جديد»");
+                // Salla hides its top bar (with «طلب جديد») while the list is scrolled down: scroll back to the top
+                if (++wait % 2 == 0) revealHeader();
+                if (wait > 12) stop("ما لقيت زر «طلب جديد»");
                 return;
 
             case 2: { // ابحث عن منتج — only once the orders page (with its own search box) is gone
@@ -481,6 +484,16 @@ final class Pilot {
         }
     }
     private int paymentTop;
+
+    /** Scroll the page back to the top so Salla's top bar shows again. */
+    private void revealHeader() {
+        AccessibilityNodeInfo r = root();
+        AccessibilityNodeInfo sc = r == null ? null : biggestScrollable(r);
+        boolean ok = false;
+        for (int i = 0; i < 4 && sc != null; i++) ok |= sc.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
+        if (!ok) swipe(false);
+        log("scroll to top for «طلب جديد»");
+    }
 
     /** A tick box: use its state when Salla shows it; otherwise tap the box right of the words, once. */
     private void tick(ArrayList<N> ns, N text, String why) {
