@@ -67,6 +67,126 @@ public class ShopBubble extends AccessibilityService {
     @Override
     public boolean onUnbind(Intent i) { hideAll(); instance = null; return super.onUnbind(i); }
 
+    // ------------------------------------------------------------------ reading group names from the chat list
+
+    private final java.util.LinkedHashSet<String> readNames = new java.util.LinkedHashSet<>();
+    private int readScrolls, readSame;
+    private boolean reading;
+
+    private void startReading() {
+        AccessibilityNodeInfo r = waRoot();
+        if (r == null) { toast("افتح الواتساب أول"); return; }
+        readNames.clear();
+        readScrolls = 0; readSame = 0;
+        reading = true;
+        AccessibilityNodeInfo list = biggestScrollable(r);
+        if (list != null) for (int i = 0; i < 40; i++) if (!list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) break;
+        toast("أقرأ الأسماء… لا تلمس الشاشة");
+        h.postDelayed(read, 900);
+    }
+
+    /** Chat names visible in WhatsApp's list right now. */
+    private ArrayList<String> visibleNames(AccessibilityNodeInfo r) {
+        ArrayList<String> out = new ArrayList<>();
+        List<AccessibilityNodeInfo> l = r.findAccessibilityNodeInfosByViewId(waPkg + ":id/conversations_row_contact_name");
+        if (l != null && !l.isEmpty()) {
+            for (AccessibilityNodeInfo n : l) if (n.getText() != null) out.add(n.getText().toString());
+        } else {
+            for (AccessibilityNodeInfo row : resultRows(r)) out.add(firstText(row, 0));
+        }
+        ArrayList<String> clean = new ArrayList<>();
+        for (String t : out) {
+            String c = t.replaceAll("[\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]", "").trim();
+            if (!c.isEmpty() && !c.matches("^[+0-9 ()\\-]+$")) clean.add(c);
+        }
+        return clean;
+    }
+
+    private final Runnable read = new Runnable() {
+        @Override public void run() {
+            if (!reading) return;
+            AccessibilityNodeInfo r = waRoot();
+            if (r == null) { reading = false; toast("طلعت من الواتساب، وقفت القراءة"); return; }
+            int before = readNames.size();
+            readNames.addAll(visibleNames(r));
+            if (bubble != null) bubble.setText("📋\n" + readNames.size());
+            readSame = readNames.size() == before ? readSame + 1 : 0;
+            AccessibilityNodeInfo list = biggestScrollable(r);
+            boolean moved = list != null && list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+            if (!moved || readSame >= 2 || ++readScrolls > 80) {
+                reading = false;
+                paintBubble();
+                showFound();
+                return;
+            }
+            h.postDelayed(this, 900);
+        }
+    };
+
+    /** The names it found, ticked; save adds the ticked ones to the groups list (no duplicates). */
+    private void showFound() {
+        ArrayList<String> have = Data.groups(this);
+        java.util.HashSet<String> haveNorm = new java.util.HashSet<>();
+        for (String g : have) haveNorm.add(norm(g));
+        ArrayList<String> fresh = new ArrayList<>();
+        for (String n : readNames) if (!haveNorm.contains(norm(n))) fresh.add(n);
+        if (fresh.isEmpty()) {
+            toast(readNames.isEmpty() ? "ما لقيت أسماء. افتح قائمة المحادثات (فلتر Groups) وجرب مرة ثانية"
+                    : "كل الأسماء (" + readNames.size() + ") موجودة عندك أصلاً ✅");
+            return;
+        }
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        box.setBackground(round(this, CREAM, 18));
+        box.setElevation(px(12));
+        box.setPadding(px(14), px(12), px(14), px(12));
+        box.addView(tv(this, "📋 لقيت " + fresh.size() + " اسم جديد", 17, INK, true));
+        box.addView(tv(this, "شيل الصح عن اللي مو جروب بيع (العايلة، الأشخاص…)", 13, MUTED, false));
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        ArrayList<CheckBox> boxes = new ArrayList<>();
+        for (String n : fresh) {
+            CheckBox cb = new CheckBox(this);
+            cb.setText(n);
+            cb.setTextSize(15);
+            cb.setTextColor(INK);
+            cb.setChecked(true);
+            list.addView(cb);
+            boxes.add(cb);
+        }
+        ScrollView sv = new ScrollView(this);
+        sv.addView(list);
+        box.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout row = new LinearLayout(this);
+        row.setPadding(0, px(8), 0, 0);
+        row.addView(button(this, "💾 احفظ المختار", GOLD, INK, v -> {
+            StringBuilder sb = new StringBuilder(Data.prefs(this).getString("groups", "").trim());
+            int added = 0;
+            for (int i = 0; i < boxes.size(); i++) {
+                if (!boxes.get(i).isChecked()) continue;
+                if (sb.length() > 0) sb.append('\n');
+                sb.append(fresh.get(i));
+                added++;
+            }
+            Data.prefs(this).edit().putString("groups", sb.toString()).apply();
+            hidePanel();
+            toast("انضاف " + added + " جروب لقائمتك ✅");
+        }), new LinearLayout.LayoutParams(0, px(46), 1.4f));
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, px(46), 1);
+        cp.setMarginStart(px(6));
+        row.addView(button(this, "إلغاء", GREEN2, 0xFFF3E9D2, v -> hidePanel()), cp);
+        box.addView(row);
+        WindowManager.LayoutParams p = new WindowManager.LayoutParams((int) (dm.widthPixels * 0.9), (int) (dm.heightPixels * 0.7),
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
+        p.gravity = Gravity.CENTER;
+        hidePanel();
+        panel = box;
+        try { wm.addView(panel, p); } catch (Exception ex) { panel = null; }
+    }
+
     // ------------------------------------------------------------------ picking groups in WhatsApp's "send to"
 
     private static String clean(CharSequence c) {
@@ -468,7 +588,14 @@ public class ShopBubble extends AccessibilityService {
             hidePanel();
         }), sp);
         box.addView(row);
-        box.addView(button(this, "إغلاق", GREEN2, 0xFFF3E9D2, v -> hidePanel()), full(this, 40, 6));
+        LinearLayout row2 = new LinearLayout(this);
+        row2.setPadding(0, px(6), 0, 0);
+        row2.addView(button(this, "📋 اقرأ أسماء الجروبات", GOLD, INK, v -> { hidePanel(); startReading(); }),
+                new LinearLayout.LayoutParams(0, px(42), 1.4f));
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, px(42), 1);
+        cp.setMarginStart(px(6));
+        row2.addView(button(this, "إغلاق", GREEN2, 0xFFF3E9D2, v -> hidePanel()), cp);
+        box.addView(row2);
 
         WindowManager.LayoutParams p = new WindowManager.LayoutParams((int) (dm.widthPixels * 0.9), (int) (dm.heightPixels * 0.62),
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
