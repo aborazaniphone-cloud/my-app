@@ -24,6 +24,8 @@ import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -42,9 +44,9 @@ import static com.aborazan.tarjem.Ui.*;
 /**
  * The 🌐 bubble. It shows up only while 1688 (or a chosen app) is open.
  * Tap → every Chinese text on the screen — including words written inside pictures —
- * gets its translation drawn right on top of it, in the same place and colours.
- * Tap again → the translations go away. Long-press → automatic mode on/off
- * (translates by itself after every scroll and every new page).
+ * gets its translation on a clear card right on top of it. Tap again → they go away.
+ * Long-press → a list at the bottom with every Chinese line and its translation in big letters.
+ * Automatic mode (in the settings) translates by itself after every scroll and every new page.
  */
 public class Bubble extends AccessibilityService {
     private static Bubble instance;
@@ -52,6 +54,9 @@ public class Bubble extends AccessibilityService {
     private TextView bubble;
     private WindowManager.LayoutParams blp;
     private FrameLayout layer;
+    private View panel;
+    /** Why pictures couldn't be read (e.g. Google is still downloading the reader). */
+    private volatile String pictureNote;
     private final Handler h = new Handler(Looper.getMainLooper());
     private final ExecutorService work = Executors.newSingleThreadExecutor();
     private Set<String> apps;
@@ -123,7 +128,7 @@ public class Bubble extends AccessibilityService {
         return r.height() < getResources().getDisplayMetrics().heightPixels * 0.4f;
     }
 
-    private final Runnable autoRun = this::translateNow;
+    private final Runnable autoRun = () -> translateNow(false);
 
     /** Translate after the screen settles. */
     private void later(long ms) {
@@ -149,11 +154,12 @@ public class Bubble extends AccessibilityService {
         if (bubble == null) return;
         GradientDrawable g = new GradientDrawable();
         g.setShape(GradientDrawable.OVAL);
-        g.setColor(busy ? PEACH : shown ? ORANGE : WHITE);
+        g.setColor(busy ? PEACH : (shown || panel != null) ? ORANGE : WHITE);
         g.setStroke(px(Prefs.auto(this) ? 4 : 2), Prefs.auto(this) ? OK : ORANGE);
         bubble.setBackground(g);
-        bubble.setText(busy ? "⏳" : shown ? "✕" : "译");
-        bubble.setTextColor(shown ? WHITE : ORANGE);
+        boolean open = shown || panel != null;
+        bubble.setText(busy ? "⏳" : open ? "✕" : "译");
+        bubble.setTextColor(open ? WHITE : ORANGE);
     }
 
     private void showBubble() {
@@ -194,15 +200,14 @@ public class Bubble extends AccessibilityService {
         });
         bubble.setOnClickListener(v -> {
             h.removeCallbacks(autoRun);
-            if (shown || busy) clearLayer(); else translateNow();
+            if (panel != null) closePanel();
+            else if (shown || busy) clearLayer();
+            else translateNow(false);
         });
         bubble.setOnLongClickListener(v -> {
-            boolean a = !Prefs.auto(this);
-            Prefs.p(this).edit().putBoolean("auto", a).apply();
-            paint();
-            toast(a ? "🟢 الترجمة التلقائية شغالة: تترجم لحالها بعد كل تمرير وكل صفحة"
-                    : "الترجمة التلقائية طفت: اضغط الفقاعة كل ما تبي ترجمة");
-            if (a && !shown) translateNow();
+            h.removeCallbacks(autoRun);
+            closePanel();
+            translateNow(true);
             return true;
         });
         try { wm.addView(bubble, blp); } catch (Exception e) { bubble = null; }
@@ -212,6 +217,7 @@ public class Bubble extends AccessibilityService {
     private void hideAll() {
         h.removeCallbacks(autoRun);
         clearLayer();
+        closePanel();
         if (bubble != null) { try { wm.removeView(bubble); } catch (Exception ignored) {} bubble = null; }
     }
 
@@ -231,12 +237,13 @@ public class Bubble extends AccessibilityService {
         final Rect r;
         final boolean fromPicture;
         String tr;
-        int bg = 0xF7FFFFFF, fg = 0xFF222222;
         Item(String text, Rect r, boolean fromPicture) { this.text = text; this.r = r; this.fromPicture = fromPicture; }
     }
 
-    private void translateNow() {
+    /** asList: show the list at the bottom instead of cards on the screen. */
+    private void translateNow(boolean asList) {
         if (bubble == null || app.isEmpty()) return;
+        pictureNote = null;
         clearLayer();
         final int my = gen;
         busy = true;
@@ -254,7 +261,6 @@ public class Bubble extends AccessibilityService {
                 if (my != gen) return;
                 if (shot != null) {
                     addFromPicture(shot, items, skip);
-                    for (Item it : items) colours(shot, it);
                     shot.recycle();
                 }
                 if (my != gen) return;
@@ -266,7 +272,7 @@ public class Bubble extends AccessibilityService {
                 }
             } catch (Throwable ignored) {}
             final List<Item> done = items;
-            h.post(() -> { if (my == gen) draw(done); });
+            h.post(() -> { if (my == gen) { if (asList) showPanel(done); else draw(done); } });
         }), 120);
     }
 
@@ -361,7 +367,12 @@ public class Bubble extends AccessibilityService {
                 found.add(new Item(s.trim(), new Rect(r), true));
             }
             items.addAll(found);
-        } catch (Exception ignored) {}
+        } catch (Exception e) {
+            String m = String.valueOf(e.getMessage()).toLowerCase();
+            pictureNote = m.contains("download") || m.contains("waiting")
+                    ? "قارئ الصور يتنزل من خدمات قوقل، الكلام اللي داخل الصور بيترجم بعد شوي"
+                    : "ما قدرت أقرأ الكلام اللي داخل الصور";
+        }
     }
 
     private static boolean coveredBy(Rect r, List<Item> items) {
@@ -378,61 +389,30 @@ public class Bubble extends AccessibilityService {
         return id > 0 ? getResources().getDimensionPixelSize(id) : px(24);
     }
 
-    /** Takes the background and the text colour from the screen itself, so the label blends in. */
-    private static void colours(Bitmap b, Item it) {
-        Rect r = new Rect(it.r);
-        if (!r.intersect(0, 0, b.getWidth(), b.getHeight()) || r.width() < 2 || r.height() < 2) return;
-        // background: the most common colour around the edge of the box
-        int[] edge = new int[40];
-        int n = 0;
-        for (int i = 0; i < 10; i++) {
-            int x = r.left + (r.width() - 1) * i / 9;
-            int y = r.top + (r.height() - 1) * i / 9;
-            edge[n++] = b.getPixel(x, Math.min(r.top + 1, r.bottom - 1));
-            edge[n++] = b.getPixel(x, Math.max(r.bottom - 2, r.top));
-            edge[n++] = b.getPixel(Math.min(r.left + 1, r.right - 1), y);
-            edge[n++] = b.getPixel(Math.max(r.right - 2, r.left), y);
-        }
-        int bg = edge[0], best = -1;
-        for (int i = 0; i < n; i++) {
-            int votes = 0;
-            for (int j = 0; j < n; j++) if (dist(edge[i], edge[j]) < 40) votes++;
-            if (votes > best) { best = votes; bg = edge[i]; }
-        }
-        // text colour: the pixel inside the box that differs most from the background
-        int fg = bg, far = 0;
-        for (int gy = 1; gy < 8; gy++) {
-            int y = r.top + r.height() * gy / 8;
-            for (int gx = 1; gx < 24; gx++) {
-                int x = r.left + r.width() * gx / 24;
-                int c = b.getPixel(x, y);
-                int d = dist(c, bg);
-                if (d > far) { far = d; fg = c; }
-            }
-        }
-        if (far < 90) fg = lum(bg) > 140 ? 0xFF1B1B1B : 0xFFFFFFFF;
-        it.bg = 0xFF000000 | (bg & 0xFFFFFF);
-        it.fg = 0xFF000000 | (fg & 0xFFFFFF);
+    // ------------------------------------------------------------------ drawing: on the screen
+
+    private static final java.util.Comparator<Item> READING_ORDER = (a, b) ->
+            Math.abs(a.r.top - b.r.top) > 12 ? Integer.compare(a.r.top, b.r.top) : Integer.compare(a.r.left, b.r.left);
+
+    private List<Item> translated(List<Item> items) {
+        List<Item> ok = new ArrayList<>();
+        for (Item it : items) if (it.tr != null && !it.tr.isEmpty()) ok.add(it);
+        java.util.Collections.sort(ok, READING_ORDER);
+        return ok;
     }
 
-    private static int dist(int a, int b) {
-        return Math.abs(Color.red(a) - Color.red(b)) + Math.abs(Color.green(a) - Color.green(b)) + Math.abs(Color.blue(a) - Color.blue(b));
+    /** Says why nothing came out. Returns true if there is something to show. */
+    private boolean explain(List<Item> items, List<Item> ok, boolean quietIfEmpty) {
+        if (!ok.isEmpty()) return true;
+        if (items.isEmpty()) { if (!quietIfEmpty) toast(pictureNote != null ? pictureNote : "ما لقيت كلام صيني في الشاشة"); }
+        else toast(Tr.lastProblem != null ? Tr.lastProblem : "ما قدرت أترجم، تأكد من النت");
+        return false;
     }
-
-    private static int lum(int c) { return (Color.red(c) * 299 + Color.green(c) * 587 + Color.blue(c) * 114) / 1000; }
-
-    // ------------------------------------------------------------------ drawing
 
     private void draw(List<Item> items) {
         busy = false;
-        int count = 0;
-        for (Item it : items) if (it.tr != null && !it.tr.isEmpty()) count++;
-        if (count == 0) {
-            paint();
-            if (items.isEmpty()) { if (!Prefs.auto(this)) toast("ما لقيت كلام صيني في الشاشة"); }
-            else toast(Tr.lastProblem != null ? Tr.lastProblem : "ما قدرت أترجم، تأكد من النت");
-            return;
-        }
+        List<Item> ok = translated(items);
+        if (!explain(items, ok, Prefs.auto(this))) { paint(); return; }
         layer = new FrameLayout(this);
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, -1, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
@@ -441,65 +421,149 @@ public class Bubble extends AccessibilityService {
         lp.gravity = Gravity.TOP | Gravity.START;
         lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         try { wm.addView(layer, lp); } catch (Exception e) { layer = null; paint(); return; }
-        // keep the bubble above the labels
-        if (bubble != null) { try { wm.removeView(bubble); wm.addView(bubble, blp); } catch (Exception ignored) {} }
+        raiseBubble();
         final FrameLayout l = layer;
         l.post(() -> {
             if (l != layer) return;
             int[] o = new int[2];
             l.getLocationOnScreen(o);
-            for (Item it : items) if (it.tr != null && !it.tr.isEmpty()) l.addView(label(it), place(it, o));
+            int sw = getResources().getDisplayMetrics().widthPixels;
+            List<Rect> placed = new ArrayList<>();
+            for (Item it : ok) {
+                TextView t = label(it);
+                int maxW = Math.min(sw - px(8), Math.max(it.r.width(), (int) (sw * 0.48f)));
+                t.setMaxWidth(maxW);
+                t.setMinWidth(Math.min(it.r.width(), maxW));
+                t.setMinHeight(Math.min(it.r.height(), px(44)));
+                t.measure(View.MeasureSpec.makeMeasureSpec(maxW, View.MeasureSpec.AT_MOST),
+                        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                int w = t.getMeasuredWidth(), hh = t.getMeasuredHeight();
+                int x = Math.max(px(4), Math.min(sw - w - px(4), it.r.centerX() - w / 2));
+                int y = hh <= it.r.height() ? it.r.top + (it.r.height() - hh) / 2 : it.r.top;
+                Rect c = new Rect(x, y, x + w, y + hh);
+                // don't sit on another translation: move down below it
+                for (int tries = 0; tries < 8; tries++) {
+                    Rect hit = null;
+                    for (Rect p : placed) if (Rect.intersects(c, p)) { hit = p; break; }
+                    if (hit == null) break;
+                    c.offsetTo(c.left, hit.bottom + px(2));
+                }
+                placed.add(c);
+                FrameLayout.LayoutParams fl = new FrameLayout.LayoutParams(w, hh);
+                fl.leftMargin = c.left - o[0];
+                fl.topMargin = c.top - o[1];
+                l.addView(t, fl);
+            }
         });
         shown = true;
         paint();
         if (Tr.lastProblem != null) toast(Tr.lastProblem);
+        else if (pictureNote != null) toast(pictureNote);
     }
 
+    /** A clear, readable card: never smaller than normal text. */
     private TextView label(Item it) {
         TextView t = new TextView(this);
         t.setText(it.tr);
-        t.setTextColor(it.fg);
-        t.setGravity(Gravity.CENTER);
-        t.setIncludeFontPadding(false);
-        t.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
-        t.setPadding(px(1), 0, px(1), 0);
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(it.bg);
-        g.setCornerRadius(px(3));
-        t.setBackground(g);
+        t.setTextColor(INK);
         float hSp = it.r.height() / getResources().getDisplayMetrics().scaledDensity;
-        int max = (int) Math.max(9, Math.min(20, hSp * 0.72f));
-        t.setAutoSizeTextTypeUniformWithConfiguration(7, max, 1, TypedValue.COMPLEX_UNIT_SP);
-        if (lum(it.fg) < 100 && it.fromPicture) t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setTextSize(Math.max(13, Math.min(17, hSp * 0.8f)));
+        t.setGravity(Gravity.CENTER);
+        t.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
+        t.setMaxLines(3);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        t.setLineSpacing(0, 1.05f);
+        t.setPadding(px(6), px(3), px(6), px(3));
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(WHITE);
+        g.setCornerRadius(px(6));
+        g.setStroke(px(1), 0x55FF6A00);
+        t.setBackground(g);
+        t.setElevation(px(3));
         return t;
     }
 
-    /** Same place as the Chinese; a bit wider/taller only when the translation can't fit at all. */
-    private FrameLayout.LayoutParams place(Item it, int[] origin) {
-        DisplayMetrics dm = getResources().getDisplayMetrics();
-        int w = Math.max(it.r.width(), px(30));
-        int hgt = Math.max(it.r.height(), px(13));
-        TextPaint p = new TextPaint();
-        p.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 8, dm));
-        float need = p.measureText(it.tr) + px(4);
-        float line = p.getFontSpacing();
-        int lines = Math.max(1, (int) (hgt / line));
-        if (need > (float) w * lines) {
-            int grow = Math.min(dm.widthPixels, (int) Math.min(w * 1.6f, need));
-            int x0 = it.r.centerX() - grow / 2;
-            x0 = Math.max(0, Math.min(dm.widthPixels - grow, x0));
-            w = grow;
-            int need2 = (int) Math.ceil(need / w);
-            if (need2 > lines) hgt = (int) Math.min(hgt * 3f, need2 * line + px(2));
-            FrameLayout.LayoutParams fl = new FrameLayout.LayoutParams(w, hgt);
-            fl.leftMargin = x0 - origin[0];
-            fl.topMargin = it.r.top - origin[1];
-            return fl;
+    private void raiseBubble() {
+        if (bubble != null) { try { wm.removeView(bubble); wm.addView(bubble, blp); } catch (Exception ignored) {} }
+    }
+
+    // ------------------------------------------------------------------ drawing: the list
+
+    private void showPanel(List<Item> items) {
+        busy = false;
+        List<Item> ok = translated(items);
+        if (!explain(items, ok, false)) { paint(); return; }
+        closePanel();
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(CREAM);
+        float r = px(18);
+        bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+        box.setBackground(bg);
+        box.setElevation(px(12));
+
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(px(16), px(10), px(8), px(6));
+        TextView title = tv(this, "译 الترجمة (" + ok.size() + ")", 17, ORANGE, true);
+        head.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView x = tv(this, "✕", 20, MUTED, true);
+        x.setGravity(Gravity.CENTER);
+        x.setOnClickListener(v -> closePanel());
+        head.addView(x, new LinearLayout.LayoutParams(px(44), px(40)));
+        box.addView(head);
+        box.addView(tv(this, "اضغط أي ترجمة عشان تنسخها", 12, MUTED, false), padded());
+
+        ScrollView sv = new ScrollView(this);
+        LinearLayout rows = new LinearLayout(this);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        rows.setPadding(px(10), px(6), px(10), px(16));
+        for (Item it : ok) {
+            LinearLayout c = new LinearLayout(this);
+            c.setOrientation(LinearLayout.VERTICAL);
+            c.setBackground(round(this, WHITE, 12));
+            c.setPadding(px(12), px(8), px(12), px(10));
+            TextView tr = tv(this, it.tr, 17, INK, true);
+            tr.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
+            c.addView(tr);
+            TextView zh = tv(this, it.text, 13, MUTED, false);
+            zh.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
+            c.addView(zh);
+            c.setOnClickListener(v -> {
+                ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE))
+                        .setPrimaryClip(android.content.ClipData.newPlainText("ترجمة", it.tr));
+                toast("انسخت");
+            });
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+            p.topMargin = px(6);
+            rows.addView(c, p);
         }
-        FrameLayout.LayoutParams fl = new FrameLayout.LayoutParams(w, hgt);
-        fl.leftMargin = it.r.left - (w - it.r.width()) / 2 - origin[0];
-        fl.topMargin = it.r.top - origin[1];
-        return fl;
+        sv.addView(rows);
+        box.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1,
+                (int) (getResources().getDisplayMetrics().heightPixels * 0.55f),
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.BOTTOM;
+        try { wm.addView(box, lp); panel = box; } catch (Exception e) { panel = null; }
+        raiseBubble();
+        paint();
+        if (Tr.lastProblem != null) toast(Tr.lastProblem);
+        else if (pictureNote != null) toast(pictureNote);
+    }
+
+    private LinearLayout.LayoutParams padded() {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
+        p.setMarginStart(px(16));
+        return p;
+    }
+
+    private void closePanel() {
+        if (panel != null) { try { wm.removeView(panel); } catch (Exception ignored) {} panel = null; }
+        paint();
     }
 
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
