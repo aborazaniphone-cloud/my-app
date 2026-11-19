@@ -107,7 +107,7 @@ final class Pilot {
         log(">> step " + next + " " + (next < STEP_NAME.length ? STEP_NAME[next] : "?"));
         sigAtStep = lastSig;
         step = next;
-        wait = 0; scrollsDown = 0; scrollsUp = 0; noMove = 0; seekUp = false;
+        wait = 0; scrollsDown = 0; scrollsUp = 0; noMove = 0; seekUp = false; settle = false;
     }
 
     // ------------------------------------------------------------------ the steps
@@ -119,6 +119,7 @@ final class Pilot {
         ArrayList<N> ns = new ArrayList<>();
         collect(root, ns, new String[]{""}, 0);
         lastNs = ns;
+        posSig = positions(ns);
         String sig = signature(ns);
         if (!sig.equals(lastSig)) { lastSig = sig; logScreen(ns); }
 
@@ -389,26 +390,44 @@ final class Pilot {
     }
 
     /** Scroll down the long order page to find something, then back up; give up after that. */
-    private String sigBeforeSeek = "";
+    private String posSig = "", posBeforeSeek = "";
     private int noMove;
-    private boolean seekUp, seekSwipe;
+    private boolean seekUp, seekSwipe, settle;
+
+    /** Words AND where they sit: the page has moved if anything moved, even when the same words stay on screen. */
+    private String positions(ArrayList<N> ns) {
+        StringBuilder b = new StringBuilder();
+        int k = 0;
+        for (N n : ns) if (!n.edit && !n.norm.isEmpty() && k++ < 40) b.append(n.norm).append('@').append(n.r.top).append('|');
+        return Integer.toHexString(b.toString().hashCode());
+    }
+
+    /** The top of the order page: «العودة لتفاصيل الطلب» / «تعديل الطلب» with «المنتجات». */
+    private boolean atTop() {
+        return findText(lastNs, "العودة لتفاصيل الطلب") != null
+                || (findText(lastNs, "تعديل الطلب") != null && findText(lastNs, "المنتجات") != null);
+    }
 
     /**
-     * Look for something on the long order page: go down, then up. If a scroll doesn't move the page,
-     * try the other way of scrolling (finger drag ↔ scroll command); if neither moves it, turn around.
+     * Look for something on the long order page. After every scroll it waits a second for the page to settle
+     * before judging whether it moved. Going down, two "didn't move" mean the bottom: turn up. Going up it only
+     * gives up at the real top of the order page; a stuck page just gets the other way of scrolling.
      */
     private void seek(String what) {
+        if (settle) { settle = false; return; }
         if (scrollsDown + scrollsUp > 0) {
-            if (lastSig.equals(sigBeforeSeek)) noMove++; else noMove = 0;
+            if (posSig.equals(posBeforeSeek)) noMove++; else noMove = 0;
             if (noMove == 1) seekSwipe = !seekSwipe;
             if (noMove >= 2) {
-                if (!seekUp) { seekUp = true; noMove = 0; log("can't go lower — turning up"); }
-                else { stop("ما لقيت «" + what + "». أرسل السجل 📄"); return; }
+                noMove = 0;
+                if (!seekUp) { seekUp = true; log("bottom of the page — turning up"); }
+                else if (atTop()) { stop("وصلت أول الصفحة وما لقيت «" + what + "». أرسل السجل 📄"); return; }
+                else { seekSwipe = !seekSwipe; log("page didn't move — trying again"); }
             }
         }
         if (!seekUp && scrollsDown >= 10) seekUp = true;
-        if (seekUp && scrollsUp >= 14) { stop("ما لقيت «" + what + "». أرسل السجل 📄"); return; }
-        sigBeforeSeek = lastSig;
+        if (seekUp && scrollsUp >= 20) { stop("ما لقيت «" + what + "». أرسل السجل 📄"); return; }
+        posBeforeSeek = posSig;
         if (seekUp) scrollsUp++; else scrollsDown++;
         boolean done = false;
         if (!seekSwipe) {
@@ -417,6 +436,7 @@ final class Pilot {
             done = sc != null && sc.performAction(seekUp ? AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD : AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
         }
         if (!done) swipe(!seekUp);
+        settle = true;
         log((seekUp ? "scroll ↑" : "scroll ↓") + (seekSwipe || !done ? " (finger)" : "") + " looking for " + what);
     }
 
