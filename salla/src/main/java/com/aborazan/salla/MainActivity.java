@@ -76,6 +76,8 @@ public class MainActivity extends Activity {
         setup.addView(row, rp);
         setup.addView(button(this, "➕ طلب يدوي (عميل في المستودع)", GOLD, INK,
                 v -> startActivity(new Intent(this, OrderActivity.class).putExtra("manual", true))), full(this, 46, 8));
+        boolean msgOn = Order.prefs(this).getBoolean("msgOn", true);
+        setup.addView(button(this, "📩 رسالة تأكيد للعميل بعد الطلب: " + (msgOn ? "شغّالة ✅" : "موقفة"), PALE, INK, v -> editMessage()), full(this, 44, 8));
         setup.addView(button(this, "📦 المنتج الافتراضي: " + Order.prefs(this).getString("pName", "تيست"), PALE, INK, v -> editProduct()), full(this, 44, 8));
         list.addView(setup);
 
@@ -121,6 +123,28 @@ public class MainActivity extends Activity {
                             .putString("pCost", cost.getText().toString().trim()).apply();
                     render();
                 })
+                .setNegativeButton("إلغاء", null).show();
+    }
+
+    private void editMessage() {
+        android.content.SharedPreferences p = Order.prefs(this);
+        LinearLayout box = column(this);
+        box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        android.widget.CheckBox on = new android.widget.CheckBox(this);
+        on.setText("أرسل الرسالة تلقائي بعد ما ينضاف الطلب في سلة");
+        on.setChecked(p.getBoolean("msgOn", true));
+        box.addView(on);
+        EditText tpl = input(this, p.getString("msgTpl", Bubble.DEFAULT_MSG), "نص الرسالة", true);
+        tpl.setMinLines(5);
+        box.addView(tpl, new LinearLayout.LayoutParams(-1, -2));
+        box.addView(tv(this, "الكلمات اللي بين { } تنبدل تلقائي: {الاسم} {رقم_الطلب} {المبلغ}", 12, MUTED, false));
+        new AlertDialog.Builder(this).setTitle("📩 رسالة التأكيد للعميل").setView(box)
+                .setPositiveButton("حفظ", (d, w) -> {
+                    String t = tpl.getText().toString().trim();
+                    p.edit().putBoolean("msgOn", on.isChecked()).putString("msgTpl", t.isEmpty() ? Bubble.DEFAULT_MSG : t).apply();
+                    render();
+                })
+                .setNeutralButton("النص الأصلي", (d, w) -> { p.edit().remove("msgTpl").apply(); render(); })
                 .setNegativeButton("إلغاء", null).show();
     }
 

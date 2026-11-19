@@ -61,8 +61,14 @@ public class Bubble extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
-        if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || e.getPackageName() == null) return;
+        if (e.getPackageName() == null) return;
+        if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            if (piloting()) pilot.onScreenChanged(); // the page moved on: the autopilot can look now
+            if (confirm != null) confirm.run();
+            return;
+        }
         String p = e.getPackageName().toString();
+        if (p.equals(WA) || p.equals(WAB)) Order.prefs(this).edit().putString("waPkg", p).apply();
         if (p.equals(WA) || p.equals(WAB) || isSalla(p)) {
             String now = isSalla(p) ? "salla" : "wa";
             if (isSalla(p)) sallaPkg = p;
@@ -90,6 +96,7 @@ public class Bubble extends AccessibilityService {
     private final Runnable checkStillInSalla = () -> {
         if (!piloting()) return;
         if (sallaOnScreen()) return;
+        if (pilot.finishing()) { h.postDelayed(this.checkStillInSalla, 2000); return; } // order just confirmed: Salla is changing pages
         if (pilot.inPicker()) return; // we opened the photo picker ourselves (receipt)
         pilot.stop("طلعت من سلة فوقفت");
         where = "";
@@ -210,11 +217,76 @@ public class Bubble extends AccessibilityService {
             @Override public void stopped(String why) {
                 paint();
                 Toast.makeText(Bubble.this, why, Toast.LENGTH_LONG).show();
+                if (why.startsWith("✅") && Order.prefs(Bubble.this).getBoolean("msgOn", true)) {
+                    Order done = Order.get(Bubble.this, o.id);
+                    h.postDelayed(() -> sendConfirm(done != null ? done : o), 2500);
+                }
             }
             @Override public void passThrough() { letTouchesThrough(); }
         }, o);
         pilot.start();
         paint();
+    }
+
+    // ------------------------------------------------------------------ "your order is in" message to the customer
+
+    static final String DEFAULT_MSG = "السلام عليكم {الاسم} 🌹\nتم إضافة طلبك في نظامنا برقم {رقم_الطلب} ✅\nالمبلغ: {المبلغ} ريال\nشاكرين لك ثقتك 🙏";
+
+    static String confirmText(android.content.Context c, Order o) {
+        String t = Order.prefs(c).getString("msgTpl", DEFAULT_MSG);
+        return t.replace("{الاسم}", o.name.trim())
+                .replace("{رقم_الطلب}", o.sallaNo.isEmpty() ? "" : "#" + o.sallaNo)
+                .replace("{المبلغ}", o.amount.isEmpty() ? "" : o.amount)
+                .replaceAll("[ \t]+\n", "\n");
+    }
+
+    private Runnable confirm;
+
+    /** Opens the customer's chat with the message typed in, then presses WhatsApp's send button. */
+    private void sendConfirm(Order o) {
+        if (o == null || o.phone9().length() < 9) return;
+        String pkg = Order.prefs(this).getString("waPkg", WA);
+        String url = "https://api.whatsapp.com/send?phone=966" + o.phone9() + "&text=" + android.net.Uri.encode(confirmText(this, o));
+        Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        i.setPackage(pkg);
+        try { startActivity(i); }
+        catch (Exception e) {
+            try { i.setPackage(pkg.equals(WA) ? WAB : WA); startActivity(i); }
+            catch (Exception e2) { toast("ما قدرت أفتح الواتساب لرسالة التأكيد"); return; }
+        }
+        final long until = System.currentTimeMillis() + 15_000;
+        final boolean[] sent = {false};
+        confirm = () -> {
+            if (sent[0]) return;
+            if (System.currentTimeMillis() > until) { confirm = null; toast("ما قدرت أضغط إرسال في الواتساب. أرسل الرسالة بيدك"); return; }
+            AccessibilityNodeInfo root = getRootInActiveWindow();
+            if (root == null || root.getPackageName() == null) return;
+            String p = root.getPackageName().toString();
+            if (!p.equals(WA) && !p.equals(WAB)) return;
+            List<AccessibilityNodeInfo> b = root.findAccessibilityNodeInfosByViewId(p + ":id/send");
+            AccessibilityNodeInfo send = b == null || b.isEmpty() ? null : b.get(0);
+            if (send == null) send = byDesc(root, "Send", "إرسال", "ارسال");
+            if (send == null || !send.isEnabled()) return;
+            if (send.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                sent[0] = true;
+                confirm = null;
+                toast("📩 أرسلت للعميل إن طلبه انضاف");
+            }
+        };
+        h.postDelayed(new Runnable() { // also check on a timer, in case the chat opens without screen events
+            @Override public void run() { if (confirm != null) { confirm.run(); h.postDelayed(this, 700); } }
+        }, 1200);
+    }
+
+    private static AccessibilityNodeInfo byDesc(AccessibilityNodeInfo n, String... words) {
+        if (n == null) return null;
+        CharSequence d = n.getContentDescription();
+        if (d != null && n.isClickable()) for (String w : words) if (d.toString().trim().equalsIgnoreCase(w)) return n;
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo r = byDesc(n.getChild(i), words);
+            if (r != null) return r;
+        }
+        return null;
     }
 
     /** For half a second the bubble doesn't catch touches, so the autopilot's finger reaches Salla underneath. */

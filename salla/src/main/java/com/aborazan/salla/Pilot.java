@@ -63,6 +63,15 @@ final class Pilot {
 
     void stop(String why) {
         if (!running) return;
+        if (confirmTaps > 0 && !order.done && !why.startsWith("✅")) { // stopped right after confirming: did it go through?
+            String no = orderNumber(lastNs);
+            if (no != null || findText(lastNs, "تم انشاء الطلب بنجاح") != null || findText(lastNs, "تم تحويل المبلغ") != null) {
+                order.done = true;
+                if (no != null) order.sallaNo = no;
+                order.save(svc);
+                why = "✅ تم إنشاء الطلب" + (no != null ? " #" + no : "") + ": " + order.title();
+            }
+        }
         running = false;
         h.removeCallbacks(tick);
         showKeyboard();
@@ -251,7 +260,7 @@ final class Pilot {
             }
 
             case 25: { // paid by bank transfer: the bank account list ("Select dropdown")
-                if (++wait < 2) return;
+                wait++; // no fixed pause: it's on screen already
                 N dd = null;
                 for (N x : ns) if (x.label.contains("Select dropdown") || x.text.contains("Select dropdown") || x.norm.contains("اختر الحساب")) { dd = x; break; }
                 if (dd == null) {
@@ -289,7 +298,7 @@ final class Pilot {
             }
 
             case 27: { // receipt: «رفع»
-                if (++wait < 2) return;
+                wait++; // no fixed pause: it's on screen already
                 if (receiptName == null) { stop("ما قدرت أسوي صورة الإيصال. ارفع أي صورة بيدك وكمّل"); return; }
                 N up = null;
                 for (N x : ns) if (!x.edit && (x.norm.equals("رفع") || x.norm.contains("لم يتم اختيار اي ملف"))) { if (up == null || x.norm.equals("رفع")) up = x; }
@@ -465,7 +474,7 @@ final class Pilot {
             }
 
             case 19: // حفظ under the payment methods
-                if (++wait < 2) return;
+                wait++; // no fixed pause: it's on screen already
                 { // the page may have moved since: find the payment box again by «تحويل بنكي»
                     N anchor = findText(ns, "تحويل بنكي");
                     if (anchor == null) anchor = findText(ns, "تفاصيل التحويل البنكي");
@@ -567,7 +576,7 @@ final class Pilot {
                     if (confirmTaps < 3 && wait % 2 == 1) {
                         N c = null; // the dialog's button sits above the one in the bottom bar; «إلغاء» is never touched
                         for (N x : ns) if (!x.edit && x.norm.equals(nz("إنشاء الطلب")) && (c == null || x.r.top < c.r.top)) c = x;
-                        if (c != null) { confirmTaps++; tap(c, "تأكيد إنشاء الطلب"); }
+                        if (c != null) { confirmTaps++; confirmAt = System.currentTimeMillis(); tap(c, "تأكيد إنشاء الطلب"); }
                     }
                     if (wait > 20) stop("طلعت رسالة التأكيد وما قدرت أضغط «إنشاء الطلب». اضغطها بيدك");
                     return;
@@ -590,6 +599,23 @@ final class Pilot {
     }
 
     private int confirmTaps;
+    private long confirmAt, lastActionAt;
+    private boolean earlyArmed;
+
+    /** The order was just confirmed: Salla is switching pages, don't let the bubble stop us now. */
+    boolean finishing() { return running && confirmTaps > 0 && System.currentTimeMillis() - confirmAt < 10_000; }
+
+    /** After a tap or typing, check the screen as soon as it changes instead of waiting the whole second. */
+    private void acted() { lastActionAt = System.currentTimeMillis(); earlyArmed = true; }
+
+    void onScreenChanged() {
+        if (!running || !earlyArmed) return;
+        long since = System.currentTimeMillis() - lastActionAt;
+        if (since < 350) return;
+        earlyArmed = false;
+        h.removeCallbacks(tick);
+        h.postDelayed(tick, 150);
+    }
     private boolean noShipping;
 
     /** «#300838545» on the new order's page. */
@@ -963,6 +989,7 @@ final class Pilot {
     }
 
     private void clickNode(N n, String why) {
+        acted();
         AccessibilityNodeInfo c = n.node;
         for (int i = 0; i < 4 && c != null; i++, c = c.getParent())
             if (c.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { log("click " + why + " (level " + i + ")"); return; }
@@ -1120,6 +1147,7 @@ final class Pilot {
     // ------------------------------------------------------------------ the finger
 
     private void type(N n, String v, String what) {
+        acted();
         n.node.performAction(AccessibilityNodeInfo.ACTION_CLICK);
         n.node.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
         Bundle b = new Bundle();
@@ -1293,6 +1321,7 @@ final class Pilot {
     }
 
     private boolean gesture(float x, float y) {
+        acted();
         host.passThrough();
         Path p = new Path();
         p.moveTo(x, y);
