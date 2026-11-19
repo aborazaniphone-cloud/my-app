@@ -86,6 +86,52 @@ final class Order {
             {"notes", "ملاحظات", "ملاحظة", "ملاحظه", "الطلب", "notes"},
     };
 
+    // shipping / payment words in a message (matched on norm(): ا for أإآ, ه for ة, ي for ى)
+    private static final Pattern PICKUP = Pattern.compile(
+            "(?:لا|ما)\\s*(?:ي|ت)(?:حتاج|تطلب)\\s*(?:الي|الى|إلى)?\\s*شحن|بدون\\s*(?:شحن|توصيل)|(?:استلام|يستلم|يستلمه|بيستلمه)?\\s*من\\s*(?:المستودع|المحل|الفرع)");
+    private static final Pattern SHIP = Pattern.compile("(?:ي|ت)(?:حتاج|تطلب)\\s*شحن|شحن\\s*سمسا");
+    private static final Pattern UNPAID = Pattern.compile(
+            "غير\\s*مدفوع|(?:لم|ما|مو|ماهو|ما\\s*هو)\\s*(?:يدفع|دفع|مدفوع|محول)|(?:الدفع\\s*)?عند\\s*الاستلام");
+    private static final Pattern PAID = Pattern.compile("(?:تم\\s*)?(?:الدفع|التحويل)\\s*(?:تم)?|مدفوع(?:\\s*كامل(?:ا|اً)?)?|محول|دفع");
+    // words that may sit around them on the same line ("الطلب مدفوع ✅")
+    private static final Pattern FILLER = Pattern.compile("[\\s\\p{P}\\p{S}]|الطلب|و|والطلب|العميل|الحاله|ريال");
+
+    /** {ship or null, pay or null, the line without those words}. Weak words count only on a line of their own. */
+    static String[] status(String line) {
+        String n = norm(line).replaceAll("[\\u064B-\\u0652\\u0640]", " ");
+        boolean[] cut = new boolean[n.length()];
+        String ship = null, pay = null;
+        Matcher m;
+        if ((m = PICKUP.matcher(n)).find()) { ship = "pickup"; mark(cut, m); }
+        else if ((m = SHIP.matcher(n)).find()) { ship = "ship"; mark(cut, m); }
+        if ((m = UNPAID.matcher(n)).find()) { pay = "unpaid"; mark(cut, m); }
+        StringBuilder rest = new StringBuilder();
+        for (int i = 0; i < n.length(); i++) if (!cut[i]) rest.append(n.charAt(i));
+        // weak words ("مدفوع", "توصيل", "استلام") only when nothing else is on the line
+        if (pay == null) {
+            Matcher p = PAID.matcher(rest);
+            if (p.find() && FILLER.matcher(PAID.matcher(rest).replaceAll(" ")).replaceAll("").isEmpty()) {
+                pay = "paid";
+                return new String[]{ship, pay, ""};
+            }
+        }
+        if (ship == null) {
+            String r = rest.toString().replaceAll("\\s+", " ").trim();
+            if (r.matches("(?:الطلب\\s*)?(?:توصيل|شحن|يتم الشحن|يشحن)")) return new String[]{"ship", pay, ""};
+            if (r.matches("(?:الطلب\\s*)?(?:استلام|يستلم|بيستلم|استلام شخصي|استلام من عندنا)")) return new String[]{"pickup", pay, ""};
+        }
+        if (ship == null && pay == null) return new String[]{null, null, line};
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < line.length(); i++) if (i >= cut.length || !cut[i]) out.append(line.charAt(i));
+        String left = out.toString().replaceAll("\\s+", " ").trim();
+        if (FILLER.matcher(left).replaceAll("").isEmpty()) left = "";
+        return new String[]{ship, pay, left};
+    }
+
+    private static void mark(boolean[] cut, Matcher m) {
+        do { for (int i = m.start(); i < m.end(); i++) cut[i] = true; } while (m.find());
+    }
+
     static Order parse(String text) {
         Order o = new Order();
         o.id = System.currentTimeMillis();
@@ -124,6 +170,13 @@ final class Order {
                 line = line.replace(am.group(), " ").replaceAll("^[\\s:：\\-]+|[\\s:：\\-]+$", "").trim();
                 if (line.isEmpty() || line.matches("(?:المبلغ|الإجمالي|الاجمالي|المجموع|ريال)")) continue;
             }
+
+            // "لايحتاج شحن" / "مدفوع": what the message says about shipping and payment
+            String[] st = status(line);
+            if (st[0] != null && "auto".equals(o.ship)) o.ship = st[0];
+            if (st[1] != null && "auto".equals(o.pay)) o.pay = st[1];
+            line = st[2];
+            if (line.isEmpty()) continue;
 
             // pull out what we recognise anywhere in the line
             Matcher u = URL.matcher(line);
@@ -343,7 +396,7 @@ final class Order {
         ArrayList<String> m = new ArrayList<>();
         if (name.trim().isEmpty()) m.add("الاسم");
         if (phone.replaceAll("\\D", "").length() < 9) m.add("رقم الجوال");
-        if ("ship".equals(ship) && !hasShort()) m.add("العنوان الوطني المختصر (اخترت يحتاج شحن)");
+        if ("ship".equals(ship) && !hasShort()) m.add("العنوان الوطني المختصر (الطلب يحتاج شحن)");
         return m;
     }
 
@@ -393,6 +446,8 @@ final class Order {
         if (location.isEmpty()) location = n.location;
         if (!n.notes.isEmpty()) notes = notes.isEmpty() ? n.notes : notes + "\n" + n.notes;
         if (amount.isEmpty()) amount = n.amount;
+        if ("auto".equals(ship)) ship = n.ship;
+        if ("auto".equals(pay)) pay = n.pay;
     }
 
     String title() { return name.isEmpty() ? (phone.isEmpty() ? "طلب بدون اسم" : phone) : name; }
