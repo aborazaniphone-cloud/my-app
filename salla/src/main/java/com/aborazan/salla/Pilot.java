@@ -28,7 +28,7 @@ final class Pilot {
     private static final String[] STEP_NAME = {
             "فتح طلب جديد", "فتح طلب جديد", "البحث عن المنتج", "اختيار المنتج", "شحن وتوصيل", "العنوان المختصر",
             "اختيار العنوان", "شحن مدفوع", "سمسا", "حفظ العنوان", "التأكد من العنوان", "حالة الدفع",
-            "البحث عن العميل", "اختيار العميل", "عميل جديد", "إنشاء الطلب", "التأكد من الطلب", "سمسا مرة ثانية", "تحويل بنكي", "حفظ الدفع", "التأكد من الدفع", "مسح المسودة القديمة", "تأكيد مسح المسودة", "البدء من جديد", "السعر"};
+            "البحث عن العميل", "اختيار العميل", "عميل جديد", "إنشاء الطلب", "التأكد من الطلب", "سمسا مرة ثانية", "تحويل بنكي", "حفظ الدفع", "التأكد من الدفع", "مسح المسودة القديمة", "تأكيد مسح المسودة", "البدء من جديد", "السعر", "الحساب البنكي", "اختيار الحساب", "رفع الإيصال", "اختيار صورة الإيصال", "انتظار رفع الإيصال"};
 
     private final AccessibilityService svc;
     private final Host host;
@@ -53,7 +53,9 @@ final class Pilot {
 
     void start() {
         running = true;
+        if (order.paid()) receiptName = Receipt.make(svc, order);
         LOG.setLength(0);
+        if (order.paid()) log("receipt picture: " + receiptName);
         log("=== START " + new java.util.Date() + " | " + order.title() + " | " + order.phone + " | " + code + " | product=" + product);
         host.say("🤖 بدأت… لا تلمس الشاشة");
         h.postDelayed(tick, 1200);
@@ -115,6 +117,7 @@ final class Pilot {
 
     private void step() {
         if (++ticks > 200) { stop("طوّلت كثير ووقفت. أرسل السجل 📄"); return; }
+        if (step == 28 && pickedReceipt && sallaOnTop()) { log("back in Salla"); pickerPkg = ""; go(29); }
         AccessibilityNodeInfo root = root();
         if (root == null) { if (++wait > 8) stop("ما أشوف تطبيق سلة"); return; }
         ArrayList<N> ns = new ArrayList<>();
@@ -237,6 +240,94 @@ final class Pilot {
                 return;
             }
 
+            case 25: { // paid by bank transfer: the bank account list ("Select dropdown")
+                if (++wait < 2) return;
+                N dd = null;
+                for (N x : ns) if (x.label.contains("Select dropdown") || x.text.contains("Select dropdown") || x.norm.contains("اختر الحساب")) { dd = x; break; }
+                if (dd == null) {
+                    if (findText(ns, "تفاصيل التحويل البنكي") == null && wait > 4) { log("no bank details box — going on"); go(27); return; }
+                    if (wait > 8) { log("no bank list — going on"); go(27); return; }
+                    seek("تفاصيل التحويل البنكي");
+                    return;
+                }
+                if (!ensureVisible(dd, "الحساب البنكي")) return;
+                beforeList.clear();
+                for (N x : ns) beforeList.add(x.norm + "@" + x.r.left);
+                ddTop = dd.r.top;
+                tap(dd, "قائمة الحساب البنكي");
+                go(26);
+                return;
+            }
+
+            case 26: { // pick the first account that showed up
+                if (++wait < 2) return;
+                N pick = null;
+                for (N x : ns) {
+                    if (x.edit || x.norm.isEmpty() || !meaningful(x.norm) || beforeList.contains(x.norm + "@" + x.r.left)) continue;
+                    if (inBar(x) || inHeader(x)) continue;
+                    if (x.norm.toLowerCase().contains("select") || x.norm.contains("ابحث") || x.norm.contains("اختر")) continue;
+                    if (pick == null || x.r.top < pick.r.top) pick = x;
+                }
+                if (pick != null) {
+                    if (!ensureVisible(pick, "الحساب")) return;
+                    tap(pick, "الحساب البنكي «" + pick.label + "»");
+                    go(27);
+                    return;
+                }
+                if (wait == 4 || wait == 8) { N dd = null; for (N x : ns) if (x.label.contains("Select dropdown")) dd = x; if (dd != null) tap(dd, "قائمة الحساب البنكي مرة ثانية"); }
+                if (wait > 10) stop("فتحت قائمة الحساب البنكي وما عرفت الخيارات. اختر الحساب بيدك وكمّل، وأرسل السجل 📄");
+                return;
+            }
+
+            case 27: { // receipt: «رفع»
+                if (++wait < 2) return;
+                if (receiptName == null) { stop("ما قدرت أسوي صورة الإيصال. ارفع أي صورة بيدك وكمّل"); return; }
+                N up = null;
+                for (N x : ns) if (!x.edit && (x.norm.equals("رفع") || x.norm.contains("لم يتم اختيار اي ملف"))) { if (up == null || x.norm.equals("رفع")) up = x; }
+                if (up == null) {
+                    if (wait > 8) { log("no upload button — going on"); go(19); return; }
+                    seek("رفع");
+                    return;
+                }
+                if (!ensureVisible(up, "رفع")) return;
+                tap(up, "رفع الإيصال");
+                go(28);
+                return;
+            }
+
+            case 28: { // the picker (another app): our receipt is the newest picture
+                wait++;
+                if (Bubble.isSalla(pickerPkg) || pickerPkg.isEmpty()) {
+                    if (wait == 5) { N up = button(ns, "رفع"); if (up != null) clickNode(up, "رفع (أمر)"); }
+                    if (wait > 10) stop("ضغطت «رفع» وما انفتح اختيار الصور. ارفع الإيصال بيدك وكمّل");
+                    return;
+                }
+                if (wait < 2) return;
+                // a confirm button some pickers show after choosing
+                N done = null;
+                for (N x : ns) if (!x.edit && (x.norm.equals("اضافه") || x.norm.equals("تم") || x.norm.equalsIgnoreCase("add") || x.norm.equalsIgnoreCase("done") || x.norm.equals("تحديد") || x.norm.equalsIgnoreCase("select"))) done = x;
+                if (pickedReceipt && done != null) { tap(done, "تأكيد الصورة «" + done.label + "»"); return; }
+                if (pickedReceipt) return; // waiting to be back in Salla
+                N img = null;
+                for (N x : ns) if (x.norm.contains(nz(receiptName)) || x.label.contains(receiptName)) { img = x; break; }
+                if (img == null) img = firstThumb(ns);
+                if (img == null) {
+                    if (wait > 10) stop("انفتح اختيار الصور وما عرفت الصور. اختر صورة الإيصال (أحدث صورة) بيدك");
+                    return;
+                }
+                tap(img, "صورة الإيصال «" + img.label + "»");
+                pickedReceipt = true;
+                return;
+            }
+
+            case 29: { // back in Salla: wait for the upload to finish
+                wait++;
+                boolean uploaded = findText(ns, "لم يتم اختيار اي ملف") == null || findText(ns, nz(receiptName)) != null;
+                if (uploaded && wait >= 3) { log("receipt uploaded"); go(19); return; }
+                if (wait > 15) { log("upload not confirmed — going on"); go(19); }
+                return;
+            }
+
             case 4: // الشحن: شحن وتوصيل — but first: is this an old draft Salla reopened?
                 if (!draftCleared && looksLikeOldDraft(ns)) { log("old draft found"); go(21); return; }
                 wait++;
@@ -329,6 +420,8 @@ final class Pilot {
                 n = findText(ns, "تحويل بنكي");
                 if (n == null) { seek("تحويل بنكي"); return; }
                 paymentTop = n.r.bottom;
+                if (order.paid() && findText(ns, "تفاصيل التحويل البنكي") != null) { log("تحويل بنكي chosen (details opened)"); go(25); return; }
+                if (order.paid() && tickAttempt > 0 && radioChecked(n)) { log("تحويل بنكي checked"); go(25); return; }
                 N save = buttonBelow(ns, "حفظ", n.r.top);
                 if (tickAttempt == 0) {
                     payCheckable = save != null && !save.enabled; // we can tell ticked from not ticked
@@ -637,7 +730,48 @@ final class Pilot {
         for (N n : ns) if (!n.edit && n.norm.contains("مده الشحن")) return true;
         return false;
     }
-    private int payAttempt, priceTries;
+    private int payAttempt, priceTries, ddTop;
+    private String receiptName, pickerPkg = "";
+    private boolean pickedReceipt;
+    private final java.util.HashSet<String> beforeList = new java.util.HashSet<>();
+
+    /** True while the bubble must not stop us for leaving Salla (we opened the photo picker ourselves). */
+    boolean inPicker() { return running && step == 28; }
+
+    private boolean sallaOnTop() {
+        try {
+            for (AccessibilityWindowInfo w : svc.getWindows()) {
+                if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                AccessibilityNodeInfo r = w.getRoot();
+                if (r == null || r.getPackageName() == null) continue;
+                String p = r.getPackageName().toString();
+                if (p.equals(svc.getPackageName())) continue;
+                return Bubble.isSalla(p);
+            }
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    /** The first picture in a picker grid: the top row, first from the right in Arabic (left in English). */
+    private N firstThumb(ArrayList<N> ns) {
+        DisplayMetrics m = svc.getResources().getDisplayMetrics();
+        ArrayList<N> sq = new ArrayList<>();
+        for (N x : ns) {
+            int w = x.r.width(), h = x.r.height();
+            if (w < m.widthPixels * 0.18f || w > m.widthPixels * 0.6f || Math.abs(w - h) > w * 0.25f) continue;
+            if (x.r.top < m.heightPixels * 0.12f) continue;
+            sq.add(x);
+        }
+        if (sq.isEmpty()) return null;
+        int top = Integer.MAX_VALUE;
+        for (N x : sq) top = Math.min(top, x.r.top);
+        boolean rtl = svc.getResources().getConfiguration().getLayoutDirection() == android.view.View.LAYOUT_DIRECTION_RTL;
+        N best = null;
+        for (N x : sq) if (Math.abs(x.r.top - top) < x.r.height() / 2
+                && (best == null || (rtl ? x.r.right > best.r.right : x.r.left < best.r.left))) best = x;
+        return best;
+    }
+
 
     private int saveTaps, blurTaps, priceMissing, priceSaveAt = -10;
 
@@ -845,6 +979,20 @@ final class Pilot {
     // ------------------------------------------------------------------ reading the screen
 
     private AccessibilityNodeInfo root() {
+        if (step == 28) { // the photo/file picker is another app on top of Salla
+            try {
+                for (AccessibilityWindowInfo w : svc.getWindows()) {
+                    if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                    AccessibilityNodeInfo r = w.getRoot();
+                    if (r == null || r.getPackageName() == null) continue;
+                    String p = r.getPackageName().toString();
+                    if (p.equals(svc.getPackageName())) continue;
+                    r.refresh();
+                    pickerPkg = p;
+                    return r;
+                }
+            } catch (Exception ignored) {}
+        }
         try {
             List<AccessibilityWindowInfo> ws = svc.getWindows();
             for (AccessibilityWindowInfo w : ws) {

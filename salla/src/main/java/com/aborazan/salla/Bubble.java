@@ -90,6 +90,7 @@ public class Bubble extends AccessibilityService {
     private final Runnable checkStillInSalla = () -> {
         if (!piloting()) return;
         if (sallaOnScreen()) return;
+        if (pilot.inPicker()) return; // we opened the photo picker ourselves (receipt)
         pilot.stop("طلعت من سلة فوقفت");
         where = "";
         hideAll();
