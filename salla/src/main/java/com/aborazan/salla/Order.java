@@ -147,6 +147,9 @@ final class Order {
             if (wa.find()) line = line.substring(wa.end());
             line = line.replaceAll("^[\\s*•\\-–▪️🔹🔸📌✅]+", "").trim();
             if (line.isEmpty()) continue;
+            // a greeting is not a name: "السلام عليكم فلان 🌹" → "فلان"
+            line = GREETING.matcher(line).replaceFirst("").replaceAll("^[\\s،,!.:]+", "").trim();
+            if (line.replaceAll("[^\\p{L}\\d]", "").isEmpty()) continue;
 
             // "الاسم" on its own line → the next line is the name
             String onlyLabel = labelOf(line.replaceAll("[:：\\-]+$", "").trim(), true);
@@ -218,7 +221,17 @@ final class Order {
             if (c != null) o.city = c[0];
         }
         o.district = a;
+        o.name = o.name.replaceAll("[^\\p{L}\\p{M}\\s.'\\-]", " ").replaceAll("\\s{2,}", " ").trim(); // no emojis in a name
         return o;
+    }
+
+    private static final Pattern GREETING = Pattern.compile(
+            "^(?:السلام عليكم(?: ورحمة الله(?: وبركاته)?)?|سلام عليكم|مرحبا(?:ً)?|هلا(?: والله)?|اهلا(?: وسهلا)?|أهلا(?: وسهلا)?|حياك الله)(?=\\s|$|[،,!.])");
+
+    /** Our own "your order is in" WhatsApp message, copied by mistake instead of an order. */
+    static boolean isOurConfirmation(String text) {
+        String n = norm(text == null ? "" : text);
+        return n.contains("تم اضافه طلبك") || n.contains("تم إضافه طلبك");
     }
 
     private static String labelOf(String s, boolean exact) {

@@ -28,7 +28,13 @@ public class OrderActivity extends Activity {
         Intent i = getIntent();
         if (Intent.ACTION_SEND.equals(i.getAction())) {
             CharSequence t = i.getCharSequenceExtra(Intent.EXTRA_TEXT);
-            order = Order.receive(this, t == null ? "" : t.toString());
+            String txt = t == null ? "" : t.toString();
+            if (Order.isOurConfirmation(txt)) {
+                Toast.makeText(this, "⛔ هذي رسالة التأكيد حقتنا، شارك رسالة الطلب نفسها", Toast.LENGTH_LONG).show();
+                finish();
+                return;
+            }
+            order = Order.receive(this, txt);
         } else if (i.hasExtra("id")) {
             order = Order.get(this, i.getLongExtra("id", 0));
         } else if (i.getBooleanExtra("manual", false)) {
@@ -60,6 +66,11 @@ public class OrderActivity extends Activity {
         } catch (Exception ignored) {}
         if (t.trim().isEmpty()) {
             Toast.makeText(this, "انسخ رسالة الطلب أول (اضغط عليها مطوّل ← نسخ)", Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+        if (Order.isOurConfirmation(t)) {
+            Toast.makeText(this, "⛔ هذي رسالة التأكيد حقتنا، انسخ رسالة الطلب نفسها", Toast.LENGTH_LONG).show();
             finish();
             return;
         }

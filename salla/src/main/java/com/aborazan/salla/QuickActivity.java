@@ -48,6 +48,11 @@ public class QuickActivity extends Activity {
             finish();
             return;
         }
+        if (Order.isOurConfirmation(t)) {
+            Toast.makeText(this, "⛔ هذي رسالة التأكيد حقتنا، انسخ رسالة الطلب نفسها", Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
         show(Order.receive(this, t));
     }
 

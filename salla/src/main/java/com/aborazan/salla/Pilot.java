@@ -159,6 +159,16 @@ final class Pilot {
             return;
         }
 
+        // an order's details (or another sheet) left open on top of the orders list: close it first
+        if (step <= 1 && sheetCloses < 3 && (findText(ns, "تغيير حالة الطلب") != null
+                || (findText(ns, "رقم الطلب") != null && findText(ns, "تاريخ الطلب") != null))) {
+            sheetCloses++;
+            svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+            acted();
+            log("an order sheet is open — pressing back");
+            return;
+        }
+
         N n;
         switch (step) {
             case 0: // home → orders tab (the one in the bar at the bottom)
@@ -589,6 +599,10 @@ final class Pilot {
                     order.done = true;
                     if (no != null) order.sallaNo = no;
                     order.save(svc);
+                    if (findText(ns, "تغيير حالة الطلب") != null) { // Salla opened the order on top of the list: close it for the next order
+                        h.postDelayed(() -> svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK), 800);
+                        log("closing the order sheet");
+                    }
                     stop("✅ تم إنشاء الطلب" + (no != null ? " #" + no : "") + ": " + order.title());
                     return;
                 }
@@ -598,7 +612,7 @@ final class Pilot {
         }
     }
 
-    private int confirmTaps;
+    private int confirmTaps, sheetCloses;
     private long confirmAt, lastActionAt;
     private boolean earlyArmed;
 
