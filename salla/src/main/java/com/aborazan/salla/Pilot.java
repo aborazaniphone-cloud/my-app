@@ -110,7 +110,7 @@ final class Pilot {
         log(">> step " + next + " " + (next < STEP_NAME.length ? STEP_NAME[next] : "?"));
         sigAtStep = lastSig;
         step = next;
-        wait = 0; scrollsDown = 0; scrollsUp = 0; noMove = 0; seekUp = false; settle = false;
+        wait = 0; scrollsDown = 0; scrollsUp = 0; noMove = 0; seekUp = false; settle = false; centerTries = 0;
     }
 
     // ------------------------------------------------------------------ the steps
@@ -250,7 +250,7 @@ final class Pilot {
                     seek("تفاصيل التحويل البنكي");
                     return;
                 }
-                if (!ensureVisible(dd, "الحساب البنكي")) return;
+                if (!center(dd, "الحساب البنكي")) return;
                 beforeList.clear();
                 for (N x : ns) beforeList.add(x.norm + "@" + x.r.left);
                 ddTop = dd.r.top;
@@ -269,8 +269,7 @@ final class Pilot {
                     if (pick == null || x.r.top < pick.r.top) pick = x;
                 }
                 if (pick != null) {
-                    if (!ensureVisible(pick, "الحساب")) return;
-                    tap(pick, "الحساب البنكي «" + pick.label + "»");
+                    pressFixed(pick, "الحساب البنكي «" + pick.label + "»"); // a pop-up list: the page under it doesn't move
                     go(27);
                     return;
                 }
@@ -289,7 +288,7 @@ final class Pilot {
                     seek("رفع");
                     return;
                 }
-                if (!ensureVisible(up, "رفع")) return;
+                if (!center(up, "رفع")) return;
                 tap(up, "رفع الإيصال");
                 go(28);
                 return;
@@ -404,7 +403,7 @@ final class Pilot {
                 if (n != null) {
                     if (wait % 3 == 0) {
                         if (payAttempt > 5) { stop("ما قدرت أختار «غير مدفوع». أرسل السجل 📄"); return; }
-                        if (!ensureVisible(n, "غير مدفوع")) { wait++; return; }
+                        if (!center(n, "غير مدفوع")) { wait++; return; }
                         radioTry(n, payAttempt++, "غير مدفوع");
                     }
                     wait++;
@@ -430,7 +429,7 @@ final class Pilot {
                 if (tickAttempt > 0 && (!payCheckable || (save != null && save.enabled))) { log("تحويل بنكي ticked"); go(19); return; }
                 if ((wait - 2) % 3 == 0) { // 3 s apart: a slow page must not get a second tap that unticks it
                     if (tickAttempt > 4) { stop("ما قدرت أختار «تحويل بنكي». أرسل السجل 📄"); return; }
-                    if (!ensureVisible(n, "تحويل بنكي")) return;
+                    if (!center(n, "تحويل بنكي")) return;
                     tickTry(n, tickAttempt++);
                 }
                 return;
@@ -852,7 +851,7 @@ final class Pilot {
         if (payAttempt > 0 && radioChecked(n)) { log("مدفوع كاملا checked"); go(12); return; }
         if (wait % 3 == 0) {
             if (payAttempt > 3) { log("مدفوع كاملا: no sign either way — going on"); go(12); return; }
-            if (!ensureVisible(n, "مدفوع كاملا")) { wait++; return; }
+            if (!center(n, "مدفوع كاملا")) { wait++; return; }
             radioTry(n, payAttempt++, "مدفوع كاملا");
         }
         wait++;
@@ -1166,6 +1165,44 @@ final class Pilot {
             svc.dispatchGesture(new GestureDescription.Builder()
                     .addStroke(new GestureDescription.StrokeDescription(p, 0, 400)).build(), null, null);
         } catch (Exception ignored) {}
+    }
+
+    private int centerTries;
+
+    /**
+     * The payment part is done in the middle of the screen, so it can be watched (and pop-up lists open in view).
+     * True when n is there; otherwise drags the page toward it (at most 3 times, then goes on).
+     */
+    private boolean center(N n, String why) {
+        DisplayMetrics m = svc.getResources().getDisplayMetrics();
+        float cy = n.r.exactCenterY(), want = m.heightPixels * 0.4f;
+        boolean ok = cy > headerBottom() + 40 && cy < m.heightPixels * 0.58f;
+        if (ok || centerTries >= 3) return safe(n) || centerTries >= 3;
+        centerTries++;
+        float dist = Math.max(-m.heightPixels * 0.45f, Math.min(m.heightPixels * 0.45f, cy - want)); // >0: page up
+        float x = m.widthPixels / 2f, mid = m.heightPixels * 0.5f;
+        float a = mid + dist / 2f, b = mid - dist / 2f;
+        host.passThrough();
+        Path p = new Path();
+        p.moveTo(x, a);
+        p.lineTo(x, b);
+        try {
+            svc.dispatchGesture(new GestureDescription.Builder()
+                    .addStroke(new GestureDescription.StrokeDescription(p, 0, 500)).build(), null, null);
+        } catch (Exception ignored) {}
+        log("bring «" + why + "» to the middle (" + (int) cy + " → " + (int) want + ")");
+        return false;
+    }
+
+    /** A tap that never drags the page: finger if it's in the clear, otherwise the node's own click. */
+    private void pressFixed(N n, String why) {
+        boolean finger = safe(n) && gesture(n.r.exactCenterX(), n.r.exactCenterY());
+        if (!finger) {
+            AccessibilityNodeInfo c = n.node;
+            for (int i = 0; i < 5 && c != null && !c.isClickable(); i++) c = c.getParent();
+            if (c != null) c.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        }
+        log("tap " + why + " at " + n.r.centerX() + "," + n.r.centerY() + (finger ? " (finger)" : " (click)"));
     }
 
     /** A radio choice: tap its circle on the same row if there is one, else the words. */
