@@ -313,7 +313,12 @@ final class Pilot {
                 if (wait < 2) return;
                 // a confirm button some pickers show after choosing
                 N done = null;
-                for (N x : ns) if (!x.edit && (x.norm.equals("اضافه") || x.norm.equals("تم") || x.norm.equalsIgnoreCase("add") || x.norm.equalsIgnoreCase("done") || x.norm.equals("تحديد") || x.norm.equalsIgnoreCase("select"))) done = x;
+                for (N x : ns) {
+                    if (x.edit) continue;
+                    String w = x.norm.toLowerCase(Locale.ROOT).replaceAll("[()\\d\\s]+", " ").trim(); // "Add (1)" → "add"
+                    if (w.equals("add") || w.equals("done") || w.equals("select") || w.equals("اضافه") || w.equals("تم") || w.equals("تحديد"))
+                        done = x;
+                }
                 if (pickedReceipt && done != null) { tap(done, "تأكيد الصورة «" + done.label + "»"); return; }
                 if (pickedReceipt) return; // waiting to be back in Salla
                 N img = null;
@@ -330,7 +335,9 @@ final class Pilot {
 
             case 29: { // back in Salla: wait for the upload to finish
                 wait++;
-                boolean uploaded = findText(ns, "لم يتم اختيار اي ملف") == null || findText(ns, nz(receiptName)) != null;
+                boolean uploaded = findText(ns, "upload complete") != null || findText(ns, "Upload complete") != null
+                        || findText(ns, "اكتمل الرفع") != null || findText(ns, "تم الرفع") != null
+                        || findText(ns, "لم يتم اختيار اي ملف") == null;
                 if (uploaded && wait >= 3) { log("receipt uploaded"); go(19); return; }
                 if (wait > 15) { log("upload not confirmed — going on"); go(19); }
                 return;
