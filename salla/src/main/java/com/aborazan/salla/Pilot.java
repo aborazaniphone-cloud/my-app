@@ -131,7 +131,10 @@ final class Pilot {
 
     // ------------------------------------------------------------------ the steps
 
+    private long holdUntil; // a tap is on its way (page moving first): don't act on the screen till it lands
+
     private void step() {
+        if (System.currentTimeMillis() < holdUntil) return;
         if (++ticks > 200) { stop("طوّلت كثير ووقفت. أرسل السجل 📄"); return; }
         if (step == 28 && pickedReceipt && sallaOnTop()) { log("back in Salla"); pickerPkg = ""; go(29); }
         AccessibilityNodeInfo root = root();
@@ -1440,20 +1443,27 @@ final class Pilot {
      */
     private void tap(N n, String why) { tap(n, why, 0); }
 
-    private void tap(N n, String why, int attempt) {
+    private void tap(N n, String why, int attempt) { tap(n, why, attempt, stepGen); }
+
+    /**
+     * Under a bar: move the page, then tap. The steps are held still meanwhile (holdUntil), so the caller may move
+     * on to its next step right away and the tap still lands — only the caller's own step change is allowed.
+     */
+    private void tap(N n, String why, int attempt, final int gen) {
         DisplayMetrics m = svc.getResources().getDisplayMetrics();
         if (attempt < 3 && !safe(n)) {
             boolean up = n.r.centerY() >= barTop(m) - 20; // under the bottom bar → move the page up; under the top bar → down
             nudge(up);
             log("move page " + (up ? "up" : "down") + " so «" + why + "» isn't under the " + (up ? "bottom" : "top") + " bar");
-            final int at = step, gen = stepGen;
+            holdUntil = System.currentTimeMillis() + 1500;
             h.postDelayed(() -> {
-                if (!running || step != at || stepGen != gen) { log("dropped late tap «" + why + "»"); return; }
+                if (!running || stepGen > gen + 1) { holdUntil = 0; log("dropped late tap «" + why + "»"); return; }
                 try { n.node.refresh(); n.node.getBoundsInScreen(n.r); } catch (Exception ignored) {}
-                tap(n, why, attempt + 1);
+                tap(n, why, attempt + 1, gen);
             }, 700);
             return;
         }
+        holdUntil = 0;
         Rect r = n.r;
         boolean onScreen = safe(n) && !r.isEmpty() && r.centerX() > 0 && r.centerY() > 0 && r.centerX() < m.widthPixels && r.centerY() < m.heightPixels;
         boolean finger = onScreen && gesture(r.exactCenterX(), r.exactCenterY());
