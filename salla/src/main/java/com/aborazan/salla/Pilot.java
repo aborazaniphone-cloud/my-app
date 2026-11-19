@@ -63,6 +63,7 @@ final class Pilot {
         if (!running) return;
         running = false;
         h.removeCallbacks(tick);
+        showKeyboard();
         log("=== STOP at step " + step + " (" + (step < STEP_NAME.length ? STEP_NAME[step] : "?") + "): " + why);
         host.stopped(why);
     }
@@ -178,7 +179,7 @@ final class Pilot {
                 if (++wait > 8) stop("ما لقيت المنتج «" + product + "». تأكد إنه موجود وفيه كمية");
                 return;
 
-            case 24: { // السعر: the price box next to the product (hint 0.00) gets the order's amount
+            case 24: { // السعر: type the amount in the price box, then press the «حفظ» that appears under it
                 wait++;
                 N price = null;
                 for (N x : ns) if (x.edit && x.id.startsWith("editable-input") && (price == null || x.r.top < price.r.top)) price = x;
@@ -186,11 +187,30 @@ final class Pilot {
                     if (wait > 10) stop("ما لقيت خانة سعر المنتج. اكتب المبلغ " + order.amount + " بيدك وكمّل");
                     return;
                 }
-                String now = price.text.replace(",", "").replaceAll("[^0-9.]", "");
-                if (sameAmount(now, order.amount)) { log("price set: " + price.text); go(4); return; }
-                if (wait % 3 == 1) {
-                    if (priceTries > 3) { stop("ما قدرت أكتب السعر. اكتب " + order.amount + " بيدك وكمّل"); return; }
+                boolean same = sameAmount(digits(price.text), order.amount);
+                float d = svc.getResources().getDisplayMetrics().density;
+                N save = buttonBelow(ns, "حفظ", price.r.top);
+                if (save != null && save.r.top > price.r.bottom + 120 * d) save = null; // not the row under the price
+                if (same && save == null && wait - priceSaveAt >= 2 && wait >= 2) {
+                    log("price saved: " + price.text);
+                    showKeyboard();
+                    go(4);
+                    return;
+                }
+                if (same && save != null) {
+                    if (keyboardUp()) { hideKeyboard(); return; } // it covers «حفظ»
+                    if (wait - priceSaveAt < 3) return; // give the last press time to work
+                    if (saveTaps > 3) { stop("كتبت السعر بس ما قدرت أحفظه. اضغط «حفظ» تحت السعر بيدك وكمّل"); return; }
+                    if (!ensureVisible(save, "حفظ السعر")) return;
+                    priceSaveAt = wait;
+                    if (saveTaps++ < 2) tap(save, "حفظ السعر");
+                    else clickNode(save, "حفظ السعر (أمر)");
+                    return;
+                }
+                if (!same && wait - priceSaveAt >= 3 && wait % 3 == 1) {
+                    if (priceTries > 2) { stop("ما قدرت أكتب السعر. اكتب " + order.amount + " واضغط حفظ بيدك وكمّل"); return; }
                     priceTries++;
+                    priceSaveAt = wait;
                     type(price, order.amount, "السعر");
                 }
                 return;
@@ -597,6 +617,37 @@ final class Pilot {
         return false;
     }
     private int payAttempt, priceTries;
+
+    private int saveTaps, priceSaveAt = -10;
+
+    /** Salla shows prices in Arabic digits (٣٩٠٥٫٠٠): latin digits and a plain dot. */
+    private static String digits(String t) {
+        return Order.latinDigits(t).replace('٫', '.').replaceAll("[^0-9.]", "");
+    }
+
+    private boolean keyboardUp() {
+        try {
+            for (android.view.accessibility.AccessibilityWindowInfo w : svc.getWindows())
+                if (w.getType() == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD) return true;
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    private boolean keyboardHidden;
+
+    private void hideKeyboard() {
+        try {
+            svc.getSoftKeyboardController().setShowMode(AccessibilityService.SHOW_MODE_HIDDEN);
+            keyboardHidden = true;
+            log("hide keyboard");
+        } catch (Exception e) { log("hide keyboard failed"); }
+    }
+
+    private void showKeyboard() {
+        if (!keyboardHidden) return;
+        keyboardHidden = false;
+        try { svc.getSoftKeyboardController().setShowMode(AccessibilityService.SHOW_MODE_AUTO); } catch (Exception ignored) {}
+    }
 
     private static boolean sameAmount(String a, String b) {
         try { return !a.isEmpty() && Math.abs(Double.parseDouble(a) - Double.parseDouble(b)) < 0.005; }
