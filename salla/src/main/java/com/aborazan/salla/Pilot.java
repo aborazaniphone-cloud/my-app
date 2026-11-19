@@ -181,6 +181,12 @@ final class Pilot {
             case 4: // الشحن: شحن وتوصيل — but first: is this an old draft Salla reopened?
                 if (!draftCleared && looksLikeOldDraft(ns)) { log("old draft found"); go(21); return; }
                 wait++;
+                if (!order.hasShort()) { // no national address → «لا يتطلب شحن», no address section at all
+                    n = findText(ns, "لا يتطلب شحن");
+                    if (n != null) { if (choose(ns, n, "لا يتطلب شحن")) { noShipping = true; go(10); } return; }
+                    seek("لا يتطلب شحن");
+                    return;
+                }
                 n = findText(ns, "شحن وتوصيل");
                 if (n != null) { if (choose(ns, n, "شحن وتوصيل")) go(5); return; }
                 seek("شحن وتوصيل");
@@ -232,6 +238,7 @@ final class Pilot {
 
             case 10: // saving takes a few seconds: wait for the form to fold into its summary
                 wait++;
+                if (noShipping) { if (wait >= 2) go(11); return; }
                 if (addressSaved(ns) || (wait >= 3 && byId(ns, "form-address_form-submit-button") == null)) { log("address saved"); go(11); return; }
                 if (wait == 8 && saveTries < 1 && byId(ns, "form-address_form-submit-button") != null) {
                     saveTries++; log("address not saved yet — pressing حفظ again"); go(9); return;
@@ -251,7 +258,7 @@ final class Pilot {
                     wait++;
                     return;
                 }
-                if (scrollsDown + scrollsUp == 0) seekUp = true; // payment sits above where the address leaves the page
+                if (scrollsDown + scrollsUp == 0 && !noShipping) seekUp = true; // payment sits above where the address leaves the page
                 seek("غير مدفوع");
                 return;
             }
@@ -360,19 +367,45 @@ final class Pilot {
                 if (wait > 8) stop("ما لقيت زر «إنشاء الطلب»");
                 return;
 
-            case 16: // did it go through?
+            case 16: { // «هل أنت متأكد من إنشاء الطلب؟» → إنشاء الطلب; success only on «تم إنشاء الطلب بنجاح» / the order number
                 wait++;
-                N e = problem(ns);
-                if (e != null) { stop("⛔ سلة رفضت: " + e.label); return; }
-                if (wait >= 3 && button(ns, "إنشاء الطلب") == null && button(ns, "انشاء الطلب") == null) {
-                    order.done = true;
-                    order.save(svc);
-                    stop("✅ تم إنشاء الطلب: " + order.title());
+                if (findText(ns, "هل انت متاكد من انشاء الطلب") != null) {
+                    if (confirmTaps < 3 && wait % 2 == 1) {
+                        N c = null; // the dialog's button sits above the one in the bottom bar; «إلغاء» is never touched
+                        for (N x : ns) if (!x.edit && x.norm.equals(nz("إنشاء الطلب")) && (c == null || x.r.top < c.r.top)) c = x;
+                        if (c != null) { confirmTaps++; tap(c, "تأكيد إنشاء الطلب"); }
+                    }
+                    if (wait > 20) stop("طلعت رسالة التأكيد وما قدرت أضغط «إنشاء الطلب». اضغطها بيدك");
                     return;
                 }
-                if (wait > 10) stop("ضغطت «إنشاء الطلب» بس ما تأكدت إنه انحفظ. شيّك على الطلبات");
+                N e = problem(ns);
+                if (e != null) { stop("⛔ سلة رفضت: " + e.label); return; }
+                String no = orderNumber(ns);
+                if (findText(ns, "تم انشاء الطلب بنجاح") != null || no != null) {
+                    if (no == null && wait < 8) return; // the order page with its number is a second away
+                    order.done = true;
+                    if (no != null) order.sallaNo = no;
+                    order.save(svc);
+                    stop("✅ تم إنشاء الطلب" + (no != null ? " #" + no : "") + ": " + order.title());
+                    return;
+                }
+                if (wait > 25) stop("ضغطت «إنشاء الطلب» بس ما تأكدت إنه انحفظ. شيّك على الطلبات");
                 return;
+            }
         }
+    }
+
+    private int confirmTaps;
+    private boolean noShipping;
+
+    /** «#300838545» on the new order's page. */
+    private String orderNumber(ArrayList<N> ns) {
+        for (N n : ns) {
+            if (n.edit) continue;
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("^#(\\d{6,})$").matcher(n.norm.trim());
+            if (m.find()) return m.group(1);
+        }
+        return null;
     }
 
     private boolean filledFirst, filledLast, filledMobile;

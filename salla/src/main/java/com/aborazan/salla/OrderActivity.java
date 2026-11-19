@@ -69,7 +69,7 @@ public class OrderActivity extends Activity {
         col.removeAllViews();
         LinearLayout head = card(this);
         head.setBackground(round(this, TEAL, 16));
-        head.addView(tv(this, "🧾 " + (order.done ? "طلب مضاف ✅" : "طلب جديد"), 22, WHITE, true));
+        head.addView(tv(this, "🧾 " + (order.done ? "طلب مضاف ✅" + (order.sallaNo.isEmpty() ? "" : "  #" + order.sallaNo) : "طلب جديد"), 22, WHITE, true));
         head.addView(tv(this, "راجع البيانات وعدّل اللي يحتاج، بعدين أضفه في سلة.", 13, MINT, false));
         col.addView(head);
 
@@ -80,6 +80,13 @@ public class OrderActivity extends Activity {
             warn.addView(tv(this, "⛔ لا يمكن قبول الطلب: ناقص " + String.join(" و", miss), 15, RED, true));
             warn.addView(tv(this, "إذا باقي البيانات في رسالة ثانية، شاركها أو انسخها واضغط الفقاعة خلال 10 دقايق، وتنضاف لهذا الطلب.", 13, INK, false));
             col.addView(warn);
+        }
+
+        if (!order.hasShort() && miss.isEmpty() && !order.done) {
+            LinearLayout info = card(this);
+            info.setBackground(round(this, 0xFFFFF4D6, 16));
+            info.addView(tv(this, "📦 ما فيه عنوان وطني مختصر: الطلب بينضاف في سلة «لا يتطلب شحن» بدون عنوان.", 14, INK, false));
+            col.addView(info);
         }
 
         LinearLayout c = card(this);

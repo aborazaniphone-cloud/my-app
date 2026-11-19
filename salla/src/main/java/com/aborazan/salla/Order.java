@@ -14,6 +14,8 @@ import java.util.regex.Pattern;
 /** One order from WhatsApp: read from the message, kept on the phone, typed into Salla. */
 final class Order {
     long id, at;
+    /** Salla's order number once it's created (e.g. 300838545). */
+    String sallaNo = "";
     /** The name was guessed from an unlabelled line (it may really be part of the address). */
     transient boolean nameGuessed;
     String raw = "", name = "", phone = "", city = "", district = "", shortAddr = "", location = "", notes = "";
@@ -254,7 +256,7 @@ final class Order {
         JSONObject j = new JSONObject();
         try {
             j.put("id", id).put("at", at).put("raw", raw).put("name", name).put("phone", phone).put("city", city)
-                    .put("district", district).put("short", shortAddr).put("loc", location).put("notes", notes).put("done", done);
+                    .put("district", district).put("short", shortAddr).put("loc", location).put("notes", notes).put("done", done).put("sno", sallaNo);
         } catch (Exception ignored) {}
         return j;
     }
@@ -265,7 +267,7 @@ final class Order {
         o.at = j.optLong("at", o.id);
         o.raw = j.optString("raw"); o.name = j.optString("name"); o.phone = j.optString("phone");
         o.city = j.optString("city"); o.district = j.optString("district"); o.shortAddr = j.optString("short");
-        o.location = j.optString("loc"); o.notes = j.optString("notes"); o.done = j.optBoolean("done");
+        o.location = j.optString("loc"); o.notes = j.optString("notes"); o.done = j.optBoolean("done"); o.sallaNo = j.optString("sno");
         return o;
     }
 
@@ -320,9 +322,11 @@ final class Order {
         ArrayList<String> m = new ArrayList<>();
         if (name.trim().isEmpty()) m.add("الاسم");
         if (phone.replaceAll("\\D", "").length() < 9) m.add("رقم الجوال");
-        if (!shortAddr.trim().matches("[A-Za-z]{4}\\d{4}")) m.add("العنوان الوطني المختصر");
         return m;
     }
+
+    /** Without a national short address the order goes to Salla as «لا يتطلب شحن» (no address at all). */
+    boolean hasShort() { return shortAddr.trim().matches("[A-Za-z]{4}\\d{4}"); }
 
     /**
      * A message arrived (shared or copied). If an unfinished order came in the last 10 minutes,
@@ -332,7 +336,7 @@ final class Order {
         Order n = parse(text);
         long now = System.currentTimeMillis();
         for (Order o : all(c)) {
-            if (o.done || now - o.at > 10 * 60_000L || o.missing().isEmpty()) continue;
+            if (o.done || now - o.at > 10 * 60_000L || (o.missing().isEmpty() && o.hasShort())) continue;
             o.merge(n);
             o.at = now;
             o.save(c);

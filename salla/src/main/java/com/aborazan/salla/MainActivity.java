@@ -87,7 +87,7 @@ public class MainActivity extends Activity {
         SimpleDateFormat f = new SimpleDateFormat("d/M  h:mm a", new Locale("ar"));
         for (Order o : all) {
             LinearLayout c = card(this);
-            c.addView(tv(this, (o.done ? "✅ " : "🕓 ") + o.title(), 16, INK, true));
+            c.addView(tv(this, (o.done ? "✅ " : "🕓 ") + o.title() + (o.sallaNo.isEmpty() ? "" : "   #" + o.sallaNo), 16, INK, true));
             String sub = (o.phone.isEmpty() ? "" : o.phone + "   ") + o.fullAddress();
             if (!sub.trim().isEmpty()) c.addView(tv(this, sub, 13, MUTED, false));
             c.addView(tv(this, f.format(new Date(o.id)), 12, MUTED, false));
