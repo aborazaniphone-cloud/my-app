@@ -64,15 +64,17 @@ public class Bubble extends AccessibilityService {
         if (e.getPackageName() == null) return;
         String ep = e.getPackageName().toString();
         if ((ep.equals(WA) || ep.equals(WAB)) && e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            if (isCopiedNotice(e)) { // "Message copied": show the bubble for 30 s
+            String why = copyTapped(e);
+            if (why == null && isCopiedNotice(e)) why = "notice";
+            if (why != null) { // a message was copied: show the bubble for 30 s
+                Pilot.note("🧾 copy seen in WhatsApp (" + why + ") — bubble for 30 s");
                 copyUntil = System.currentTimeMillis() + 30_000;
                 h.removeCallbacks(waUpdate);
                 h.postDelayed(waUpdate, 30_200);
                 updateWa();
             }
-            if ("wa".equals(where) && System.currentTimeMillis() - lastTitleLook > 700) { lastTitleLook = System.currentTimeMillis(); placeTitleTap(); }
         }
-        if (e.getEventType() == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) return;
+        if (e.getEventType() == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED || e.getEventType() == AccessibilityEvent.TYPE_VIEW_CLICKED) return;
         if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             if (piloting()) pilot.onScreenChanged(); // the page moved on: the autopilot can look now
             if (confirm != null) confirm.run();
@@ -84,8 +86,8 @@ public class Bubble extends AccessibilityService {
             String now = isSalla(p) ? "salla" : "wa";
             if (isSalla(p)) sallaPkg = p;
             if (!now.equals(where)) { hidePanel(); where = now; }
-            if (isSalla(p)) { hiddenForNow = false; removeTitleTap(); showBubble(); paint(); }
-            else { updateWa(); placeTitleTap(); }
+            if (isSalla(p)) { hiddenForNow = false; showBubble(); paint(); }
+            else updateWa();
             if (isSalla(p) && autoStart && !piloting()) {
                 autoStart = false;
                 h.postDelayed(this::startPilot, 2500);
@@ -207,16 +209,11 @@ public class Bubble extends AccessibilityService {
 
     // ------------------------------------------------------------------ WhatsApp: bubble only when wanted
 
-    private long copyUntil, lastTitleLook;
-    private View titleTap;
-    private WindowManager.LayoutParams titleLp;
-    private final long[] taps = new long[3];
+    private long copyUntil;
     private final Runnable waUpdate = this::updateWa;
 
-    /** Shown by hand (3 taps on «WhatsApp») or for 30 s after copying a message. */
-    private boolean waWanted() {
-        return Order.prefs(this).getBoolean("waShow", false) || System.currentTimeMillis() < copyUntil;
-    }
+    /** In WhatsApp the bubble shows only for 30 s after a message is copied. */
+    private boolean waWanted() { return System.currentTimeMillis() < copyUntil; }
 
     private void updateWa() {
         if (!"wa".equals(where)) return;
@@ -232,60 +229,21 @@ public class Bubble extends AccessibilityService {
         return t.contains("message copied") || t.contains("messages copied") || t.contains("تم نسخ") || t.contains("تم النسخ");
     }
 
-    /** An invisible pad over the «WhatsApp» title (chats list only): 3 quick taps show/hide the bubble. */
-    private void placeTitleTap() {
-        if (wm == null) return;
-        android.graphics.Rect r = null;
-        try {
-            AccessibilityNodeInfo root = getRootInActiveWindow();
-            if (root != null && root.getPackageName() != null && (root.getPackageName().toString().equals(WA) || root.getPackageName().toString().equals(WAB))) {
-                int top = getResources().getDisplayMetrics().heightPixels / 6;
-                for (String w : new String[]{"WhatsApp", "WhatsApp Business", "واتساب", "واتساب للأعمال"})
-                    for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByText(w)) {
-                        CharSequence t = n.getText();
-                        if (t == null || !t.toString().trim().equalsIgnoreCase(w)) continue;
-                        android.graphics.Rect b = new android.graphics.Rect();
-                        n.getBoundsInScreen(b);
-                        if (!b.isEmpty() && b.top < top) { r = b; break; }
-                    }
-            }
-        } catch (Exception ignored) {}
-        if (r == null) { removeTitleTap(); return; }
-        if (titleTap == null) {
-            titleTap = new View(this);
-            titleTap.setOnTouchListener((v, ev) -> {
-                if (ev.getAction() != MotionEvent.ACTION_DOWN) return true;
-                long now = System.currentTimeMillis();
-                taps[0] = taps[1]; taps[1] = taps[2]; taps[2] = now;
-                if (taps[2] - taps[0] < 900) {
-                    taps[0] = taps[1] = taps[2] = 0;
-                    boolean show = !Order.prefs(this).getBoolean("waShow", false);
-                    Order.prefs(this).edit().putBoolean("waShow", show).apply();
-                    if (!show) copyUntil = 0;
-                    hiddenForNow = false;
-                    updateWa();
-                    toast(show ? "🧾 الفقاعة ظاهرة" : "الفقاعة مخفية — تطلع لحالها لما تنسخ رسالة");
-                }
-                return true;
-            });
-            titleLp = new WindowManager.LayoutParams(r.width(), r.height(), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
-            titleLp.gravity = Gravity.TOP | Gravity.LEFT;
-            titleLp.x = r.left; titleLp.y = r.top;
-            try { wm.addView(titleTap, titleLp); } catch (Exception e) { titleTap = null; }
-        } else if (titleLp.x != r.left || titleLp.y != r.top || titleLp.width != r.width()) {
-            titleLp.x = r.left; titleLp.y = r.top; titleLp.width = r.width(); titleLp.height = r.height();
-            try { wm.updateViewLayout(titleTap, titleLp); } catch (Exception ignored) {}
-        }
-    }
-
-    private void removeTitleTap() {
-        if (titleTap != null) { try { wm.removeView(titleTap); } catch (Exception ignored) {} titleTap = null; }
+    /** The «Copy / نسخ» button in WhatsApp was pressed (top bar icon or the ⋮ menu). */
+    private static String copyTapped(AccessibilityEvent e) {
+        if (e.getEventType() != AccessibilityEvent.TYPE_VIEW_CLICKED) return null;
+        StringBuilder b = new StringBuilder();
+        for (CharSequence c : e.getText()) b.append(c).append(' ');
+        if (e.getContentDescription() != null) b.append(e.getContentDescription());
+        String t = b.toString().trim().toLowerCase(java.util.Locale.ROOT);
+        String id = "";
+        try { AccessibilityNodeInfo src = e.getSource(); if (src != null && src.getViewIdResourceName() != null) id = src.getViewIdResourceName(); } catch (Exception ignored) {}
+        if (t.length() <= 20) Pilot.note("🧾 WhatsApp tap: «" + t + "» " + id); // short labels only (buttons), never message text
+        if (t.equals("copy") || t.equals("نسخ") || t.equals("نسخ الرسالة") || t.equals("copy message") || id.contains("copy")) return "button «" + t + "» " + id;
+        return null;
     }
 
     private void hideAll() {
-        removeTitleTap();
         hidePanel();
         if (bubble != null) { try { wm.removeView(bubble); } catch (Exception ignored) {} bubble = null; }
     }
