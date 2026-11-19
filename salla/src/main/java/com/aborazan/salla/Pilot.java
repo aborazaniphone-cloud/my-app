@@ -719,12 +719,23 @@ final class Pilot {
                     go(order.paid() ? 30 : 31);
                     return;
                 }
-                if (wait > 25) stop("ضغطت «إنشاء الطلب» بس ما تأكدت إنه انحفظ. شيّك على الطلبات");
+                if (confirmTaps == 0 && wait >= 6 && createRetries < 2) { // no «هل أنت متأكد؟» after ~3 s: say what Salla shows, press again
+                    String h = hints(ns);
+                    log("no confirm dialog after «إنشاء الطلب»" + (h.isEmpty() ? " — no message on screen" : " — screen says: " + h));
+                    N b = null; // the bottom-bar button (lowest)
+                    for (N x : ns) if (!x.edit && (x.norm.equals(nz("إنشاء الطلب")) || x.norm.equals(nz("انشاء الطلب"))) && (b == null || x.r.top > b.r.top)) b = x;
+                    if (b != null) { createRetries++; tap(b, "إنشاء الطلب (مرة ثانية " + createRetries + ")"); wait = 0; return; }
+                }
+                if (wait > 25) {
+                    String h = hints(ns);
+                    stop("ضغطت «إنشاء الطلب» بس ما تأكدت إنه انحفظ" + (h.isEmpty() ? "" : " — سلة تقول: " + h) + ". شيّك على الطلبات");
+                }
                 return;
             }
         }
     }
 
+    private int createRetries;
     private int confirmTaps, sheetCloses, backs, tabTaps, backAt = -10, linkPhase, linkTries, linkAt = -10;
     private long clipBefore;
 
@@ -1253,6 +1264,22 @@ final class Pilot {
             if (digits.endsWith(mobile) && n.r.top > typedTop()) return n;
         }
         return null;
+    }
+
+    /** Short texts that look like a Salla warning (logged only, never acted on). */
+    private String hints(ArrayList<N> ns) {
+        StringBuilder b = new StringBuilder();
+        for (N n : ns) {
+            if (n.edit || n.norm.length() < 4 || n.norm.length() > 120) continue;
+            String t = n.norm;
+            if (t.contains("الرجاء") || t.contains("يرجي") || t.contains("يرجى") || t.contains("مطلوب") || t.contains("يجب") || t.contains("خطا")
+                    || t.contains("فشل") || t.contains("اكمل") || t.contains("لا يمكن") || t.contains("غير صالح") || t.contains("حدد") || t.contains("اختر ")) {
+                if (b.length() > 0) b.append(" | ");
+                b.append(n.label);
+                if (b.length() > 300) break;
+            }
+        }
+        return b.toString();
     }
 
     private N problem(ArrayList<N> ns) {

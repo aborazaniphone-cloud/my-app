@@ -238,8 +238,7 @@ public class Bubble extends AccessibilityService {
         String t = b.toString().trim().toLowerCase(java.util.Locale.ROOT);
         String id = "";
         try { AccessibilityNodeInfo src = e.getSource(); if (src != null && src.getViewIdResourceName() != null) id = src.getViewIdResourceName(); } catch (Exception ignored) {}
-        if (t.length() <= 20) Pilot.note("🧾 WhatsApp tap: «" + t + "» " + id); // short labels only (buttons), never message text
-        if (t.equals("copy") || t.equals("نسخ") || t.equals("نسخ الرسالة") || t.equals("copy message") || id.contains("copy")) return "button «" + t + "» " + id;
+        if (t.equals("copy") || t.equals("نسخ") || t.equals("نسخ الرسالة") || t.equals("copy message") || id.contains("copy")) return "button «" + t + "» " + id; // only copy taps are logged (by the caller) — no names, no other taps
         return null;
     }
 
