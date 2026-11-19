@@ -210,6 +210,15 @@ final class Pilot {
                 if (save != null && save.r.top > price.r.bottom + 120 * d) save = null; // not the row under the price
                 boolean toast = findText(ns, "تم حفظ الطلب بنجاح") != null;
                 if (same && saveTaps > 0 && (toast || (save == null && wait - priceSaveAt >= 2))) {
+                    // the quantity box (right after the price, between − and +) must still be 1
+                    N qty = null;
+                    for (N x : ns) if (x.edit && x != price && Math.abs(x.r.centerY() - price.r.centerY()) < price.r.height() && x.r.right <= price.r.left) qty = x;
+                    String q = qty == null ? "1" : digits(qty.text);
+                    if (!q.isEmpty() && !q.equals("1") && qtyFixes < 5) {
+                        N minus = null;
+                        for (N x : ns) if (!x.edit && (x.norm.equals("−") || x.text.equals("−") || x.text.equals("-")) && Math.abs(x.r.centerY() - price.r.centerY()) < price.r.height()) minus = x;
+                        if (minus != null) { qtyFixes++; tap(minus, "− (الكمية " + q + " ترجع 1)"); priceSaveAt = wait; return; }
+                    }
                     log("price saved: " + price.text);
                     go(4);
                     return;
@@ -229,7 +238,7 @@ final class Pilot {
                     tapOutside(ns, price, blurTaps++);
                     return;
                 }
-                if (saveTaps > 3) { stop("كتبت السعر بس ما قدرت أحفظه. اضغط «حفظ» تحت السعر بيدك وكمّل"); return; }
+                if (saveTaps > 5) { stop("كتبت السعر بس ما قدرت أحفظه. اضغط «حفظ» تحت السعر بيدك وكمّل"); return; }
                 if (!safe(save) || (keyboardUp() && save.r.bottom > kbTop())) { // hidden by the keyboard or a bar
                     if (keyboardUp()) { priceSaveAt = wait; tapOutside(ns, price, blurTaps++); return; }
                     if (!ensureVisible(save, "حفظ السعر")) return;
@@ -772,7 +781,7 @@ final class Pilot {
     }
 
 
-    private int saveTaps, blurTaps, priceMissing, priceSaveAt = -10;
+    private int saveTaps, blurTaps, priceMissing, qtyFixes, priceSaveAt = -10;
 
     /** Top of the keyboard on screen (or the screen bottom). */
     private int kbTop() {
@@ -787,18 +796,27 @@ final class Pilot {
     /** A finger on something harmless outside the price box: the «المنتجات» title, or the blank space by the product name. */
     private void tapOutside(ArrayList<N> ns, N price, int attempt) {
         DisplayMetrics m = svc.getResources().getDisplayMetrics();
-        // the product name sits just above the price row in the same card: tap the blank between them
+        // a plain section title far from the quantity buttons: «خيارات السلة» (below) or «المنتجات» (above)
+        N title = null;
+        for (N x : ns) {
+            if (x.edit || !safe(x) || inHeader(x)) continue;
+            if ((x.norm.equals("خيارات السله") && x.r.top > price.r.bottom) || (x.norm.equals("المنتجات") && x.r.bottom < price.r.top && x.r.top > headerBottom()))
+                if (title == null || Math.abs(x.r.centerY() - price.r.centerY()) < Math.abs(title.r.centerY() - price.r.centerY())) title = x;
+        }
+        if (title != null && attempt < 2) {
+            // the words sit at the right; tap on the words themselves, not the empty row (which may be a button)
+            gesture(title.r.exactCenterX(), title.r.exactCenterY());
+            log("tap outside the price: «" + title.label + "»");
+            return;
+        }
+        // fallback: just under the product name, at the right (far from − 1 + on the left)
         N name = null;
         String pn = nz(product);
         for (N x : ns)
             if (!x.edit && x.norm.equals(pn) && x.r.bottom <= price.r.top && (name == null || x.r.top > name.r.top)) name = x;
-        float y = name != null ? (name.r.bottom + price.r.top) / 2f : price.r.top - 24 * m.density;
-        if (attempt % 2 == 1) y = price.r.exactCenterY(); // second try: same row as the price, left of it
-        float x = m.widthPixels * (attempt % 2 == 1 ? 0.12f : 0.45f);
-        if (attempt % 2 == 1) { // left of the price row is the delete button: use the gap between − and the price box
-            x = Math.max(price.r.left - 30 * m.density, m.widthPixels * 0.6f);
-        }
-        if (y <= headerBottom() + 10) y = price.r.bottom + 12 * m.density;
+        float y = name != null ? name.r.top + 4 * m.density : price.r.top - 40 * m.density;
+        float x = m.widthPixels * 0.62f;
+        if (y <= headerBottom() + 10) y = price.r.bottom + 16 * m.density;
         gesture(x, y);
         log("tap outside the price at " + (int) x + "," + (int) y);
     }
@@ -1140,7 +1158,11 @@ final class Pilot {
     }
 
     private boolean inBar(N n) {
-        return n.norm.contains("انشاء الطلب") || n.norm.contains("مسح المسوده") || n.r.top > svc.getResources().getDisplayMetrics().heightPixels * 0.9f;
+        // by name only: a choice that happens to sit at the bottom of the page is NOT part of the bar
+        if (n.norm.contains("انشاء الطلب") || n.norm.contains("مسح المسوده")) return true;
+        if (n.r.top < svc.getResources().getDisplayMetrics().heightPixels * 0.8f) return false;
+        String t = n.norm.replaceAll("[^\u0621-\u064A ]", "").trim();
+        return t.equals("الرئيسيه") || t.equals("الطلبات") || t.equals("المنتجات") || t.equals("التقارير") || t.contains("مشمر");
     }
 
     /** Top of the fixed bottom bar («إنشاء الطلب» / «مسح المسودة»), or of the tab bar. */
