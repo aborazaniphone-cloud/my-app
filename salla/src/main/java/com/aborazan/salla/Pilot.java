@@ -184,6 +184,15 @@ final class Pilot {
             return;
         }
 
+        if (step >= 10 && step <= 16) {
+            N tl = findText(ns, "اجمالي الطلب");
+            if (tl != null) for (N x : ns) {
+                if (x == tl || Math.abs(x.r.centerY() - tl.r.centerY()) > tl.r.height()) continue;
+                String d = mathDigits(x.text).replace(",", "").replaceAll("[^0-9.]", "");
+                if (d.matches("\\d+(\\.\\d+)?") && !d.equals(order.total)) { order.total = d.replaceAll("\\.0+$", ""); break; }
+            }
+        }
+
         N n;
         switch (step) {
             case 0: // home → orders tab (the one in the bar at the bottom)
@@ -409,7 +418,7 @@ final class Pilot {
 
             case 31: { // not paid: copy the payment link from «إجراءات الطلب» for the WhatsApp message
                 wait++;
-                if (wait > 16) { log("payment link: gave up"); go(30); return; }
+                if (wait > 24) { log("payment link: gave up"); go(30); return; }
                 if (wait - linkAt < 2) return;
                 if (linkPhase == 0) {
                     N act = null;
@@ -428,9 +437,8 @@ final class Pilot {
                     for (N x : ns) {
                         if (x.edit || x.norm.isEmpty() || beforeList.contains(x.norm + "@" + x.r.left)) continue;
                         items.append('«').append(x.label).append("» ");
-                        boolean link = x.norm.contains("رابط");
-                        if (link && x.norm.contains("دفع")) pick = x;
-                        else if (link && pick == null) pick = x;
+                        if (x.norm.equals(nz("نسخ رابط الدفع"))) pick = x; // never «إرسال رابط الدفع» (Salla would message the customer itself)
+                        else if (pick == null && x.norm.contains("نسخ") && x.norm.contains("رابط")) pick = x;
                     }
                     log("order actions: " + items.toString().trim());
                     if (pick == null) {
@@ -456,6 +464,7 @@ final class Pilot {
                     java.util.regex.Matcher m = java.util.regex.Pattern.compile("https?://\\S+").matcher(c);
                     if (m.find()) { gotLink(m.group()); return; }
                     log("clipboard had no link: " + (c.length() > 60 ? c.substring(0, 60) : c));
+                    if (linkTries++ < 1) { log("payment link: trying «نسخ رابط الدفع» again"); linkPhase = 0; linkAt = wait; return; }
                     go(30);
                     return;
                 }
@@ -716,7 +725,7 @@ final class Pilot {
         }
     }
 
-    private int confirmTaps, sheetCloses, backs, tabTaps, backAt = -10, linkPhase, linkAt = -10;
+    private int confirmTaps, sheetCloses, backs, tabTaps, backAt = -10, linkPhase, linkTries, linkAt = -10;
     private long clipBefore;
 
     private String findUrl(ArrayList<N> ns) {
@@ -1069,6 +1078,18 @@ final class Pilot {
     }
 
     /** Salla shows prices in Arabic digits (٣٩٠٥٫٠٠): latin digits and a plain dot. */
+    /** Salla writes money in "math" digits (𝟨𝟧.𝟢𝟢) and Arabic digits: plain 0-9. */
+    private static String mathDigits(String t) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < t.length(); ) {
+            int cp = t.codePointAt(i);
+            if (cp >= 0x1D7CE && cp <= 0x1D7FF) b.append((char) ('0' + (cp - 0x1D7CE) % 10));
+            else b.appendCodePoint(cp);
+            i += Character.charCount(cp);
+        }
+        return Order.latinDigits(b.toString());
+    }
+
     private static String digits(String t) {
         return Order.latinDigits(t).replace('٫', '.').replaceAll("[^0-9.]", "");
     }

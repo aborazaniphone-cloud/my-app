@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 final class Order {
     long id, at;
     /** Salla's order number once it's created (e.g. 300838545). */
-    String sallaNo = "", payLink = "";
+    String sallaNo = "", payLink = "", total = "";
     /** Total for the order (goes in as the price of the default product). */
     String amount = "";
     /** "auto" (decided by the address / shipping), or the person's own choice. */
@@ -342,7 +342,7 @@ final class Order {
         JSONObject j = new JSONObject();
         try {
             j.put("id", id).put("at", at).put("raw", raw).put("name", name).put("phone", phone).put("city", city)
-                    .put("district", district).put("short", shortAddr).put("loc", location).put("notes", notes).put("done", done).put("sno", sallaNo).put("plink", payLink).put("amt", amount).put("ship", ship).put("pay", pay);
+                    .put("district", district).put("short", shortAddr).put("loc", location).put("notes", notes).put("done", done).put("sno", sallaNo).put("plink", payLink).put("total", total).put("amt", amount).put("ship", ship).put("pay", pay);
         } catch (Exception ignored) {}
         return j;
     }
@@ -353,7 +353,7 @@ final class Order {
         o.at = j.optLong("at", o.id);
         o.raw = j.optString("raw"); o.name = j.optString("name"); o.phone = j.optString("phone");
         o.city = j.optString("city"); o.district = j.optString("district"); o.shortAddr = j.optString("short");
-        o.location = j.optString("loc"); o.notes = j.optString("notes"); o.done = j.optBoolean("done"); o.sallaNo = j.optString("sno"); o.payLink = j.optString("plink", "");
+        o.location = j.optString("loc"); o.notes = j.optString("notes"); o.done = j.optBoolean("done"); o.sallaNo = j.optString("sno"); o.payLink = j.optString("plink", ""); o.total = j.optString("total", "");
         o.amount = j.optString("amt"); o.ship = j.optString("ship", "auto"); o.pay = j.optString("pay", "auto");
         return o;
     }

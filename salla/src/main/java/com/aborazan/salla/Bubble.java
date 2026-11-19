@@ -281,15 +281,29 @@ public class Bubble extends AccessibilityService {
 
     static final String DEFAULT_MSG = "السلام عليكم {الاسم} 🌹\nتم إضافة طلبك في نظامنا برقم {رقم_الطلب} ✅\nالمبلغ: {المبلغ} ريال\nشاكرين لك ثقتك 🙏";
 
+    static final String DEFAULT_MSG_UNPAID = "السلام عليكم {الاسم} 🌹\nتم إضافة طلبك في نظامنا برقم {رقم_الطلب} ✅\nالمبلغ: {المبلغ} ريال\n⏳ الطلب غير مدفوع حتى الآن\n\n💳 طرق الدفع المتوفرة:\n• البطاقة الائتمانية\n• مدى\n• أبل باي\n• تحويل بنكي\n\nللدفع اضغط على الرابط:\n{رابط_الدفع}\n\nشاكرين لك ثقتك 🙏";
+
     static String confirmText(android.content.Context c, Order o) {
-        String t = Order.prefs(c).getString("msgTpl", DEFAULT_MSG);
-        String link = o.paid() ? "" : o.payLink;
-        if (!link.isEmpty() && !t.contains("{رابط_الدفع}")) t = t + "\n💳 رابط الدفع: " + link;
-        t = t.replace("{رابط_الدفع}", link);
-        return t.replace("{الاسم}", o.name.trim())
+        boolean paid = o.paid();
+        String t = paid ? Order.prefs(c).getString("msgTpl", DEFAULT_MSG) : Order.prefs(c).getString("msgTplUnpaid", DEFAULT_MSG_UNPAID);
+        String link = paid ? "" : o.payLink;
+        if (link.isEmpty()) {
+            // no link: drop its line, and the "اضغط على الرابط:" line right above it
+            StringBuilder b = new StringBuilder();
+            String[] lines = t.split("\n", -1);
+            for (int i = 0; i < lines.length; i++) {
+                if (lines[i].contains("{رابط_الدفع}")) continue;
+                if (i + 1 < lines.length && lines[i + 1].contains("{رابط_الدفع}") && lines[i].trim().endsWith(":")) continue;
+                b.append(lines[i]).append('\n');
+            }
+            t = b.toString();
+        } else if (!t.contains("{رابط_الدفع}")) t = t + "\n💳 رابط الدفع: " + link;
+        String amount = !o.total.isEmpty() ? o.total : o.amount;
+        return t.replace("{رابط_الدفع}", link)
+                .replace("{الاسم}", o.name.trim())
                 .replace("{رقم_الطلب}", o.sallaNo.isEmpty() ? "" : "#" + o.sallaNo)
-                .replace("{المبلغ}", o.amount.isEmpty() ? "" : o.amount)
-                .replaceAll("[ \t]+\n", "\n");
+                .replace("{المبلغ}", amount)
+                .replaceAll("[ \t]+\n", "\n").replaceAll("\n{3,}", "\n\n").trim();
     }
 
     private Runnable confirm;

@@ -134,17 +134,26 @@ public class MainActivity extends Activity {
         on.setText("أرسل الرسالة تلقائي بعد ما ينضاف الطلب في سلة");
         on.setChecked(p.getBoolean("msgOn", true));
         box.addView(on);
-        EditText tpl = input(this, p.getString("msgTpl", Bubble.DEFAULT_MSG), "نص الرسالة", true);
-        tpl.setMinLines(5);
-        box.addView(tpl, new LinearLayout.LayoutParams(-1, -2));
-        box.addView(tv(this, "الكلمات اللي بين { } تنبدل تلقائي: {الاسم} {رقم_الطلب} {المبلغ} {رابط_الدفع}\nرابط الدفع ينضاف لحاله آخر الرسالة للطلب غير المدفوع.", 12, MUTED, false));
-        new AlertDialog.Builder(this).setTitle("📩 رسالة التأكيد للعميل").setView(box)
+        box.addView(tv(this, "✅ رسالة الطلب المدفوع", 14, INK, true));
+        EditText paid = input(this, p.getString("msgTpl", Bubble.DEFAULT_MSG), "", true);
+        paid.setMinLines(4);
+        box.addView(paid, new LinearLayout.LayoutParams(-1, -2));
+        box.addView(tv(this, "⏳ رسالة الطلب غير المدفوع", 14, INK, true));
+        EditText unpaid = input(this, p.getString("msgTplUnpaid", Bubble.DEFAULT_MSG_UNPAID), "", true);
+        unpaid.setMinLines(6);
+        box.addView(unpaid, new LinearLayout.LayoutParams(-1, -2));
+        box.addView(tv(this, "تنبدل تلقائي: {الاسم} {رقم_الطلب} {المبلغ} {رابط_الدفع}\nإذا ما انوجد رابط الدفع ينشال سطره.", 12, MUTED, false));
+        ScrollView sv = new ScrollView(this);
+        sv.addView(box);
+        new AlertDialog.Builder(this).setTitle("📩 رسالة تأكيد للعميل").setView(sv)
                 .setPositiveButton("حفظ", (d, w) -> {
-                    String t = tpl.getText().toString().trim();
-                    p.edit().putBoolean("msgOn", on.isChecked()).putString("msgTpl", t.isEmpty() ? Bubble.DEFAULT_MSG : t).apply();
+                    String a = paid.getText().toString().trim(), b = unpaid.getText().toString().trim();
+                    p.edit().putBoolean("msgOn", on.isChecked())
+                            .putString("msgTpl", a.isEmpty() ? Bubble.DEFAULT_MSG : a)
+                            .putString("msgTplUnpaid", b.isEmpty() ? Bubble.DEFAULT_MSG_UNPAID : b).apply();
                     render();
                 })
-                .setNeutralButton("النص الأصلي", (d, w) -> { p.edit().remove("msgTpl").apply(); render(); })
+                .setNeutralButton("النص الأصلي", (d, w) -> { p.edit().remove("msgTpl").remove("msgTplUnpaid").apply(); render(); })
                 .setNegativeButton("إلغاء", null).show();
     }
 
