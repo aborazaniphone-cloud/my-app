@@ -26,8 +26,8 @@ public class QuickActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         root = new FrameLayout(this);
-        root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        root.setBackgroundColor(0x66000000);
+        root.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        root.setBackgroundColor(0x33000000);
         root.setOnClickListener(v -> finish()); // tap outside = close
         setContentView(root);
     }
@@ -51,30 +51,83 @@ public class QuickActivity extends Activity {
         show(Order.receive(this, t));
     }
 
+    /** Two small bubbles right under the floating one (🤖 do it now / 📋 open in app) and a short summary beside them. */
     private void show(Order o) {
-        LinearLayout box = card(this);
-        box.setClickable(true); // taps inside don't close it
-        box.addView(tv(this, "🧾 " + o.title(), 18, TEAL, true));
-        box.addView(tv(this, summary(o), 14, INK, false));
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        int[] off = new int[2];
+        root.getLocationOnScreen(off); // the bubble's position is on the whole screen; this view starts under the status bar
+        int bw = getIntent().getIntExtra("bw", dp(this, 56)), bh = getIntent().getIntExtra("bh", dp(this, 56));
+        int bx = getIntent().getIntExtra("bx", dp(this, 10)) - off[0];
+        int by = getIntent().getIntExtra("by", dp(this, 220)) - off[1];
+        int size = dp(this, 50), gap = dp(this, 8);
+        int colX = bx + (bw - size) / 2;
+        int colH = size * 2 + gap;
+        int top = by + bh + gap;
+        if (top + colH > root.getHeight() - gap) top = Math.max(gap, by - gap - colH); // no room under it: above
+        boolean ok = o.missing().isEmpty();
 
-        java.util.ArrayList<String> miss = o.missing();
-        if (miss.isEmpty()) {
-            box.addView(button(this, "🤖 نفّذ مباشرة في سلة", TEAL, WHITE, v -> {
-                if (startInSalla(this, o)) finish();
-            }), full(this, 52, 12));
-        } else {
-            box.addView(tv(this, "⛔ ناقص " + String.join(" و", miss)
-                    + "\nإذا باقيها في رسالة ثانية انسخها واضغط الفقاعة.", 14, RED, true));
-        }
-        box.addView(button(this, "📋 افتح في التطبيق", PALE, INK, v -> {
+        View go = circle(ok ? "🤖" : "🚫", ok ? TEAL : 0xFFB9B4A8, v -> {
+            if (!ok) { Toast.makeText(this, "⛔ ناقص " + String.join(" و", o.missing()), Toast.LENGTH_LONG).show(); return; }
+            if (startInSalla(this, o)) finish();
+        });
+        View open = circle("📋", GOLD, v -> {
             startActivity(new Intent(this, OrderActivity.class).putExtra("id", o.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             finish();
-        }), full(this, 46, 8));
+        });
+        root.addView(go, at(colX, top, size, size));
+        root.addView(open, at(colX, top + size + gap, size, size));
 
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
-        int m = dp(this, 12);
-        lp.setMargins(m, m, m, dp(this, 40));
-        root.addView(box, lp);
+        // the summary card beside them, on the side with more room
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        card.setBackground(round(this, WHITE, 14));
+        card.setElevation(dp(this, 6));
+        int pad = dp(this, 10);
+        card.setPadding(pad, pad / 2 + 2, pad, pad / 2 + 2);
+        card.setClickable(true);
+        card.addView(tv(this, o.title(), 15, TEAL, true));
+        card.addView(tv(this, line(o), 13, INK, false));
+        card.addView(tv(this, ok ? "🤖 تنفيذ مباشر   📋 افتح في التطبيق" : "⛔ ناقص " + String.join(" و", o.missing()), 12, ok ? MUTED : RED, !ok));
+        boolean rightSide = colX + size / 2 < dm.widthPixels / 2;
+        int cardW = rightSide ? root.getWidth() - (colX + size + gap) - gap : colX - gap * 2;
+        cardW = Math.max(dp(this, 150), Math.min(cardW, dp(this, 290)));
+        int cardX = rightSide ? colX + size + gap : colX - gap - cardW;
+        FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(cardW, -2);
+        cl.gravity = Gravity.TOP | Gravity.LEFT;
+        cl.leftMargin = Math.max(gap, cardX);
+        cl.topMargin = top;
+        root.addView(card, cl);
+    }
+
+    private FrameLayout.LayoutParams at(int x, int y, int w, int h) {
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(w, h);
+        p.gravity = Gravity.TOP | Gravity.LEFT; // real screen left, whatever the language
+        p.leftMargin = Math.max(0, x);
+        p.topMargin = Math.max(0, y);
+        return p;
+    }
+
+    private View circle(String emoji, int color, View.OnClickListener l) {
+        android.widget.TextView t = new android.widget.TextView(this);
+        t.setText(emoji);
+        t.setTextSize(22);
+        t.setGravity(Gravity.CENTER);
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        g.setColor(color);
+        g.setStroke(dp(this, 3), WHITE);
+        t.setBackground(g);
+        t.setElevation(dp(this, 6));
+        t.setOnClickListener(l);
+        return t;
+    }
+
+    /** "💰 3905 • 🏪 بدون شحن • ✅ مدفوع" */
+    static String line(Order o) {
+        return "💰 " + (o.amount.isEmpty() ? "سعر المنتج" : o.amount)
+                + " • " + (o.needsShipping() ? "📦 شحن" : "🏪 بدون شحن")
+                + " • " + (o.paid() ? "✅ مدفوع" : "⏳ غير مدفوع");
     }
 
     static String summary(Order o) {

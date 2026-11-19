@@ -169,7 +169,10 @@ public class Bubble extends AccessibilityService {
             if (piloting()) { pilot.stop("وقفته أنت"); return; }
             if ("salla".equals(where)) { if (panel == null) showPanel(); else hidePanel(); }
             else {
+                int[] at = new int[2];
+                bubble.getLocationOnScreen(at);
                 Intent i = new Intent(this, QuickActivity.class)
+                        .putExtra("bx", at[0]).putExtra("by", at[1]).putExtra("bw", bubble.getWidth()).putExtra("bh", bubble.getHeight())
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
                 startActivity(i);
             }

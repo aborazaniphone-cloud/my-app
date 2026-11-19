@@ -139,6 +139,13 @@ final class Pilot {
             if (err != null) { stop("⛔ سلة ما عرفت العنوان المختصر وتبي تحديد الموقع على الخريطة. حدده بيدك وكمّل"); return; }
         }
 
+        // walked off the order page by mistake (home page, or the side menu opened)?
+        if (((step >= 4 && step <= 20) || step == 24)
+                && (findText(ns, "حياك الله") != null || findText(ns, "الادوات المساعده") != null)) {
+            stop("⛔ طلعت من صفحة الطلب بالغلط. ارجع للطلب (المسودة) وكمّل بيدك، أو امسحها وأعد المحاولة");
+            return;
+        }
+
         N n;
         switch (step) {
             case 0: // home → orders tab (the one in the bar at the bottom)
@@ -979,7 +986,7 @@ final class Pilot {
         int top = (int) (m.heightPixels * 0.92f);
         for (N x : lastNs)
             if (!x.edit && x.r.top > m.heightPixels * 0.6f && (x.norm.contains("انشاء الطلب") || x.norm.contains("مسح المسوده")
-                    || x.norm.equals("الرئيسيه") || x.norm.equals("الطلبات")))
+                    || x.norm.contains("الرئيسيه") || x.norm.equals("الطلبات") || x.norm.contains("التقارير") || x.norm.contains("مشمر")))
                 top = Math.min(top, x.r.top - 40);
         return top;
     }
