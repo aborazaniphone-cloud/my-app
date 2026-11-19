@@ -469,10 +469,13 @@ final class Pilot {
                 { // the page may have moved since: find the payment box again by «تحويل بنكي»
                     N anchor = findText(ns, "تحويل بنكي");
                     if (anchor == null) anchor = findText(ns, "تفاصيل التحويل البنكي");
+                    if (anchor == null) anchor = findText(ns, "Upload complete");
+                    if (anchor == null) for (N x : ns) if (x.label.contains("Select dropdown")) { anchor = x; break; }
                     if (anchor != null) paymentTop = anchor.r.top;
                     n = anchor == null ? null : buttonBelow(ns, "حفظ", anchor.r.top);
                     if (n != null) {
-                        if (!center(n, "حفظ الدفع")) return;
+                        // in the clear already → press it; only move the page when it's under a bar
+                        if (!safe(n) && !center(n, "حفظ الدفع")) return;
                         tap(n, "حفظ الدفع"); go(20); return;
                     }
                     if (anchor == null && scrollsDown + scrollsUp == 0) seekUp = true; // the payment box is above the customer part
