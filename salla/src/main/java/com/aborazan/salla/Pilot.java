@@ -159,9 +159,14 @@ final class Pilot {
                     if (++wait > 14) stop("ضغطت «طلب جديد» وما انفتحت صفحة المنتجات");
                     return;
                 }
-                n = edit(ns, "منتج");
-                if (n == null) n = firstEdit(ns);
-                if (n != null && !n.id.equals("resource-search")) { type(n, product, "منتج"); go(3); return; }
+                // an old draft opens straight on «تعديل الطلب» (إضافة منتج + مسح المسودة) instead of the product search
+                if (isOrderPage(ns)) {
+                    if (draftClears < 2) { log("old draft opened — clearing it"); go(21); return; }
+                    stop("سلة تفتح مسودة قديمة كل مرة. امسحها بيدك وأعد المحاولة");
+                    return;
+                }
+                n = productSearch(ns);
+                if (n != null) { type(n, product, "منتج"); go(3); return; }
                 if (++wait > 14) stop("ما لقيت خانة «ابحث عن منتج»");
                 return;
             }
@@ -299,8 +304,9 @@ final class Pilot {
                 wait++;
                 N confirm = null;
                 if (findText(ns, "هل تريد مسح هذه المسوده") != null || findText(ns, "مسح هذه المسوده") != null)
-                    for (N x : ns) if (!x.edit && x.norm.equals(nz("مسح المسودة")) && !inBar(x)) confirm = x;
-                if (confirm != null) { tap(confirm, "تأكيد مسح المسودة"); draftCleared = true; go(23); return; }
+                    for (N x : ns) // the dialog's button sits above the one in the bottom bar
+                        if (!x.edit && x.norm.equals(nz("مسح المسودة")) && (confirm == null || x.r.top < confirm.r.top)) confirm = x;
+                if (confirm != null) { tap(confirm, "تأكيد مسح المسودة"); draftCleared = true; draftClears++; go(23); return; }
                 if (wait > 6) stop("طلعت رسالة مسح المسودة وما قدرت أأكدها");
                 return;
             }
@@ -538,6 +544,25 @@ final class Pilot {
     }
     private int paymentTop, openSaves;
     private boolean draftCleared;
+    private int draftClears;
+
+    /** «تعديل الطلب» page: has «إضافة منتج» and the bottom bar «مسح المسودة». */
+    private boolean isOrderPage(ArrayList<N> ns) {
+        return findText(ns, "اضافة منتج") != null && button(ns, "مسح المسودة") != null;
+    }
+
+    /** The product search box only — never the orders search, a price or a quantity box. */
+    private N productSearch(ArrayList<N> ns) {
+        for (N n : ns) {
+            if (!n.edit || n.id.equals("resource-search") || n.id.startsWith("editable-input")) continue;
+            String l = nz(n.label);
+            if (l.contains("منتج") || l.contains("الطلبات") || l.trim().isEmpty() || !meaningful(l)) {
+                if (n.text.matches("[0-9٠-٩.,٫]+")) continue; // a price/quantity box
+                return n;
+            }
+        }
+        return null;
+    }
 
     /** A fresh order has no address or customer yet: seeing either at this point means Salla reopened an old draft. */
     private boolean looksLikeOldDraft(ArrayList<N> ns) {
