@@ -195,10 +195,12 @@ final class Pilot {
                 wait++;
                 N price = null;
                 for (N x : ns) if (x.edit && x.id.startsWith("editable-input") && (price == null || x.r.top < price.r.top)) price = x;
-                if (price == null) {
-                    if (wait > 10) stop("ما لقيت خانة سعر المنتج. اكتب المبلغ " + order.amount + " بيدك وكمّل");
+                if (price == null) { // the page may be moving (keyboard closing): only a long absence counts
+                    if (!ns.isEmpty() && ++priceMissing > 8)
+                        stop("ما لقيت خانة سعر المنتج. اكتب المبلغ " + order.amount + " بيدك وكمّل");
                     return;
                 }
+                priceMissing = 0;
                 boolean same = sameAmount(digits(price.text), order.amount);
                 float d = svc.getResources().getDisplayMetrics().density;
                 N save = buttonBelow(ns, "حفظ", price.r.top);
@@ -218,14 +220,17 @@ final class Pilot {
                     type(price, order.amount, "السعر");
                     return;
                 }
-                if (save == null || keyboardUp()) { // still typing: tap outside the box
+                if (save == null) { // still typing: tap outside the box so «حفظ» shows
                     if (blurTaps > 3) { stop("كتبت السعر بس ما طلع زر «حفظ». اضغط برا الخانة ثم «حفظ» بيدك وكمّل"); return; }
                     priceSaveAt = wait;
                     tapOutside(ns, price, blurTaps++);
                     return;
                 }
                 if (saveTaps > 3) { stop("كتبت السعر بس ما قدرت أحفظه. اضغط «حفظ» تحت السعر بيدك وكمّل"); return; }
-                if (!ensureVisible(save, "حفظ السعر")) return;
+                if (!safe(save) || (keyboardUp() && save.r.bottom > kbTop())) { // hidden by the keyboard or a bar
+                    if (keyboardUp()) { priceSaveAt = wait; tapOutside(ns, price, blurTaps++); return; }
+                    if (!ensureVisible(save, "حفظ السعر")) return;
+                }
                 priceSaveAt = wait;
                 if (saveTaps++ < 2) tap(save, "حفظ السعر");
                 else clickNode(save, "حفظ السعر (أمر)");
@@ -634,23 +639,33 @@ final class Pilot {
     }
     private int payAttempt, priceTries;
 
-    private int saveTaps, blurTaps, priceSaveAt = -10;
+    private int saveTaps, blurTaps, priceMissing, priceSaveAt = -10;
+
+    /** Top of the keyboard on screen (or the screen bottom). */
+    private int kbTop() {
+        int top = svc.getResources().getDisplayMetrics().heightPixels;
+        try {
+            for (AccessibilityWindowInfo w : svc.getWindows())
+                if (w.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD) { Rect r = new Rect(); w.getBoundsInScreen(r); top = Math.min(top, r.top); }
+        } catch (Exception ignored) {}
+        return top;
+    }
 
     /** A finger on something harmless outside the price box: the «المنتجات» title, or the blank space by the product name. */
     private void tapOutside(ArrayList<N> ns, N price, int attempt) {
         DisplayMetrics m = svc.getResources().getDisplayMetrics();
-        N title = null;
-        String w = nz("المنتجات");
+        // the product name sits just above the price row in the same card: tap the blank between them
+        N name = null;
+        String pn = nz(product);
         for (N x : ns)
-            if (!x.edit && x.norm.equals(w) && x.r.bottom < price.r.top && x.r.top > headerBottom()
-                    && (title == null || x.r.top > title.r.top)) title = x;
-        if (title != null && attempt % 2 == 0) {
-            gesture(title.r.exactCenterX(), title.r.exactCenterY());
-            log("tap outside the price: «المنتجات»");
-            return;
+            if (!x.edit && x.norm.equals(pn) && x.r.bottom <= price.r.top && (name == null || x.r.top > name.r.top)) name = x;
+        float y = name != null ? (name.r.bottom + price.r.top) / 2f : price.r.top - 24 * m.density;
+        if (attempt % 2 == 1) y = price.r.exactCenterY(); // second try: same row as the price, left of it
+        float x = m.widthPixels * (attempt % 2 == 1 ? 0.12f : 0.45f);
+        if (attempt % 2 == 1) { // left of the price row is the delete button: use the gap between − and the price box
+            x = Math.max(price.r.left - 30 * m.density, m.widthPixels * 0.6f);
         }
-        float y = Math.max(price.r.top - 50 * m.density, headerBottom() + 10);
-        float x = m.widthPixels * 0.4f;
+        if (y <= headerBottom() + 10) y = price.r.bottom + 12 * m.density;
         gesture(x, y);
         log("tap outside the price at " + (int) x + "," + (int) y);
     }
