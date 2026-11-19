@@ -110,6 +110,7 @@ final class Pilot {
         log(">> step " + next + " " + (next < STEP_NAME.length ? STEP_NAME[next] : "?"));
         sigAtStep = lastSig;
         step = next;
+        stepGen++;
         wait = 0; scrollsDown = 0; scrollsUp = 0; noMove = 0; seekUp = false; settle = false; centerTries = 0;
     }
 
@@ -319,7 +320,16 @@ final class Pilot {
                     if (w.equals("add") || w.equals("done") || w.equals("select") || w.equals("اضافه") || w.equals("تم") || w.equals("تحديد"))
                         done = x;
                 }
-                if (pickedReceipt && done != null) { tap(done, "تأكيد الصورة «" + done.label + "»"); return; }
+                if (pickedReceipt && done != null) {
+                    if (wait - addAt < 3) return; // one press, then give it time
+                    addAt = wait;
+                    // the picker has no Salla bars: press it right where it is, no dragging
+                    boolean f = gesture(done.r.exactCenterX(), done.r.exactCenterY());
+                    if (!f || addTaps >= 1) clickNode(done, "تأكيد الصورة (أمر)");
+                    addTaps++;
+                    log("tap تأكيد الصورة «" + done.label + "» at " + done.r.centerX() + "," + done.r.centerY() + " (finger)");
+                    return;
+                }
                 if (pickedReceipt) return; // waiting to be back in Salla
                 N img = null;
                 for (N x : ns) if (x.norm.contains(nz(receiptName)) || x.label.contains(receiptName)) { img = x; break; }
@@ -328,7 +338,10 @@ final class Pilot {
                     if (wait > 10) stop("انفتح اختيار الصور وما عرفت الصور. اختر صورة الإيصال (أحدث صورة) بيدك");
                     return;
                 }
-                tap(img, "صورة الإيصال «" + img.label + "»");
+                boolean f = gesture(img.r.exactCenterX(), img.r.exactCenterY()); // no dragging in the picker either
+                if (!f) clickNode(img, "صورة الإيصال (أمر)");
+                log("tap صورة الإيصال «" + img.label + "» at " + img.r.centerX() + "," + img.r.centerY());
+                addAt = wait;
                 pickedReceipt = true;
                 return;
             }
@@ -453,9 +466,18 @@ final class Pilot {
 
             case 19: // حفظ under the payment methods
                 if (++wait < 2) return;
-                n = buttonBelow(ns, "حفظ", paymentTop);
-                if (n != null) { tap(n, "حفظ الدفع"); go(20); return; }
-                seek("حفظ الدفع");
+                { // the page may have moved since: find the payment box again by «تحويل بنكي»
+                    N anchor = findText(ns, "تحويل بنكي");
+                    if (anchor == null) anchor = findText(ns, "تفاصيل التحويل البنكي");
+                    if (anchor != null) paymentTop = anchor.r.top;
+                    n = anchor == null ? null : buttonBelow(ns, "حفظ", anchor.r.top);
+                    if (n != null) {
+                        if (!center(n, "حفظ الدفع")) return;
+                        tap(n, "حفظ الدفع"); go(20); return;
+                    }
+                    if (anchor == null && scrollsDown + scrollsUp == 0) seekUp = true; // the payment box is above the customer part
+                    seek(anchor == null ? "تحويل بنكي" : "حفظ الدفع");
+                }
                 return;
 
             case 20: { // the payment box folds up once saved; if not, press its حفظ again (finger, then click)
@@ -748,6 +770,7 @@ final class Pilot {
     private int payAttempt, priceTries, ddTop;
     private String receiptName, pickerPkg = "";
     private boolean pickedReceipt;
+    private int addAt = -10, addTaps;
     private final java.util.HashSet<String> beforeList = new java.util.HashSet<>();
 
     /** True while the bubble must not stop us for leaving Salla (we opened the photo picker ourselves). */
@@ -1123,7 +1146,9 @@ final class Pilot {
             boolean up = n.r.centerY() >= barTop(m) - 20; // under the bottom bar → move the page up; under the top bar → down
             nudge(up);
             log("move page " + (up ? "up" : "down") + " so «" + why + "» isn't under the " + (up ? "bottom" : "top") + " bar");
+            final int at = step, gen = stepGen;
             h.postDelayed(() -> {
+                if (!running || step != at || stepGen != gen) { log("dropped late tap «" + why + "»"); return; }
                 try { n.node.refresh(); n.node.getBoundsInScreen(n.r); } catch (Exception ignored) {}
                 tap(n, why, attempt + 1);
             }, 700);
@@ -1196,7 +1221,7 @@ final class Pilot {
         } catch (Exception ignored) {}
     }
 
-    private int centerTries;
+    private int centerTries, stepGen;
 
     /**
      * The payment part is done in the middle of the screen, so it can be watched (and pop-up lists open in view).
