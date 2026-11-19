@@ -169,8 +169,8 @@ public class Bubble extends AccessibilityService {
             if (piloting()) { pilot.stop("وقفته أنت"); return; }
             if ("salla".equals(where)) { if (panel == null) showPanel(); else hidePanel(); }
             else {
-                Intent i = new Intent(this, OrderActivity.class).putExtra("clip", true)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
+                Intent i = new Intent(this, QuickActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
                 startActivity(i);
             }
         });

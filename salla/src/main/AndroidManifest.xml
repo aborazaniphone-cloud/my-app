@@ -42,6 +42,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Bubble tapped in WhatsApp: small box over the chat (do it now / open in app) -->
+        <activity
+            android:name=".QuickActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=".quick"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <activity
             android:name=".SallaActivity"
             android:exported="false"
