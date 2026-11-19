@@ -97,8 +97,8 @@ public class MainActivity extends Activity {
                 v -> { p.edit().putBoolean("auto", !auto).apply(); Bubble.reload(); render(); }), full(this, 44, 10));
 
         boolean img = Prefs.images(this);
-        boolean canImg = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
-        s.addView(button(this, (img && canImg ? "🟢 " : "⚪ ") + "ترجمة الكلام اللي داخل الصور: " + (!canImg ? "يحتاج أندرويد 11" : img ? "شغالة" : "مطفية"), PALE, INK,
+        boolean canImg = Ocr.AVAILABLE && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
+        s.addView(button(this, (img && canImg ? "🟢 " : "⚪ ") + "ترجمة الكلام اللي داخل الصور: " + (!Ocr.AVAILABLE ? "مو موجودة في النسخة الخفيفة" : !canImg ? "يحتاج أندرويد 11" : img ? "شغالة" : "مطفية"), PALE, INK,
                 v -> { if (canImg) { p.edit().putBoolean("images", !img).apply(); render(); } }), full(this, 44, 8));
 
         s.addView(button(this, "📱 التطبيقات اللي تطلع فيها الفقاعة (" + Prefs.apps(this).size() + ")", PALE, INK, v -> pickApps()), full(this, 44, 8));

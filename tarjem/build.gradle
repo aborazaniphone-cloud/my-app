@@ -10,8 +10,8 @@ android {
         applicationId 'com.aborazan.tarjem'
         minSdk 29
         targetSdk 34
-        versionCode 3
-        versionName '1.2'
+        versionCode 4
+        versionName '1.3'
         // phones only (64 and 32-bit), no emulators — keeps the file small
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
     }
@@ -24,6 +24,16 @@ android {
             keyPassword 'laqta123'
         }
     }
+
+    // full = also reads Chinese inside pictures; lite = screen text only, no built-in libraries
+    flavorDimensions 'kind'
+    productFlavors {
+        full { dimension 'kind' }
+        lite { dimension 'kind' }
+    }
+
+    // store the built-in libraries compressed and unpack them on install (works on more phones)
+    packaging { jniLibs { useLegacyPackaging true } }
 
     buildTypes {
         debug { signingConfig signingConfigs.fixed }
@@ -38,5 +48,5 @@ android {
 
 dependencies {
     // reads Chinese written inside pictures (banners, product photos) — works on the phone, no internet
-    implementation 'com.google.mlkit:text-recognition-chinese:16.0.1'
+    fullImplementation 'com.google.mlkit:text-recognition-chinese:16.0.1'
 }

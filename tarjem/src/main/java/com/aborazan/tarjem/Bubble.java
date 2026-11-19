@@ -27,13 +27,6 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.google.android.gms.tasks.Tasks;
-import com.google.mlkit.vision.common.InputImage;
-import com.google.mlkit.vision.text.Text;
-import com.google.mlkit.vision.text.TextRecognition;
-import com.google.mlkit.vision.text.TextRecognizer;
-import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions;
-
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
@@ -61,7 +54,6 @@ public class Bubble extends AccessibilityService {
     private FrameLayout layer;
     private final Handler h = new Handler(Looper.getMainLooper());
     private final ExecutorService work = Executors.newSingleThreadExecutor();
-    private TextRecognizer ocr;
     private Set<String> apps;
     private String app = "";
     /** Bumped every time the screen moves, so an old result is never drawn over a new screen. */
@@ -89,7 +81,7 @@ public class Bubble extends AccessibilityService {
     public boolean onUnbind(Intent i) {
         hideAll();
         instance = null;
-        if (ocr != null) try { ocr.close(); } catch (Exception ignored) {}
+        Ocr.close();
         return super.onUnbind(i);
     }
 
@@ -250,7 +242,7 @@ public class Bubble extends AccessibilityService {
         busy = true;
         paint();
         final String lang = Prefs.lang(this);
-        final boolean pictures = Prefs.images(this) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
+        final boolean pictures = Ocr.AVAILABLE && Prefs.images(this) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
         final Rect skip = bubbleRect();
         // a short wait so the screenshot doesn't catch our own labels being removed
         h.postDelayed(() -> work.execute(() -> {
@@ -358,19 +350,15 @@ public class Bubble extends AccessibilityService {
     /** Chinese written inside pictures (banners, product photos), read on the phone itself. */
     private void addFromPicture(Bitmap shot, List<Item> items, Rect skip) {
         try {
-            if (ocr == null) ocr = TextRecognition.getClient(new ChineseTextRecognizerOptions.Builder().build());
-            Text res = Tasks.await(ocr.process(InputImage.fromBitmap(shot, 0)), 8, TimeUnit.SECONDS);
             int top = statusBar();
             List<Item> found = new ArrayList<>();
-            for (Text.TextBlock b : res.getTextBlocks()) {
-                for (Text.Line l : b.getLines()) {
-                    String s = l.getText();
-                    Rect r = l.getBoundingBox();
-                    if (r == null || !Tr.hasChinese(s)) continue;
-                    if (r.top < top || Rect.intersects(r, skip)) continue;
-                    if (coveredBy(r, items)) continue; // already have it as real text
-                    found.add(new Item(s.trim(), new Rect(r), true));
-                }
+            for (Ocr.Line l : Ocr.read(shot)) {
+                String s = l.text;
+                Rect r = l.r;
+                if (r == null || !Tr.hasChinese(s)) continue;
+                if (r.top < top || Rect.intersects(r, skip)) continue;
+                if (coveredBy(r, items)) continue; // already have it as real text
+                found.add(new Item(s.trim(), new Rect(r), true));
             }
             items.addAll(found);
         } catch (Exception ignored) {}
