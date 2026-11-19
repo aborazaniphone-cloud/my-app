@@ -17,8 +17,6 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.google.mlkit.common.model.DownloadConditions;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -104,8 +102,7 @@ public class MainActivity extends Activity {
                 v -> { if (canImg) { p.edit().putBoolean("images", !img).apply(); render(); } }), full(this, 44, 8));
 
         s.addView(button(this, "📱 التطبيقات اللي تطلع فيها الفقاعة (" + Prefs.apps(this).size() + ")", PALE, INK, v -> pickApps()), full(this, 44, 8));
-        s.addView(button(this, "⬇️ نزّل الترجمة بدون نت (احتياط)", PALE, INK, v -> downloadOffline()), full(this, 44, 8));
-        s.addView(tv(this, "الترجمة تكون من قوقل عن طريق النت لأنها أدق. لو انقطع النت يستخدم الترجمة اللي على الجوال إذا نزّلتها (حوالي 30 ميقا).", 12, MUTED, false));
+        s.addView(tv(this, "الترجمة من قوقل عن طريق النت. قراءة الكلام اللي داخل الصور تصير على الجوال نفسه.", 12, MUTED, false));
         list.addView(s);
 
         // ---- translate any text
@@ -181,14 +178,6 @@ public class MainActivity extends Activity {
     private static boolean seenPkg(List<String[]> apps, String pkg) {
         for (String[] a : apps) if (a[1].equals(pkg)) return true;
         return false;
-    }
-
-    private void downloadOffline() {
-        toast("⏳ جاري التنزيل…");
-        String lang = Prefs.lang(this);
-        Tr.translator(lang).downloadModelIfNeeded(new DownloadConditions.Builder().build())
-                .addOnSuccessListener(x -> toast("✅ تنزلت. الحين تشتغل الترجمة حتى بدون نت"))
-                .addOnFailureListener(e -> toast("ما تنزلت، تأكد من النت وجرب مرة ثانية"));
     }
 
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }

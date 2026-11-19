@@ -1,11 +1,5 @@
 package com.aborazan.tarjem;
 
-import com.google.android.gms.tasks.Tasks;
-import com.google.mlkit.nl.translate.TranslateLanguage;
-import com.google.mlkit.nl.translate.Translation;
-import com.google.mlkit.nl.translate.Translator;
-import com.google.mlkit.nl.translate.TranslatorOptions;
-
 import org.json.JSONArray;
 
 import java.io.ByteArrayOutputStream;
@@ -28,8 +22,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Chinese → Arabic / English.
- * First Google Translate over the internet (best quality, many lines in one request),
- * and if there is no internet, the offline model on the phone (if it was downloaded).
+ * Google Translate over the internet (best quality, many lines in one request).
  * Every translation is kept in memory, so the same words are never asked twice.
  */
 final class Tr {
@@ -40,7 +33,7 @@ final class Tr {
         @Override protected boolean removeEldestEntry(Map.Entry<String, String> e) { return size() > MAX_CACHE; }
     };
     private static final ExecutorService pool = Executors.newFixedThreadPool(4);
-    /** Set when the last run had to use the offline model or failed — shown to the user. */
+    /** Set when the last run failed — shown to the user. */
     static volatile String lastProblem = null;
 
     static boolean hasChinese(CharSequence s) {
@@ -125,14 +118,7 @@ final class Tr {
             }
             return m;
         } catch (Exception e) {
-            // no internet → offline model
-            for (String s : src) {
-                if (m.containsKey(s)) continue;
-                String v = offline(s, lang);
-                if (v == null) { lastProblem = "ما فيه نت، ونموذج الترجمة بدون نت مو منزّل"; break; }
-                m.put(s, v);
-                lastProblem = "ترجمة بدون نت (أقل دقة)";
-            }
+            lastProblem = "ما قدرت أترجم، تأكد من النت";
             return m;
         }
     }
@@ -167,28 +153,5 @@ final class Tr {
         // the translator sometimes drops a trailing empty line
         while (out.size() > 1 && out.get(out.size() - 1).isEmpty() && !q.endsWith("\n")) out.remove(out.size() - 1);
         return out;
-    }
-
-    // ------------------------------------------------------------------ offline
-
-    private static final Map<String, Translator> offline = new HashMap<>();
-
-    static Translator translator(String lang) {
-        synchronized (offline) {
-            Translator t = offline.get(lang);
-            if (t == null) {
-                t = Translation.getClient(new TranslatorOptions.Builder()
-                        .setSourceLanguage(TranslateLanguage.CHINESE)
-                        .setTargetLanguage("en".equals(lang) ? TranslateLanguage.ENGLISH : TranslateLanguage.ARABIC)
-                        .build());
-                offline.put(lang, t);
-            }
-            return t;
-        }
-    }
-
-    private static String offline(String s, String lang) {
-        try { return Tasks.await(translator(lang).translate(s), 8, TimeUnit.SECONDS); }
-        catch (Exception e) { return null; }
     }
 }
