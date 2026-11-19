@@ -27,8 +27,8 @@ final class Pilot {
 
     private static final String[] STEP_NAME = {
             "فتح طلب جديد", "فتح طلب جديد", "البحث عن المنتج", "اختيار المنتج", "شحن وتوصيل", "العنوان المختصر",
-            "اختيار العنوان", "شحن مدفوع", "سمسا", "حفظ العنوان", "التأكد من العنوان", "مدفوع كاملاً",
-            "البحث عن العميل", "اختيار العميل", "عميل جديد", "إنشاء الطلب", "التأكد من الطلب", "سمسا مرة ثانية", "تحويل بنكي", "حفظ الدفع", "التأكد من الدفع", "مسح المسودة القديمة", "تأكيد مسح المسودة", "البدء من جديد"};
+            "اختيار العنوان", "شحن مدفوع", "سمسا", "حفظ العنوان", "التأكد من العنوان", "حالة الدفع",
+            "البحث عن العميل", "اختيار العميل", "عميل جديد", "إنشاء الطلب", "التأكد من الطلب", "سمسا مرة ثانية", "تحويل بنكي", "حفظ الدفع", "التأكد من الدفع", "مسح المسودة القديمة", "تأكيد مسح المسودة", "البدء من جديد", "السعر"};
 
     private final AccessibilityService svc;
     private final Host host;
@@ -174,14 +174,32 @@ final class Pilot {
 
             case 3: // tap the product card
                 n = valueBelow(ns, product, typedTop());
-                if (n != null && wait >= 1) { tap(n, "المنتج " + product); go(4); return; }
+                if (n != null && wait >= 1) { tap(n, "المنتج " + product); go(order.amount.isEmpty() ? 4 : 24); return; }
                 if (++wait > 8) stop("ما لقيت المنتج «" + product + "». تأكد إنه موجود وفيه كمية");
                 return;
+
+            case 24: { // السعر: the price box next to the product (hint 0.00) gets the order's amount
+                wait++;
+                N price = null;
+                for (N x : ns) if (x.edit && x.id.startsWith("editable-input") && (price == null || x.r.top < price.r.top)) price = x;
+                if (price == null) {
+                    if (wait > 10) stop("ما لقيت خانة سعر المنتج. اكتب المبلغ " + order.amount + " بيدك وكمّل");
+                    return;
+                }
+                String now = price.text.replace(",", "").replaceAll("[^0-9.]", "");
+                if (sameAmount(now, order.amount)) { log("price set: " + price.text); go(4); return; }
+                if (wait % 3 == 1) {
+                    if (priceTries > 3) { stop("ما قدرت أكتب السعر. اكتب " + order.amount + " بيدك وكمّل"); return; }
+                    priceTries++;
+                    type(price, order.amount, "السعر");
+                }
+                return;
+            }
 
             case 4: // الشحن: شحن وتوصيل — but first: is this an old draft Salla reopened?
                 if (!draftCleared && looksLikeOldDraft(ns)) { log("old draft found"); go(21); return; }
                 wait++;
-                if (!order.hasShort()) { // no national address → «لا يتطلب شحن», no address section at all
+                if (!order.needsShipping()) { // pickup / no national address → «لا يتطلب شحن», no address section at all
                     n = findText(ns, "لا يتطلب شحن");
                     if (n != null) { if (choose(ns, n, "لا يتطلب شحن")) { noShipping = true; go(10); } return; }
                     seek("لا يتطلب شحن");
@@ -246,7 +264,9 @@ final class Pilot {
                 if (wait > 14) { log("no sign of saving — going on"); go(11); }
                 return;
 
-            case 11: { // الدفع: غير مدفوع — confirmed only when "طريقة الدفع" opens under it
+            case 11: { // الدفع
+                if (order.paid()) { paidStep(ns); return; }
+                // غير مدفوع — confirmed only when "طريقة الدفع" opens under it
                 if (findText(ns, "طريقة الدفع") != null || findText(ns, "تحويل بنكي") != null) { log("غير مدفوع chosen"); go(18); return; }
                 n = findText(ns, "غير مدفوع");
                 if (n != null) {
@@ -576,7 +596,38 @@ final class Pilot {
         for (N n : ns) if (!n.edit && n.norm.contains("مده الشحن")) return true;
         return false;
     }
-    private int payAttempt;
+    private int payAttempt, priceTries;
+
+    private static boolean sameAmount(String a, String b) {
+        try { return !a.isEmpty() && Math.abs(Double.parseDouble(a) - Double.parseDouble(b)) < 0.005; }
+        catch (Exception e) { return false; }
+    }
+
+    /** «مدفوع كاملًا»: ticked when its radio reads checked, or when Salla opens the payment methods under it. */
+    private void paidStep(ArrayList<N> ns) {
+        if (payAttempt > 0 && (findText(ns, "طريقة الدفع") != null || findText(ns, "تحويل بنكي") != null)) {
+            log("مدفوع كاملا chosen (methods opened)"); go(18); return;
+        }
+        N n = findText(ns, "مدفوع كاملا");
+        if (n == null) {
+            if (scrollsDown + scrollsUp == 0 && !noShipping) seekUp = true;
+            seek("مدفوع كاملا");
+            return;
+        }
+        if (payAttempt > 0 && radioChecked(n)) { log("مدفوع كاملا checked"); go(12); return; }
+        if (wait % 3 == 0) {
+            if (payAttempt > 3) { log("مدفوع كاملا: no sign either way — going on"); go(12); return; }
+            if (!ensureVisible(n, "مدفوع كاملا")) { wait++; return; }
+            radioTry(n, payAttempt++, "مدفوع كاملا");
+        }
+        wait++;
+    }
+
+    private static boolean radioChecked(N n) {
+        if (n.checked || n.node.isChecked()) return true;
+        AccessibilityNodeInfo p = n.node.getParent();
+        return p != null && p.isCheckable() && p.isChecked();
+    }
 
     /** Salla's payment circles ignore some taps: try a different spot each time until the next part opens. */
     private void radioTry(N n, int attempt, String why) {

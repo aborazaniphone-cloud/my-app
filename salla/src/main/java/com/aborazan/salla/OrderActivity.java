@@ -19,7 +19,7 @@ public class OrderActivity extends Activity {
     private Order order;
     private boolean waitingClip;
     private LinearLayout col;
-    private EditText name, phone, city, district, shortAddr, location, notes;
+    private EditText name, phone, city, district, shortAddr, location, notes, amount;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -31,6 +31,8 @@ public class OrderActivity extends Activity {
             order = Order.receive(this, t == null ? "" : t.toString());
         } else if (i.hasExtra("id")) {
             order = Order.get(this, i.getLongExtra("id", 0));
+        } else if (i.getBooleanExtra("manual", false)) {
+            order = Order.manual(this);
         } else if (i.getBooleanExtra("clip", false)) {
             waitingClip = true; // Android lets us read the clipboard only once this screen has focus
         }
@@ -82,12 +84,22 @@ public class OrderActivity extends Activity {
             col.addView(warn);
         }
 
-        if (!order.hasShort() && miss.isEmpty() && !order.done) {
-            LinearLayout info = card(this);
-            info.setBackground(round(this, 0xFFFFF4D6, 16));
-            info.addView(tv(this, "📦 ما فيه عنوان وطني مختصر: الطلب بينضاف في سلة «لا يتطلب شحن» بدون عنوان.", 14, INK, false));
-            col.addView(info);
-        }
+        LinearLayout opt = card(this);
+        amount = field(opt, "💰 المبلغ (ريال)", order.amount);
+        amount.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        amount.setHint("اتركه فاضي = سعر المنتج الأصلي");
+        boolean ship = order.needsShipping();
+        opt.addView(toggle(
+                "📦 يحتاج شحن", ship, v -> { collect(); order.ship = "ship"; order.save(this); render(); },
+                "🏪 لا يحتاج شحن", !ship, v -> { collect(); order.ship = "pickup"; order.save(this); render(); }));
+        boolean paid = order.paid();
+        opt.addView(toggle(
+                "✅ مدفوع", paid, v -> { collect(); order.pay = "paid"; order.save(this); render(); },
+                "⏳ غير مدفوع", !paid, v -> { collect(); order.pay = "unpaid"; order.save(this); render(); }));
+        opt.addView(tv(this, (ship ? "📦 شحن سمسا" : "🏪 بدون شحن") + "  •  "
+                + (paid ? "مدفوع كاملًا" : "غير مدفوع + تحويل بنكي")
+                + ("auto".equals(order.ship) && "auto".equals(order.pay) ? "  (تلقائي)" : ""), 13, MUTED, false));
+        col.addView(opt);
 
         LinearLayout c = card(this);
         name = field(c, "👤 الاسم", order.name);
@@ -142,7 +154,21 @@ public class OrderActivity extends Activity {
         return e;
     }
 
+    private LinearLayout toggle(String a, boolean aOn, View.OnClickListener la, String b, boolean bOn, View.OnClickListener lb) {
+        LinearLayout row = new LinearLayout(this);
+        LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(0, dp(this, 44), 1);
+        row.addView(button(this, a, aOn ? TEAL : PALE, aOn ? WHITE : INK, la), p1);
+        LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(0, dp(this, 44), 1);
+        p2.setMarginStart(dp(this, 8));
+        row.addView(button(this, b, bOn ? TEAL : PALE, bOn ? WHITE : INK, lb), p2);
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+        rp.bottomMargin = dp(this, 8);
+        row.setLayoutParams(rp);
+        return row;
+    }
+
     private void collect() {
+        order.amount = Order.latinDigits(amount.getText().toString()).replaceAll("[^0-9.]", "");
         order.name = name.getText().toString().trim();
         order.phone = Order.normPhone(Order.latinDigits(phone.getText().toString()));
         order.city = city.getText().toString().trim();
@@ -194,6 +220,12 @@ public class OrderActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        if (order != null && name != null) { collect(); order.save(this); }
+        if (order != null && name != null) {
+            collect();
+            if (order.raw.isEmpty() && order.name.isEmpty() && order.phone.isEmpty() && !order.done) {
+                Order.delete(this, order.id); // empty manual order the user backed out of
+                if (isFinishing()) order = null;
+            } else order.save(this);
+        }
     }
 }

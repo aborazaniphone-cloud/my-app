@@ -74,6 +74,8 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
         rp.topMargin = dp(this, 10);
         setup.addView(row, rp);
+        setup.addView(button(this, "➕ طلب يدوي (عميل في المستودع)", GOLD, INK,
+                v -> startActivity(new Intent(this, OrderActivity.class).putExtra("manual", true))), full(this, 46, 8));
         setup.addView(button(this, "📦 المنتج الافتراضي: " + Order.prefs(this).getString("pName", "تيست"), PALE, INK, v -> editProduct()), full(this, 44, 8));
         list.addView(setup);
 

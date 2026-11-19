@@ -16,6 +16,15 @@ final class Order {
     long id, at;
     /** Salla's order number once it's created (e.g. 300838545). */
     String sallaNo = "";
+    /** Total for the order (goes in as the price of the default product). */
+    String amount = "";
+    /** "auto" (decided by the address / shipping), or the person's own choice. */
+    String ship = "auto", pay = "auto";
+
+    /** Shipping: chosen by hand, else yes when there is a national short address. */
+    boolean needsShipping() { return "ship".equals(ship) || (!"pickup".equals(ship) && hasShort()); }
+    /** Payment: chosen by hand, else paid for pick-up at the warehouse, unpaid (bank transfer) when shipped. */
+    boolean paid() { return "paid".equals(pay) || (!"unpaid".equals(pay) && !needsShipping()); }
     /** The name was guessed from an unlabelled line (it may really be part of the address). */
     transient boolean nameGuessed;
     String raw = "", name = "", phone = "", city = "", district = "", shortAddr = "", location = "", notes = "";
@@ -50,7 +59,7 @@ final class Order {
         add(l, "ملاحظات", notes);
         SharedPreferences p = prefs(c);
         add(l, "المنتج", p.getString("pName", "تيست"));
-        add(l, "السعر", p.getString("pPrice", "0"));
+        add(l, "السعر", amount.isEmpty() ? p.getString("pPrice", "0") : amount);
         add(l, "الوزن", p.getString("pWeight", "1"));
         add(l, "التكلفة", p.getString("pCost", "0"));
         add(l, "الكمية", "1");
@@ -63,6 +72,8 @@ final class Order {
 
     private static final Pattern PHONE = Pattern.compile("(?:\\+?966|00966|0)?5\\d{8}");
     private static final Pattern SHORT = Pattern.compile("(?<![A-Za-z])([A-Za-z]{4})\\s?(\\d{4})(?!\\d)");
+    private static final Pattern AMOUNT_LABEL = Pattern.compile("(?:المبلغ|الإجمالي|الاجمالي|إجمالي|اجمالي|المجموع|القيمة|السعر|الحساب|total|amount)\\s*[:：\\-=]?\\s*([0-9][0-9,٬]*(?:[.٫][0-9]{1,2})?)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern AMOUNT_RIYAL = Pattern.compile("([0-9][0-9,٬]*(?:[.٫][0-9]{1,2})?)\\s*(?:ريال|ر\\.?\\s?س|sar|﷼)", Pattern.CASE_INSENSITIVE);
     private static final Pattern WA_PREFIX = Pattern.compile("^\\[[^\\]]{4,40}\\]\\s*(?:[^:：]{1,40}[:：]\\s*)?");
     private static final Pattern URL = Pattern.compile("https?://\\S+");
 
@@ -104,6 +115,15 @@ final class Order {
             }
             if (key == null && pending != null) key = pending;
             pending = null;
+
+            // the total: "المبلغ 3000" / "الإجمالي: 3,000" / "3000 ريال"
+            Matcher am = AMOUNT_LABEL.matcher(line);
+            if (!am.find()) { am = AMOUNT_RIYAL.matcher(line); if (!am.find()) am = null; }
+            if (am != null) {
+                if (o.amount.isEmpty()) o.amount = am.group(1).replaceAll("[,٬]", "").replace('٫', '.');
+                line = line.replace(am.group(), " ").replaceAll("^[\\s:：\\-]+|[\\s:：\\-]+$", "").trim();
+                if (line.isEmpty() || line.matches("(?:المبلغ|الإجمالي|الاجمالي|المجموع|ريال)")) continue;
+            }
 
             // pull out what we recognise anywhere in the line
             Matcher u = URL.matcher(line);
@@ -256,7 +276,7 @@ final class Order {
         JSONObject j = new JSONObject();
         try {
             j.put("id", id).put("at", at).put("raw", raw).put("name", name).put("phone", phone).put("city", city)
-                    .put("district", district).put("short", shortAddr).put("loc", location).put("notes", notes).put("done", done).put("sno", sallaNo);
+                    .put("district", district).put("short", shortAddr).put("loc", location).put("notes", notes).put("done", done).put("sno", sallaNo).put("amt", amount).put("ship", ship).put("pay", pay);
         } catch (Exception ignored) {}
         return j;
     }
@@ -268,6 +288,7 @@ final class Order {
         o.raw = j.optString("raw"); o.name = j.optString("name"); o.phone = j.optString("phone");
         o.city = j.optString("city"); o.district = j.optString("district"); o.shortAddr = j.optString("short");
         o.location = j.optString("loc"); o.notes = j.optString("notes"); o.done = j.optBoolean("done"); o.sallaNo = j.optString("sno");
+        o.amount = j.optString("amt"); o.ship = j.optString("ship", "auto"); o.pay = j.optString("pay", "auto");
         return o;
     }
 
@@ -322,6 +343,7 @@ final class Order {
         ArrayList<String> m = new ArrayList<>();
         if (name.trim().isEmpty()) m.add("الاسم");
         if (phone.replaceAll("\\D", "").length() < 9) m.add("رقم الجوال");
+        if ("ship".equals(ship) && !hasShort()) m.add("العنوان الوطني المختصر (اخترت يحتاج شحن)");
         return m;
     }
 
@@ -336,7 +358,7 @@ final class Order {
         Order n = parse(text);
         long now = System.currentTimeMillis();
         for (Order o : all(c)) {
-            if (o.done || now - o.at > 10 * 60_000L || (o.missing().isEmpty() && o.hasShort())) continue;
+            if (o.done || o.raw.isEmpty() || now - o.at > 10 * 60_000L || (o.missing().isEmpty() && o.hasShort())) continue;
             o.merge(n);
             o.at = now;
             o.save(c);
@@ -344,6 +366,17 @@ final class Order {
         }
         n.save(c);
         return n;
+    }
+
+    /** Walk-in customer at the warehouse: no shipping, paid, typed by hand. */
+    static Order manual(Context c) {
+        Order o = new Order();
+        o.id = System.currentTimeMillis();
+        o.at = o.id;
+        o.ship = "pickup";
+        o.pay = "paid";
+        o.save(c);
+        return o;
     }
 
     void merge(Order n) {
@@ -359,6 +392,7 @@ final class Order {
         if (shortAddr.isEmpty()) shortAddr = n.shortAddr;
         if (location.isEmpty()) location = n.location;
         if (!n.notes.isEmpty()) notes = notes.isEmpty() ? n.notes : notes + "\n" + n.notes;
+        if (amount.isEmpty()) amount = n.amount;
     }
 
     String title() { return name.isEmpty() ? (phone.isEmpty() ? "طلب بدون اسم" : phone) : name; }
