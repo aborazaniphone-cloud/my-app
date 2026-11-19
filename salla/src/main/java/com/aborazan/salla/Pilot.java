@@ -54,7 +54,13 @@ final class Pilot {
     void start() {
         running = true;
         if (order.paid()) receiptName = Receipt.make(svc, order);
+        // keep the bubble's WhatsApp lines (🧾 / 📩) from before this run
+        StringBuilder keep = new StringBuilder();
+        for (String l : LOG.toString().split("\n")) if (l.startsWith("🧾") || l.startsWith("📩")) keep.append(l).append('\n');
+        String k = keep.toString();
+        if (k.length() > 3000) k = k.substring(k.length() - 3000);
         LOG.setLength(0);
+        LOG.append(k);
         if (order.paid()) log("receipt picture: " + receiptName);
         log("=== START " + new java.util.Date() + " | " + order.title() + " | " + order.phone + " | " + code + " | product=" + product);
         host.say("🤖 بدأت… لا تلمس الشاشة");
@@ -358,7 +364,19 @@ final class Pilot {
                     log("tap تأكيد الصورة «" + done.label + "» at " + done.r.centerX() + "," + done.r.centerY() + " (finger)");
                     return;
                 }
-                if (pickedReceipt) return; // waiting to be back in Salla
+                if (pickedReceipt) { // chosen? the picker shows «Add (1)» / «View selected»; if nothing after 3 s, choose again
+                    if (findText(ns, "View selected") != null || findText(ns, "عرض المحدد") != null) return;
+                    if (wait - addAt < 3) return;
+                    if (pickTries >= 3) { stop("ما قدرت أختار صورة الإيصال. اختر أول صورة واضغط Add بيدك، وكمّل"); return; }
+                    log("receipt not selected yet — choosing it again");
+                    pickedReceipt = false;
+                }
+                // the grid jumps while it says «Getting all your photos»: wait till it's loaded and still
+                String sigNow = positions(ns);
+                boolean loading = findText(ns, "Getting all your photos") != null || findText(ns, "جار") != null;
+                boolean still = sigNow.equals(pickerSig);
+                pickerSig = sigNow;
+                if ((loading || !still) && wait < 10) return;
                 N img = null;
                 for (N x : ns) if (x.norm.contains(nz(receiptName)) || x.label.contains(receiptName)) { img = x; break; }
                 if (img == null) img = firstThumb(ns);
@@ -366,9 +384,14 @@ final class Pilot {
                     if (wait > 10) stop("انفتح اختيار الصور وما عرفت الصور. اختر صورة الإيصال (أحدث صورة) بيدك");
                     return;
                 }
-                boolean f = gesture(img.r.exactCenterX(), img.r.exactCenterY()); // no dragging in the picker either
-                if (!f) clickNode(img, "صورة الإيصال (أمر)");
-                log("tap صورة الإيصال «" + img.label + "» at " + img.r.centerX() + "," + img.r.centerY());
+                pickTries++;
+                if (pickTries == 1) {
+                    boolean f = gesture(img.r.exactCenterX(), img.r.exactCenterY()); // no dragging in the picker either
+                    if (!f) clickNode(img, "صورة الإيصال (أمر)");
+                    log("tap صورة الإيصال «" + img.label + "» at " + img.r.centerX() + "," + img.r.centerY());
+                } else {
+                    clickNode(img, "صورة الإيصال (أمر) try " + pickTries); // the picker is a normal Android screen: a click works
+                }
                 addAt = wait;
                 pickedReceipt = true;
                 return;
@@ -838,7 +861,8 @@ final class Pilot {
     private int payAttempt, priceTries, ddTop;
     private String receiptName, pickerPkg = "";
     private boolean pickedReceipt;
-    private int addAt = -10, addTaps;
+    private int addAt = -10, addTaps, pickTries;
+    private String pickerSig = "";
     private final java.util.HashSet<String> beforeList = new java.util.HashSet<>();
 
     /** True while the bubble must not stop us for leaving Salla (we opened the photo picker ourselves). */
