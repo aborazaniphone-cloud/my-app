@@ -539,23 +539,38 @@ final class Pilot {
                 return;
 
             case 9: // حفظ (the address form)
-                if (addressSaved(ns)) { log("address already saved"); go(11); return; }
+                if (addressSaved(ns)) { log("address already saved"); go(afterAddress); return; }
                 n = byId(ns, "form-address_form-submit-button");
                 if (n == null) n = buttonBelow(ns, "حفظ", typedTop() - 50);
                 if (n == null) n = button(ns, "حفظ");
-                if (n != null) { tap(n, "حفظ العنوان"); go(10); return; }
+                if (n != null) {
+                    // bring it into the clear FIRST and tap only then — a tap scheduled after a scroll was dropped once we moved on
+                    if (!ensureVisible(n, "حفظ العنوان")) { if (++wait > 8) { tap(n, "حفظ العنوان"); go(10); } return; }
+                    tap(n, "حفظ العنوان"); go(10); return;
+                }
+                android.graphics.Rect off = anywhere("form-address_form-submit-button");
+                if (off != null) { // the form is open but scrolled out of sight: move toward it
+                    boolean up = off.centerY() > svc.getResources().getDisplayMetrics().heightPixels / 2;
+                    nudge(up); log("address «حفظ» is off screen — moving the page " + (up ? "up" : "down"));
+                    if (++wait > 12) stop("ما قدرت أوصل لزر «حفظ» العنوان. احفظه بيدك");
+                    return;
+                }
                 seek("حفظ");
                 return;
 
-            case 10: // saving takes a few seconds: wait for the form to fold into its summary
+            case 10: { // saving takes a few seconds: wait for the form to fold into its summary
                 wait++;
                 if (noShipping) { if (wait >= 2) go(11); return; }
-                if (addressSaved(ns) || (wait >= 3 && byId(ns, "form-address_form-submit-button") == null)) { log("address saved"); go(11); return; }
-                if (wait == 8 && saveTries < 1 && byId(ns, "form-address_form-submit-button") != null) {
-                    saveTries++; log("address not saved yet — pressing حفظ again"); go(9); return;
+                boolean formOpen = byId(ns, "form-address_form-submit-button") != null || anywhere("form-address_form-submit-button") != null;
+                if (addressSaved(ns) || (wait >= 3 && !formOpen)) { log("address saved"); go(afterAddress); return; }
+                if (wait >= 6 && formOpen && !addressSaved(ns)) {
+                    if (saveTries < 2) { saveTries++; log("address not saved yet — pressing حفظ again (" + saveTries + ")"); go(9); return; }
+                    stop("ما قدرت أحفظ العنوان (زر «حفظ» حق الشحن). احفظه بيدك وكمّل");
+                    return;
                 }
-                if (wait > 14) { log("no sign of saving — going on"); go(11); }
+                if (wait > 14) { log("address form closed — going on"); go(afterAddress); }
                 return;
+            }
 
             case 11: { // الدفع
                 if (order.paid()) { paidStep(ns); return; }
@@ -688,6 +703,9 @@ final class Pilot {
                     N pending = null;
                     for (N x : ns) if (!x.edit && x.norm.equals("حفظ") && x.enabled && !inBar(x)) { pending = x; break; }
                     if (pending != null) { openSaves++; tap(pending, "حفظ قسم مفتوح"); wait = 0; return; }
+                }
+                if (!noShipping && openSaves < 3 && anywhere("form-address_form-submit-button") != null) { // the shipping form is still open somewhere on the page
+                    openSaves++; saveTries = 0; afterAddress = 15; log("shipping address still open (not saved) — saving it before «إنشاء الطلب»"); go(9); return;
                 }
                 n = button(ns, "إنشاء الطلب");
                 if (n == null) n = button(ns, "انشاء الطلب");
@@ -1399,7 +1417,7 @@ final class Pilot {
      * accessibility sends (the button reports success and nothing happens), so the finger comes first.
      */
     private ArrayList<N> lastNs = new ArrayList<>();
-    private int saveTries;
+    private int saveTries, afterAddress = 11;
 
     /**
      * Salla keeps a bar with «إنشاء الطلب» fixed at the bottom (and a header at the top). A button sliding
@@ -1454,6 +1472,23 @@ final class Pilot {
         nudge(up);
         log("move page " + (up ? "up" : "down") + " to bring «" + why + "» into view");
         return false;
+    }
+
+    /** A node by its id anywhere on the page, also scrolled out of sight (null if none). */
+    private android.graphics.Rect anywhere(String id) {
+        AccessibilityNodeInfo r = root();
+        if (r == null) return null;
+        java.util.ArrayDeque<AccessibilityNodeInfo> q = new java.util.ArrayDeque<>();
+        q.add(r);
+        int seen = 0;
+        while (!q.isEmpty() && seen++ < 4000) {
+            AccessibilityNodeInfo a = q.poll();
+            if (a == null) continue;
+            String v = a.getViewIdResourceName();
+            if (v != null && v.endsWith(id)) { android.graphics.Rect b = new android.graphics.Rect(); a.getBoundsInScreen(b); return b; }
+            for (int i = 0; i < a.getChildCount(); i++) q.add(a.getChild(i));
+        }
+        return null;
     }
 
     private boolean inBar(N n) {
