@@ -28,7 +28,7 @@ final class Pilot {
     private static final String[] STEP_NAME = {
             "فتح طلب جديد", "فتح طلب جديد", "البحث عن المنتج", "اختيار المنتج", "شحن وتوصيل", "العنوان المختصر",
             "اختيار العنوان", "شحن مدفوع", "سمسا", "حفظ العنوان", "التأكد من العنوان", "حالة الدفع",
-            "البحث عن العميل", "اختيار العميل", "عميل جديد", "إنشاء الطلب", "التأكد من الطلب", "سمسا مرة ثانية", "تحويل بنكي", "حفظ الدفع", "التأكد من الدفع", "مسح المسودة القديمة", "تأكيد مسح المسودة", "البدء من جديد", "السعر", "الحساب البنكي", "اختيار الحساب", "رفع الإيصال", "اختيار صورة الإيصال", "انتظار رفع الإيصال"};
+            "البحث عن العميل", "اختيار العميل", "عميل جديد", "إنشاء الطلب", "التأكد من الطلب", "سمسا مرة ثانية", "تحويل بنكي", "حفظ الدفع", "التأكد من الدفع", "مسح المسودة القديمة", "تأكيد مسح المسودة", "البدء من جديد", "السعر", "الحساب البنكي", "اختيار الحساب", "رفع الإيصال", "اختيار صورة الإيصال", "انتظار رفع الإيصال", "الرجوع لقائمة الطلبات"};
 
     private final AccessibilityService svc;
     private final Host host;
@@ -138,10 +138,19 @@ final class Pilot {
         if (!sig.equals(lastSig)) { lastSig = sig; logScreen(ns); }
 
         // "تأكيد الانتقال": never leave the order page half done
+        // before a new order starts (or once it's saved) nothing can be lost: leave; in the middle of one: stay
+        boolean mayLeave = step <= 1 || step == 30;
         N stay = findText(ns, "البقاء في هذه الصفحة");
-        if (stay != null) { tap(stay, "البقاء في هذه الصفحة"); return; }
-        // «تغييرات غير محفوظة» (مغادرة / متابعة التعديل): never leave
+        if (stay != null) {
+            N leave = findText(ns, "مغادرة هذه الصفحة");
+            if (mayLeave && leave != null) { tap(leave, "مغادرة هذه الصفحة"); return; }
+            tap(stay, "البقاء في هذه الصفحة");
+            return;
+        }
+        // «تغييرات غير محفوظة» (مغادرة / متابعة التعديل)
         if (findText(ns, "تغييرات غير محفوظه") != null) {
+            N leave = button(ns, "مغادرة");
+            if (mayLeave && leave != null) { tap(leave, "مغادرة"); return; }
             N keep = findText(ns, "متابعة التعديل");
             if (keep != null) { tap(keep, "متابعة التعديل"); return; }
         }
@@ -375,6 +384,23 @@ final class Pilot {
                 return;
             }
 
+            case 30: { // the order is in: close its sheet, then the «الطلبات» tab, so Salla is ready for the next order
+                wait++;
+                if (byId(ns, "add-new") != null || button(ns, "طلب جديد") != null) { log("orders list ready"); stop(doneMsg); return; }
+                if (wait > 12) { stop(doneMsg); return; }
+                if (wait - backAt < 2) return;
+                if (findText(ns, "تغيير حالة الطلب") != null && backs < 2) { // the order sheet covers everything, tabs included
+                    backs++; backAt = wait;
+                    svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+                    acted();
+                    log("back (close the order sheet)");
+                    return;
+                }
+                N tab = lowest(ns, "الطلبات");
+                if (tab != null && tabTaps < 3) { tabTaps++; backAt = wait; tap(tab, "تبويب الطلبات"); return; }
+                return;
+            }
+
             case 4: // الشحن: شحن وتوصيل — but first: is this an old draft Salla reopened?
                 if (!draftCleared && looksLikeOldDraft(ns)) { log("old draft found"); go(21); return; }
                 wait++;
@@ -599,11 +625,9 @@ final class Pilot {
                     order.done = true;
                     if (no != null) order.sallaNo = no;
                     order.save(svc);
-                    if (findText(ns, "تغيير حالة الطلب") != null) { // Salla opened the order on top of the list: close it for the next order
-                        h.postDelayed(() -> svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK), 800);
-                        log("closing the order sheet");
-                    }
-                    stop("✅ تم إنشاء الطلب" + (no != null ? " #" + no : "") + ": " + order.title());
+                    doneMsg = "✅ تم إنشاء الطلب" + (no != null ? " #" + no : "") + ": " + order.title();
+                    log("order saved — back to the orders list for the next one");
+                    go(30);
                     return;
                 }
                 if (wait > 25) stop("ضغطت «إنشاء الطلب» بس ما تأكدت إنه انحفظ. شيّك على الطلبات");
@@ -612,12 +636,13 @@ final class Pilot {
         }
     }
 
-    private int confirmTaps, sheetCloses;
+    private int confirmTaps, sheetCloses, backs, tabTaps, backAt = -10;
+    private String doneMsg = "";
     private long confirmAt, lastActionAt;
     private boolean earlyArmed;
 
     /** The order was just confirmed: Salla is switching pages, don't let the bubble stop us now. */
-    boolean finishing() { return running && confirmTaps > 0 && System.currentTimeMillis() - confirmAt < 10_000; }
+    boolean finishing() { return running && (step == 30 || (confirmTaps > 0 && System.currentTimeMillis() - confirmAt < 10_000)); }
 
     /** After a tap or typing, check the screen as soon as it changes instead of waiting the whole second. */
     private void acted() { lastActionAt = System.currentTimeMillis(); earlyArmed = true; }
