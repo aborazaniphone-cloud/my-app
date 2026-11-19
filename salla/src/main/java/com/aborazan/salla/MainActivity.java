@@ -137,7 +137,7 @@ public class MainActivity extends Activity {
         EditText tpl = input(this, p.getString("msgTpl", Bubble.DEFAULT_MSG), "نص الرسالة", true);
         tpl.setMinLines(5);
         box.addView(tpl, new LinearLayout.LayoutParams(-1, -2));
-        box.addView(tv(this, "الكلمات اللي بين { } تنبدل تلقائي: {الاسم} {رقم_الطلب} {المبلغ}", 12, MUTED, false));
+        box.addView(tv(this, "الكلمات اللي بين { } تنبدل تلقائي: {الاسم} {رقم_الطلب} {المبلغ} {رابط_الدفع}\nرابط الدفع ينضاف لحاله آخر الرسالة للطلب غير المدفوع.", 12, MUTED, false));
         new AlertDialog.Builder(this).setTitle("📩 رسالة التأكيد للعميل").setView(box)
                 .setPositiveButton("حفظ", (d, w) -> {
                     String t = tpl.getText().toString().trim();

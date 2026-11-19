@@ -283,6 +283,9 @@ public class Bubble extends AccessibilityService {
 
     static String confirmText(android.content.Context c, Order o) {
         String t = Order.prefs(c).getString("msgTpl", DEFAULT_MSG);
+        String link = o.paid() ? "" : o.payLink;
+        if (!link.isEmpty() && !t.contains("{رابط_الدفع}")) t = t + "\n💳 رابط الدفع: " + link;
+        t = t.replace("{رابط_الدفع}", link);
         return t.replace("{الاسم}", o.name.trim())
                 .replace("{رقم_الطلب}", o.sallaNo.isEmpty() ? "" : "#" + o.sallaNo)
                 .replace("{المبلغ}", o.amount.isEmpty() ? "" : o.amount)

@@ -28,7 +28,7 @@ final class Pilot {
     private static final String[] STEP_NAME = {
             "فتح طلب جديد", "فتح طلب جديد", "البحث عن المنتج", "اختيار المنتج", "شحن وتوصيل", "العنوان المختصر",
             "اختيار العنوان", "شحن مدفوع", "سمسا", "حفظ العنوان", "التأكد من العنوان", "حالة الدفع",
-            "البحث عن العميل", "اختيار العميل", "عميل جديد", "إنشاء الطلب", "التأكد من الطلب", "سمسا مرة ثانية", "تحويل بنكي", "حفظ الدفع", "التأكد من الدفع", "مسح المسودة القديمة", "تأكيد مسح المسودة", "البدء من جديد", "السعر", "الحساب البنكي", "اختيار الحساب", "رفع الإيصال", "اختيار صورة الإيصال", "انتظار رفع الإيصال", "الرجوع لقائمة الطلبات"};
+            "البحث عن العميل", "اختيار العميل", "عميل جديد", "إنشاء الطلب", "التأكد من الطلب", "سمسا مرة ثانية", "تحويل بنكي", "حفظ الدفع", "التأكد من الدفع", "مسح المسودة القديمة", "تأكيد مسح المسودة", "البدء من جديد", "السعر", "الحساب البنكي", "اختيار الحساب", "رفع الإيصال", "اختيار صورة الإيصال", "انتظار رفع الإيصال", "الرجوع لقائمة الطلبات", "رابط الدفع"};
 
     private final AccessibilityService svc;
     private final Host host;
@@ -145,7 +145,7 @@ final class Pilot {
 
         // "تأكيد الانتقال": never leave the order page half done
         // before a new order starts (or once it's saved) nothing can be lost: leave; in the middle of one: stay
-        boolean mayLeave = step <= 1 || step == 30;
+        boolean mayLeave = step <= 1 || step == 30 || step == 31;
         N stay = findText(ns, "البقاء في هذه الصفحة");
         if (stay != null) {
             N leave = findText(ns, "مغادرة هذه الصفحة");
@@ -407,12 +407,68 @@ final class Pilot {
                 return;
             }
 
+            case 31: { // not paid: copy the payment link from «إجراءات الطلب» for the WhatsApp message
+                wait++;
+                if (wait > 16) { log("payment link: gave up"); go(30); return; }
+                if (wait - linkAt < 2) return;
+                if (linkPhase == 0) {
+                    N act = null;
+                    for (N x : ns) if (x.id.startsWith("dropdown") && (act == null || x.r.top < act.r.top)) act = x;
+                    if (act == null) for (N x : ns) if (x.norm.equals("ቯ")) { act = x; break; }
+                    if (act == null) { if (wait > 6) { log("payment link: no actions button"); go(30); } return; }
+                    beforeList.clear();
+                    for (N x : ns) beforeList.add(x.norm + "@" + x.r.left);
+                    tap(act, "إجراءات الطلب");
+                    linkPhase = 1; linkAt = wait;
+                    return;
+                }
+                if (linkPhase == 1) {
+                    StringBuilder items = new StringBuilder();
+                    N pick = null;
+                    for (N x : ns) {
+                        if (x.edit || x.norm.isEmpty() || beforeList.contains(x.norm + "@" + x.r.left)) continue;
+                        items.append('«').append(x.label).append("» ");
+                        boolean link = x.norm.contains("رابط");
+                        if (link && x.norm.contains("دفع")) pick = x;
+                        else if (link && pick == null) pick = x;
+                    }
+                    log("order actions: " + items.toString().trim());
+                    if (pick == null) {
+                        if (wait > 8) { log("payment link: not in the menu"); svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); go(30); }
+                        return;
+                    }
+                    clipBefore = Order.prefs(svc).getLong("clipAt", 0);
+                    tap(pick, "«" + pick.label + "»");
+                    linkPhase = 2; linkAt = wait;
+                    return;
+                }
+                if (linkPhase == 2) { // the link may be shown on screen; otherwise it went to the clipboard
+                    String url = findUrl(ns);
+                    if (url != null) { gotLink(url); return; }
+                    svc.startActivity(new android.content.Intent(svc, ClipActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+                    log("reading the copied link");
+                    linkPhase = 3; linkAt = wait;
+                    return;
+                }
+                // phase 3: what ClipActivity read
+                String c = Order.prefs(svc).getString("clip", "");
+                if (Order.prefs(svc).getLong("clipAt", 0) > clipBefore) {
+                    java.util.regex.Matcher m = java.util.regex.Pattern.compile("https?://\\S+").matcher(c);
+                    if (m.find()) { gotLink(m.group()); return; }
+                    log("clipboard had no link: " + (c.length() > 60 ? c.substring(0, 60) : c));
+                    go(30);
+                    return;
+                }
+                if (wait - linkAt > 4) { log("payment link: clipboard not read"); go(30); }
+                return;
+            }
+
             case 30: { // the order is in: close its sheet, then the «الطلبات» tab, so Salla is ready for the next order
                 wait++;
                 if (byId(ns, "add-new") != null || button(ns, "طلب جديد") != null) { log("orders list ready"); stop(doneMsg); return; }
                 if (wait > 12) { stop(doneMsg); return; }
                 if (wait - backAt < 2) return;
-                if (findText(ns, "تغيير حالة الطلب") != null && backs < 2) { // the order sheet covers everything, tabs included
+                if (findText(ns, "تغيير حالة الطلب") != null && backs < 3) { // the order sheet covers everything, tabs included
                     backs++; backAt = wait;
                     svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
                     acted();
@@ -513,6 +569,7 @@ final class Pilot {
 
             case 18: { // طريقة الدفع: تحويل بنكي — a tick box; Salla's «حفظ» under it lights up once a method is ticked
                 if (++wait < 2) return; // the list opens after "غير مدفوع"
+                if (!order.paid()) { unpaidMethods(ns); return; }
                 n = findText(ns, "تحويل بنكي");
                 if (n == null) { seek("تحويل بنكي"); return; }
                 paymentTop = n.r.bottom;
@@ -650,7 +707,7 @@ final class Pilot {
                     order.save(svc);
                     doneMsg = "✅ تم إنشاء الطلب" + (no != null ? " #" + no : "") + ": " + order.title();
                     log("order saved — back to the orders list for the next one");
-                    go(30);
+                    go(order.paid() ? 30 : 31);
                     return;
                 }
                 if (wait > 25) stop("ضغطت «إنشاء الطلب» بس ما تأكدت إنه انحفظ. شيّك على الطلبات");
@@ -659,13 +716,30 @@ final class Pilot {
         }
     }
 
-    private int confirmTaps, sheetCloses, backs, tabTaps, backAt = -10;
+    private int confirmTaps, sheetCloses, backs, tabTaps, backAt = -10, linkPhase, linkAt = -10;
+    private long clipBefore;
+
+    private String findUrl(ArrayList<N> ns) {
+        java.util.regex.Pattern p = java.util.regex.Pattern.compile("https?://\\S+");
+        for (N x : ns) {
+            java.util.regex.Matcher m = p.matcher(x.text + " " + x.label);
+            if (m.find()) return m.group();
+        }
+        return null;
+    }
+
+    private void gotLink(String url) {
+        order.payLink = url;
+        order.save(svc);
+        log("payment link: " + url);
+        go(30);
+    }
     private String doneMsg = "";
     private long confirmAt, lastActionAt;
     private boolean earlyArmed;
 
     /** The order was just confirmed: Salla is switching pages, don't let the bubble stop us now. */
-    boolean finishing() { return running && (step == 30 || (confirmTaps > 0 && System.currentTimeMillis() - confirmAt < 10_000)); }
+    boolean finishing() { return running && (step == 30 || step == 31 || (confirmTaps > 0 && System.currentTimeMillis() - confirmAt < 10_000)); }
 
     /** After a tap or typing, check the screen as soon as it changes instead of waiting the whole second. */
     private void acted() { lastActionAt = System.currentTimeMillis(); earlyArmed = true; }
@@ -858,6 +932,57 @@ final class Pilot {
         for (N n : ns) if (!n.edit && n.norm.contains("مده الشحن")) return true;
         return false;
     }
+
+    // ---- not paid: tick the methods the customer may pay with (card, mada, Apple Pay, bank transfer), and only those
+    private static final String[] PAY_YES = {"البطاقة الائتمانية", "مدى", "أبل باي", "تحويل بنكي"};
+    private static final String[] PAY_NO = {"الدفع عند الاستلام", "أس تي سي باي", "محفظة العميل محلي", "محفظة العميل"};
+    private final java.util.HashMap<String, Integer> methodTries = new java.util.HashMap<>();
+    private int methodAt = -10;
+
+    private N methodRow(ArrayList<N> ns, String w) {
+        String nw = nz(w);
+        for (N x : ns) if (!x.edit && x.norm.equals(nw)) return x;
+        return null;
+    }
+
+    /** A ticked method shows a tick glyph on its row (to the right of the words); an unticked one shows nothing there. */
+    private boolean ticked(ArrayList<N> ns, N t) {
+        if (t.checked || radioChecked(t)) return true;
+        for (N x : ns) {
+            if (x == t || x.edit || x.norm.isEmpty() || meaningful(x.norm)) continue;
+            if (Math.abs(x.r.centerY() - t.r.centerY()) < Math.max(30, t.r.height()) && x.r.left > t.r.left) return true;
+        }
+        return false;
+    }
+
+    private void unpaidMethods(ArrayList<N> ns) {
+        N bank = methodRow(ns, "تحويل بنكي");
+        if (bank == null && findText(ns, "طريقة الدفع") == null) { seek("طريقة الدفع"); return; }
+        if (wait - methodAt < 2) return; // let the last tick show
+        // first anything that must NOT be ticked, then the ones that must
+        for (int pass = 0; pass < 2; pass++) {
+            for (String w : pass == 0 ? PAY_NO : PAY_YES) {
+                N t = methodRow(ns, w);
+                if (t == null) continue;
+                boolean on = ticked(ns, t);
+                if ((pass == 0) != on) continue; // pass 0: untick if on; pass 1: tick if off
+                int tries = methodTries.getOrDefault(w, 0);
+                if (tries >= 4) continue;
+                if (!center(t, w)) return;
+                methodTries.put(w, tries + 1);
+                methodAt = wait;
+                tickTry(t, tries);
+                log((pass == 0 ? "untick " : "tick ") + w + " (try " + tries + ")");
+                return;
+            }
+        }
+        StringBuilder sum = new StringBuilder();
+        for (String w : PAY_YES) { N t = methodRow(ns, w); sum.append(w).append(t == null ? ":—" : ticked(ns, t) ? ":✓" : ":✗").append(' '); }
+        log("payment methods: " + sum.toString().trim());
+        if (bank != null) paymentTop = bank.r.bottom;
+        go(19);
+    }
+
     private int payAttempt, priceTries, ddTop;
     private String receiptName, pickerPkg = "";
     private boolean pickedReceipt;
