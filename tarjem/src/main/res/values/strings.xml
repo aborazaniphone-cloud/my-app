@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">ترجم 1688</string>
+    <string name="share_label">ترجم من الصيني</string>
+    <string name="bubble_name">فقاعة ترجم 1688</string>
+    <string name="bubble_summary">تطلع بس في تطبيق 1688، وتكتب ترجمة الكلام الصيني فوقه في مكانه</string>
+    <string name="bubble_desc">فقاعة تطلع بس لما تفتح 1688 (أو التطبيقات اللي تختارها). تقرأ الكلام الصيني اللي على الشاشة، ومنه المكتوب داخل الصور، وتكتب الترجمة فوقه بنفس مكانه. يرسل الكلام الصيني بس لخدمة الترجمة، وما يقرأ أي تطبيق ثاني.</string>
+</resources>

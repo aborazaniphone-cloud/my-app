@@ -36,6 +36,7 @@ jobs:
           cp radar/build/outputs/apk/debug/radar-debug.apk Radar.apk
           cp shop/build/outputs/apk/debug/shop-debug.apk Shop.apk
           cp salla/build/outputs/apk/debug/salla-debug.apk Salla.apk
+          cp tarjem/build/outputs/apk/debug/tarjem-debug.apk Tarjem.apk
 
       - uses: actions/upload-artifact@v4
         with:
@@ -46,6 +47,7 @@ jobs:
             Radar.apk
             Shop.apk
             Salla.apk
+            Tarjem.apk
 
       - name: Publish to Releases (latest)
         uses: softprops/action-gh-release@v2
@@ -58,4 +60,5 @@ jobs:
             Radar.apk
             Shop.apk
             Salla.apk
+            Tarjem.apk
           make_latest: true

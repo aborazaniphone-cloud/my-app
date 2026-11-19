@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.aborazan.tarjem'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.aborazan.tarjem'
+        minSdk 29
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        fixed {
+            storeFile file('../app/laqta.keystore')
+            storePassword 'laqta123'
+            keyAlias 'laqta'
+            keyPassword 'laqta123'
+        }
+    }
+
+    buildTypes {
+        debug { signingConfig signingConfigs.fixed }
+        release { signingConfig signingConfigs.fixed }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // reads Chinese written inside pictures (banners, product photos) — works on the phone, no internet
+    implementation 'com.google.mlkit:text-recognition-chinese:16.0.1'
+    // offline translation backup when there is no internet
+    implementation 'com.google.mlkit:translate:17.0.3'
+}

@@ -1,0 +1,12 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- two speech bubbles: back one (Chinese) and front one (Arabic) -->
+    <path android:fillColor="#FFD9B8"
+        android:pathData="M32,30 h30 a6,6 0 0 1 6,6 v16 a6,6 0 0 1 -6,6 h-18 l-8,7 v-7 h-4 a6,6 0 0 1 -6,-6 v-16 a6,6 0 0 1 6,-6z" />
+    <path android:fillColor="#FF6A00" android:pathData="M38,38 h18 v3 h-18z M46,35 h3 v18 h-3z M39,47 h16 v3 h-16z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M48,46 h28 a6,6 0 0 1 6,6 v15 a6,6 0 0 1 -6,6 h-4 v7 l-8,-7 h-16 a6,6 0 0 1 -6,-6 v-15 a6,6 0 0 1 6,-6z" />
+    <path android:strokeColor="#FF6A00" android:strokeWidth="3" android:fillColor="#00000000" android:strokeLineCap="round"
+        android:pathData="M54,57 q6,8 12,0 M70,54 v8 M60,63 h0" />
+</vector>
