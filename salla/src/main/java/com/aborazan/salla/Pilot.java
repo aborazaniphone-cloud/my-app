@@ -182,7 +182,7 @@ final class Pilot {
                 if (!draftCleared && looksLikeOldDraft(ns)) { log("old draft found"); go(21); return; }
                 wait++;
                 n = findText(ns, "شحن وتوصيل");
-                if (n != null) { choose(ns, n, "شحن وتوصيل"); go(5); return; }
+                if (n != null) { if (choose(ns, n, "شحن وتوصيل")) go(5); return; }
                 seek("شحن وتوصيل");
                 return;
 
@@ -202,7 +202,7 @@ final class Pilot {
 
             case 7: // سمسا (Salla shows the couriers once the address is known)
                 n = smsa(ns);
-                if (n != null) { choose(ns, n, "سمسا"); go(8); return; }
+                if (n != null) { if (choose(ns, n, "سمسا")) go(8); return; }
                 if (++wait < 3) return;
                 seek("سمسا");
                 return;
@@ -210,14 +210,14 @@ final class Pilot {
             case 8: // شحن مدفوع — Salla picks "شحن مجاني" by itself, so this comes after the courier
                 if (++wait < 2) return;
                 n = findText(ns, "شحن مدفوع");
-                if (n != null) { choose(ns, n, "شحن مدفوع"); go(17); return; }
+                if (n != null) { if (choose(ns, n, "شحن مدفوع")) go(17); return; }
                 seek("شحن مدفوع");
                 return;
 
             case 17: // سمسا again, in case choosing paid shipping cleared it
                 if (++wait < 2) return;
                 n = smsa(ns);
-                if (n != null) choose(ns, n, "سمسا مرة ثانية");
+                if (n != null && !choose(ns, n, "سمسا مرة ثانية")) return;
                 go(9);
                 return;
 
@@ -245,6 +245,7 @@ final class Pilot {
                 if (n != null) {
                     if (wait % 3 == 0) {
                         if (payAttempt > 5) { stop("ما قدرت أختار «غير مدفوع». أرسل السجل 📄"); return; }
+                        if (!ensureVisible(n, "غير مدفوع")) { wait++; return; }
                         radioTry(n, payAttempt++, "غير مدفوع");
                     }
                     wait++;
@@ -268,6 +269,7 @@ final class Pilot {
                 if (tickAttempt > 0 && (!payCheckable || (save != null && save.enabled))) { log("تحويل بنكي ticked"); go(19); return; }
                 if ((wait - 2) % 3 == 0) { // 3 s apart: a slow page must not get a second tap that unticks it
                     if (tickAttempt > 4) { stop("ما قدرت أختار «تحويل بنكي». أرسل السجل 📄"); return; }
+                    if (!ensureVisible(n, "تحويل بنكي")) return;
                     tickTry(n, tickAttempt++);
                 }
                 return;
@@ -760,23 +762,18 @@ final class Pilot {
 
     private void tap(N n, String why, int attempt) {
         DisplayMetrics m = svc.getResources().getDisplayMetrics();
-        if (attempt < 3 && !inBar(n)) {
-            int barTop = barTop(m);
-            int cy = n.r.centerY();
-            if (cy > barTop - 20) {
-                boolean up = true;
-                nudge(up);
-                log("move page " + (up ? "up" : "down") + " so «" + why + "» isn't under the bar");
-                h.postDelayed(() -> {
-                    try { n.node.refresh(); n.node.getBoundsInScreen(n.r); } catch (Exception ignored) {}
-                    tap(n, why, attempt + 1);
-                }, 700);
-                return;
-            }
+        if (attempt < 3 && !safe(n)) {
+            boolean up = n.r.centerY() >= barTop(m) - 20; // under the bottom bar → move the page up; under the top bar → down
+            nudge(up);
+            log("move page " + (up ? "up" : "down") + " so «" + why + "» isn't under the " + (up ? "bottom" : "top") + " bar");
+            h.postDelayed(() -> {
+                try { n.node.refresh(); n.node.getBoundsInScreen(n.r); } catch (Exception ignored) {}
+                tap(n, why, attempt + 1);
+            }, 700);
+            return;
         }
         Rect r = n.r;
-        boolean underBar = !inBar(n) && r.centerY() > barTop(m) - 20;
-        boolean onScreen = !underBar && !r.isEmpty() && r.centerX() > 0 && r.centerY() > 0 && r.centerX() < m.widthPixels && r.centerY() < m.heightPixels;
+        boolean onScreen = safe(n) && !r.isEmpty() && r.centerX() > 0 && r.centerY() > 0 && r.centerX() < m.widthPixels && r.centerY() < m.heightPixels;
         boolean finger = onScreen && gesture(r.exactCenterX(), r.exactCenterY());
         if (!finger) {
             AccessibilityNodeInfo c = n.node;
@@ -784,6 +781,30 @@ final class Pilot {
             if (c != null) c.performAction(AccessibilityNodeInfo.ACTION_CLICK);
         }
         log("tap " + why + " → \"" + n.label + "\" at " + r.centerX() + "," + r.centerY() + (finger ? " (finger)" : " (click)"));
+    }
+
+    /** Bottom of Salla's fixed green top bar («الطلبات»). */
+    private int headerBottom() { return (int) (svc.getResources().getDisplayMetrics().heightPixels * 0.13f) + 20; }
+
+    /** Things that live in the top bar themselves (طلب جديد). */
+    private boolean inHeader(N n) {
+        return n.id.equals("add-new") || n.norm.contains("طلب جديد") || (n.r.top < headerBottom() && n.norm.startsWith("الطلبات"));
+    }
+
+    /** Clear of both fixed bars, so a finger tap lands on it and not on a bar. */
+    private boolean safe(N n) {
+        if (inBar(n) || inHeader(n)) return true;
+        int cy = n.r.centerY();
+        return cy > headerBottom() && cy < barTop(svc.getResources().getDisplayMetrics()) - 20;
+    }
+
+    /** True if n can be tapped now; otherwise moves the page a little toward it and returns false (try next second). */
+    private boolean ensureVisible(N n, String why) {
+        if (safe(n)) return true;
+        boolean up = n.r.centerY() >= barTop(svc.getResources().getDisplayMetrics()) - 20;
+        nudge(up);
+        log("move page " + (up ? "up" : "down") + " to bring «" + why + "» into view");
+        return false;
     }
 
     private boolean inBar(N n) {
@@ -815,8 +836,9 @@ final class Pilot {
     }
 
     /** A radio choice: tap its circle on the same row if there is one, else the words. */
-    private void choose(ArrayList<N> ns, N text, String why) {
-        if (text.checkable && text.checked) { log("already chosen: " + why); return; }
+    private boolean choose(ArrayList<N> ns, N text, String why) {
+        if (!ensureVisible(text, why)) return false;
+        if (text.checkable && text.checked) { log("already chosen: " + why); return true; }
         N best = null;
         int cy = text.r.centerY(), dist = Integer.MAX_VALUE;
         for (N n : ns) {
@@ -826,9 +848,9 @@ final class Pilot {
             if (dx < dist && (n.r.contains(text.r.centerX(), cy) || dx < text.r.width() + 250)) { dist = dx; best = n; }
         }
         if (best != null) {
-            if (best.checked) { log("already chosen: " + why); return; }
+            if (best.checked) { log("already chosen: " + why); return true; }
             tap(best, why + " (الدائرة)");
-            return;
+            return true;
         }
         // Salla's circles aren't readable: tap the words, then the circle just to their right (Arabic pages)
         tap(text, why);
@@ -840,6 +862,7 @@ final class Pilot {
             gesture(x, r.exactCenterY());
             log("tap " + why + " (الدائرة) at " + x + "," + r.centerY());
         }, 450);
+        return true;
     }
 
     private boolean gesture(float x, float y) {
