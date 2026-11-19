@@ -334,6 +334,7 @@ final class Pilot {
             case 27: { // receipt: «رفع»
                 wait++; // no fixed pause: it's on screen already
                 if (receiptName == null) { stop("ما قدرت أسوي صورة الإيصال. ارفع أي صورة بيدك وكمّل"); return; }
+                if (uploadRetries > 0 && wait < 3) return; // let the removed picture go first
                 N up = null;
                 for (N x : ns) if (!x.edit && (x.norm.equals("رفع") || x.norm.contains("لم يتم اختيار اي ملف"))) { if (up == null || x.norm.equals("رفع")) up = x; }
                 if (up == null) {
@@ -408,6 +409,20 @@ final class Pilot {
 
             case 29: { // back in Salla: wait for the upload to finish
                 wait++;
+                if (findText(ns, "Error during upload") != null || findText(ns, "tap to retry") != null) {
+                    // Salla failed to upload: never «retry» — remove the picture and upload the same receipt again
+                    if (wait < 3 + uploadRetries * 2) return; // a little longer each time; no rush
+                    if (uploadRetries >= 4) { stop("سلة رفضت رفع الإيصال ٤ مرات. ارفعه بيدك وكمّل"); return; }
+                    N rm = null;
+                    for (N x : ns) if (!x.edit && (x.norm.equalsIgnoreCase("remove") || x.label.toLowerCase(Locale.ROOT).contains("remove") || x.norm.equals("حذف") || x.norm.equals("ازاله"))) { rm = x; break; }
+                    if (rm == null && wait < 10 + uploadRetries * 2) return; // the ✕ shows a moment later
+                    uploadRetries++;
+                    log("upload failed (" + uploadRetries + ") — removing the picture and uploading it again");
+                    if (rm != null) clickNode(rm, "حذف الصورة الفاشلة");
+                    pickedReceipt = false; pickTries = 0; addTaps = 0; addAt = -10; pickerSig = "";
+                    go(27);
+                    return;
+                }
                 boolean uploaded = findText(ns, "upload complete") != null || findText(ns, "Upload complete") != null
                         || findText(ns, "اكتمل الرفع") != null || findText(ns, "تم الرفع") != null
                         || findText(ns, "لم يتم اختيار اي ملف") == null;
@@ -1024,7 +1039,7 @@ final class Pilot {
     private int payAttempt, priceTries, ddTop;
     private String receiptName, pickerPkg = "";
     private boolean pickedReceipt;
-    private int addAt = -10, addTaps, pickTries;
+    private int addAt = -10, addTaps, pickTries, uploadRetries;
     private String pickerSig = "";
     private final java.util.HashSet<String> beforeList = new java.util.HashSet<>();
 
