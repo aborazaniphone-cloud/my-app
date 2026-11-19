@@ -28,7 +28,7 @@ final class Pilot {
     private static final String[] STEP_NAME = {
             "فتح طلب جديد", "فتح طلب جديد", "البحث عن المنتج", "اختيار المنتج", "شحن وتوصيل", "العنوان المختصر",
             "اختيار العنوان", "شحن مدفوع", "سمسا", "حفظ العنوان", "التأكد من العنوان", "مدفوع كاملاً",
-            "البحث عن العميل", "اختيار العميل", "عميل جديد", "إنشاء الطلب", "التأكد من الطلب", "سمسا مرة ثانية", "تحويل بنكي", "حفظ الدفع", "التأكد من الدفع", "مسح المسودة القديمة", "تأكيد مسح المسودة"};
+            "البحث عن العميل", "اختيار العميل", "عميل جديد", "إنشاء الطلب", "التأكد من الطلب", "سمسا مرة ثانية", "تحويل بنكي", "حفظ الدفع", "التأكد من الدفع", "مسح المسودة القديمة", "تأكيد مسح المسودة", "البدء من جديد"};
 
     private final AccessibilityService svc;
     private final Host host;
@@ -63,7 +63,7 @@ final class Pilot {
         if (!running) return;
         running = false;
         h.removeCallbacks(tick);
-        log("=== STOP at step " + step + " (" + STEP_NAME[Math.min(step, STEP_NAME.length - 1)] + "): " + why);
+        log("=== STOP at step " + step + " (" + (step < STEP_NAME.length ? STEP_NAME[step] : "?") + "): " + why);
         host.stopped(why);
     }
 
@@ -104,7 +104,7 @@ final class Pilot {
     }
 
     private void go(int next) {
-        log(">> step " + next + " " + STEP_NAME[next]);
+        log(">> step " + next + " " + (next < STEP_NAME.length ? STEP_NAME[next] : "?"));
         sigAtStep = lastSig;
         step = next;
         wait = 0; scrollsDown = 0; scrollsUp = 0; noMove = 0; seekUp = false;
