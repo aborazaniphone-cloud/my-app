@@ -127,6 +127,11 @@ final class Pilot {
         // "تأكيد الانتقال": never leave the order page half done
         N stay = findText(ns, "البقاء في هذه الصفحة");
         if (stay != null) { tap(stay, "البقاء في هذه الصفحة"); return; }
+        // «تغييرات غير محفوظة» (مغادرة / متابعة التعديل): never leave
+        if (findText(ns, "تغييرات غير محفوظه") != null) {
+            N keep = findText(ns, "متابعة التعديل");
+            if (keep != null) { tap(keep, "متابعة التعديل"); return; }
+        }
 
         // a Salla error message on screen?
         if (step >= 9) {
@@ -179,7 +184,7 @@ final class Pilot {
                 if (++wait > 8) stop("ما لقيت المنتج «" + product + "». تأكد إنه موجود وفيه كمية");
                 return;
 
-            case 24: { // السعر: type the amount in the price box, then press the «حفظ» that appears under it
+            case 24: { // السعر: type it, tap outside the box (Salla shows «حفظ» only then), press «حفظ», make sure it saved
                 wait++;
                 N price = null;
                 for (N x : ns) if (x.edit && x.id.startsWith("editable-input") && (price == null || x.r.top < price.r.top)) price = x;
@@ -191,28 +196,32 @@ final class Pilot {
                 float d = svc.getResources().getDisplayMetrics().density;
                 N save = buttonBelow(ns, "حفظ", price.r.top);
                 if (save != null && save.r.top > price.r.bottom + 120 * d) save = null; // not the row under the price
-                if (same && save == null && wait - priceSaveAt >= 2 && wait >= 2) {
+                boolean toast = findText(ns, "تم حفظ الطلب بنجاح") != null;
+                if (same && saveTaps > 0 && (toast || (save == null && wait - priceSaveAt >= 2))) {
                     log("price saved: " + price.text);
-                    showKeyboard();
                     go(4);
                     return;
                 }
-                if (same && save != null) {
-                    if (keyboardUp()) { hideKeyboard(); return; } // it covers «حفظ»
-                    if (wait - priceSaveAt < 3) return; // give the last press time to work
-                    if (saveTaps > 3) { stop("كتبت السعر بس ما قدرت أحفظه. اضغط «حفظ» تحت السعر بيدك وكمّل"); return; }
-                    if (!ensureVisible(save, "حفظ السعر")) return;
-                    priceSaveAt = wait;
-                    if (saveTaps++ < 2) tap(save, "حفظ السعر");
-                    else clickNode(save, "حفظ السعر (أمر)");
-                    return;
-                }
-                if (!same && wait - priceSaveAt >= 3 && wait % 3 == 1) {
+                if (same && save == null && priceTries == 0 && wait >= 2) { log("price already " + price.text); go(4); return; }
+                if (wait - priceSaveAt < 2) return; // give the last action time to work
+                if (!same) {
                     if (priceTries > 2) { stop("ما قدرت أكتب السعر. اكتب " + order.amount + " واضغط حفظ بيدك وكمّل"); return; }
                     priceTries++;
                     priceSaveAt = wait;
                     type(price, order.amount, "السعر");
+                    return;
                 }
+                if (save == null || keyboardUp()) { // still typing: tap outside the box
+                    if (blurTaps > 3) { stop("كتبت السعر بس ما طلع زر «حفظ». اضغط برا الخانة ثم «حفظ» بيدك وكمّل"); return; }
+                    priceSaveAt = wait;
+                    tapOutside(ns, price, blurTaps++);
+                    return;
+                }
+                if (saveTaps > 3) { stop("كتبت السعر بس ما قدرت أحفظه. اضغط «حفظ» تحت السعر بيدك وكمّل"); return; }
+                if (!ensureVisible(save, "حفظ السعر")) return;
+                priceSaveAt = wait;
+                if (saveTaps++ < 2) tap(save, "حفظ السعر");
+                else clickNode(save, "حفظ السعر (أمر)");
                 return;
             }
 
@@ -618,7 +627,26 @@ final class Pilot {
     }
     private int payAttempt, priceTries;
 
-    private int saveTaps, priceSaveAt = -10;
+    private int saveTaps, blurTaps, priceSaveAt = -10;
+
+    /** A finger on something harmless outside the price box: the «المنتجات» title, or the blank space by the product name. */
+    private void tapOutside(ArrayList<N> ns, N price, int attempt) {
+        DisplayMetrics m = svc.getResources().getDisplayMetrics();
+        N title = null;
+        String w = nz("المنتجات");
+        for (N x : ns)
+            if (!x.edit && x.norm.equals(w) && x.r.bottom < price.r.top && x.r.top > headerBottom()
+                    && (title == null || x.r.top > title.r.top)) title = x;
+        if (title != null && attempt % 2 == 0) {
+            gesture(title.r.exactCenterX(), title.r.exactCenterY());
+            log("tap outside the price: «المنتجات»");
+            return;
+        }
+        float y = Math.max(price.r.top - 50 * m.density, headerBottom() + 10);
+        float x = m.widthPixels * 0.4f;
+        gesture(x, y);
+        log("tap outside the price at " + (int) x + "," + (int) y);
+    }
 
     /** Salla shows prices in Arabic digits (٣٩٠٥٫٠٠): latin digits and a plain dot. */
     private static String digits(String t) {
