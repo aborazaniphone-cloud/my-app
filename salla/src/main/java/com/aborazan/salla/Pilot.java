@@ -1346,6 +1346,9 @@ final class Pilot {
 
     // ------------------------------------------------------------------ log
 
+    /** Lines from the bubble (the WhatsApp message after the order) go in the same log. */
+    static void note(String s) { log(s); }
+
     private static void log(String s) {
         if (LOG.length() > 80000) return;
         LOG.append(s).append('\n');

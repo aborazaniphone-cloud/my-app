@@ -244,7 +244,8 @@ public class Bubble extends AccessibilityService {
 
     /** Opens the customer's chat with the message typed in, then presses WhatsApp's send button. */
     private void sendConfirm(Order o) {
-        if (o == null || o.phone9().length() < 9) return;
+        if (o == null || o.phone9().length() < 9) { Pilot.note("📩 no message: no phone number"); return; }
+        Pilot.note("📩 message to " + o.phone + " — opening WhatsApp");
         String pkg = Order.prefs(this).getString("waPkg", WA);
         String url = "https://api.whatsapp.com/send?phone=966" + o.phone9() + "&text=" + android.net.Uri.encode(confirmText(this, o));
         Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -252,16 +253,18 @@ public class Bubble extends AccessibilityService {
         try { startActivity(i); }
         catch (Exception e) {
             try { i.setPackage(pkg.equals(WA) ? WAB : WA); startActivity(i); }
-            catch (Exception e2) { toast("ما قدرت أفتح الواتساب لرسالة التأكيد"); return; }
+            catch (Exception e2) { Pilot.note("📩 FAILED: WhatsApp would not open (" + e2 + ")"); toast("ما قدرت أفتح الواتساب لرسالة التأكيد"); return; }
         }
         final long until = System.currentTimeMillis() + 15_000;
         final boolean[] sent = {false};
+        final String[] seenPkg = {""};
         confirm = () -> {
             if (sent[0]) return;
-            if (System.currentTimeMillis() > until) { confirm = null; toast("ما قدرت أضغط إرسال في الواتساب. أرسل الرسالة بيدك"); return; }
+            if (System.currentTimeMillis() > until) { confirm = null; Pilot.note("📩 FAILED: no send button within 15 s — screen: " + seenPkg[0]); toast("ما قدرت أضغط إرسال في الواتساب. أرسل الرسالة بيدك"); return; }
             AccessibilityNodeInfo root = getRootInActiveWindow();
             if (root == null || root.getPackageName() == null) return;
             String p = root.getPackageName().toString();
+            if (!p.equals(seenPkg[0])) { seenPkg[0] = p; Pilot.note("📩 on screen: " + p); }
             if (!p.equals(WA) && !p.equals(WAB)) return;
             List<AccessibilityNodeInfo> b = root.findAccessibilityNodeInfosByViewId(p + ":id/send");
             AccessibilityNodeInfo send = b == null || b.isEmpty() ? null : b.get(0);
@@ -270,6 +273,7 @@ public class Bubble extends AccessibilityService {
             if (send.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
                 sent[0] = true;
                 confirm = null;
+                Pilot.note("📩 SENT ✅ (" + p + ")");
                 toast("📩 أرسلت للعميل إن طلبه انضاف");
             }
         };
