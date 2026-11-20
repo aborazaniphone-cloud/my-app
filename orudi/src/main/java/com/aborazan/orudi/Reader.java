@@ -249,6 +249,12 @@ final class Reader {
                 boolean col = q.r.centerX() > left && q.r.centerX() < right;
                 if (col && q.r.top < bottom) bottom = q.r.top;
             }
+            // the card ends at its name: anything under it belongs to the next card (whose picture may not be loaded yet)
+            for (Tok q : toks) {
+                if (q.kind != NAME || q.r.top < p.r.bottom - 4) continue;
+                boolean col = q.r.centerX() > left && q.r.centerX() < right;
+                if (col && q.r.bottom + h / 100 < bottom) bottom = q.r.bottom + h / 100;
+            }
             String name = p.text.split("\\n")[0].substring(PHOTO.length()).replaceFirst("^\\s*[:：]\\s*", "").trim();
             List<Double> ps = new ArrayList<>();
             boolean prem = false, outOf = false, low = false;

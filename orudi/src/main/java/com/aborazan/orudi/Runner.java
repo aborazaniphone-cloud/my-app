@@ -188,7 +188,16 @@ final class Runner {
         StringBuilder q = new StringBuilder();
         for (int i = 0; i < Math.min(5, ws.length); i++) q.append(i == 0 ? "" : " ").append(ws[i]);
         java.util.regex.Matcher m = SIZE.matcher(name);
-        if (m.find() && !q.toString().contains(m.group())) q.append(' ').append(m.group());
+        if (m.find()) {
+            // add the size only if it isn't already (even partly) among the first words
+            int covered = 0, seen = 0;
+            for (int i = 0; i < ws.length && seen < Math.min(5, ws.length); i++) {
+                int at = name.indexOf(ws[i], covered);
+                if (at >= 0) covered = at + ws[i].length();
+                seen++;
+            }
+            if (m.start() >= covered) q.append(' ').append(m.group());
+        }
         return q.toString();
     }
 
@@ -276,7 +285,11 @@ final class Runner {
             log("🧮 " + how + " — السلة قبل: " + before + " / بعد: " + after);
         }
         int done = 1;
-        for (int i = 1; i < qty; i++) {
+        if (keeta && qty > 1 && findInCard(it, PLUS_WORDS) == null) {
+            done = keetaMore(it, qty, x, y);
+            qty = Math.max(qty, done); // the loop below has nothing left to do
+        }
+        for (int i = done; i < qty; i++) {
             Rect b = findInCard(it, PLUS_WORDS);
             if (b == null) {
                 log("ما لقيت زر زيادة الكمية:" + cardDump(it));
@@ -291,6 +304,102 @@ final class Runner {
         log("➕ " + it.name + " × " + done + (done < qty ? " (من " + qty + ")" : ""));
         if (done < qty || keeta) log("👁 الكرت بعد الإضافة:" + cardDump(it));
         return done;
+    }
+
+    /**
+     * Keeta's "− 1 ＋" has no words on it. Try one side and read the number:
+     * if it grew that's ＋ (remembered); if it shrank or the product went, put it back and use the other side.
+     * @return how many are in the cart now
+     */
+    private int keetaMore(Item it, int qty, int addX, int addY) {
+        android.content.SharedPreferences sp = Prefs.p(svc);
+        int side = sp.getInt("keeta_plus", 0); // 1 = right button, -1 = left, 0 = not known yet
+        int have = 1;
+        int tries = 0;
+        while (have < qty && tries < qty + 3) {
+            tries++;
+            Rect num = qtyNumber(it);
+            List<Rect> icons = num == null ? new ArrayList<>() : iconsInRow(it, num.centerY());
+            if (icons.size() < 2) {
+                log("ما لقيت زرّي − ＋ في كيتا:" + cardDump(it));
+                break;
+            }
+            icons.sort((p, q) -> Integer.compare(p.centerX(), q.centerX()));
+            int use = side == 0 ? 1 : side;
+            Rect b = use > 0 ? icons.get(icons.size() - 1) : icons.get(0);
+            tap(b.centerX(), b.centerY());
+            sleep(900);
+            int now = readQty(it);
+            if (now == have + 1) {
+                have = now;
+                if (side == 0) { side = use; sp.edit().putInt("keeta_plus", side).apply(); log("🧠 عرفت زر ＋ في كيتا: " + (side > 0 ? "اليمين" : "اليسار")); }
+            } else if (now < have) {
+                log("↩ هذا كان زر النقص، أرجّعه وأستخدم الثاني");
+                side = -use;
+                sp.edit().putInt("keeta_plus", side).apply();
+                if (now <= 0) { tap(addX, addY); sleep(1100); have = Math.max(1, readQty(it)); }
+                else have = now;
+            } else {
+                log("الرقم ما تغيّر (" + now + "):" + cardDump(it));
+                break;
+            }
+        }
+        return have;
+    }
+
+    /** The quantity number shown on the card's picture after adding (the "1" of "− 1 ＋"). */
+    private Rect qtyNumber(Item it) {
+        AccessibilityNodeInfo r = root();
+        if (r == null) return null;
+        for (Reader.Tok t : Reader.tokens(r, w, h)) {
+            String x = Item.digits(t.text.trim());
+            int cx = t.r.centerX(), cy = t.r.centerY();
+            if (!x.matches("\\d{1,2}")) continue;
+            int left = it.priceRight > 0 ? it.priceRight - w / 3 : it.cardL;
+            int right = it.priceRight > 0 ? it.priceRight + w / 30 : it.cardR;
+            int top = (it.priceTop > 0 ? it.priceTop : it.cardB) - h / 6;
+            int bottom = it.priceTop > 0 ? it.priceTop : it.cardB;
+            if (cx > left && cx < right && cy > top && cy < bottom) return t.r;
+        }
+        return null;
+    }
+
+    private int readQty(Item it) {
+        Rect n = qtyNumber(it);
+        if (n == null) return 0;
+        AccessibilityNodeInfo r = root();
+        if (r == null) return 0;
+        for (Reader.Tok t : Reader.tokens(r, w, h)) {
+            if (t.r.equals(n)) {
+                try { return Integer.parseInt(Item.digits(t.text.trim())); } catch (Exception e) { return 0; }
+            }
+        }
+        return 0;
+    }
+
+    /** Small clickable things without text on the same line as the quantity number. */
+    private List<Rect> iconsInRow(Item it, int y) {
+        List<Rect> out = new ArrayList<>();
+        AccessibilityNodeInfo r = root();
+        if (r == null) return out;
+        int left = it.priceRight > 0 ? it.priceRight - w / 3 : it.cardL;
+        int right = it.priceRight > 0 ? it.priceRight + w / 30 : it.cardR;
+        collectRow(r, left, right, y, out, 0);
+        return out;
+    }
+
+    private void collectRow(AccessibilityNodeInfo n, int left, int right, int y, List<Rect> out, int depth) {
+        if (n == null || depth > 70 || !n.isVisibleToUser()) return;
+        Rect b = new Rect();
+        n.getBoundsInScreen(b);
+        boolean small = b.width() > 0 && b.width() < w / 6 && b.height() > 0 && b.height() < w / 6;
+        if (small && n.isClickable() && text(n).isEmpty() && Math.abs(b.centerY() - y) < h / 30
+                && b.centerX() > left && b.centerX() < right) {
+            boolean dup = false;
+            for (Rect o : out) if (o.equals(b)) dup = true;
+            if (!dup) out.add(b);
+        }
+        for (int i = 0; i < n.getChildCount(); i++) collectRow(n.getChild(i), left, right, y, out, depth + 1);
     }
 
     /** The text of the cart strip at the bottom (to see whether adding changed it). */
@@ -395,12 +504,20 @@ final class Runner {
 
     private AccessibilityNodeInfo openSearch() {
         int backs = 0, empty = 0, taps = 0;
+        boolean reopened = false;
         long until = System.currentTimeMillis() + 25000;
         while (System.currentTimeMillis() < until) {
             AccessibilityNodeInfo r = root();
             if (r == null) {
                 sleep(1200);
                 r = root();
+                if (r == null && !reopened) {
+                    reopened = true;
+                    log("↪ ما أشوف " + Prefs.appName(app) + "، أفتحه من جديد");
+                    Launch.open(svc, app);
+                    sleep(4000);
+                    continue;
+                }
                 if (r == null) { log("ما أشوف " + Prefs.appName(app) + " قدامي:" + windows()); throw new Stop(); }
             }
             if (dismissPopups(r)) continue;
@@ -470,11 +587,18 @@ final class Runner {
                 sleep(1500);
                 continue;
             }
-            if (backs >= 2) { log("ما لقيت البحث بعد رجوعين:" + Reader.dump(toks, w, h)); return null; }
+            if (backs >= 4) { log("ما لقيت البحث بعد ٤ رجوع:" + Reader.dump(toks, w, h)); return null; }
             log("↩ رجوع (ما لقيت البحث):" + Reader.dump(toks, w, h));
             svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
             backs++;
             sleep(1500);
+            if (root() == null && !reopened) {
+                // went back out of the app: open it again
+                reopened = true;
+                log("↪ طلعت من " + Prefs.appName(app) + "، أفتحه من جديد");
+                Launch.open(svc, app);
+                sleep(4000);
+            }
         }
         log("ما لقيت البحث خلال 25 ثانية");
         return null;

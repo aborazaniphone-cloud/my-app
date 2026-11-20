@@ -43,6 +43,36 @@ final class Match {
         return s;
     }
 
+    private static String first(Item it) {
+        for (String w : Item.norm(it.name).split(" ")) {
+            if (w.isEmpty() || w.matches("[\\d.]+")) continue;
+            if (w.startsWith("ال") && w.length() > 4) w = w.substring(2);
+            return w;
+        }
+        return null;
+    }
+
+    /** The word is in the set, allowing one letter of difference for longer words (كيندر = كندر, جالاكسي = جالكسي). */
+    private static boolean has(Set<String> set, String w) {
+        if (set.contains(w)) return true;
+        if (w.length() < 4) return false;
+        for (String o : set) if (o.length() >= 4 && close(w, o)) return true;
+        return false;
+    }
+
+    private static boolean close(String a, String b) {
+        if (Math.abs(a.length() - b.length()) > 1) return false;
+        int i = 0, j = 0, diff = 0;
+        while (i < a.length() && j < b.length()) {
+            if (a.charAt(i) == b.charAt(j)) { i++; j++; continue; }
+            if (++diff > 1) return false;
+            if (a.length() > b.length()) i++;
+            else if (b.length() > a.length()) j++;
+            else { i++; j++; }
+        }
+        return diff + (a.length() - i) + (b.length() - j) <= 1;
+    }
+
     /** 0..1: how sure we are that it's the same product. */
     static double same(Item x, Item y) {
         // a pack of 5 is not a single bar
@@ -75,8 +105,11 @@ final class Match {
             for (String w : fa) if (fb.contains(w)) shared = true;
             if (!shared) return 0;
         }
+        // the brand (first word of either name) must be in the other name: ليماز ≠ ساديا
+        String fa0 = first(x), fb0 = first(y);
+        if (fa0 != null && fb0 != null && !has(b, fa0) && !has(a, fb0)) return 0;
         int common = 0;
-        for (String w : a) if (b.contains(w)) common++;
+        for (String w : a) if (has(b, w)) common++;
         // most words of BOTH names must agree, not just of the shorter one
         double j = common / (double) Math.max(a.size(), b.size());
         if (sx == null || sy == null) j *= 0.85; // no size to confirm: be stricter
