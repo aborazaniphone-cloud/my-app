@@ -91,8 +91,8 @@ final class Runner {
     private void searchOne(String section, String word) {
         AccessibilityNodeInfo field = openSearch();
         if (field == null) { misses++; log("ما لقيت خانة البحث لـ " + word); return; }
+        if (!type(field, word)) { misses++; log("ما قدرت أكتب " + word + " في البحث"); return; }
         misses = 0;
-        if (!type(field, word)) { log("ما قدرت أكتب " + word + " في البحث"); return; }
         sleep(2200);
         hideKeyboard();
         if (!tabChecked) { pickGroceriesTab(); tabChecked = true; }
@@ -139,60 +139,84 @@ final class Runner {
     // ------------------------------------------------------------------ getting to the search box
 
     private AccessibilityNodeInfo openSearch() {
-        for (int a = 0; a < 6; a++) {
+        int backs = 0;
+        for (int a = 0; a < 8; a++) {
             AccessibilityNodeInfo r = root();
             if (r == null) {
-                sleep(1000);
+                sleep(1200);
                 r = root();
                 if (r == null) { log("ما أشوف نينجا قدامي"); throw new Stop(); }
             }
             dismissPopups(r);
-            AccessibilityNodeInfo ed = findEditable(r);
+            r = root();
+            if (r == null) { sleep(1000); continue; }
+            List<Reader.Tok> toks = Reader.tokens(r, w, h);
+            if (toks.size() < 3) { sleep(1200); continue; } // still loading: wait, never press back on an empty screen
+            AccessibilityNodeInfo ed = findEditable(r, true);
             if (ed != null) return ed;
-            AccessibilityNodeInfo bar = findContains(r, new String[]{"ناقصك", "ابحث", "بحث عن", "البحث"}, 0, h / 2);
+            AccessibilityNodeInfo fake = findEditable(r, false);
+            AccessibilityNodeInfo bar = fake != null ? fake : findContains(r, new String[]{"ناقصك", "ابحث", "بحث عن"}, 0, h / 2);
             if (bar != null) {
-                log("👆 شريط البحث");
-                click(bar);
-                sleep(1500);
+                log("👆 شريط البحث (يفتح صفحة البحث)");
+                Rect br = new Rect();
+                bar.getBoundsInScreen(br);
+                tap(br.centerX(), br.centerY());
+                sleep(1800);
                 continue;
             }
-            AccessibilityNodeInfo tab = findExact(r, "مقاضي", h / 2, h);
-            if (tab != null && a < 3) {
+            AccessibilityNodeInfo tab = findExact(r, "مقاضي", h * 3 / 4, h);
+            if (tab != null && a < 4) {
                 log("👆 تبويب مقاضي تحت");
                 click(tab);
                 sleep(1500);
                 continue;
             }
-            log("↩ رجوع (ما لقيت البحث):" + Reader.dump(Reader.tokens(r, w, h), w, h));
+            if (backs >= 2) { log("ما لقيت البحث بعد رجوعين:" + Reader.dump(toks, w, h)); return null; }
+            log("↩ رجوع (ما لقيت البحث):" + Reader.dump(toks, w, h));
             svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
-            sleep(1300);
+            backs++;
+            sleep(1500);
         }
         return null;
     }
 
     private boolean type(AccessibilityNodeInfo field, String word) {
-        field.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
-        field.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-        sleep(400);
-        AccessibilityNodeInfo f = field;
-        AccessibilityNodeInfo r = root();
-        if (r != null) { AccessibilityNodeInfo again = findEditable(r); if (again != null) f = again; }
         Bundle b = new Bundle();
         b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, word);
-        boolean ok = f.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
-        if (!ok) {
-            sleep(500);
-            r = root();
-            AccessibilityNodeInfo again = r == null ? null : findEditable(r);
-            if (again != null) ok = again.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
-            if (again != null) f = again;
+        for (int a = 0; a < 3; a++) {
+            AccessibilityNodeInfo r = root();
+            AccessibilityNodeInfo f = r == null ? null : findEditable(r, true);
+            if (f == null) f = field;
+            f.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+            f.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+            sleep(400);
+            boolean ok = f.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+            if (!ok) {
+                // paste it instead
+                try {
+                    android.content.ClipboardManager cm = (android.content.ClipboardManager) svc.getSystemService(AccessibilityService.CLIPBOARD_SERVICE);
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("orudi", word));
+                    Bundle sel = new Bundle();
+                    sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, 0);
+                    sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, f.getText() == null ? 0 : f.getText().length());
+                    f.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, sel);
+                    ok = f.performAction(AccessibilityNodeInfo.ACTION_PASTE);
+                    if (ok) log("📋 لصقت " + word);
+                } catch (Exception ignored) {}
+            }
+            if (ok) {
+                sleep(300);
+                // the app searches while typing; "enter" too in case it waits for it
+                try { f.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId()); } catch (Exception ignored) {}
+                return true;
+            }
+            log("ما انكتب في الخانة (" + f.getClassName() + " editable=" + f.isEditable() + ") أضغطها وأجرب مرة ثانية");
+            Rect fr = new Rect();
+            f.getBoundsInScreen(fr);
+            tap(fr.centerX(), fr.centerY());
+            sleep(1800);
         }
-        if (ok) {
-            sleep(300);
-            // the app searches while typing; "enter" too in case it waits for it
-            try { f.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId()); } catch (Exception ignored) {}
-        }
-        return ok;
+        return false;
     }
 
     /** The search page has tabs مقاضي / المطاعم / جمال / صيدلية at the top: stay in مقاضي. */
@@ -245,11 +269,13 @@ final class Runner {
         return null;
     }
 
-    private AccessibilityNodeInfo findEditable(AccessibilityNodeInfo n) {
+    /** strict: a box that really takes typing; otherwise anything that looks like a text box. */
+    private AccessibilityNodeInfo findEditable(AccessibilityNodeInfo n, boolean strict) {
         if (n == null) return null;
-        if (n.isVisibleToUser() && (n.isEditable() || (n.getClassName() != null && n.getClassName().toString().contains("EditText")))) return n;
+        boolean looks = n.getClassName() != null && n.getClassName().toString().contains("EditText");
+        if (n.isVisibleToUser() && (strict ? n.isEditable() && n.isEnabled() : (n.isEditable() || looks))) return n;
         for (int i = 0; i < n.getChildCount(); i++) {
-            AccessibilityNodeInfo f = findEditable(n.getChild(i));
+            AccessibilityNodeInfo f = findEditable(n.getChild(i), strict);
             if (f != null) return f;
         }
         return null;

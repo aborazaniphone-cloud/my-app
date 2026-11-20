@@ -24,13 +24,15 @@ final class Reader {
     static final class Tok {
         final String text;
         final Rect r;
-        int kind;              // NAME, PRICE, PREMIUM, DEAL, OUT, OTHER
+        int kind;              // NAME, PRICE, PREMIUM, DEAL, OUT, CARD, OTHER
         double[] prices;       // for PRICE
         int dealN; double dealP;
+        String name = "";
+        boolean prem, outOf, deal;
         Tok(String text, Rect r) { this.text = text; this.r = r; }
     }
 
-    static final int OTHER = 0, NAME = 1, PRICE = 2, PREMIUM = 3, DEAL = 4, OUT = 5;
+    static final int OTHER = 0, NAME = 1, PRICE = 2, PREMIUM = 3, DEAL = 4, OUT = 5, CARD = 6;
 
     // ------------------------------------------------------------------ collecting the text
 
@@ -145,42 +147,119 @@ final class Reader {
 
     // ------------------------------------------------------------------ text → products
 
-    /** All products on this screen, keyed by name, with the section/word they were searched under. */
+    /** Ninja's own labels that are not product names (class names, buttons, headers). */
+    private static boolean junk(String s) {
+        String t = s.trim();
+        if (t.matches("(?i)ninja\\w*") || t.matches("(?i)image\\s*\\d*")) return true;
+        if (t.matches("[A-Za-z ]+")) return true; // "Add to favourites", "Sponsored Icon", "Toggle description"…
+        for (String x : JUNK) if (t.equals(x)) return true;
+        return false;
+    }
+
+    private static final String[] JUNK = {"عناصر التحكم بكمية السلة", "إضافة منتج", "اضافة منتج", "أضف إلى السلة",
+            "اضف الى السلة", "مشاركة", "رجوع", "تصفح", "وصف المنتج", "عرض التفاصيل", "منتجات مشابهة", "عرض المزيد"};
+
+    private static final String PHOTO = "صورة المنتج";
+
+    /** Sorts out what each piece of text is (done once per screen). */
+    private static void classify(Tok t) {
+        t.kind = OTHER;
+        if (junk(t.text)) return;
+        List<String> nameLines = new ArrayList<>();
+        boolean pr = false, prem = false, outOf = false, deal = false;
+        for (String line : t.text.split("\\n")) {
+            if (junk(line)) continue;
+            int k = lineKind(line, t);
+            if (k == NAME) nameLines.add(line.trim());
+            else if (k == PRICE) pr = true;
+            else if (k == PREMIUM) prem = true;
+            else if (k == DEAL) deal = true;
+            else if (k == OUT) outOf = true;
+        }
+        t.name = String.join(" ", nameLines);
+        t.prem = prem;
+        t.outOf = outOf;
+        t.deal = deal;
+        if (pr && !nameLines.isEmpty()) t.kind = CARD;
+        else if (!nameLines.isEmpty()) t.kind = NAME;
+        else if (pr) t.kind = PRICE;
+        else if (deal) t.kind = DEAL;
+        else if (prem) t.kind = PREMIUM;
+        else if (outOf) t.kind = OUT;
+    }
+
+    /** All products on this screen. */
     static List<Item> items(List<Tok> toks, int w, int h) {
         Map<String, Item> out = new LinkedHashMap<>();
-        List<Tok> names = new ArrayList<>(), marks = new ArrayList<>();
-
+        List<Tok> photos = new ArrayList<>();
         for (Tok t : toks) {
-            String[] lines = t.text.split("\\n");
-            List<String> nameLines = new ArrayList<>();
-            boolean pr = false, prem = false, outOf = false, deal = false;
-            for (String line : lines) {
-                int k = lineKind(line, t);
-                if (k == NAME) nameLines.add(line.trim());
-                else if (k == PRICE) pr = true;
-                else if (k == PREMIUM) prem = true;
-                else if (k == DEAL) deal = true;
-                else if (k == OUT) outOf = true;
-            }
-            if (pr && !nameLines.isEmpty()) {
-                // the whole card is one piece of text: name and prices together
-                Item it = make(String.join(" ", nameLines), t.prices);
-                if (it != null) {
-                    it.premium = prem;
-                    it.out = outOf;
-                    if (deal) { it.dealCount = t.dealN; it.dealPrice = t.dealP; }
-                    add(out, it);
-                }
-                continue;
-            }
-            if (!nameLines.isEmpty()) { t.kind = NAME; names.add(t); }
-            else if (pr) { t.kind = PRICE; marks.add(t); }
-            else if (deal) { t.kind = DEAL; marks.add(t); }
-            else if (prem) { t.kind = PREMIUM; marks.add(t); }
-            else if (outOf) { t.kind = OUT; marks.add(t); }
+            if (t.text.startsWith(PHOTO)) { photos.add(t); continue; }
+            classify(t);
         }
+        // a card that is one piece of text: name and prices together
+        for (Tok t : toks) {
+            if (t.kind != CARD) continue;
+            Item it = make(t.name, t.prices);
+            if (it == null) continue;
+            it.premium = t.prem;
+            it.out = t.outOf;
+            if (t.deal) { it.dealCount = t.dealN; it.dealPrice = t.dealP; }
+            add(out, it);
+        }
+        if (!photos.isEmpty()) byPhoto(photos, toks, w, h, out);
+        else byColumns(toks, w, h, out);
+        return new ArrayList<>(out.values());
+    }
 
-        // every price/mark belongs to the nearest name just under it, in the same column
+    /**
+     * Every Ninja card starts with its picture, described as "صورة المنتج: <name>".
+     * Everything under the picture, in its column, down to the next picture, belongs to that card.
+     */
+    private static void byPhoto(List<Tok> photos, List<Tok> toks, int w, int h, Map<String, Item> out) {
+        int pad = w / 25;
+        for (Tok p : photos) {
+            int left = p.r.left - pad, right = p.r.right + pad;
+            int bottom = p.r.bottom + h * 30 / 100;
+            for (Tok q : photos) {
+                if (q == p || q.r.top <= p.r.top + 4) continue;
+                boolean col = q.r.centerX() > left && q.r.centerX() < right;
+                if (col && q.r.top < bottom) bottom = q.r.top;
+            }
+            String name = p.text.split("\\n")[0].substring(PHOTO.length()).replaceFirst("^\\s*[:：]\\s*", "").trim();
+            List<Double> ps = new ArrayList<>();
+            boolean prem = false, outOf = false;
+            int dn = 0; double dp = 0;
+            String textName = "";
+            for (Tok t : toks) {
+                if (t == p || t.text.startsWith(PHOTO)) continue;
+                int cx = t.r.centerX(), cy = t.r.centerY();
+                if (cx <= left || cx >= right || cy < p.r.top || cy >= bottom) continue;
+                if (t.kind == PRICE && t.prices != null) for (double v : t.prices) ps.add(v);
+                if (t.kind == NAME && textName.isEmpty()) textName = t.name;
+                if (t.prem) prem = true;
+                if (t.outOf) outOf = true;
+                if (t.deal) { dn = t.dealN; dp = t.dealP; }
+            }
+            if (name.length() < 3) name = textName;
+            double[] arr = new double[ps.size()];
+            for (int i = 0; i < arr.length; i++) arr[i] = ps.get(i);
+            Item it = make(name, arr);
+            if (it == null) continue;
+            it.premium = prem;
+            it.out = outOf;
+            it.dealCount = dn;
+            it.dealPrice = dp;
+            add(out, it);
+        }
+    }
+
+    /** Without pictures: every price/mark belongs to the nearest name just under it, in the same column. */
+    private static void byColumns(List<Tok> toks, int w, int h, Map<String, Item> out) {
+        List<Tok> names = new ArrayList<>(), marks = new ArrayList<>();
+        for (Tok t : toks) {
+            if (t.kind == NAME) names.add(t);
+            else if (t.kind == PRICE || t.kind == DEAL || t.kind == PREMIUM || t.kind == OUT) marks.add(t);
+        }
         Map<Tok, List<Tok>> owner = new LinkedHashMap<>();
         for (Tok n : names) owner.put(n, new ArrayList<>());
         for (Tok m : marks) {
@@ -194,38 +273,22 @@ final class Reader {
             }
             if (best != null) owner.get(best).add(m);
         }
-
-        // two name pieces right under each other in one card → one name
-        Set<Tok> used = new HashSet<>();
         for (Tok n : names) {
-            if (used.contains(n)) continue;
             List<Tok> mine = owner.get(n);
-            int priceCount = 0;
-            for (Tok m : mine) if (m.kind == PRICE) priceCount++;
-            if (priceCount == 0 || priceCount > 3) continue; // a header or a strip without names
-            StringBuilder name = new StringBuilder(n.text.replace('\n', ' ').trim());
-            for (Tok o : names) {
-                if (o == n || used.contains(o) || !owner.get(o).isEmpty()) continue;
-                int gap = o.r.top - n.r.bottom;
-                if (gap >= -4 && gap < h / 40 && sameColumn(o.r, n.r, w)) {
-                    name.append(' ').append(o.text.replace('\n', ' ').trim());
-                    used.add(o);
-                }
-            }
             List<Double> ps = new ArrayList<>();
-            for (Tok m : mine) if (m.kind == PRICE) for (double v : m.prices) ps.add(v);
+            for (Tok m : mine) if (m.kind == PRICE && m.prices != null) for (double v : m.prices) ps.add(v);
+            if (ps.isEmpty() || ps.size() > 4) continue;
             double[] arr = new double[ps.size()];
             for (int i = 0; i < arr.length; i++) arr[i] = ps.get(i);
-            Item it = make(name.toString(), arr);
+            Item it = make(n.name, arr);
             if (it == null) continue;
             for (Tok m : mine) {
-                if (m.kind == PREMIUM) it.premium = true;
-                if (m.kind == OUT) it.out = true;
-                if (m.kind == DEAL) { it.dealCount = m.dealN; it.dealPrice = m.dealP; }
+                if (m.prem) it.premium = true;
+                if (m.outOf) it.out = true;
+                if (m.deal) { it.dealCount = m.dealN; it.dealPrice = m.dealP; }
             }
             add(out, it);
         }
-        return new ArrayList<>(out.values());
     }
 
     private static boolean sameColumn(Rect a, Rect b, int w) {
