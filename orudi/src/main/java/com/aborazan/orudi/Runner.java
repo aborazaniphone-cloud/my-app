@@ -68,9 +68,16 @@ final class Runner {
     int runAll() {
         log("===== بداية التشغيل: " + Prefs.appName(app) + " =====");
         List<String[]> jobs = new ArrayList<>();
+        for (String word : Prefs.mine(svc)) jobs.add(new String[]{Prefs.MINE, word});
         for (int i = 0; i < Prefs.SECTIONS.length; i++) {
             if (!Prefs.sectionOn(svc, Prefs.SECTIONS[i])) continue;
             for (String word : Prefs.words(svc, i)) jobs.add(new String[]{Prefs.SECTIONS[i], word});
+        }
+        if (jobs.isEmpty()) {
+            log("ما فيه شي أدور عليه: اكتب كلماتك في «وش تبغى؟» أو شغّل قسم من الإعدادات");
+            say.accept("ما فيه كلمات أدور عليها");
+            log("===== انتهى =====");
+            return 0;
         }
         int n = 0;
         try {

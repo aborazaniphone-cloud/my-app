@@ -99,6 +99,12 @@ final class Store {
         try { savePairs(c, load(c)); } catch (Exception ignored) {}
     }
 
+    /** A new comparison starts clean: the old report and comparison go (the hidden price history stays). */
+    static synchronized void clearReport(Context c) {
+        reportFile(c).delete();
+        pairsFile(c).delete();
+    }
+
     private static File pairsFile(Context c) { return new File(c.getFilesDir(), "pairs.json"); }
 
     static long reportStamp(Context c) { return reportFile(c).lastModified(); }

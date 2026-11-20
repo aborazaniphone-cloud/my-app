@@ -25,13 +25,30 @@ final class Prefs {
             "عصير، مياه، شيبس، مكسرات"
     };
 
+    /** His own words ("كيت كات", "كندر"…): searched first, shown under 🔎 بحثي. */
+    static final String MINE = "mine";
+
+    static List<String> mine(Context c) { return split(p(c).getString("mine", "")); }
+    static void setMine(Context c, List<String> ws) { p(c).edit().putString("mine", String.join("\n", ws)).apply(); }
+
+    static List<String> split(String s) {
+        List<String> out = new ArrayList<>();
+        for (String w : s.split("[،,\\n]")) {
+            w = w.trim().replaceAll("\\s+", " ");
+            if (!w.isEmpty() && !out.contains(w)) out.add(w);
+        }
+        return out;
+    }
+
     static String sectionName(String k) {
+        if (MINE.equals(k)) return "🔎 بحثي";
         for (int i = 0; i < SECTIONS.length; i++) if (SECTIONS[i].equals(k)) return SECTION_NAMES[i];
         return k;
     }
 
-    static boolean sectionOn(Context c, String k) { return p(c).getBoolean("on_" + k, true); }
-    static void setSectionOn(Context c, String k, boolean on) { p(c).edit().putBoolean("on_" + k, on).apply(); }
+    /** Sections are off unless he turns one on (his own words are what gets searched). */
+    static boolean sectionOn(Context c, String k) { return p(c).getBoolean("on2_" + k, false); }
+    static void setSectionOn(Context c, String k, boolean on) { p(c).edit().putBoolean("on2_" + k, on).apply(); }
 
     static String wordsText(Context c, int i) { return p(c).getString("w_" + SECTIONS[i], SECTION_WORDS[i]); }
     static void setWords(Context c, int i, String s) { p(c).edit().putString("w_" + SECTIONS[i], s).apply(); }

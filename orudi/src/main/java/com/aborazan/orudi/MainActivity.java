@@ -19,6 +19,7 @@ import android.text.style.StrikethroughSpan;
 import android.text.style.StyleSpan;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
@@ -48,7 +49,7 @@ public class MainActivity extends Activity {
     private final List<TextView> tabs = new ArrayList<>();
 
     // offers filters
-    private String fApp = "all", fSec = "top", fQuery = "";
+    private String fApp = "all", fSec = "mine", fQuery = "";
     private int fSort = 0; // 0 biggest discount, 1 cheapest per kilo
 
     // data of the last report, kept in memory until the report changes (opening a tab is then instant)
@@ -61,6 +62,8 @@ public class MainActivity extends Activity {
     private List<Match.Pair> pairs = cPairs;
     private Map<Item, Match.Pair> pairOf = cPairOf;
     private boolean loading;
+    /** Adds whatever is still typed in «وش تبغى؟» (so pressing 🔍 without ↵ doesn't lose it). */
+    private Runnable flushMine;
 
     private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
     private Runnable pendingSearch;
@@ -219,11 +222,18 @@ public class MainActivity extends Activity {
 
     /** app == null → every shop that is on, one after another. */
     private void start(String app) {
+        if (flushMine != null) flushMine.run();
         if (!Bot.on()) { toast("شغّل الفقاعة أول"); return; }
         List<String> q = new ArrayList<>();
         if (app != null) q.add(app);
         else for (String a : Prefs.APPS) if (Prefs.appOn(this, a)) q.add(a);
         if (q.isEmpty()) { toast("ما فيه تطبيق مختار، شوف الإعدادات"); return; }
+        if (Prefs.mine(this).isEmpty() && !anySection()) { toast("اكتب وش تبغى في «وش تبغى؟» أول"); tab = 0; render(); return; }
+        if (app == null) {
+            // a new comparison wipes the old one completely
+            Store.clearReport(this);
+            cStamp = -2;
+        }
         Prefs.setQueue(this, q);
         if (!Launch.open(this, q.get(0))) {
             Prefs.setQueue(this, new ArrayList<>());
@@ -231,6 +241,65 @@ public class MainActivity extends Activity {
         } else {
             toast(q.size() > 1 ? "يدور في " + Prefs.appName(q.get(0)) + " وبعدها " + Prefs.appName(q.get(1)) : "يدور في " + Prefs.appName(q.get(0)));
         }
+    }
+
+    private boolean anySection() {
+        for (String k : Prefs.SECTIONS) if (Prefs.sectionOn(this, k)) return true;
+        return false;
+    }
+
+    // ------------------------------------------------------------------ word bubbles
+
+    /**
+     * Words as bubbles: type one (it can be several words, "كيت كات") and press ↵ or ＋;
+     * ✕ on a bubble removes it. No commas needed.
+     */
+    private View chipEditor(List<String> start, String hint, java.util.function.Consumer<List<String>> save) {
+        List<String> words = new ArrayList<>(start);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        Flow flow = new Flow(this, dp(this, 6));
+        flow.setPadding(0, dp(this, 6), 0, dp(this, 6));
+        EditText in = input(this, "", hint, false);
+        in.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        in.setInputType(InputType.TYPE_CLASS_TEXT);
+        Runnable[] paint = new Runnable[1];
+        paint[0] = () -> {
+            flow.removeAllViews();
+            for (String w : words) {
+                TextView chip = tv(this, w + "  ✕", 14, TEAL, true);
+                GradientDrawable g = round(this, 0xFFE6F4F1, 16);
+                g.setStroke(dp(this, 1), TEAL2);
+                chip.setBackground(g);
+                chip.setPadding(dp(this, 12), dp(this, 6), dp(this, 12), dp(this, 6));
+                chip.setOnClickListener(v -> { words.remove(w); save.accept(new ArrayList<>(words)); paint[0].run(); });
+                flow.addView(chip, new ViewGroup.LayoutParams(-2, -2));
+            }
+            flow.setVisibility(words.isEmpty() ? View.GONE : View.VISIBLE);
+        };
+        Runnable add = () -> {
+            boolean changed = false;
+            for (String w : Prefs.split(in.getText().toString())) {
+                if (!words.contains(w)) { words.add(w); changed = true; }
+            }
+            in.setText("");
+            if (changed) { save.accept(new ArrayList<>(words)); paint[0].run(); }
+        };
+        in.setOnEditorActionListener((v, id, ev) -> { add.run(); return true; });
+        if (hint.startsWith("اكتب منتج")) flushMine = add;
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(in, new LinearLayout.LayoutParams(0, -2, 1));
+        Button plus = button(this, "＋", TEAL, WHITE, v -> add.run());
+        plus.setTextSize(20);
+        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(dp(this, 48), dp(this, 46));
+        pp.setMargins(dp(this, 8), 0, 0, 0);
+        row.addView(plus, pp);
+        box.addView(row);
+        box.addView(flow, new LinearLayout.LayoutParams(-1, -2));
+        paint[0].run();
+        return box;
     }
 
     // ------------------------------------------------------------------ offers
@@ -246,14 +315,21 @@ public class MainActivity extends Activity {
     }
 
     private void renderOffers() {
+        LinearLayout want = card(this);
+        want.addView(tv(this, "🔎 وش تبغى؟", 17, INK, true));
+        want.addView(tv(this, "اكتب الشي واضغط ↵ أو ＋، مثل: شوكولاتة، كيت كات، كندر.", 12, MUTED, false));
+        want.addView(chipEditor(Prefs.mine(this), "اكتب منتج…", ws -> Prefs.setMine(this, ws)));
+        want.addView(button(this, "🔍 دوّر عليها في نينجا وكيتا", ORANGE, WHITE, v -> start(null)), full(this, 46, 4));
+        list.addView(want);
+
         if (all.isEmpty()) {
             LinearLayout c = card(this);
             c.addView(tv(this, "ما فيه تقرير للحين", 16, INK, true));
-            c.addView(tv(this, "اضغط «⚡ قارن الحين» فوق: يدور في نينجا وبعدها كيتا، ويطلع لك العروض هنا.", 13, MUTED, false));
+            c.addView(tv(this, "اكتب وش تبغى فوق واضغط «🔍 دوّر عليها»: يدور في نينجا وبعدها كيتا، ويطلع لك النتايج هنا.", 13, MUTED, false));
             list.addView(c);
             return;
         }
-        EditText q = input(this, fQuery, "🔍 دوّر في التقرير… (حليب، رز…)", false);
+        EditText q = input(this, fQuery, "فلتر التقرير… (اكتب جزء من الاسم)", false);
         q.setBackground(round(this, WHITE, 12));
         q.addTextChangedListener(new Saver(s -> {
             fQuery = s.trim();
@@ -271,6 +347,10 @@ public class MainActivity extends Activity {
         list.addView(chips(apps, () -> fApp, v -> fApp = v));
 
         List<String[]> secs = new ArrayList<>();
+        boolean hasMine = false;
+        for (Item it : all) if (Prefs.MINE.equals(it.section)) { hasMine = true; break; }
+        if (hasMine) secs.add(new String[]{Prefs.MINE, "🔎 بحثي"});
+        else if (Prefs.MINE.equals(fSec)) fSec = "top";
         secs.add(new String[]{"top", "⭐ الأقوى"});
         for (int i = 0; i < Prefs.SECTIONS.length; i++) {
             String[] w = Prefs.SECTION_NAMES[i].split(" ");
@@ -337,6 +417,8 @@ public class MainActivity extends Activity {
                 // searching: everything that matches, offer or not, in the chosen section
                 if (!it.key().contains(qn)) continue;
                 if (!"top".equals(fSec) && !fSec.equals(it.section)) continue;
+            } else if (Prefs.MINE.equals(fSec)) {
+                if (!Prefs.MINE.equals(it.section)) continue;   // his own words: everything found, offer or not
             } else {
                 if (!it.isOffer()) continue;
                 if ("top".equals(fSec)) { if (it.discount() < min) continue; }
@@ -793,7 +875,7 @@ public class MainActivity extends Activity {
 
         LinearLayout c = card(this);
         c.addView(tv(this, "🔎 وش يدور", 17, INK, true));
-        c.addView(tv(this, "كل قسم له كلمات يبحث عنها (افصل بينها بفاصلة). اللي تطفيه ما يبحث فيه.", 13, MUTED, false));
+        c.addView(tv(this, "الأقسام مطفية: «قارن الحين» يدور على كلماتك في «وش تبغى؟» بس. شغّل القسم اللي تبي يدور عليه معها، وعدّل كلماته: اكتب الكلمة واضغط ↵ أو ＋.", 13, MUTED, false));
         for (int i = 0; i < Prefs.SECTIONS.length; i++) {
             final int k = i;
             CheckBox cb = new CheckBox(this);
@@ -805,10 +887,7 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
             cp.setMargins(0, dp(this, 10), 0, 0);
             c.addView(cb, cp);
-            EditText e = input(this, Prefs.wordsText(this, i), "كلمات البحث", false);
-            e.setSingleLine(false);
-            e.addTextChangedListener(new Saver(s -> Prefs.setWords(this, k, s)));
-            c.addView(e);
+            c.addView(chipEditor(Prefs.words(this, i), "أضف كلمة…", ws -> Prefs.setWords(this, k, ws)));
         }
         c.addView(button(this, "رجّع الكلمات الأصلية", PALE, INK, v -> {
             for (int i = 0; i < Prefs.SECTIONS.length; i++) Prefs.setWords(this, i, Prefs.SECTION_WORDS[i]);
