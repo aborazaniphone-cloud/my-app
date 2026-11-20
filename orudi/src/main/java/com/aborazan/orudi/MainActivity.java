@@ -51,10 +51,20 @@ public class MainActivity extends Activity {
     private String fApp = "all", fSec = "top", fQuery = "";
     private int fSort = 0; // 0 biggest discount, 1 cheapest per kilo
 
-    // data of the last report
-    private List<Item> all = new ArrayList<>();
-    private List<Match.Pair> pairs = new ArrayList<>();
-    private final Map<Item, Match.Pair> pairOf = new HashMap<>();
+    // data of the last report, kept in memory until the report changes (opening a tab is then instant)
+    private static long cStamp = -2;
+    private static List<Item> cAll = new ArrayList<>();
+    private static List<Match.Pair> cPairs = new ArrayList<>();
+    private static final Map<Item, Match.Pair> cPairOf = new HashMap<>();
+    private static String cTimes = "";
+    private List<Item> all = cAll;
+    private List<Match.Pair> pairs = cPairs;
+    private Map<Item, Match.Pair> pairOf = cPairOf;
+    private boolean loading;
+
+    private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
+    private Runnable pendingSearch;
+    private static final int PAGE = 20;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -123,19 +133,38 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent i) { super.onNewIntent(i); tab = 0; render(); }
 
-    private void load() {
-        all = Store.load(this);
-        Cart.migrate(this, all);
-        pairs = Match.pairs(all);
-        pairOf.clear();
-        for (Match.Pair p : pairs) { pairOf.put(p.a, p); pairOf.put(p.b, p); }
-        StringBuilder t = new StringBuilder("آخر بحث:  ");
-        for (int i = 0; i < Prefs.APPS.length; i++) {
-            String tm = Store.time(this, Prefs.APPS[i]);
-            if (i > 0) t.append("   ·   ");
-            t.append(Prefs.APP_NAMES[i]).append(" ").append(tm.isEmpty() ? "—" : pretty(tm));
+    /** Reads the report (and the saved comparison) in the background; the screen shows ⏳ meanwhile. */
+    private boolean ensureLoaded() {
+        long st = Store.reportStamp(this);
+        if (st == cStamp) {
+            all = cAll; pairs = cPairs; pairOf = cPairOf;
+            times.setText(cTimes);
+            return true;
         }
-        times.setText(t);
+        if (loading) return false;
+        loading = true;
+        new Thread(() -> {
+            List<Item> a = Store.load(this);
+            List<Match.Pair> p = Store.pairs(this, a);
+            StringBuilder t = new StringBuilder("آخر بحث:  ");
+            for (int i = 0; i < Prefs.APPS.length; i++) {
+                String tm = Store.time(this, Prefs.APPS[i]);
+                if (i > 0) t.append("   ·   ");
+                t.append(Prefs.APP_NAMES[i]).append(" ").append(tm.isEmpty() ? "—" : pretty(tm));
+            }
+            Cart.migrate(this, a);
+            ui.post(() -> {
+                cAll = a;
+                cPairs = p;
+                cPairOf.clear();
+                for (Match.Pair x : p) { cPairOf.put(x.a, x); cPairOf.put(x.b, x); }
+                cTimes = t.toString();
+                cStamp = st;
+                loading = false;
+                render();
+            });
+        }, "orudi-load").start();
+        return false;
     }
 
     /** "2026-11-20 12:30" → "20/11 12:30" */
@@ -150,7 +179,6 @@ public class MainActivity extends Activity {
     }
 
     private void render() {
-        load();
         for (int i = 0; i < tabs.size(); i++) {
             TextView t = tabs.get(i);
             t.setBackground(round(this, i == tab ? TEAL : WHITE, 10));
@@ -159,6 +187,15 @@ public class MainActivity extends Activity {
         basketTabText();
         list.removeAllViews();
         results = null;
+        if (tab < 3 && !ensureLoaded()) {
+            LinearLayout c = card(this);
+            TextView t = tv(this, "⏳ يجهّز التقرير…", 16, MUTED, true);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(0, dp(this, 24), 0, dp(this, 24));
+            c.addView(t);
+            list.addView(c);
+            return;
+        }
         if (!Bot.on() && tab < 3) list.addView(bubbleOff());
         if (tab == 0) renderOffers();
         else if (tab == 1) renderCompare();
@@ -218,7 +255,12 @@ public class MainActivity extends Activity {
         }
         EditText q = input(this, fQuery, "🔍 دوّر في التقرير… (حليب، رز…)", false);
         q.setBackground(round(this, WHITE, 12));
-        q.addTextChangedListener(new Saver(s -> { fQuery = s.trim(); refreshOffers(); }));
+        q.addTextChangedListener(new Saver(s -> {
+            fQuery = s.trim();
+            if (pendingSearch != null) ui.removeCallbacks(pendingSearch);
+            pendingSearch = this::refreshOffers;
+            ui.postDelayed(pendingSearch, 350);
+        }));
         LinearLayout.LayoutParams qp = new LinearLayout.LayoutParams(-1, -2);
         qp.setMargins(dp(this, 4), 0, dp(this, 4), dp(this, 6));
         list.addView(q, qp);
@@ -304,13 +346,34 @@ public class MainActivity extends Activity {
         }
         if (fSort == 1) shown.sort(Comparator.comparingDouble(Item::unitPrice));
         else shown.sort(Comparator.<Item>comparingDouble(MainActivity::score).reversed());
-        int cap = qn.isEmpty() && "top".equals(fSec) ? 30 : 200;
+        if (qn.isEmpty() && "top".equals(fSec) && shown.size() > 40) shown = new ArrayList<>(shown.subList(0, 40));
 
-        TextView count = tv(this, shown.isEmpty() ? "ما فيه شي هنا" :
-                shown.size() + (qn.isEmpty() ? " عرض" : " منتج") + (shown.size() > cap ? " (أول " + cap + ")" : ""), 12, MUTED, false);
+        TextView count = tv(this, shown.isEmpty() ? "ما فيه شي هنا" : shown.size() + (qn.isEmpty() ? " عرض" : " منتج"), 12, MUTED, false);
         count.setPadding(dp(this, 8), dp(this, 6), dp(this, 8), dp(this, 2));
         results.addView(count);
-        for (int i = 0; i < Math.min(cap, shown.size()); i++) results.addView(productCard(shown.get(i)));
+        final List<Item> rows = shown;
+        pageInto(results, rows.size(), i -> productCard(rows.get(i)));
+    }
+
+    private interface Make { View make(int i); }
+
+    /** Adds the first PAGE views, then a «عرض المزيد» button that adds the next PAGE. */
+    private void pageInto(LinearLayout into, int total, Make make) {
+        int[] at = {0};
+        Runnable[] more = new Runnable[1];
+        more[0] = () -> {
+            int end = Math.min(total, at[0] + PAGE);
+            for (int i = at[0]; i < end; i++) into.addView(make.make(i));
+            at[0] = end;
+            if (end < total) {
+                Button b = button(this, "عرض المزيد (" + (total - end) + ")", WHITE, TEAL, null);
+                b.setOnClickListener(v -> { into.removeView(v); more[0].run(); });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(this, 44));
+                lp.setMargins(dp(this, 4), dp(this, 6), dp(this, 4), dp(this, 6));
+                into.addView(b, lp);
+            }
+        };
+        more[0].run();
     }
 
     private View pill(String text, int bg, int fg) {
@@ -484,7 +547,7 @@ public class MainActivity extends Activity {
         s.addView(tv(this, "مرتبة من الأكثر توفير. أطابق بالاسم والحجم، فتأكد من الاسم قبل ما تشتري. اضغط على السعر يدخل سلة ذاك التطبيق.", 12, MUTED, false));
         list.addView(s);
 
-        for (Match.Pair p : ps) list.addView(pairCard(p));
+        pageInto(list, ps.size(), i -> pairCard(ps.get(i)));
     }
 
     private View scoreBox(String label, int n, int color) {

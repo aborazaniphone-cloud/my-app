@@ -606,18 +606,24 @@ final class Runner {
 
     /** The shop's window with the most text on it (an app can have several windows open). */
     private AccessibilityNodeInfo root() {
-        AccessibilityNodeInfo best = null;
-        int bestN = -1;
+        List<AccessibilityNodeInfo> mine = new ArrayList<>();
         try {
             for (AccessibilityWindowInfo win : svc.getWindows()) {
                 AccessibilityNodeInfo r = win.getRoot();
-                if (r == null || r.getPackageName() == null || !app.equals(Prefs.appOf(svc, r.getPackageName().toString()))) continue;
-                int n = Reader.tokens(r, w, h).size();
-                if (n > bestN) { bestN = n; best = r; }
+                if (r != null && r.getPackageName() != null && app.equals(Prefs.appOf(svc, r.getPackageName().toString()))) mine.add(r);
             }
         } catch (Exception ignored) {}
-        AccessibilityNodeInfo r = svc.getRootInActiveWindow();
-        if (r != null && r.getPackageName() != null && app.equals(Prefs.appOf(svc, r.getPackageName().toString()))) {
+        AccessibilityNodeInfo act = svc.getRootInActiveWindow();
+        if (act != null && act.getPackageName() != null && app.equals(Prefs.appOf(svc, act.getPackageName().toString()))) {
+            boolean dup = false;
+            for (AccessibilityNodeInfo r : mine) if (r.equals(act)) dup = true;
+            if (!dup) mine.add(act);
+        }
+        if (mine.isEmpty()) return null;
+        if (mine.size() == 1) return mine.get(0); // the usual case: nothing to weigh
+        AccessibilityNodeInfo best = null;
+        int bestN = -1;
+        for (AccessibilityNodeInfo r : mine) {
             int n = Reader.tokens(r, w, h).size();
             if (n > bestN) { bestN = n; best = r; }
         }

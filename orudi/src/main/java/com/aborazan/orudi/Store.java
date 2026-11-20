@@ -95,6 +95,48 @@ final class Store {
             rep.put("items", arr);
         } catch (Exception ignored) {}
         writeJson(reportFile(c), rep);
+        // compare the two shops now, while the bubble is finishing, so the report opens at once
+        try { savePairs(c, load(c)); } catch (Exception ignored) {}
+    }
+
+    private static File pairsFile(Context c) { return new File(c.getFilesDir(), "pairs.json"); }
+
+    static long reportStamp(Context c) { return reportFile(c).lastModified(); }
+
+    private static synchronized List<Match.Pair> savePairs(Context c, List<Item> all) {
+        List<Match.Pair> ps = Match.pairs(all);
+        JSONObject o = new JSONObject();
+        try {
+            o.put("stamp", reportStamp(c));
+            JSONArray arr = new JSONArray();
+            for (Match.Pair p : ps) {
+                JSONArray x = new JSONArray();
+                x.put(p.a.id());
+                x.put(p.b.id());
+                x.put(p.score);
+                arr.put(x);
+            }
+            o.put("p", arr);
+        } catch (Exception ignored) {}
+        writeJson(pairsFile(c), o);
+        return ps;
+    }
+
+    /** The saved comparison for this report (worked out again only if the report is newer). */
+    static List<Match.Pair> pairs(Context c, List<Item> all) {
+        JSONObject o = readJson(pairsFile(c));
+        if (o.optLong("stamp", -1) != reportStamp(c)) return savePairs(c, all);
+        java.util.Map<String, Item> byId = new java.util.HashMap<>();
+        for (Item it : all) byId.put(it.id(), it);
+        List<Match.Pair> out = new ArrayList<>();
+        JSONArray arr = o.optJSONArray("p");
+        if (arr != null) for (int i = 0; i < arr.length(); i++) {
+            JSONArray x = arr.optJSONArray(i);
+            if (x == null) continue;
+            Item a = byId.get(x.optString(0)), b = byId.get(x.optString(1));
+            if (a != null && b != null) out.add(new Match.Pair(a, b, x.optDouble(2, 1)));
+        }
+        return out;
     }
 
     private static void put(JSONArray a, double v) {

@@ -31,6 +31,7 @@ final class Match {
             {"مجمد", "مجمده", "مبرد", "مبرده"}};
 
     private static Set<String> words(Item it) {
+        if (it.words != null) return it.words;
         Set<String> s = new HashSet<>();
         for (String w : Item.norm(it.name).split(" ")) {
             if (w.isEmpty() || STOP.contains(w)) continue;
@@ -38,6 +39,7 @@ final class Match {
             if (w.startsWith("ال") && w.length() > 4) w = w.substring(2);
             s.add(w);
         }
+        it.words = s;
         return s;
     }
 
@@ -64,17 +66,38 @@ final class Match {
         return j;
     }
 
-    /** Best one-to-one pairs between the two shops. */
+    /** Size bucket: same kind, amounts within ~4% land in the same or a neighbouring bucket. */
+    private static String bucket(double[] z, int shift) {
+        if (z == null || z[0] <= 0) return "none";
+        long k = Math.round(Math.log(z[0] * 1000) / Math.log(1.04)) + shift;
+        return (int) z[1] + ":" + k;
+    }
+
+    /**
+     * Best one-to-one pairs between the two shops.
+     * Only products of the same size are compared (and those without a size among themselves),
+     * so a thousand products take a moment instead of a quarter of a million comparisons.
+     */
     static List<Pair> pairs(List<Item> all) {
-        List<Item> n = new ArrayList<>(), k = new ArrayList<>();
+        java.util.Map<String, List<Item>> keeta = new java.util.HashMap<>();
+        List<Item> n = new ArrayList<>();
         for (Item it : all) {
             if (it.out) continue;
-            if ("keeta".equals(it.app)) k.add(it); else n.add(it);
+            if ("keeta".equals(it.app)) keeta.computeIfAbsent(bucket(it.size(), 0), x -> new ArrayList<>()).add(it);
+            else n.add(it);
         }
         List<Pair> cand = new ArrayList<>();
-        for (Item a : n) for (Item b : k) {
-            double s = same(a, b);
-            if (s >= 0.6) cand.add(new Pair(a, b, s));
+        for (Item a : n) {
+            double[] z = a.size();
+            for (int shift = -1; shift <= 1; shift++) {
+                if (z == null && shift != 0) continue;
+                List<Item> ks = keeta.get(z == null ? "none" : bucket(z, shift));
+                if (ks == null) continue;
+                for (Item b : ks) {
+                    double s = same(a, b);
+                    if (s >= 0.6) cand.add(new Pair(a, b, s));
+                }
+            }
         }
         cand.sort((p, q) -> Double.compare(q.score, p.score));
         Set<Item> used = new HashSet<>();

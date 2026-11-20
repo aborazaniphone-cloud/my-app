@@ -56,8 +56,18 @@ final class Item {
     private static final Pattern ONE = Pattern.compile(NUM + "\\s*" + UNIT + "(?![\\p{L}])", Pattern.CASE_INSENSITIVE);
     private static final Pattern PIECES = Pattern.compile("(\\d+)\\s*(حبة|حبات|حبه|قطعة|قطع|كيس|أكياس|اكياس|علبة|علب|رول|لفة|لفات)");
 
-    /** {amount, kind}: kind 0 = kilo, 1 = litre, 2 = pieces. null if the name says nothing. */
+    private double[] sizeCache;
+    private boolean sizeDone;
+    /** Words of the name, worked out once (used by Match). */
+    java.util.Set<String> words;
+
+    /** {amount, kind}: kind 0 = kilo, 1 = litre, 2 = pieces. null if the name says nothing. Worked out once. */
     double[] size() {
+        if (!sizeDone) { sizeCache = parseSize(); sizeDone = true; }
+        return sizeCache;
+    }
+
+    private double[] parseSize() {
         String s = digits(name);
         Matcher m = MULTI.matcher(s);
         if (m.find()) {

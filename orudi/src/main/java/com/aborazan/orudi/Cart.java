@@ -22,8 +22,23 @@ final class Cart {
         int qty;
     }
 
-    private static JSONObject read(Context c) {
-        try { return new JSONObject(Prefs.p(c).getString("cart", "{}")); } catch (Exception e) { return new JSONObject(); }
+    private static String cachedText;
+    private static JSONObject cached;
+
+    /** Parsed once and kept until the basket changes (a card asks for its quantity many times). */
+    private static synchronized JSONObject read(Context c) {
+        String t = Prefs.p(c).getString("cart", "{}");
+        if (!t.equals(cachedText)) {
+            try { cached = new JSONObject(t); } catch (Exception e) { cached = new JSONObject(); }
+            cachedText = t;
+        }
+        try { return new JSONObject(cachedText); } catch (Exception e) { return new JSONObject(); }
+    }
+
+    /** Read-only look at the basket, without copying it. */
+    private static synchronized JSONObject peek(Context c) {
+        read(c);
+        return cached;
     }
 
     private static void write(Context c, JSONObject o) { Prefs.p(c).edit().putString("cart", o.toString()).apply(); }
@@ -37,7 +52,7 @@ final class Cart {
     }
 
     static int qty(Context c, String id) {
-        JSONObject o = read(c).optJSONObject(id);
+        JSONObject o = peek(c).optJSONObject(id);
         return o == null ? 0 : o.optInt("q", 0);
     }
 
@@ -101,7 +116,7 @@ final class Cart {
         return out;
     }
 
-    static int count(Context c) { return read(c).length(); }
+    static int count(Context c) { return peek(c).length(); }
 
     /** The last "اعتمد" result, shown in the basket. */
     static String lastResult(Context c, String app) { return Prefs.p(c).getString("cart_res_" + app, ""); }
