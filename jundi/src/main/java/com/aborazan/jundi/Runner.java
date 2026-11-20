@@ -5,8 +5,6 @@ import android.accessibilityservice.GestureDescription;
 import android.graphics.Bitmap;
 import android.graphics.Path;
 import android.graphics.Rect;
-import android.hardware.HardwareBuffer;
-import android.view.Display;
 
 import java.util.List;
 import java.util.Random;
@@ -139,7 +137,7 @@ final class Runner {
     /** Arena: plays whichever arena is open, always against the weakest, until the attempts run out. */
     private void arena() {
         if (!goHome()) return;
-        Screen s = open("arena", "Arena", "Brawl", "Challenge");
+        Screen s = openArena();
         if (s == null) return;
         // the arena that is running has a Challenge button; otherwise try the other tab
         if (s.exact("Challenge") == null) {
@@ -234,6 +232,64 @@ final class Runner {
         log("مهام الرادار نفسها: أحتاج صورة نافذة المهمة لما تضغطها عشان أكملها");
     }
 
+    /**
+     * Finds the arena building by its taught look (dragging the map if it isn't in view),
+     * taps it, then taps the VS button that comes up next to it.
+     */
+    private Screen openArena() {
+        if (!Shape.taught(svc, "arena")) {
+            log("ما علمتني شكل الحلبة (ضغطة مطوّلة على الفقاعة ← علّمني شكل الحلبة)");
+            status.say("علّمني شكل الحلبة");
+            return null;
+        }
+        float[][] drags = {{0, 0}, {0.35f, 0f}, {-0.70f, 0f}, {0.35f, 0.35f}, {0f, -0.70f}};
+        for (float[] d : drags) {
+            check();
+            if (d[0] != 0 || d[1] != 0) {
+                if (!goHome()) return null;
+                drag(d[0], d[1]);
+                sleep(900, 1300);
+            }
+            Bitmap b = shot();
+            if (b == null) continue;
+            Shape.Hit hit;
+            try { hit = Shape.find(svc, "arena", b); } finally { b.recycle(); }
+            if (hit == null) continue;
+            log("🎯 شكل الحلبة: تطابق " + Math.round(hit.score * 100) + "% عند (" + hit.x + "," + hit.y + ")");
+            if (hit.score < Shape.GOOD) continue;
+            tapAt(hit.x, hit.y, "مبنى الحلبة");
+            Screen s = look("بعد ضغط الحلبة");
+            if (s == null) continue;
+            Screen.Word vs = vsNear(s, hit.x, hit.y);
+            if (vs == null) { log("ما لقيت زر VS"); goHome(); continue; }
+            tap(vs.r, "VS");
+            for (int i = 0; i < 4; i++) {
+                sleep(700, 1100);
+                Screen a = look("الحلبة");
+                if (a == null) continue;
+                if (a.exact("Challenge") != null || a.line("Attempts") != null || a.has("Brawl") || a.has("Storm Arena")) return a;
+            }
+            log("ضغطت VS بس ما انفتحت الحلبة");
+            return null;
+        }
+        log("ما لقيت مبنى الحلبة في الخريطة");
+        status.say("ما لقيت الحلبة");
+        return null;
+    }
+
+    /** The VS button that popped up near the building (not the VS event icon on the right edge). */
+    private Screen.Word vsNear(Screen s, int x, int y) {
+        Screen.Word best = null;
+        double bd = Double.MAX_VALUE;
+        for (Screen.Word l : s.lines) {
+            String t = l.low.replaceAll("[^a-z]", "");
+            if (!t.equals("vs")) continue;
+            double d = Math.hypot(l.cx() - x, l.cy() - y);
+            if (d < s.w * 0.45 && d < bd) { bd = d; best = l; }
+        }
+        return best;
+    }
+
     // ================================================================== moving around
 
     /**
@@ -278,7 +334,10 @@ final class Runner {
         }
     }
 
-    private boolean isHomeScreen(Screen s) { return s.has("world") && s.has("heroes"); }
+    private boolean isHomeScreen(Screen s) { return s.has("world") && s.has("heroes") && !isQuit(s); }
+
+    /** The "Quit the game?" window: never press Confirm on it. */
+    private boolean isQuit(Screen s) { return s.has("quit the game") || s.has("quitthegame") || (s.has("quit") && s.has("confirm")); }
 
     private boolean stillHome() {
         Screen s = look(null);
@@ -291,11 +350,14 @@ final class Runner {
             check();
             Screen s = look(i == 0 ? null : "رجوع للقاعدة");
             if (s == null) { sleep(800, 1200); continue; }
-            if (isHomeScreen(s)) return true;
-            if (s.has("exit") || s.has("quit")) {
-                Screen.Word c = s.exact("Cancel", "No");
-                if (c != null) { tap(c.r, "إلغاء الخروج"); continue; }
+            if (isQuit(s)) {
+                // back closes the window without quitting
+                log("⚠ نافذة الخروج من اللعبة، أسكرها");
+                back();
+                sleep(800, 1200);
+                continue;
             }
+            if (isHomeScreen(s)) return true;
             back();
             sleep(800, 1200);
         }
@@ -326,24 +388,10 @@ final class Runner {
     }
 
     private Bitmap shot() {
-        final Bitmap[] out = {null};
-        CountDownLatch done = new CountDownLatch(1);
-        try {
-            svc.takeScreenshot(Display.DEFAULT_DISPLAY, svc.getMainExecutor(), new AccessibilityService.TakeScreenshotCallback() {
-                @Override public void onSuccess(AccessibilityService.ScreenshotResult r) {
-                    try (HardwareBuffer hb = r.getHardwareBuffer()) {
-                        Bitmap hw = Bitmap.wrapHardwareBuffer(hb, r.getColorSpace());
-                        if (hw != null) { out[0] = hw.copy(Bitmap.Config.ARGB_8888, false); hw.recycle(); }
-                    } catch (Exception ignored) {}
-                    done.countDown();
-                }
-                @Override public void onFailure(int code) { done.countDown(); }
-            });
-            done.await(4, TimeUnit.SECONDS);
-        } catch (Exception ignored) {}
+        Bitmap b = svc.grab();
         // Android allows about one screenshot a second
         sleep(350, 500);
-        return out[0];
+        return b;
     }
 
     /** Taps somewhere inside the box, not always the exact middle. */

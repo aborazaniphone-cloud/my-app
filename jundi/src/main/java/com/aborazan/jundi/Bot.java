@@ -2,12 +2,15 @@ package com.aborazan.jundi;
 
 import android.accessibilityservice.AccessibilityService;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.hardware.HardwareBuffer;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.DisplayMetrics;
+import android.view.Display;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -18,6 +21,8 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static com.aborazan.jundi.Ui.*;
@@ -236,6 +241,8 @@ public class Bot extends AccessibilityService {
             String label = (Prefs.taught(this, k) ? "✅ " : "📍 ") + Prefs.PLACE_NAMES[i];
             box.addView(button(this, label, WHITE, INK, v -> { closeMenu(); teach(k); }), full(this, 40, 6));
         }
+        String shapeLabel = (Shape.taught(this, "arena") ? "✅ " : "🎯 ") + "علّمني شكل الحلبة";
+        box.addView(button(this, shapeLabel, WHITE, INK, v -> { closeMenu(); teach("shape:arena"); }), full(this, 40, 6));
         box.addView(tv(this, "\nشغّل مهمة وحدة", 13, INK, true));
         for (int i = 0; i < Prefs.JOBS.length; i++) {
             String k = Prefs.JOBS[i];
@@ -260,7 +267,9 @@ public class Bot extends AccessibilityService {
         closeTeach();
         FrameLayout layer = new FrameLayout(this);
         layer.setBackgroundColor(0x33000000);
-        TextView t = tv(this, "اضغط على " + Prefs.placeName(k) + " في اللعبة\n(اضغط هنا بالنص للإلغاء ✕)", 16, WHITE, true);
+        boolean shape = k.startsWith("shape:");
+        String name = shape ? "مبنى الحلبة (بنص المبنى)" : Prefs.placeName(k);
+        TextView t = tv(this, "اضغط على " + name + " في اللعبة\n(اضغط هنا بالنص للإلغاء ✕)", 16, WHITE, true);
         t.setGravity(Gravity.CENTER);
         t.setBackground(round(this, 0xCC1B1B1B, 14));
         t.setPadding(px(14), px(10), px(14), px(10));
@@ -269,6 +278,12 @@ public class Bot extends AccessibilityService {
         t.setOnClickListener(v -> closeTeach());
         layer.setOnTouchListener((v, ev) -> {
             if (ev.getActionMasked() != MotionEvent.ACTION_UP) return true;
+            if (shape) {
+                int x = (int) ev.getRawX(), y = (int) ev.getRawY();
+                closeTeach();
+                learnShape(k.substring(6), x, y);
+                return true;
+            }
             DisplayMetrics dm = new DisplayMetrics();
             wm.getDefaultDisplay().getRealMetrics(dm);
             Prefs.setPlace(this, k, ev.getRawX() / dm.widthPixels, ev.getRawY() / dm.heightPixels);
@@ -282,6 +297,40 @@ public class Bot extends AccessibilityService {
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
         teachLayer = layer;
         try { wm.addView(teachLayer, lp); } catch (Exception e) { teachLayer = null; }
+    }
+
+    /** After the dark layer is gone, takes a clean screenshot and keeps the square around the tap. */
+    private void learnShape(String k, int x, int y) {
+        if (bubble != null) bubble.setVisibility(View.INVISIBLE);
+        new Thread(() -> {
+            try { Thread.sleep(600); } catch (InterruptedException ignored) {}
+            Bitmap b = grab();
+            h.post(() -> { if (bubble != null) bubble.setVisibility(View.VISIBLE); });
+            boolean ok = b != null && Shape.save(this, k, b, x, y);
+            if (b != null) b.recycle();
+            Journal.add(this, ok ? "🎯 تعلمت شكل الحلبة عند (" + x + "," + y + ")" : "ما قدرت أحفظ شكل الحلبة");
+            h.post(() -> Toast.makeText(this, ok ? "✅ حفظت شكل الحلبة" : "ما قدرت أصوّر، جرّب مرة ثانية", Toast.LENGTH_SHORT).show());
+        }, "jundi-shape").start();
+    }
+
+    /** A screenshot of the whole screen. Call it off the main thread. */
+    Bitmap grab() {
+        final Bitmap[] out = {null};
+        CountDownLatch done = new CountDownLatch(1);
+        try {
+            takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
+                @Override public void onSuccess(ScreenshotResult r) {
+                    try (HardwareBuffer hb = r.getHardwareBuffer()) {
+                        Bitmap hw = Bitmap.wrapHardwareBuffer(hb, r.getColorSpace());
+                        if (hw != null) { out[0] = hw.copy(Bitmap.Config.ARGB_8888, false); hw.recycle(); }
+                    } catch (Exception ignored) {}
+                    done.countDown();
+                }
+                @Override public void onFailure(int code) { done.countDown(); }
+            });
+            done.await(4, TimeUnit.SECONDS);
+        } catch (Exception ignored) {}
+        return out[0];
     }
 
     private void closeTeach() {

@@ -20,8 +20,8 @@ final class Prefs {
     static void setJob(Context c, String k, boolean on) { p(c).edit().putBoolean("job_" + k, on).apply(); }
 
     // ---- places the user taught by tapping on the game screen (fractions of the screen)
-    static final String[] PLACES = {"secret", "arena", "trucks", "radar"};
-    static final String[] PLACE_NAMES = {"مبنى المهام السرية", "مبنى الحلبة", "زر الشاحنات", "زر الرادار"};
+    static final String[] PLACES = {"secret", "trucks", "radar"};
+    static final String[] PLACE_NAMES = {"مبنى المهام السرية", "زر الشاحنات", "زر الرادار"};
 
     /** Defaults for the two side buttons measured from the user's own video (tablet, portrait). */
     static float[] place(Context c, String k) {

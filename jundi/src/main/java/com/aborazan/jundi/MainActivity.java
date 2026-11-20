@@ -61,8 +61,8 @@ public class MainActivity extends Activity {
                 + "• اضغط الفقاعة ⚔ وأنت في القاعدة ← تبدأ المهام وحدة ورا الثانية، ويطلع تحت الفقاعة وش تسوي.\n"
                 + "• اضغطها وهي حمرا ■ ← توقف على طول.\n"
                 + "• ضغطة مطوّلة ← تعلّمها مكان المباني، أو تشغل مهمة وحدة بس.\n"
-                + "• أول مرة: علّمها مكان مبنى المهام السرية ومبنى الحلبة. زر الشاحنات والرادار (اللي على اليسار) تعرفهم من نفسها، وتقدر تعلّمها إذا غلطت.\n"
-                + "• خلّ الكاميرا على القاعدة مثل ما تكون لما تفتح اللعبة، عشان المباني تكون بمكانها.", 13, MUTED, false));
+                + "• أول مرة: علّمها شكل مبنى الحلبة (تضغط بنص المبنى). تدور عليه بشكله حتى لو تحركت الخريطة.\n"
+                + "• أزرار اليسار تعرفها من نفسها، وتقدر تعلّمها إذا غلطت.", 13, MUTED, false));
         list.addView(setup);
 
         // ---- jobs
@@ -79,7 +79,7 @@ public class MainActivity extends Activity {
         }
         jobs.addView(tv(this, "\n• الموارد: تضغط فقاعات الموارد فوق المباني، وتحرك الخريطة شوي عشان تلقى الباقي.\n"
                 + "• المهام السرية: Mega Refresh وتوافق على الجواهر، بعدين Mega Deploy.\n"
-                + "• الحلبة: تلعب الحلبة الشغالة، ضد أضعف خصم، لين تخلص المحاولات.\n"
+                + "• الحلبة: تلقى المبنى بشكله، تضغط VS، وتلعب الحلبة الشغالة ضد أضعف خصم لين تخلص المحاولات.\n"
                 + "• الرادار: Claim All.\n"
                 + "• الشاحنات: هالنسخة تفتحها وتسجّل الشاشة بس، والإرسال بقاعدة التذاكر يجي في النسخة الجاية.", 13, MUTED, false));
         list.addView(jobs);
@@ -93,11 +93,14 @@ public class MainActivity extends Activity {
             String side = (k.equals("trucks") || k.equals("radar")) ? " (تلقائي)" : " (ما تعلّمته)";
             places.addView(tv(this, (t ? "✅ " : "▫️ ") + Prefs.PLACE_NAMES[i] + (t ? "" : side), 14, t ? OK : MUTED, false));
         }
+        boolean sh = Shape.taught(this, "arena");
+        places.addView(tv(this, (sh ? "✅ " : "▫️ ") + "شكل مبنى الحلبة" + (sh ? "" : " (ما تعلّمته)"), 14, sh ? OK : MUTED, false));
         places.addView(tv(this, "تعلّمها من الفقاعة وأنت داخل اللعبة: ضغطة مطوّلة ← علّمني.", 12, MUTED, false));
         places.addView(button(this, "امسح الأماكن", PALE, INK, v -> {
             android.content.SharedPreferences.Editor e = Prefs.p(this).edit();
             for (String k : Prefs.PLACES) e.remove("px_" + k).remove("py_" + k);
             e.apply();
+            Shape.file(this, "arena").delete();
             render();
         }), full(this, 40, 8));
         list.addView(places);
