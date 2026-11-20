@@ -1,0 +1,9 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- a gold ring (the touch) with a white finger dot in the middle -->
+    <path android:fillColor="#00000000" android:strokeColor="#C9A24A" android:strokeWidth="5"
+        android:pathData="M54,32 A22,22 0 1,1 53.99,32 Z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M54,44 A10,10 0 1,1 53.99,44 Z" />
+</vector>
