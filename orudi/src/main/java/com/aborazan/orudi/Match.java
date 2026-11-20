@@ -45,6 +45,13 @@ final class Match {
 
     /** 0..1: how sure we are that it's the same product. */
     static double same(Item x, Item y) {
+        // a pack of 5 is not a single bar
+        if (x.pieces() != y.pieces()) return 0;
+        double mx = x.mass(), my = y.mass();
+        if (mx > 0 && my > 0 && Math.abs(mx - my) > Math.max(mx, my) * 0.04) return 0;
+        // the same product is never more than twice the price in the other shop
+        double px = x.best(), py = y.best();
+        if (px > 0 && py > 0 && Math.max(px, py) > Math.min(px, py) * 2.2) return 0;
         double[] sx = x.size(), sy = y.size();
         if (sx != null && sy != null) {
             if (sx[1] != sy[1]) return 0;
@@ -59,9 +66,19 @@ final class Match {
             if (ka != null && kb != null && !ka.equals(kb)) return 0;
             if ((ka == null) != (kb == null)) return 0;
         }
+        // flavours: "بالحليب" vs "بالبندق" are different products
+        Set<String> fa = new HashSet<>(), fb = new HashSet<>();
+        for (String w : a) if (w.startsWith("بال") && w.length() > 4) fa.add(w);
+        for (String w : b) if (w.startsWith("بال") && w.length() > 4) fb.add(w);
+        if (!fa.isEmpty() && !fb.isEmpty()) {
+            boolean shared = false;
+            for (String w : fa) if (fb.contains(w)) shared = true;
+            if (!shared) return 0;
+        }
         int common = 0;
         for (String w : a) if (b.contains(w)) common++;
-        double j = common / (double) Math.min(a.size(), b.size());
+        // most words of BOTH names must agree, not just of the shorter one
+        double j = common / (double) Math.max(a.size(), b.size());
         if (sx == null || sy == null) j *= 0.85; // no size to confirm: be stricter
         return j;
     }

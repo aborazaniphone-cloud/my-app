@@ -91,17 +91,39 @@ final class Item {
             double[] u = unit(m.group(2));
             if (u != null) return new double[]{Double.parseDouble(m.group(1)) * Double.parseDouble(m.group(3)) * u[0], u[1]};
         }
-        m = ONE.matcher(s);
-        if (m.find()) {
-            double[] u = unit(m.group(2));
-            if (u != null) return new double[]{Double.parseDouble(m.group(1)) * u[0], u[1]};
-        }
-        m = PIECES.matcher(s);
-        if (m.find()) {
-            int n = Integer.parseInt(m.group(1));
-            if (n > 1) return new double[]{n, 2};
+        // "5 حبات 30 جم": is 30 g each piece or the whole pack? It varies, so count by the piece instead
+        int n = pieces();
+        if (n > 1) return new double[]{n, 2};
+        double ms = mass();
+        if (ms > 0) {
+            m = ONE.matcher(s);
+            if (m.find()) {
+                double[] u = unit(m.group(2));
+                if (u != null) return new double[]{ms, u[1]};
+            }
         }
         return null;
+    }
+
+    /** "5 حبات" → 5; 1 if the name gives no count. */
+    int pieces() {
+        Matcher m = PIECES.matcher(digits(name));
+        if (m.find()) {
+            int n = Integer.parseInt(m.group(1));
+            if (n > 1) return n;
+        }
+        return 1;
+    }
+
+    /** The weight/volume written in the name (kilo or litre), 0 if none. Not multiplied by any count. */
+    double mass() {
+        String s = digits(name).replaceAll("[\\u064B-\\u0652]", "");
+        Matcher m = ONE.matcher(s);
+        if (m.find()) {
+            double[] u = unit(m.group(2));
+            if (u != null) return Double.parseDouble(m.group(1)) * u[0];
+        }
+        return 0;
     }
 
     /** {factor to kilo/litre, kind} */
