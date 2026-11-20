@@ -268,7 +268,8 @@ public class Bot extends AccessibilityService {
         FrameLayout layer = new FrameLayout(this);
         layer.setBackgroundColor(0x33000000);
         boolean shape = k.startsWith("shape:");
-        String name = shape ? "صورة VS اللي فوق مبنى الحلبة" : Prefs.placeName(k);
+        boolean vsPic = k.startsWith("vspic:");
+        String name = shape ? "نص مبنى الحلبة (1 من 2)" : vsPic ? "صورة VS اللي فوق المبنى (2 من 2)" : Prefs.placeName(k);
         TextView t = tv(this, "اضغط على " + name + " في اللعبة\n(اضغط هنا بالنص للإلغاء ✕)", 16, WHITE, true);
         t.setGravity(Gravity.CENTER);
         t.setBackground(round(this, 0xCC1B1B1B, 14));
@@ -282,6 +283,17 @@ public class Bot extends AccessibilityService {
                 int x = (int) ev.getRawX(), y = (int) ev.getRawY();
                 closeTeach();
                 learnShape(k.substring(6), x, y);
+                // then the second tap: the VS picture
+                h.postDelayed(() -> teach("vspic:" + x + "," + y), 1400);
+                return true;
+            }
+            if (vsPic) {
+                String[] b = k.substring(6).split(",");
+                int dx = (int) ev.getRawX() - Integer.parseInt(b[0]), dy = (int) ev.getRawY() - Integer.parseInt(b[1]);
+                Prefs.p(this).edit().putInt("vs_dx", dx).putInt("vs_dy", dy).apply();
+                Journal.add(this, "🎯 تعلمت مكان صورة VS: بُعدها عن المبنى (" + dx + "," + dy + ")");
+                closeTeach();
+                Toast.makeText(this, "✅ حفظت مكان صورة VS", Toast.LENGTH_SHORT).show();
                 return true;
             }
             DisplayMetrics dm = new DisplayMetrics();
@@ -309,7 +321,7 @@ public class Bot extends AccessibilityService {
             boolean ok = b != null && Shape.save(this, k, b, x, y);
             if (b != null) b.recycle();
             Journal.add(this, ok ? "🎯 تعلمت شكل الحلبة عند (" + x + "," + y + ")" : "ما قدرت أحفظ شكل الحلبة");
-            h.post(() -> Toast.makeText(this, ok ? "✅ حفظت شكل الحلبة" : "ما قدرت أصوّر، جرّب مرة ثانية", Toast.LENGTH_SHORT).show());
+            h.post(() -> Toast.makeText(this, ok ? "✅ حفظت شكل المبنى، الحين اضغط صورة VS" : "ما قدرت أصوّر، جرّب مرة ثانية", Toast.LENGTH_SHORT).show());
         }, "jundi-shape").start();
     }
 

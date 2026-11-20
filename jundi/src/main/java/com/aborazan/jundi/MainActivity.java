@@ -61,7 +61,7 @@ public class MainActivity extends Activity {
                 + "• اضغط الفقاعة ⚔ وأنت في القاعدة ← تبدأ المهام وحدة ورا الثانية، ويطلع تحت الفقاعة وش تسوي.\n"
                 + "• اضغطها وهي حمرا ■ ← توقف على طول.\n"
                 + "• ضغطة مطوّلة ← تعلّمها مكان المباني، أو تشغل مهمة وحدة بس.\n"
-                + "• أول مرة: علّمها شكل الحلبة (تضغط على صورة VS اللي فوق المبنى). تدور عليه بشكله حتى لو تحركت الخريطة.\n"
+                + "• أول مرة: علّمها الحلبة بضغطتين: نص المبنى، وبعدها صورة VS اللي فوقه. تدور عليه بشكله حتى لو تحركت الخريطة.\n"
                 + "• أزرار اليسار تعرفها من نفسها، وتقدر تعلّمها إذا غلطت.", 13, MUTED, false));
         list.addView(setup);
 
@@ -101,6 +101,7 @@ public class MainActivity extends Activity {
             for (String k : Prefs.PLACES) e.remove("px_" + k).remove("py_" + k);
             e.apply();
             Shape.file(this, "arena").delete();
+            Prefs.p(this).edit().remove("vs_dx").remove("vs_dy").apply();
             render();
         }), full(this, 40, 8));
         list.addView(places);

@@ -25,7 +25,9 @@ final class Shape {
     static final class Hit {
         final int x, y;
         final double score;
-        Hit(int x, int y, double score) { this.x = x; this.y = y; this.score = score; }
+        /** How much bigger the building looks now than when it was taught (1 = same). */
+        final double zoom;
+        Hit(int x, int y, double score, double zoom) { this.x = x; this.y = y; this.score = score; this.zoom = zoom; }
     }
 
     static File file(Context c, String k) { return new File(c.getFilesDir(), "shape_" + k + ".png"); }
@@ -88,7 +90,7 @@ final class Shape {
                     Math.max(0, cx - pad), Math.min(BW - tsz, cx + pad) + 1, at);
             if (s < 0) { s = bestS; at[0] = cx; at[1] = cy; }
             int x = (int) Math.round((at[0] + tsz / 2.0) / g), y = (int) Math.round((at[1] + tsz / 2.0) / g);
-            return new Hit(x, y, s);
+            return new Hit(x, y, s, bestScale * tplScale);
         } finally {
             tpl.recycle();
         }

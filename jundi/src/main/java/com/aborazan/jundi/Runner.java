@@ -257,13 +257,22 @@ final class Runner {
             if (hit == null) continue;
             log("🎯 شكل الحلبة: تطابق " + Math.round(hit.score * 100) + "% عند (" + hit.x + "," + hit.y + ")");
             if (hit.score < Shape.GOOD) continue;
-            tapAt(hit.x, hit.y, "صورة الحلبة");
-            // tapping the VS picture above the building opens the arena straight away
-            Screen first = look("بعد ضغط الحلبة");
-            if (isArena(first)) return first;
-            sleep(900, 1300); // it may still be loading
-            first = look("بعد ضغط الحلبة (مرة ثانية)");
-            if (isArena(first)) return first;
+            android.content.SharedPreferences pr = Prefs.p(svc);
+            if (pr.contains("vs_dx")) {
+                // the VS picture floats above the building: tap it at the distance the user taught
+                int vx = hit.x + (int) Math.round(pr.getInt("vs_dx", 0) * hit.zoom);
+                int vy = hit.y + (int) Math.round(pr.getInt("vs_dy", 0) * hit.zoom);
+                tapAt(vx, vy, "صورة VS فوق الحلبة");
+                Screen first = look("بعد ضغط صورة VS");
+                if (isArena(first)) return first;
+                sleep(900, 1300); // it may still be loading
+                first = look("بعد ضغط صورة VS (مرة ثانية)");
+                if (isArena(first)) return first;
+                log("صورة VS ما فتحت الحلبة، أجرب الزرين");
+                if (!goHome()) return null;
+            }
+            tapAt(hit.x, hit.y, "مبنى الحلبة");
+            sleep(300, 500);
             Shape.Blob btn = null;
             Bitmap after = shot();
             if (after != null) {
