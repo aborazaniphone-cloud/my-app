@@ -162,6 +162,15 @@ final class Runner {
             s = look("الحلبة");
             if (s == null) { misses++; continue; }
             if (closeChat(s)) { misses++; continue; }
+            if (isPlan(s)) {
+                // already on the Battle Plan: just fight
+                tapMid(s.exact("Fight").r, "Fight");
+                misses = 0;
+                int r0 = battle();
+                if (r0 > 0) { wins++; log("🏆 فوز (" + wins + " من " + WINS + ")"); }
+                else if (r0 == 0) { losses++; log("❌ خسارة (" + losses + ")"); }
+                continue;
+            }
             int left = s.numberAfter("Attempts");
             Screen.Word ch = s.exact("Challenge");
             if (ch == null) { log("ما فيه Challenge"); misses++; continue; }
@@ -173,7 +182,13 @@ final class Runner {
             if (closeChat(list)) { misses++; continue; }
             if (!pickWeakest(list)) { log("ما لقيت قائمة خصوم"); misses++; continue; }
 
-            Screen plan = look("خطة المعركة");
+            // the Battle Plan takes a moment to come up
+            Screen plan = null;
+            for (int i = 0; i < 6; i++) {
+                sleep(700, 1000);
+                plan = look("خطة المعركة");
+                if (plan != null && plan.exact("Fight") != null) break;
+            }
             Screen.Word fight = plan == null ? null : plan.exact("Fight");
             if (fight == null) { log("ما لقيت Fight"); misses++; continue; }
             tapMid(fight.r, "Fight");
@@ -186,6 +201,29 @@ final class Runner {
         }
         log("الحلبة: " + wins + " فوز، " + losses + " خسارة");
         status.say("الحلبة: " + wins + " فوز، " + losses + " خسارة");
+    }
+
+    /** The Battle Plan before the fight starts (its Fight button is showing). */
+    private boolean isPlan(Screen s) {
+        return s != null && s.exact("Fight") != null && !s.has("leave the battle");
+    }
+
+    /**
+     * "Leave the battle?": before the fight (Fight still showing behind it) leaving loses nothing → Confirm;
+     * during a fight → Cancel, always.
+     */
+    private boolean handleLeave(Screen s) {
+        if (s == null || !s.has("leave the battle")) return false;
+        if (s.exact("Fight") != null) {
+            Screen.Word c = s.exact("Confirm");
+            if (c != null) tapMid(c.r, "Confirm (قبل المعركة، ما يضيع شي)");
+            else tapAt((int) (s.w * 0.64f), (int) (s.h * 0.55f), "Confirm (مكانه)");
+        } else {
+            Screen.Word c = s.anyLine("Cancel", "Canccl", "Canc");
+            if (c != null) tapMid(c.r, "Cancel (ما ننسحب)");
+            else tapAt((int) (s.w * 0.35f), (int) (s.h * 0.55f), "Cancel (مكانه)");
+        }
+        return true;
     }
 
     /** The chat sometimes opens by mistake: close it. */
@@ -233,6 +271,12 @@ final class Runner {
                 Screen.Word c = s.anyLine("Cancel", "Canccl", "Canc");
                 if (c != null) tapMid(c.r, "Cancel (ما ننسحب)");
                 else tapAt((int) (s.w * 0.35f), (int) (s.h * 0.55f), "Cancel (مكانه)");
+                continue;
+            }
+            if (isPlan(s)) {
+                // Fight didn't take: press it again
+                tapMid(s.exact("Fight").r, "Fight (مرة ثانية)");
+                sleep(900, 1300);
                 continue;
             }
             if (s.has("victory")) result = 1;
@@ -459,6 +503,7 @@ final class Runner {
             check();
             Screen s = look(i == 0 ? null : "رجوع للقاعدة");
             if (s == null) { sleep(800, 1200); continue; }
+            if (handleLeave(s)) { sleep(800, 1200); continue; }
             if (isQuit(s)) {
                 // back closes the window without quitting
                 log("⚠ نافذة الخروج من اللعبة، أسكرها");
