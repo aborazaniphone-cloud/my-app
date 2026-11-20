@@ -38,10 +38,10 @@ final class Shape {
     static boolean save(Context c, String k, Bitmap shot, int x, int y) { return save(c, k, shot, x, y, CUT); }
 
     /** Same, with its own size (part of the screen width), and remembers where on the screen it was. */
-    static boolean save(Context c, String k, Bitmap shot, int x, int y, float cut) {
+    static boolean save(Context c, String k, Bitmap shot, int x, int y, float part) {
         Prefs.p(c).edit().putFloat("shape_x_" + k, (float) x / shot.getWidth())
                 .putFloat("shape_y_" + k, (float) y / shot.getHeight()).apply();
-        int side = Math.round(shot.getWidth() * cut);
+        int side = Math.round(shot.getWidth() * part);
         int l = Math.max(0, Math.min(shot.getWidth() - side, x - side / 2));
         int t = Math.max(0, Math.min(shot.getHeight() - side, y - side / 2));
         Bitmap cut = Bitmap.createBitmap(shot, l, t, side, side);
