@@ -52,6 +52,7 @@ final class Prefs {
 
     static String wordsText(Context c, int i) { return p(c).getString("w_" + SECTIONS[i], SECTION_WORDS[i]); }
     static void setWords(Context c, int i, String s) { p(c).edit().putString("w_" + SECTIONS[i], s).apply(); }
+    static void setWordList(Context c, int i, List<String> ws) { setWords(c, i, String.join("\n", ws)); }
 
     static List<String> words(Context c, int i) {
         List<String> out = new ArrayList<>();
