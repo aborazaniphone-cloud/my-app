@@ -35,8 +35,13 @@ final class Shape {
     static boolean taught(Context c, String k) { return file(c, k).exists(); }
 
     /** Saves the square around (x, y) of the screenshot. */
-    static boolean save(Context c, String k, Bitmap shot, int x, int y) {
-        int side = Math.round(shot.getWidth() * CUT);
+    static boolean save(Context c, String k, Bitmap shot, int x, int y) { return save(c, k, shot, x, y, CUT); }
+
+    /** Same, with its own size (part of the screen width), and remembers where on the screen it was. */
+    static boolean save(Context c, String k, Bitmap shot, int x, int y, float cut) {
+        Prefs.p(c).edit().putFloat("shape_x_" + k, (float) x / shot.getWidth())
+                .putFloat("shape_y_" + k, (float) y / shot.getHeight()).apply();
+        int side = Math.round(shot.getWidth() * cut);
         int l = Math.max(0, Math.min(shot.getWidth() - side, x - side / 2));
         int t = Math.max(0, Math.min(shot.getHeight() - side, y - side / 2));
         Bitmap cut = Bitmap.createBitmap(shot, l, t, side, side);
@@ -53,7 +58,16 @@ final class Shape {
     }
 
     /** Best spot for the taught picture on this screenshot (screen pixels), or null. */
-    static Hit find(Context c, String k, Bitmap shot) {
+    static Hit find(Context c, String k, Bitmap shot) { return find(c, k, shot, 0.10f, 0.90f, 0f, 1f); }
+
+    /** Looks only around where it was taught (± dx, ± dy of the screen): for icons that don't move. */
+    static Hit findNear(Context c, String k, Bitmap shot, float dx, float dy) {
+        float x = Prefs.p(c).getFloat("shape_x_" + k, 0.5f), y = Prefs.p(c).getFloat("shape_y_" + k, 0.5f);
+        return find(c, k, shot, y - dy, y + dy, x - dx, x + dx);
+    }
+
+    /** Best spot inside the part of the screen y0..y1, x0..x1 (fractions, for the centre of the shape). */
+    static Hit find(Context c, String k, Bitmap shot, float fy0, float fy1, float fx0, float fx1) {
         Bitmap tpl = BitmapFactory.decodeFile(file(c, k).getAbsolutePath());
         if (tpl == null) return null;
         int fromW = Prefs.p(c).getInt("shape_w_" + k, shot.getWidth());
@@ -71,7 +85,10 @@ final class Shape {
                 if (tsz < 8 || tsz >= sh / 2) continue;
                 float[] t = gray(tpl, tsz, tsz);
                 int[] at = new int[2];
-                double s = best(screen, SW, sh, t, tsz, (int) (sh * 0.10), (int) (sh * 0.90), 0, SW, at);
+                int ry0 = Math.max(0, (int) (sh * fy0) - tsz / 2), ry1 = Math.min(sh, (int) (sh * fy1) - tsz / 2 + 1);
+                int rx0 = Math.max(0, (int) (SW * fx0) - tsz / 2), rx1 = Math.min(SW, (int) (SW * fx1) - tsz / 2 + 1);
+                if (ry1 <= ry0 || rx1 <= rx0) continue;
+                double s = best(screen, SW, sh, t, tsz, ry0, ry1, rx0, rx1, at);
                 if (s > bestS) { bestS = s; bestScale = z; bx = at[0]; by = at[1]; bsz = tsz; }
             }
             if (bestS < 0) return null;

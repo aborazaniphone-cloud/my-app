@@ -448,50 +448,77 @@ final class Runner {
 
     // ================================================================== group message
 
-    /** Chat → Private → the group → writes the message and sends it. Runs only from its own button. */
+    /** Chat → Private → the group (by its English name) → writes the message and sends it. Its own button. */
     void groupMessage() {
         String group = Prefs.group(svc), msg = Prefs.message(svc);
         if (group.isEmpty() || msg.isEmpty()) { status.say("اكتب اسم القروب والرسالة في التطبيق"); return; }
-        java.util.regex.Matcher lm = java.util.regex.Pattern.compile("[A-Za-z]{4,}").matcher(msg);
-        mark = lm.find() ? lm.group().toLowerCase() : null;
         log("===== رسالة القروب: " + group + " =====");
         status.say("رسالة القروب");
-        if (!goHome()) return;
+        if (!openPrivate()) return;
+        String want = group.toLowerCase().replaceAll("[^a-z0-9]", "");
+        Rect g = null;
+        for (int i = 0; i < 6 && g == null; i++) {
+            Screen l = look("قائمة الخاص");
+            if (l == null) continue;
+            for (Screen.Word w : l.lines)
+                if (w.low.replaceAll("[^a-z0-9]", "").contains(want)) { g = w.r; break; }
+            if (g == null) { swipe(l.w / 2, (int) (l.h * 0.70f), l.w / 2, (int) (l.h * 0.35f)); sleep(700, 1000); }
+        }
+        if (g == null) { log("ما لقيت القروب " + group); status.say("ما لقيت القروب"); return; }
+        tapMid(g, group);
+        writeAndSend(msg);
+    }
 
-        // 1) the chat bar in the middle at the bottom
+    /** The digger came: Chat → Private → the digger group (found by its picture) → the digger message. */
+    void diggerMessage() {
+        String msg = Prefs.digMessage(svc);
+        if (msg.isEmpty()) return;
+        log("===== 🚜 رسالة الحفار =====");
+        status.say("🚜 جا حفار، أرسل للقروب");
+        if (!Shape.taught(svc, "diggroup")) { log("ما علمتني صورة قروب الحفار"); status.say("علّمني صورة قروب الحفار"); return; }
+        if (!openPrivate()) return;
+        Shape.Hit g = null;
+        for (int i = 0; i < 6; i++) {
+            sleep(500, 800);
+            Bitmap b = shot();
+            if (b == null) continue;
+            int w = b.getWidth(), h = b.getHeight();
+            try { g = Shape.find(svc, "diggroup", b, 0.18f, 0.95f, 0f, 0.5f); } finally { b.recycle(); }
+            if (g != null) log("🎯 صورة قروب الحفار: تطابق " + Math.round(g.score * 100) + "%");
+            if (g != null && g.score >= Shape.GOOD) break;
+            g = null;
+            swipe(w / 2, (int) (h * 0.70f), w / 2, (int) (h * 0.35f));
+            sleep(700, 1000);
+        }
+        if (g == null) { log("ما لقيت قروب الحفار"); status.say("ما لقيت قروب الحفار"); goHome(); return; }
+        tapAt(g.x, g.y, "قروب الحفار");
+        writeAndSend(msg);
+    }
+
+    /** From the base: the chat bar at the bottom → the Private tab. */
+    private boolean openPrivate() {
+        if (!goHome()) return false;
         Screen s = look("القاعدة");
-        if (s == null) return;
+        if (s == null) return false;
         Screen.Word bar = s.anyLine("Breaking News", "System", "Notice");
         if (bar != null) tapMid(bar.r, "شريط الشات");
         else tapAt((int) (s.w * 0.45f), (int) (s.h * 0.94f), "شريط الشات (مكانه)");
         sleep(900, 1300);
-
-        // 2) Private
         Screen c = null;
         for (int i = 0; i < 4 && (c == null || c.line("Private") == null); i++) { sleep(500, 800); c = look("الشات"); }
         Screen.Word priv = c == null ? null : c.line("Private");
-        if (priv == null) { log("ما لقيت Private"); status.say("ما لقيت Private"); return; }
+        if (priv == null) { log("ما لقيت Private"); status.say("ما لقيت Private"); return false; }
         tapMid(priv.r, "Private");
+        sleep(700, 1000);
+        return true;
+    }
 
-        // 3) the group, scrolling down the list if needed
-        String want = group.toLowerCase().replaceAll("[^a-z0-9]", "");
-        Screen.Word g = null;
-        for (int i = 0; i < 6 && g == null; i++) {
-            Screen l = look("قائمة الخاص");
-            if (l != null)
-                for (Screen.Word w : l.lines)
-                    if (w.low.replaceAll("[^a-z0-9]", "").contains(want)) { g = w; break; }
-            if (g == null && l != null) {
-                swipe(l.w / 2, (int) (l.h * 0.70f), l.w / 2, (int) (l.h * 0.35f));
-                sleep(700, 1000);
-            }
-        }
-        if (g == null) { log("ما لقيت القروب " + group); status.say("ما لقيت القروب"); return; }
-        tapMid(g.r, group);
+    /** Inside a conversation: types the message in the box and sends it, then back to the base. */
+    private void writeAndSend(String msg) {
+        java.util.regex.Matcher lm = java.util.regex.Pattern.compile("[A-Za-z]{4,}").matcher(msg);
+        mark = lm.find() ? lm.group().toLowerCase() : null;
         sleep(900, 1300);
-
-        // 4) the message box
-        Screen ch = look("محادثة القروب");
+        Screen ch = look("المحادثة");
         Screen.Word box = ch == null ? null : ch.anyLine("Send a message", "Send a", "message");
         if (box != null) tapMid(box.r, "خانة الرسالة");
         else if (ch != null) tapAt((int) (ch.w * 0.35f), (int) (ch.h * 0.92f), "خانة الرسالة (مكانها)");
@@ -508,7 +535,6 @@ final class Runner {
         if (!ok) { status.say("ما قدرت أكتب الرسالة"); return; }
         sleep(500, 800);
 
-        // 5) send: the keyboard's enter first, then a Send button on the screen
         boolean entered = in.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId());
         log("⏎ إدخال الكيبورد: " + (entered ? "انضغط" : "ما مشى"));
         sleep(1200, 1600);
@@ -524,7 +550,6 @@ final class Runner {
         goHome();
     }
 
-    /** The message is up in the chat (above the typing bar), recognised by its English word. */
     private String mark;
 
     private boolean sentShows(Screen s) {

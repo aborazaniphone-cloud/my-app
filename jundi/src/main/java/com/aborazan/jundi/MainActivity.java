@@ -109,7 +109,7 @@ public class MainActivity extends Activity {
         // ---- group message
         LinearLayout gm = card(this);
         gm.addView(tv(this, "💬 رسالة القروب", 17, INK, true));
-        gm.addView(tv(this, "ما تنرسل إلا لما تضغط زرها من الفقاعة: ضغطة مطوّلة ← 💬 رسالة القروب. تروح للشات ← Private ← القروب، وتكتبها وترسلها.", 13, MUTED, false));
+        gm.addView(tv(this, "ما تنرسل إلا لما تضغط زرها من الفقاعة: ضغطة مطوّلة ← رسالة نصية ← 💬 رسالة القروب. تروح للشات ← Private ← القروب، وتكتبها وترسلها.", 13, MUTED, false));
         gm.addView(tv(this, "\nاسم القروب", 13, INK, true));
         android.widget.EditText gName = input(this, Prefs.group(this), "Operation Squad", false);
         gm.addView(gName);
@@ -122,6 +122,23 @@ public class MainActivity extends Activity {
             toast("حفظت");
         }), full(this, 44, 8));
         list.addView(gm);
+
+        // ---- digger
+        LinearLayout dg = card(this);
+        dg.addView(tv(this, "🚜 الحفار", 17, INK, true));
+        dg.addView(tv(this, "إذا شغّلت المراقبة من الفقاعة، يشيك كل 5 ثواني على مكان فقاعة NEW فوق شريط الشات. إذا طلعت أيقونة الحفار، يروح Private ← قروب «حفار و عطل» ويرسل الرسالة. وما يعيد قبل 10 دقايق.", 13, MUTED, false));
+        boolean d1 = Shape.taught(this, "digger"), d2 = Shape.taught(this, "diggroup"), dw = Prefs.watch(this);
+        dg.addView(tv(this, (d1 ? "✅ " : "▫️ ") + "أيقونة الحفار" + (d1 ? "" : " (ما تعلّمتها)"), 14, d1 ? OK : MUTED, false));
+        dg.addView(tv(this, (d2 ? "✅ " : "▫️ ") + "صورة القروب" + (d2 ? "" : " (ما تعلّمتها)"), 14, d2 ? OK : MUTED, false));
+        dg.addView(tv(this, dw ? "👁 المراقبة شغالة" : "👁 المراقبة طافية", 14, dw ? OK : MUTED, false));
+        dg.addView(tv(this, "\nرسالة الحفار", 13, INK, true));
+        android.widget.EditText dMsg = input(this, Prefs.digMessage(this), "", true);
+        dg.addView(dMsg);
+        dg.addView(button(this, "حفظ", GREEN, WHITE, v -> {
+            Prefs.p(this).edit().putString("dig_msg", dMsg.getText().toString().trim()).apply();
+            toast("حفظت");
+        }), full(this, 44, 8));
+        list.addView(dg);
 
         // ---- log
         LinearLayout log = card(this);

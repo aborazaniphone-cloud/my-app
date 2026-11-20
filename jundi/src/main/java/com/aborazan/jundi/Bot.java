@@ -52,6 +52,7 @@ public class Bot extends AccessibilityService {
 
     @Override
     public boolean onUnbind(Intent i) {
+        stopWatch();
         stopRun();
         hideAll();
         instance = null;
@@ -65,9 +66,10 @@ public class Bot extends AccessibilityService {
     public void onAccessibilityEvent(AccessibilityEvent e) {
         if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || e.getPackageName() == null) return;
         String p = e.getPackageName().toString();
-        if (Prefs.isGame(p)) { showBubble(); return; }
+        if (Prefs.isGame(p)) { inGame = true; showBubble(); startWatch(); return; }
         if (p.equals(getPackageName()) || p.equals("com.android.systemui") || p.equals("android") || isKeyboard(p)) return;
         // left the game: stop and hide
+        inGame = false;
         stopRun();
         hideAll();
     }
@@ -198,6 +200,7 @@ public class Bot extends AccessibilityService {
             try {
                 if (job == null) r.runAll();
                 else if (job.equals("groupmsg")) r.groupMessage();
+                else if (job.equals("digmsg")) r.diggerMessage();
                 else {
                     Journal.add(this, "===== تشغيل مهمة وحدة: " + job + " =====");
                     runOne(r, job);
@@ -231,6 +234,52 @@ public class Bot extends AccessibilityService {
         finally { for (int i = 0; i < Prefs.JOBS.length; i++) Prefs.setJob(this, Prefs.JOBS[i], was[i]); }
     }
 
+    // ------------------------------------------------------------------ digger watch
+
+    private volatile Thread watcher;
+    private volatile boolean inGame;
+
+    private void toggleWatch() {
+        boolean on = !Prefs.watch(this);
+        if (on && !Shape.taught(this, "digger")) {
+            Toast.makeText(this, "علّمني أيقونة الحفار أول", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Prefs.setWatch(this, on);
+        Journal.add(this, on ? "👁 شغّلت مراقبة الحفار" : "👁 طفيت مراقبة الحفار");
+        say(on ? "👁 أراقب الحفار" : "👁 طفيت المراقبة");
+        h.postDelayed(() -> { if (!running()) removeNote(); }, 2500);
+        if (on) startWatch(); else stopWatch();
+    }
+
+    /** Every 5 s, while in the game and no job is running: is the digger icon in its spot? */
+    private void startWatch() {
+        if (watcher != null || !Prefs.watch(this) || !Shape.taught(this, "digger")) return;
+        watcher = new Thread(() -> {
+            while (watcher == Thread.currentThread() && Prefs.watch(this)) {
+                try { Thread.sleep(5000); } catch (InterruptedException e) { break; }
+                if (!inGame || running() || menu != null || teachLayer != null) continue;
+                long last = Prefs.p(this).getLong("dig_last", 0);
+                if (System.currentTimeMillis() - last < Prefs.DIG_GAP_MS) continue;
+                Bitmap b = grab();
+                if (b == null) continue;
+                Shape.Hit hit;
+                try { hit = Shape.findNear(this, "digger", b, 0.12f, 0.08f); } finally { b.recycle(); }
+                if (hit == null || hit.score < 0.85) continue; // the NEW! bubble looks alike around the edge
+                Journal.add(this, "🚜 شفت أيقونة الحفار (تطابق " + Math.round(hit.score * 100) + "%)");
+                Prefs.p(this).edit().putLong("dig_last", System.currentTimeMillis()).apply();
+                h.post(() -> startRun("digmsg"));
+            }
+        }, "jundi-watch");
+        watcher.start();
+    }
+
+    private void stopWatch() {
+        Thread t = watcher;
+        watcher = null;
+        if (t != null) t.interrupt();
+    }
+
     private void stopRun() {
         stop.set(true);
         Thread t = worker;
@@ -260,8 +309,16 @@ public class Bot extends AccessibilityService {
             String k = Prefs.JOBS[i];
             box.addView(button(this, "▶ " + Prefs.JOB_NAMES[i], GREEN2, WHITE, v -> { closeMenu(); startRun(k); }), full(this, 40, 6));
         }
-        box.addView(tv(this, "\nيدوي", 13, INK, true));
+        box.addView(tv(this, "\nرسالة نصية", 13, INK, true));
         box.addView(button(this, "💬 رسالة القروب", GOLD, INK, v -> { closeMenu(); startRun("groupmsg"); }), full(this, 40, 6));
+        box.addView(tv(this, "\n🚜 الحفار", 13, INK, true));
+        box.addView(button(this, (Shape.taught(this, "digger") ? "✅ " : "🎯 ") + "علّمني أيقونة الحفار", WHITE, INK,
+                v -> { closeMenu(); teach("one:digger"); }), full(this, 40, 6));
+        box.addView(button(this, (Shape.taught(this, "diggroup") ? "✅ " : "🎯 ") + "علّمني صورة قروب الحفار", WHITE, INK,
+                v -> { closeMenu(); teach("one:diggroup"); }), full(this, 40, 6));
+        boolean w = Prefs.watch(this);
+        box.addView(button(this, w ? "👁 مراقبة الحفار: شغالة (اضغط للإيقاف)" : "👁 مراقبة الحفار: طافية (اضغط للتشغيل)",
+                w ? GREEN : PALE, w ? WHITE : INK, v -> { closeMenu(); toggleWatch(); }), full(this, 40, 6));
         box.addView(button(this, "إغلاق", PALE, INK, v -> closeMenu()), full(this, 40, 10));
 
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(px(260), -2, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -283,7 +340,10 @@ public class Bot extends AccessibilityService {
         layer.setBackgroundColor(0x33000000);
         boolean shape = k.startsWith("shape:");
         boolean vsPic = k.startsWith("vspic:");
-        String name = shape ? "نص مبنى الحلبة (1 من 2)" : vsPic ? "صورة VS اللي فوق المبنى (2 من 2)" : Prefs.placeName(k);
+        boolean one = k.startsWith("one:");
+        String name = shape ? "نص مبنى الحلبة (1 من 2)" : vsPic ? "صورة VS اللي فوق المبنى (2 من 2)"
+                : k.equals("one:digger") ? "أيقونة الحفار (فوق شريط الشات)"
+                : k.equals("one:diggroup") ? "صورة قروب «حفار و عطل» في قائمة Private" : Prefs.placeName(k);
         TextView t = tv(this, "اضغط على " + name + " في اللعبة\n(اضغط هنا بالنص للإلغاء ✕)", 16, WHITE, true);
         t.setGravity(Gravity.CENTER);
         t.setBackground(round(this, 0xCC1B1B1B, 14));
@@ -299,6 +359,14 @@ public class Bot extends AccessibilityService {
                 learnShape(k.substring(6), x, y);
                 // then the second tap: the VS picture
                 h.postDelayed(() -> teach("vspic:" + x + "," + y), 1400);
+                return true;
+            }
+            if (one) {
+                int x = (int) ev.getRawX(), y = (int) ev.getRawY();
+                closeTeach();
+                String key = k.substring(4);
+                learnShape(key, x, y, key.equals("digger") ? 0.09f : 0.13f,
+                        key.equals("digger") ? "أيقونة الحفار" : "صورة قروب الحفار", null);
                 return true;
             }
             if (vsPic) {
@@ -327,15 +395,19 @@ public class Bot extends AccessibilityService {
 
     /** After the dark layer is gone, takes a clean screenshot and keeps the square around the tap. */
     private void learnShape(String k, int x, int y) {
+        learnShape(k, x, y, Shape.CUT, "شكل الحلبة", "الحين اضغط صورة VS");
+    }
+
+    private void learnShape(String k, int x, int y, float cut, String what, String next) {
         if (bubble != null) bubble.setVisibility(View.INVISIBLE);
         new Thread(() -> {
             try { Thread.sleep(600); } catch (InterruptedException ignored) {}
             Bitmap b = grab();
             h.post(() -> { if (bubble != null) bubble.setVisibility(View.VISIBLE); });
-            boolean ok = b != null && Shape.save(this, k, b, x, y);
+            boolean ok = b != null && Shape.save(this, k, b, x, y, cut);
             if (b != null) b.recycle();
-            Journal.add(this, ok ? "🎯 تعلمت شكل الحلبة عند (" + x + "," + y + ")" : "ما قدرت أحفظ شكل الحلبة");
-            h.post(() -> Toast.makeText(this, ok ? "✅ حفظت شكل المبنى، الحين اضغط صورة VS" : "ما قدرت أصوّر، جرّب مرة ثانية", Toast.LENGTH_SHORT).show());
+            Journal.add(this, ok ? "🎯 تعلمت " + what + " عند (" + x + "," + y + ")" : "ما قدرت أحفظ " + what);
+            h.post(() -> Toast.makeText(this, ok ? "✅ حفظت " + what + (next != null ? "، " + next : "") : "ما قدرت أصوّر، جرّب مرة ثانية", Toast.LENGTH_SHORT).show());
         }, "jundi-shape").start();
     }
 

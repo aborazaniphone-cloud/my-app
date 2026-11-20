@@ -44,6 +44,14 @@ final class Prefs {
     static String group(Context c) { return p(c).getString("group", DEF_GROUP); }
     static String message(Context c) { return p(c).getString("msg", DEF_MSG); }
 
+    // ---- the digger watch
+    static final String DEF_DIG_MSG = "حفار ياشباب الحقو SquadAi";
+    static String digMessage(Context c) { return p(c).getString("dig_msg", DEF_DIG_MSG); }
+    static boolean watch(Context c) { return p(c).getBoolean("dig_watch", false); }
+    static void setWatch(Context c, boolean on) { p(c).edit().putBoolean("dig_watch", on).apply(); }
+    /** Minutes to wait after a digger message before sending another. */
+    static final long DIG_GAP_MS = 10 * 60_000L;
+
     static String placeName(String k) {
         for (int i = 0; i < PLACES.length; i++) if (PLACES[i].equals(k)) return PLACE_NAMES[i];
         return k;
