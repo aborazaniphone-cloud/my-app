@@ -243,6 +243,31 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** "Are you sure?" with an option to forget the price history too. */
+    private void askWipe() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        box.setPadding(dp(this, 20), dp(this, 8), dp(this, 20), 0);
+        box.addView(tv(this, "ينمسح التقرير والمقارنة من التطبيقين. سلاتك وكلماتك تبقى.", 14, INK, false));
+        CheckBox hist = new CheckBox(this);
+        hist.setText("وامسح سجل الأسعار بعد (يبدأ كشف الخصم الوهمي من الصفر)");
+        hist.setChecked(false);
+        box.addView(hist);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("متأكد؟")
+                .setView(box)
+                .setPositiveButton("امسح", (d, x) -> {
+                    Store.clearReport(this);
+                    if (hist.isChecked()) Store.clearHistory(this);
+                    cStamp = -2;
+                    toast(hist.isChecked() ? "انمسح كل شي" : "انمسحت التقارير");
+                    render();
+                })
+                .setNegativeButton("لا", null)
+                .show();
+    }
+
     private boolean anySection() {
         for (String k : Prefs.SECTIONS) if (Prefs.sectionOn(this, k)) return true;
         return false;
@@ -321,6 +346,16 @@ public class MainActivity extends Activity {
         want.addView(chipEditor(Prefs.mine(this), "اكتب منتج…", ws -> Prefs.setMine(this, ws)));
         want.addView(button(this, "🔍 دوّر عليها في نينجا وكيتا", ORANGE, WHITE, v -> start(null)), full(this, 46, 4));
         list.addView(want);
+
+        if (!all.isEmpty()) {
+            Button wipe = button(this, "🗑 امسح كل التقارير السابقة", WHITE, RED, v -> askWipe());
+            GradientDrawable g = round(this, WHITE, 12);
+            g.setStroke(dp(this, 1), RED);
+            wipe.setBackground(g);
+            LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(-1, dp(this, 42));
+            wp.setMargins(dp(this, 4), dp(this, 2), dp(this, 4), dp(this, 6));
+            list.addView(wipe, wp);
+        }
 
         if (all.isEmpty()) {
             LinearLayout c = card(this);

@@ -105,6 +105,9 @@ final class Store {
         pairsFile(c).delete();
     }
 
+    /** Also forget every price seen before (fake-discount checks start from zero). */
+    static synchronized void clearHistory(Context c) { historyFile(c).delete(); }
+
     private static File pairsFile(Context c) { return new File(c.getFilesDir(), "pairs.json"); }
 
     static long reportStamp(Context c) { return reportFile(c).lastModified(); }
