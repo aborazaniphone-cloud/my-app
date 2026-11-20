@@ -134,7 +134,13 @@ final class Runner {
         sleep(700, 1000);
     }
 
-    /** Arena: plays whichever arena is open, always against the weakest, until the attempts run out. */
+    /** How many wins the arena job aims for. */
+    static final int WINS = 5;
+
+    /**
+     * Arena: plays whichever arena is open, always against the weakest, until 5 wins
+     * (losses don't count) or the attempts run out. After Fight, the left arrow skips to the result.
+     */
     private void arena() {
         if (!goHome()) return;
         Screen s = openArena();
@@ -144,78 +150,150 @@ final class Runner {
             for (String t : new String[]{"3v3 Brawl", "Storm Arena"}) {
                 Screen.Word tab = s.line(t);
                 if (tab == null) continue;
-                tap(tab.r, t);
+                tapMid(tab.r, t);
                 s = look("تبويب " + t);
                 if (s != null && s.exact("Challenge") != null) break;
             }
         }
-        for (int round = 0; round < 40; round++) {
+        int wins = 0, losses = 0, misses = 0;
+        for (int round = 0; round < 40 && wins < WINS && misses < 4; round++) {
             check();
+            status.say("الحلبة: " + wins + " فوز من " + WINS);
             s = look("الحلبة");
-            if (s == null) return;
+            if (s == null) { misses++; continue; }
+            if (closeChat(s)) { misses++; continue; }
             int left = s.numberAfter("Attempts");
             Screen.Word ch = s.exact("Challenge");
-            if (ch == null) { log("ما فيه Challenge، الحلبة مو شغالة أو خلصت"); return; }
-            if (left == 0) { log("خلصت المحاولات"); return; }
-            tap(ch.r, "Challenge (باقي " + left + ")");
+            if (ch == null) { log("ما فيه Challenge"); misses++; continue; }
+            if (left == 0) { log("خلصت المحاولات"); break; }
+            tapMid(ch.r, "Challenge (باقي " + left + ")");
+
             Screen list = look("قائمة الخصوم");
-            if (list == null) return;
-            if (!pickWeakest(list)) {
-                // went straight to the battle plan
-                log("ما لقيت قائمة خصوم، أكمل للمعركة");
-            }
+            if (list == null) { misses++; continue; }
+            if (closeChat(list)) { misses++; continue; }
+            if (!pickWeakest(list)) { log("ما لقيت قائمة خصوم"); misses++; continue; }
+
             Screen plan = look("خطة المعركة");
-            Screen.Word fight = plan == null ? null : plan.exact("Fight", "Battle", "Attack");
-            if (fight == null) { log("ما لقيت Fight"); back(); continue; }
-            tap(fight.r, "Fight");
-            finishBattle();
+            Screen.Word fight = plan == null ? null : plan.exact("Fight");
+            if (fight == null) { log("ما لقيت Fight"); misses++; continue; }
+            tapMid(fight.r, "Fight");
+            misses = 0;
+
+            int r = battle();
+            if (r > 0) { wins++; log("🏆 فوز (" + wins + " من " + WINS + ")"); }
+            else if (r == 0) { losses++; log("❌ خسارة (" + losses + ")"); }
+            else log("ما عرفت النتيجة");
         }
+        log("الحلبة: " + wins + " فوز، " + losses + " خسارة");
+        status.say("الحلبة: " + wins + " فوز، " + losses + " خسارة");
     }
 
-    /** In a list of opponents, taps the row (or its button) with the lowest power. */
+    /** The chat sometimes opens by mistake: close it. */
+    private boolean closeChat(Screen s) {
+        if (!s.has("send a message") && !(s.has("chat") && s.has("private"))) return false;
+        log("انفتحت الدردشة بالغلط، أسكرها");
+        back();
+        sleep(700, 1000);
+        return true;
+    }
+
+    /** In a list of opponents, taps the row with the lowest power. */
     private boolean pickWeakest(Screen s) {
         Screen.Word best = null;
         double low = Double.MAX_VALUE;
         for (Screen.Word l : s.lines) {
-            if (l.cy() < s.h * 0.15f || l.cy() > s.h * 0.92f) continue;
+            if (l.cy() < s.h * 0.15f || l.cy() > s.h * 0.88f) continue;
             double p = Screen.power(l.text);
-            if (p < 1e6) continue; // power is in millions
+            if (p < 1e7 || p > 5e9) continue; // power is tens or hundreds of millions
             if (p < low) { low = p; best = l; }
         }
         if (best == null) return false;
-        // a button on the same row, else the row itself
-        Screen.Word btn = null;
-        for (Screen.Word l : s.lines) {
-            String t = l.low.trim();
-            if ((t.equals("challenge") || t.equals("fight") || t.equals("battle") || t.equals("attack"))
-                    && Math.abs(l.cy() - best.cy()) < s.h * 0.05f) { btn = l; break; }
-        }
         log("أضعف خصم: " + best.text);
-        tap(btn != null ? btn.r : best.r, "أضعف خصم");
-        // tapping a row may open a card that has its own button
-        Screen c = look("بعد اختيار الخصم");
-        if (c != null && btn == null) {
-            Screen.Word b2 = c.exact("Challenge", "Fight", "Battle");
-            if (b2 != null && c.line("Attempts") == null) tap(b2.r, b2.text);
-        }
+        tapMid(best.r, "أضعف خصم");
         return true;
     }
 
-    /** Skips the fight and closes the result, until we are back at the arena. */
-    private void finishBattle() {
-        long end = System.currentTimeMillis() + 60_000;
+    /**
+     * The fight is on: taps the left arrow to jump to the result, reads Victory / Defeat,
+     * and gets back to the arena list. Never presses the phone's back key here.
+     * Returns 1 win, 0 loss, -1 unknown.
+     */
+    private int battle() {
+        sleep(900, 1300);
+        skipArrow();
+        int result = -1;
+        long end = System.currentTimeMillis() + 45_000;
+        int arrows = 1;
         while (System.currentTimeMillis() < end) {
             check();
-            sleep(1500, 2200);
             Screen s = look("المعركة");
-            if (s == null) continue;
-            if (s.line("Attempts") != null && s.exact("Challenge") != null) return;
-            Screen.Word w = s.anyLine("Skip", "Tap to continue", "Tap anywhere", "Continue", "Confirm", "Return", "Back", "OK");
-            if (w != null) { tap(w.r, w.text); continue; }
-            if (s.has("victory") || s.has("defeat")) { tapAt(s.w / 2, (int) (s.h * 0.85f), "إغلاق النتيجة"); }
+            if (s == null) { sleep(800, 1200); continue; }
+            if (s.has("leave the battle")) {
+                arrows = 99; // the arrow means "leave" here: stop pressing it, let the fight finish
+                Screen.Word c = s.anyLine("Cancel", "Canccl", "Canc");
+                if (c != null) tapMid(c.r, "Cancel (ما ننسحب)");
+                else tapAt((int) (s.w * 0.35f), (int) (s.h * 0.55f), "Cancel (مكانه)");
+                continue;
+            }
+            if (s.has("victory")) result = 1;
+            else if (s.has("defeat")) result = 0;
+            if (isArena(s)) return result;
+            if (result >= 0) {
+                // result shown: the arrow / a continue button takes us back to the list
+                Screen.Word w = s.anyLine("Tap to continue", "Tap anywhere", "Continue", "Confirm", "Return");
+                if (w != null) tapMid(w.r, w.text); else skipArrow();
+                continue;
+            }
+            Screen.Word skip = s.exact("Skip");
+            if (skip != null) { tapMid(skip.r, "Skip"); continue; }
+            if (arrows++ < 4) skipArrow(); else sleep(1200, 1800);
         }
-        log("المعركة طولت، أرجع");
-        back();
+        log("المعركة طولت");
+        return result;
+    }
+
+    /** The blue arrow button at the bottom left: found by its colour, else its usual spot. */
+    private void skipArrow() {
+        Bitmap b = shot();
+        int x = -1, y = -1, w = 0, h = 0;
+        if (b != null) {
+            try {
+                w = b.getWidth(); h = b.getHeight();
+                int x0 = 0, x1 = (int) (w * 0.28f), y0 = (int) (h * 0.84f), y1 = h;
+                long sx = 0, sy = 0, n = 0;
+                for (int yy = y0; yy < y1; yy += 3)
+                    for (int xx = x0; xx < x1; xx += 3) {
+                        int p = b.getPixel(xx, yy);
+                        int r = android.graphics.Color.red(p), g = android.graphics.Color.green(p), bl = android.graphics.Color.blue(p);
+                        if (bl > 180 && r < 110 && bl - r > 90 && g > 90) { sx += xx; sy += yy; n++; }
+                    }
+                if (n > 60) { x = (int) (sx / n); y = (int) (sy / n); }
+            } finally { b.recycle(); }
+        }
+        if (x < 0 && w > 0) { x = (int) (w * 0.09f); y = (int) (h * 0.935f); tapAt(x, y, "السهم اليسار (مكانه المعتاد)"); }
+        else if (x >= 0) tapAt(x, y, "السهم اليسار");
+    }
+
+    /** Taps near the middle of a button (small jitter), so it never slips onto something next to it. */
+    private void tapMid(Rect r, String what) {
+        int x = r.centerX() + (int) ((rnd.nextFloat() - 0.5f) * r.width() * 0.15f);
+        int y = r.centerY() + (int) ((rnd.nextFloat() - 0.5f) * r.height() * 0.15f);
+        tapAt(x, y, what);
+    }
+
+    /** Goes out to the WORLD map and back, so the base camera comes back to its usual middle. */
+    private void recenter() {
+        Screen s = look("قبل التوسيط");
+        Screen.Word world = s == null ? null : s.line("WORLD");
+        if (world == null) return;
+        tapMid(world.r, "WORLD");
+        sleep(1800, 2500);
+        Screen m = look("خريطة العالم");
+        Screen.Word base = m == null ? null : m.anyLine("BASE", "HOME", "CITY", "TOWN");
+        if (base != null) tapMid(base.r, base.text);
+        else tapMid(world.r, "زر الرجوع للقاعدة (نفس المكان)");
+        sleep(1800, 2500);
+        goHome();
     }
 
     /** Radar: Claim All. Doing each radar task needs its windows in the log first. */
@@ -242,7 +320,10 @@ final class Runner {
             status.say("علّمني شكل الحلبة");
             return null;
         }
-        float[][] drags = {{0, 0}, {0.35f, 0f}, {-0.70f, 0f}, {0.35f, 0.35f}, {0f, -0.70f}};
+        recenter();
+        // a 3 × 3 walk around the middle: here, right, down, left, left, up, up, right, right
+        float S = 0.8f;
+        float[][] drags = {{0, 0}, {-S, 0}, {0, -S}, {S, 0}, {S, 0}, {0, S}, {0, S}, {-S, 0}, {-S, 0}};
         for (float[] d : drags) {
             check();
             if (d[0] != 0 || d[1] != 0) {
