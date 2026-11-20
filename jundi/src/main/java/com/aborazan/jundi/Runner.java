@@ -257,8 +257,13 @@ final class Runner {
             if (hit == null) continue;
             log("🎯 شكل الحلبة: تطابق " + Math.round(hit.score * 100) + "% عند (" + hit.x + "," + hit.y + ")");
             if (hit.score < Shape.GOOD) continue;
-            tapAt(hit.x, hit.y, "مبنى الحلبة");
-            sleep(300, 500);
+            tapAt(hit.x, hit.y, "صورة الحلبة");
+            // tapping the VS picture above the building opens the arena straight away
+            Screen first = look("بعد ضغط الحلبة");
+            if (isArena(first)) return first;
+            sleep(900, 1300); // it may still be loading
+            first = look("بعد ضغط الحلبة (مرة ثانية)");
+            if (isArena(first)) return first;
             Shape.Blob btn = null;
             Bitmap after = shot();
             if (after != null) {
@@ -277,8 +282,7 @@ final class Runner {
             for (int i = 0; i < 4; i++) {
                 sleep(700, 1100);
                 Screen a = look("الحلبة");
-                if (a == null) continue;
-                if (a.exact("Challenge") != null || a.line("Attempts") != null || a.has("Brawl") || a.has("Storm Arena")) return a;
+                if (isArena(a)) return a;
             }
             log("ضغطت VS بس ما انفتحت الحلبة");
             return null;
@@ -286,6 +290,10 @@ final class Runner {
         log("ما لقيت مبنى الحلبة في الخريطة");
         status.say("ما لقيت الحلبة");
         return null;
+    }
+
+    private boolean isArena(Screen a) {
+        return a != null && (a.exact("Challenge") != null || a.line("Attempts") != null || a.has("Brawl") || a.has("Storm Arena"));
     }
 
     /** The VS button that popped up near the building (not the VS event icon on the right edge). */

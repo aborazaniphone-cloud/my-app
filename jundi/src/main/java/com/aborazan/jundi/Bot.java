@@ -268,7 +268,7 @@ public class Bot extends AccessibilityService {
         FrameLayout layer = new FrameLayout(this);
         layer.setBackgroundColor(0x33000000);
         boolean shape = k.startsWith("shape:");
-        String name = shape ? "مبنى الحلبة (بنص المبنى)" : Prefs.placeName(k);
+        String name = shape ? "صورة VS اللي فوق مبنى الحلبة" : Prefs.placeName(k);
         TextView t = tv(this, "اضغط على " + name + " في اللعبة\n(اضغط هنا بالنص للإلغاء ✕)", 16, WHITE, true);
         t.setGravity(Gravity.CENTER);
         t.setBackground(round(this, 0xCC1B1B1B, 14));
