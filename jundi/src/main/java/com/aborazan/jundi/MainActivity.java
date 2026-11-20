@@ -1,0 +1,135 @@
+package com.aborazan.jundi;
+
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Intent;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.view.View;
+import android.widget.CheckBox;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Toast;
+
+import static com.aborazan.jundi.Ui.*;
+
+/** جندي: turning the bubble on, choosing the jobs, the places, and the log. */
+public class MainActivity extends Activity {
+    private LinearLayout list;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        getWindow().setStatusBarColor(GREEN);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(CREAM);
+        root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.VERTICAL);
+        header.setBackgroundColor(GREEN);
+        header.setPadding(dp(this, 18), dp(this, 14), dp(this, 18), dp(this, 14));
+        header.addView(tv(this, "⚔ جندي", 26, WHITE, true));
+        header.addView(tv(this, "المهام اليومية في Last War بضغطة", 13, PALE, false));
+        root.addView(header);
+
+        ScrollView sv = new ScrollView(this);
+        list = column(this);
+        sv.addView(list);
+        root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
+        setContentView(root);
+    }
+
+    @Override
+    protected void onResume() { super.onResume(); render(); }
+
+    private void render() {
+        list.removeAllViews();
+
+        // ---- on / off
+        LinearLayout setup = card(this);
+        setup.addView(tv(this, "⚙️ التشغيل", 17, INK, true));
+        boolean on = Bot.on();
+        setup.addView(tv(this, on ? "✅ الفقاعة شغالة: افتح Last War وبتطلع لك."
+                : "الفقاعة مطفية. شغّلها من إعدادات تسهيل الاستخدام ← التطبيقات المثبتة ← فقاعة جندي.", 14, on ? OK : MUTED, false));
+        if (!on) setup.addView(button(this, "شغّل الفقاعة", GREEN, WHITE, v -> {
+            try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Exception e) { toast("افتح إعدادات تسهيل الاستخدام"); }
+        }), full(this, 46, 8));
+        setup.addView(tv(this, "\nطريقة الاستخدام:\n"
+                + "• اضغط الفقاعة ⚔ وأنت في القاعدة ← تبدأ المهام وحدة ورا الثانية، ويطلع تحت الفقاعة وش تسوي.\n"
+                + "• اضغطها وهي حمرا ■ ← توقف على طول.\n"
+                + "• ضغطة مطوّلة ← تعلّمها مكان المباني، أو تشغل مهمة وحدة بس.\n"
+                + "• أول مرة: علّمها مكان مبنى المهام السرية ومبنى الحلبة. زر الشاحنات والرادار (اللي على اليسار) تعرفهم من نفسها، وتقدر تعلّمها إذا غلطت.\n"
+                + "• خلّ الكاميرا على القاعدة مثل ما تكون لما تفتح اللعبة، عشان المباني تكون بمكانها.", 13, MUTED, false));
+        list.addView(setup);
+
+        // ---- jobs
+        LinearLayout jobs = card(this);
+        jobs.addView(tv(this, "📋 المهام", 17, INK, true));
+        for (int i = 0; i < Prefs.JOBS.length; i++) {
+            String k = Prefs.JOBS[i];
+            CheckBox c = new CheckBox(this);
+            c.setText(Prefs.JOB_NAMES[i]);
+            c.setTextSize(15);
+            c.setChecked(Prefs.job(this, k));
+            c.setOnCheckedChangeListener((v, ch) -> Prefs.setJob(this, k, ch));
+            jobs.addView(c);
+        }
+        jobs.addView(tv(this, "\n• الموارد: تضغط فقاعات الموارد فوق المباني، وتحرك الخريطة شوي عشان تلقى الباقي.\n"
+                + "• المهام السرية: Mega Refresh وتوافق على الجواهر، بعدين Mega Deploy.\n"
+                + "• الحلبة: تلعب الحلبة الشغالة، ضد أضعف خصم، لين تخلص المحاولات.\n"
+                + "• الرادار: Claim All.\n"
+                + "• الشاحنات: هالنسخة تفتحها وتسجّل الشاشة بس، والإرسال بقاعدة التذاكر يجي في النسخة الجاية.", 13, MUTED, false));
+        list.addView(jobs);
+
+        // ---- places
+        LinearLayout places = card(this);
+        places.addView(tv(this, "📍 الأماكن", 17, INK, true));
+        for (int i = 0; i < Prefs.PLACES.length; i++) {
+            String k = Prefs.PLACES[i];
+            boolean t = Prefs.taught(this, k);
+            String side = (k.equals("trucks") || k.equals("radar")) ? " (تلقائي)" : " (ما تعلّمته)";
+            places.addView(tv(this, (t ? "✅ " : "▫️ ") + Prefs.PLACE_NAMES[i] + (t ? "" : side), 14, t ? OK : MUTED, false));
+        }
+        places.addView(tv(this, "تعلّمها من الفقاعة وأنت داخل اللعبة: ضغطة مطوّلة ← علّمني.", 12, MUTED, false));
+        places.addView(button(this, "امسح الأماكن", PALE, INK, v -> {
+            android.content.SharedPreferences.Editor e = Prefs.p(this).edit();
+            for (String k : Prefs.PLACES) e.remove("px_" + k).remove("py_" + k);
+            e.apply();
+            render();
+        }), full(this, 40, 8));
+        list.addView(places);
+
+        // ---- log
+        LinearLayout log = card(this);
+        log.addView(tv(this, "📄 السجل", 17, INK, true));
+        log.addView(tv(this, "إذا وقفت الفقاعة في خطوة أو ضغطت غلط، أرسل السجل عشان أعدّل الخطوة. فيه كل شاشة قرأتها وكل ضغطة.", 13, MUTED, false));
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, dp(this, 44), 1);
+        bp.setMargins(dp(this, 3), dp(this, 8), dp(this, 3), 0);
+        row.addView(button(this, "مشاركة", GREEN, WHITE, v -> share()), bp);
+        row.addView(button(this, "نسخ", GREEN2, WHITE, v -> {
+            ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("jundi", Journal.read(this)));
+            toast("نسخت السجل");
+        }), bp);
+        row.addView(button(this, "مسح", PALE, INK, v -> { Journal.clear(this); toast("انمسح السجل"); }), bp);
+        log.addView(row);
+        list.addView(log);
+
+        list.addView(tv(this, "\nبرمجة وتصميم أحمد الزهراني", 12, MUTED, false));
+    }
+
+    private void share() {
+        String s = Journal.read(this);
+        if (s.isEmpty()) { toast("السجل فاضي"); return; }
+        Intent i = new Intent(Intent.ACTION_SEND);
+        i.setType("text/plain");
+        i.putExtra(Intent.EXTRA_TEXT, s.length() > 90_000 ? s.substring(s.length() - 90_000) : s);
+        startActivity(Intent.createChooser(i, "إرسال السجل"));
+    }
+
+    private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
+}

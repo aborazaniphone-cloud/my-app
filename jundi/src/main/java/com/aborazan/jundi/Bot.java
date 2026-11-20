@@ -1,0 +1,291 @@
+package com.aborazan.jundi;
+
+import android.accessibilityservice.AccessibilityService;
+import android.content.Intent;
+import android.graphics.PixelFormat;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.DisplayMetrics;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.view.accessibility.AccessibilityEvent;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import static com.aborazan.jundi.Ui.*;
+
+/**
+ * The ⚔ bubble. Shows only while Last War is open.
+ * Tap → runs the daily jobs one after another; tap again → stops at once.
+ * Long-press → menu: teach a place (next tap on the screen is remembered), or run a single job.
+ */
+public class Bot extends AccessibilityService {
+    private static Bot instance;
+    private WindowManager wm;
+    private TextView bubble, note;
+    private WindowManager.LayoutParams blp;
+    private View menu, teachLayer;
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private final AtomicBoolean stop = new AtomicBoolean(false);
+    private volatile Thread worker;
+
+    static boolean on() { return instance != null; }
+
+    @Override
+    protected void onServiceConnected() {
+        wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+        instance = this;
+    }
+
+    @Override
+    public boolean onUnbind(Intent i) {
+        stopRun();
+        hideAll();
+        instance = null;
+        Screen.close();
+        return super.onUnbind(i);
+    }
+
+    @Override public void onInterrupt() {}
+
+    @Override
+    public void onAccessibilityEvent(AccessibilityEvent e) {
+        if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || e.getPackageName() == null) return;
+        String p = e.getPackageName().toString();
+        if (Prefs.isGame(p)) { showBubble(); return; }
+        if (p.equals(getPackageName()) || p.equals("com.android.systemui") || p.equals("android")) return;
+        // left the game: stop and hide
+        stopRun();
+        hideAll();
+    }
+
+    private int px(float v) { return dp(this, v); }
+
+    private boolean running() { return worker != null; }
+
+    // ------------------------------------------------------------------ bubble
+
+    private void paint() {
+        if (bubble == null) return;
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setColor(running() ? RED : GREEN);
+        g.setStroke(px(3), GOLD);
+        bubble.setBackground(g);
+        bubble.setText(running() ? "■" : "⚔");
+    }
+
+    private void showBubble() {
+        if (bubble != null || wm == null) return;
+        bubble = new TextView(this);
+        bubble.setTextSize(22);
+        bubble.setTextColor(WHITE);
+        bubble.setTypeface(Typeface.DEFAULT_BOLD);
+        bubble.setGravity(Gravity.CENTER);
+        bubble.setElevation(px(6));
+        blp = new WindowManager.LayoutParams(px(52), px(52), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT);
+        blp.gravity = Gravity.TOP | Gravity.START;
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        blp.x = Prefs.p(this).getInt("bx", dm.widthPixels - px(64));
+        blp.y = Prefs.p(this).getInt("by", dm.heightPixels / 3);
+        final float[] d = new float[4];
+        final boolean[] moved = {false};
+        bubble.setOnTouchListener((v, ev) -> {
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    d[0] = ev.getRawX(); d[1] = ev.getRawY(); d[2] = blp.x; d[3] = blp.y; moved[0] = false;
+                    return false;
+                case MotionEvent.ACTION_MOVE:
+                    float dx = ev.getRawX() - d[0], dy = ev.getRawY() - d[1];
+                    if (Math.abs(dx) + Math.abs(dy) > px(8)) moved[0] = true;
+                    if (moved[0]) {
+                        blp.x = (int) (d[2] + dx); blp.y = (int) (d[3] + dy);
+                        try { wm.updateViewLayout(bubble, blp); } catch (Exception ignored) {}
+                        placeNote();
+                    }
+                    return moved[0];
+                case MotionEvent.ACTION_UP:
+                    if (moved[0]) Prefs.p(this).edit().putInt("bx", blp.x).putInt("by", blp.y).apply();
+                    return moved[0];
+                default:
+                    return moved[0];
+            }
+        });
+        bubble.setOnClickListener(v -> { if (running()) stopRun(); else startRun(null); });
+        bubble.setOnLongClickListener(v -> { if (!running()) showMenu(); return true; });
+        paint();
+        try { wm.addView(bubble, blp); } catch (Exception e) { bubble = null; }
+    }
+
+    /** A small line next to the bubble saying what it is doing. */
+    private void say(String s) {
+        h.post(() -> {
+            if (bubble == null) return;
+            if (s == null) { removeNote(); return; }
+            if (note == null) {
+                note = tv(this, "", 12, WHITE, true);
+                note.setBackground(round(this, 0xCC1B1B1B, 10));
+                note.setPadding(px(8), px(4), px(8), px(4));
+                WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-2, -2, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+                        PixelFormat.TRANSLUCENT);
+                lp.gravity = Gravity.TOP | Gravity.START;
+                try { wm.addView(note, lp); } catch (Exception e) { note = null; return; }
+            }
+            note.setText(s);
+            placeNote();
+        });
+    }
+
+    private void placeNote() {
+        if (note == null || blp == null) return;
+        WindowManager.LayoutParams lp = (WindowManager.LayoutParams) note.getLayoutParams();
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        lp.y = blp.y + px(56);
+        lp.x = Math.max(0, Math.min(blp.x - px(40), dm.widthPixels - px(160)));
+        try { wm.updateViewLayout(note, lp); } catch (Exception ignored) {}
+    }
+
+    private void removeNote() {
+        if (note != null) try { wm.removeView(note); } catch (Exception ignored) {}
+        note = null;
+    }
+
+    private void hideAll() {
+        h.post(() -> {
+            closeMenu();
+            closeTeach();
+            removeNote();
+            if (bubble != null) try { wm.removeView(bubble); } catch (Exception ignored) {}
+            bubble = null;
+        });
+    }
+
+    // ------------------------------------------------------------------ run
+
+    /** job == null → all jobs that are on; else just that one. */
+    private void startRun(String job) {
+        if (running()) return;
+        stop.set(false);
+        Runner r = new Runner(this, stop, this::say);
+        worker = new Thread(() -> {
+            try {
+                if (job == null) r.runAll();
+                else {
+                    Journal.add(this, "===== تشغيل مهمة وحدة: " + job + " =====");
+                    runOne(r, job);
+                }
+                say("✅ خلصت");
+            } catch (Runner.Stop s) {
+                Journal.add(this, "⏹ وقفته من الفقاعة");
+                say("⏹ وقف");
+            } catch (Exception e) {
+                Journal.add(this, "خطأ: " + e);
+                say("صار خطأ، شوف السجل");
+            } finally {
+                worker = null;
+                h.post(this::paint);
+                h.postDelayed(() -> { if (!running()) removeNote(); }, 4000);
+            }
+        }, "jundi");
+        worker.start();
+        paint();
+        say("بدأت…");
+    }
+
+    /** Runs one job by switching the others off just for this run. */
+    private void runOne(Runner r, String job) {
+        boolean[] was = new boolean[Prefs.JOBS.length];
+        for (int i = 0; i < Prefs.JOBS.length; i++) {
+            was[i] = Prefs.job(this, Prefs.JOBS[i]);
+            Prefs.setJob(this, Prefs.JOBS[i], Prefs.JOBS[i].equals(job));
+        }
+        try { r.runAll(); }
+        finally { for (int i = 0; i < Prefs.JOBS.length; i++) Prefs.setJob(this, Prefs.JOBS[i], was[i]); }
+    }
+
+    private void stopRun() {
+        stop.set(true);
+        Thread t = worker;
+        if (t != null) t.interrupt();
+    }
+
+    // ------------------------------------------------------------------ long-press menu
+
+    private void showMenu() {
+        closeMenu();
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        box.setBackground(round(this, CREAM, 16));
+        box.setPadding(px(12), px(10), px(12), px(12));
+        box.setElevation(px(10));
+        box.addView(tv(this, "علّمني المكان (اضغط عليه في اللعبة بعدها)", 13, INK, true));
+        for (int i = 0; i < Prefs.PLACES.length; i++) {
+            String k = Prefs.PLACES[i];
+            String label = (Prefs.taught(this, k) ? "✅ " : "📍 ") + Prefs.PLACE_NAMES[i];
+            box.addView(button(this, label, WHITE, INK, v -> { closeMenu(); teach(k); }), full(this, 40, 6));
+        }
+        box.addView(tv(this, "\nشغّل مهمة وحدة", 13, INK, true));
+        for (int i = 0; i < Prefs.JOBS.length; i++) {
+            String k = Prefs.JOBS[i];
+            box.addView(button(this, "▶ " + Prefs.JOB_NAMES[i], GREEN2, WHITE, v -> { closeMenu(); startRun(k); }), full(this, 40, 6));
+        }
+        box.addView(button(this, "إغلاق", PALE, INK, v -> closeMenu()), full(this, 40, 10));
+
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(px(260), -2, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.CENTER;
+        menu = box;
+        try { wm.addView(menu, lp); } catch (Exception e) { menu = null; }
+    }
+
+    private void closeMenu() {
+        if (menu != null) try { wm.removeView(menu); } catch (Exception ignored) {}
+        menu = null;
+    }
+
+    /** A see-through layer over the whole screen: the next tap on it is saved as the place. */
+    private void teach(String k) {
+        closeTeach();
+        FrameLayout layer = new FrameLayout(this);
+        layer.setBackgroundColor(0x33000000);
+        TextView t = tv(this, "اضغط على " + Prefs.placeName(k) + " في اللعبة\n(اضغط هنا بالنص للإلغاء ✕)", 16, WHITE, true);
+        t.setGravity(Gravity.CENTER);
+        t.setBackground(round(this, 0xCC1B1B1B, 14));
+        t.setPadding(px(14), px(10), px(14), px(10));
+        FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER);
+        layer.addView(t, tp);
+        t.setOnClickListener(v -> closeTeach());
+        layer.setOnTouchListener((v, ev) -> {
+            if (ev.getActionMasked() != MotionEvent.ACTION_UP) return true;
+            DisplayMetrics dm = new DisplayMetrics();
+            wm.getDefaultDisplay().getRealMetrics(dm);
+            Prefs.setPlace(this, k, ev.getRawX() / dm.widthPixels, ev.getRawY() / dm.heightPixels);
+            Journal.add(this, "📍 تعلمت مكان " + Prefs.placeName(k) + " (" + (int) ev.getRawX() + "," + (int) ev.getRawY() + ")");
+            closeTeach();
+            Toast.makeText(this, "✅ حفظت مكان " + Prefs.placeName(k), Toast.LENGTH_SHORT).show();
+            return true;
+        });
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, -1, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
+        teachLayer = layer;
+        try { wm.addView(teachLayer, lp); } catch (Exception e) { teachLayer = null; }
+    }
+
+    private void closeTeach() {
+        if (teachLayer != null) try { wm.removeView(teachLayer); } catch (Exception ignored) {}
+        teachLayer = null;
+    }
+}

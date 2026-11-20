@@ -38,6 +38,7 @@ jobs:
           cp salla/build/outputs/apk/debug/salla-debug.apk Salla.apk
           cp tarjem/build/outputs/apk/full/debug/tarjem-full-debug.apk Tarjem.apk
           cp tarjem/build/outputs/apk/lite/debug/tarjem-lite-debug.apk TarjemLite.apk
+          cp jundi/build/outputs/apk/debug/jundi-debug.apk Jundi.apk
 
       - uses: actions/upload-artifact@v4
         with:
@@ -50,6 +51,7 @@ jobs:
             Salla.apk
             Tarjem.apk
             TarjemLite.apk
+            Jundi.apk
 
       - name: Publish to Releases (latest)
         uses: softprops/action-gh-release@v2
@@ -64,4 +66,5 @@ jobs:
             Salla.apk
             Tarjem.apk
             TarjemLite.apk
+            Jundi.apk
           make_latest: true

@@ -1,0 +1,9 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- a gold shield with a white star -->
+    <path android:fillColor="#C9A24A"
+        android:pathData="M54,28 L76,36 V54 C76,68 66,78 54,82 C42,78 32,68 32,54 V36 Z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M54,40 L57.5,50 H68 L59.5,56 L62.8,66 L54,60 L45.2,66 L48.5,56 L40,50 H50.5 Z" />
+</vector>
