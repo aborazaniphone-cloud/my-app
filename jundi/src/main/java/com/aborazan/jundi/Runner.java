@@ -662,6 +662,13 @@ final class Runner {
                 continue;
             }
             if (isHomeScreen(s)) return true;
+            // on the WORLD map: its BASE button brings us home
+            Screen.Word base = s.exact("BASE");
+            if (base != null && s.has("heroes") && !isQuit(s)) {
+                tapMid(base.r, "BASE");
+                sleep(1500, 2200);
+                continue;
+            }
             back();
             sleep(800, 1200);
         }

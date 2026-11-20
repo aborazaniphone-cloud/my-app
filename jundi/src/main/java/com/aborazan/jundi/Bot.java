@@ -66,10 +66,21 @@ public class Bot extends AccessibilityService {
         if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || e.getPackageName() == null) return;
         String p = e.getPackageName().toString();
         if (Prefs.isGame(p)) { showBubble(); return; }
-        if (p.equals(getPackageName()) || p.equals("com.android.systemui") || p.equals("android")) return;
+        if (p.equals(getPackageName()) || p.equals("com.android.systemui") || p.equals("android") || isKeyboard(p)) return;
         // left the game: stop and hide
         stopRun();
         hideAll();
+    }
+
+    /** The keyboard opening over the game is not leaving the game. */
+    private boolean isKeyboard(String p) {
+        String l = p.toLowerCase();
+        if (l.contains("inputmethod") || l.contains("keyboard") || l.contains("honeyboard") || l.contains("swiftkey")
+                || l.contains("touchtype") || l.contains("gboard") || l.contains(".ime") || l.contains("kika")) return true;
+        try {
+            String ime = android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.DEFAULT_INPUT_METHOD);
+            return ime != null && ime.startsWith(p + "/");
+        } catch (Exception e) { return false; }
     }
 
     private int px(float v) { return dp(this, v); }
