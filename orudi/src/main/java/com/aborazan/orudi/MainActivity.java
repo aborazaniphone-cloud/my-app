@@ -125,6 +125,7 @@ public class MainActivity extends Activity {
 
     private void load() {
         all = Store.load(this);
+        Cart.migrate(this, all);
         pairs = Match.pairs(all);
         pairOf.clear();
         for (Match.Pair p : pairs) { pairOf.put(p.a, p); pairOf.put(p.b, p); }
@@ -144,7 +145,7 @@ public class MainActivity extends Activity {
     }
 
     private void basketTabText() {
-        int n = Prefs.picks(this).size();
+        int n = Cart.count(this);
         tabs.get(2).setText("🛒 سلتي" + (n == 0 ? "" : " (" + n + ")"));
     }
 
@@ -415,31 +416,36 @@ public class MainActivity extends Activity {
         return c;
     }
 
-    /** ＋ / ✓ : put it in (or take it out of) the basket. */
+    /** ＋ سلة / ✓ n : put it in (or take it out of) its shop's basket. */
     private View pickButton(Item it) {
-        TextView b = tv(this, "", 20, WHITE, true);
+        TextView b = tv(this, "", 13, WHITE, true);
         b.setGravity(Gravity.CENTER);
         Runnable paint = () -> {
-            boolean on = Prefs.picks(this).contains(it.id());
-            b.setText(on ? "✓" : "＋");
-            GradientDrawable g = new GradientDrawable();
-            g.setShape(GradientDrawable.OVAL);
-            g.setColor(on ? OK : WHITE);
-            g.setStroke(dp(this, 2), on ? OK : TEAL);
+            int q = Cart.qty(this, it.id());
+            b.setText(q > 0 ? "✓\n" + q : "＋\nسلة");
+            b.setBackground(round(this, q > 0 ? OK : WHITE, 12));
+            GradientDrawable g = round(this, q > 0 ? OK : WHITE, 12);
+            g.setStroke(dp(this, 2), q > 0 ? OK : TEAL);
             b.setBackground(g);
-            b.setTextColor(on ? WHITE : TEAL);
+            b.setTextColor(q > 0 ? WHITE : TEAL);
         };
         paint.run();
         b.setOnClickListener(v -> {
-            boolean on = !Prefs.picks(this).contains(it.id());
-            Prefs.setPick(this, it.id(), on);
+            if (Cart.qty(this, it.id()) > 0) {
+                Cart.remove(this, it.id());
+                toast("انشال من سلة " + Prefs.appName(it.app));
+            } else {
+                Cart.add(this, it, Cart.startQty(it));
+                toast("انضاف لسلة " + Prefs.appName(it.app) + (Cart.startQty(it) > 1 ? " × " + Cart.startQty(it) : ""));
+            }
             paint.run();
             basketTabText();
         });
+        b.setLineSpacing(0, 0.9f);
         LinearLayout box = new LinearLayout(this);
         box.setGravity(Gravity.CENTER);
-        box.addView(b, new LinearLayout.LayoutParams(dp(this, 38), dp(this, 38)));
-        box.setLayoutParams(new LinearLayout.LayoutParams(dp(this, 46), -1));
+        box.addView(b, new LinearLayout.LayoutParams(dp(this, 50), dp(this, 50)));
+        box.setLayoutParams(new LinearLayout.LayoutParams(dp(this, 56), -1));
         return box;
     }
 
@@ -475,7 +481,7 @@ public class MainActivity extends Activity {
         lp.setMargins(dp(this, 8), 0, 0, 0);
         row.addView(scoreBox("كيتا أرخص في", kCheap, Prefs.appColor("keeta")), lp);
         s.addView(row);
-        s.addView(tv(this, "مرتبة من الأكثر توفير. أطابق بالاسم والحجم، فتأكد من الاسم قبل ما تشتري. اضغط على السعر يدخل سلتك.", 12, MUTED, false));
+        s.addView(tv(this, "مرتبة من الأكثر توفير. أطابق بالاسم والحجم، فتأكد من الاسم قبل ما تشتري. اضغط على السعر يدخل سلة ذاك التطبيق.", 12, MUTED, false));
         list.addView(s);
 
         for (Match.Pair p : ps) list.addView(pairCard(p));
@@ -508,7 +514,7 @@ public class MainActivity extends Activity {
         boolean same = p.saving() < 0.005;
         for (Item it : new Item[]{p.a, p.b}) {
             boolean win = !same && it == cheap;
-            boolean picked = Prefs.picks(this).contains(it.id());
+            boolean picked = Cart.qty(this, it.id()) > 0;
             LinearLayout box = new LinearLayout(this);
             box.setOrientation(LinearLayout.VERTICAL);
             box.setPadding(dp(this, 10), dp(this, 8), dp(this, 10), dp(this, 8));
@@ -519,7 +525,7 @@ public class MainActivity extends Activity {
             head.setOrientation(LinearLayout.HORIZONTAL);
             head.addView(pill(Prefs.appName(it.app), Prefs.appColor(it.app), WHITE), gap());
             if (win) head.addView(pill("الأرخص", OK, WHITE), gap());
-            if (picked) head.addView(pill("✓ بسلتك", TEAL, WHITE), gap());
+            if (picked) head.addView(pill("✓ بالسلة", TEAL, WHITE), gap());
             box.addView(head);
             TextView pr = tv(this, "", 13, INK, false);
             pr.setText(priceText(it, 1.25f));
@@ -529,9 +535,9 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
             if (it == p.b) lp.setMargins(dp(this, 8), 0, 0, 0);
             box.setOnClickListener(v -> {
-                boolean on = !Prefs.picks(this).contains(it.id());
-                Prefs.setPick(this, it.id(), on);
-                toast(on ? "انضاف لسلتك" : "انشال من سلتك");
+                boolean on = Cart.qty(this, it.id()) == 0;
+                if (on) Cart.add(this, it, Cart.startQty(it)); else Cart.remove(this, it.id());
+                toast(on ? "انضاف لسلة " + Prefs.appName(it.app) : "انشال من سلة " + Prefs.appName(it.app));
                 render();
             });
             row.addView(box, lp);
@@ -547,63 +553,36 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------------ basket
 
     private void renderBasket() {
-        Set<String> picks = Prefs.picks(this);
-        Map<String, Item> byId = new HashMap<>();
-        for (Item it : all) byId.put(it.id(), it);
-        // each pick goes to the shop where it's cheaper
-        Map<String, List<Item>> carts = new LinkedHashMap<>();
-        for (String a : Prefs.APPS) carts.put(a, new ArrayList<>());
-        List<String> gone = new ArrayList<>();
-        Set<Item> taken = new java.util.HashSet<>();
-        for (String id : picks) {
-            Item it = byId.get(id);
-            if (it == null) { gone.add(id); continue; }
-            Match.Pair p = pairOf.get(it);
-            Item best = p != null && usable(p.cheaper()) ? p.cheaper() : it;
-            if (!taken.add(best)) continue;
-            carts.get(best.app).add(best);
-        }
-
+        int total = Cart.count(this);
         LinearLayout head = card(this);
-        head.addView(tv(this, "🛒 سلتي المقترحة", 17, INK, true));
-        if (picks.isEmpty()) {
-            head.addView(tv(this, "اضغط ＋ جنب أي منتج في «العروض»، أو اضغط السعر في «مقارنة»، وأنا أوزعها على التطبيقين: كل منتج من المكان الأرخص.", 13, MUTED, false));
+        head.addView(tv(this, "🛒 سلاتي", 18, INK, true));
+        if (total == 0) {
+            head.addView(tv(this, "اضغط «＋ سلة» جنب أي عرض، أو اضغط السعر في «مقارنة». كل منتج يروح سلة التطبيق اللي جاء منه، وبعدها «اعتمد» يضيفها في التطبيق نفسه.", 13, MUTED, false));
             list.addView(head);
             return;
         }
-        head.addView(tv(this, "كل منتج حطيته في التطبيق اللي هو فيه أرخص. التوصيل مجاني من " + Prefs.freeFrom(this) + " ر.س.", 13, MUTED, false));
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.addView(button(this, "📤 شارك السلة", TEAL, WHITE, v -> shareBasket(carts)), new LinearLayout.LayoutParams(0, dp(this, 40), 1));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(this, 40), 1);
-        lp.setMargins(dp(this, 8), 0, 0, 0);
-        row.addView(button(this, "🗑 فضّي السلة", PALE, INK, v -> { Prefs.clearPicks(this); render(); }), lp);
-        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
-        rp.setMargins(0, dp(this, 10), 0, 0);
-        head.addView(row, rp);
+        head.addView(tv(this, "«اعتمد» يفتح التطبيق ويضيف المنتجات لسلته بالكمية اللي تحددها. ما يدفع ولا يأكد الطلب: هذا عليك.", 13, MUTED, false));
+        head.addView(button(this, "✅ اعتمد كل السلات", ORANGE, WHITE, v -> approve(null)), full(this, 46, 10));
         list.addView(head);
 
+        Map<String, Item> byId = new HashMap<>();
+        for (Item it : all) byId.put(it.id(), it);
         int free = Prefs.freeFrom(this);
-        double saved = 0;
-        for (Map.Entry<String, List<Item>> e : carts.entrySet()) {
-            List<Item> items = e.getValue();
-            if (items.isEmpty()) continue;
-            double total = 0;
-            for (Item it : items) {
-                total += it.price;
-                Match.Pair p = pairOf.get(it);
-                if (p != null) saved += p.saving();
-            }
+        for (String app : Prefs.APPS) {
+            List<Cart.Line> lines = Cart.lines(this, app);
             LinearLayout c = card(this);
             LinearLayout top = new LinearLayout(this);
             top.setOrientation(LinearLayout.HORIZONTAL);
             top.setGravity(Gravity.CENTER_VERTICAL);
-            top.addView(pill(Prefs.appName(e.getKey()), Prefs.appColor(e.getKey()), WHITE), gap());
-            top.addView(tv(this, items.size() + " منتج  ·  " + Item.money(total) + " ر.س", 16, INK, true));
+            top.addView(pill("سلة " + Prefs.appName(app), Prefs.appColor(app), WHITE), gap());
+            double sum = 0;
+            for (Cart.Line l : lines) sum += l.price * l.qty;
+            top.addView(tv(this, lines.isEmpty() ? "فاضية" : lines.size() + " منتج  ·  " + Item.money(sum) + " ر.س", 16, INK, true));
             c.addView(top);
+            if (lines.isEmpty()) { list.addView(c); continue; }
 
             // progress to free delivery
-            float f = free <= 0 ? 1f : (float) Math.min(1.0, total / free);
+            float f = free <= 0 ? 1f : (float) Math.min(1.0, sum / free);
             LinearLayout track = new LinearLayout(this);
             track.setBackground(round(this, LINE, 6));
             View fill = new View(this);
@@ -613,56 +592,123 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, dp(this, 8));
             tp.setMargins(0, dp(this, 8), 0, dp(this, 4));
             c.addView(track, tp);
-            c.addView(tv(this, total >= free ? "✅ التوصيل مجاني" : "باقي " + Item.money(free - total) + " ر.س عشان يصير التوصيل مجاني",
-                    12, total >= free ? OK : ORANGE, true));
+            c.addView(tv(this, sum >= free ? "✅ التوصيل مجاني" : "باقي " + Item.money(free - sum) + " ر.س عشان يصير التوصيل مجاني",
+                    12, sum >= free ? OK : ORANGE, true));
 
-            for (Item it : items) {
-                LinearLayout line = new LinearLayout(this);
-                line.setOrientation(LinearLayout.HORIZONTAL);
-                line.setPadding(0, dp(this, 8), 0, 0);
-                line.addView(tv(this, it.name, 13, INK, false), new LinearLayout.LayoutParams(0, -2, 1));
-                line.addView(tv(this, Item.money(it.price), 13, it.isOffer() ? RED : INK, true));
-                TextView x = tv(this, "   ✕", 14, MUTED, true);
-                x.setOnClickListener(v -> {
-                    Prefs.setPick(this, it.id(), false);
-                    Match.Pair p = pairOf.get(it);
-                    if (p != null) { Prefs.setPick(this, p.a.id(), false); Prefs.setPick(this, p.b.id(), false); }
-                    render();
-                });
-                line.addView(x);
-                c.addView(line);
+            for (Cart.Line l : lines) c.addView(cartLine(l, byId.get(l.id)));
+
+            String res = Cart.lastResult(this, app);
+            if (!res.isEmpty()) {
+                TextView r = tv(this, "آخر اعتماد " + res, 12, MUTED, false);
+                r.setBackground(round(this, BG, 8));
+                r.setPadding(dp(this, 8), dp(this, 6), dp(this, 8), dp(this, 6));
+                LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+                rp.setMargins(0, dp(this, 10), 0, 0);
+                c.addView(r, rp);
             }
-            list.addView(c);
-        }
-        if (saved > 0.005) {
-            LinearLayout c = card(this);
-            c.setBackground(round(this, GREEN_BG, 16));
-            c.addView(tv(this, "💰 وفّرت " + Item.money(saved) + " ر.س لأنك أخذت كل منتج من المكان الأرخص", 14, OK, true));
-            list.addView(c);
-        }
-        if (!gone.isEmpty()) {
-            LinearLayout c = card(this);
-            c.addView(tv(this, gone.size() + " منتج اخترته قبل ما لقيته في آخر بحث (يمكن خلص العرض).", 12, MUTED, false));
-            c.addView(button(this, "شيلها", PALE, INK, v -> { for (String id : gone) Prefs.setPick(this, id, false); render(); }), full(this, 36, 6));
+
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.addView(button(this, "✅ اعتمد سلة " + Prefs.appName(app), Prefs.appColor(app), WHITE, v -> approve(app)),
+                    new LinearLayout.LayoutParams(0, dp(this, 44), 2));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(this, 44), 1);
+            lp.setMargins(dp(this, 8), 0, 0, 0);
+            row.addView(button(this, "🗑 فضّها", PALE, INK, v -> { Cart.clear(this, app); render(); }), lp);
+            row.addView(button(this, "📤", PALE, INK, v -> shareBasket(app, lines)), new LinearLayout.LayoutParams(dp(this, 52), dp(this, 44)));
+            ((LinearLayout.LayoutParams) row.getChildAt(2).getLayoutParams()).setMargins(dp(this, 8), 0, 0, 0);
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+            rp.setMargins(0, dp(this, 12), 0, 0);
+            c.addView(row, rp);
             list.addView(c);
         }
     }
 
-    private void shareBasket(Map<String, List<Item>> carts) {
-        StringBuilder b = new StringBuilder("🛒 سلتي\n");
-        for (Map.Entry<String, List<Item>> e : carts.entrySet()) {
-            if (e.getValue().isEmpty()) continue;
-            double total = 0;
-            b.append("\n").append(Prefs.appName(e.getKey())).append(":\n");
-            for (Item it : e.getValue()) {
-                b.append("• ").append(it.name).append(" — ").append(Item.money(it.price)).append(" ر.س\n");
-                total += it.price;
+    /** One basket line: name, price, − qty ＋, and a hint when the other shop has it cheaper. */
+    private View cartLine(Cart.Line l, Item it) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(0, dp(this, 10), 0, 0);
+        LinearLayout line = new LinearLayout(this);
+        line.setOrientation(LinearLayout.HORIZONTAL);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout txt = new LinearLayout(this);
+        txt.setOrientation(LinearLayout.VERTICAL);
+        txt.addView(tv(this, l.name, 13, INK, true));
+        txt.addView(tv(this, Item.money(l.price) + " ر.س" + (l.qty > 1 ? "  ×" + l.qty + " = " + Item.money(l.price * l.qty) : ""), 12, RED, false));
+        line.addView(txt, new LinearLayout.LayoutParams(0, -2, 1));
+        line.addView(qtyButton("−", v -> { Cart.setQty(this, l.id, l.qty - 1); render(); }));
+        TextView q = tv(this, String.valueOf(l.qty), 15, INK, true);
+        q.setGravity(Gravity.CENTER);
+        line.addView(q, new LinearLayout.LayoutParams(dp(this, 30), -2));
+        line.addView(qtyButton("＋", v -> { Cart.setQty(this, l.id, l.qty + 1); render(); }));
+        box.addView(line);
+
+        Match.Pair p = it == null ? null : pairOf.get(it);
+        if (p != null) {
+            Item other = p.a == it ? p.b : p.a;
+            if (other.best() < it.best() - 0.005 && usable(other)) {
+                LinearLayout hint = new LinearLayout(this);
+                hint.setOrientation(LinearLayout.HORIZONTAL);
+                hint.setGravity(Gravity.CENTER_VERTICAL);
+                hint.setBackground(round(this, RED_BG, 8));
+                hint.setPadding(dp(this, 8), dp(this, 4), dp(this, 4), dp(this, 4));
+                hint.addView(tv(this, "في " + Prefs.appName(other.app) + " أرخص: " + Item.money(other.best()), 12, RED, true), new LinearLayout.LayoutParams(0, -2, 1));
+                Button mv = button(this, "انقله لـ" + Prefs.appName(other.app), Prefs.appColor(other.app), WHITE, v -> {
+                    Cart.remove(this, l.id);
+                    Cart.add(this, other, l.qty);
+                    toast("نقلته لسلة " + Prefs.appName(other.app));
+                    render();
+                });
+                mv.setTextSize(12);
+                hint.addView(mv, new LinearLayout.LayoutParams(-2, dp(this, 32)));
+                LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
+                hp.setMargins(0, dp(this, 4), 0, 0);
+                box.addView(hint, hp);
             }
-            b.append("المجموع: ").append(Item.money(total)).append(" ر.س\n");
+        } else if (it == null) {
+            box.addView(tv(this, "ما طلع في آخر بحث (يمكن خلص العرض)", 11, MUTED, false));
         }
+        return box;
+    }
+
+    private View qtyButton(String t, View.OnClickListener l) {
+        TextView b = tv(this, t, 18, TEAL, true);
+        b.setGravity(Gravity.CENTER);
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setColor(WHITE);
+        g.setStroke(dp(this, 2), TEAL);
+        b.setBackground(g);
+        b.setOnClickListener(l);
+        b.setLayoutParams(new LinearLayout.LayoutParams(dp(this, 34), dp(this, 34)));
+        return b;
+    }
+
+    /** app == null → every basket that has something, one shop after another. */
+    private void approve(String app) {
+        if (!Bot.on()) { toast("شغّل الفقاعة أول"); return; }
+        List<String> q = new ArrayList<>();
+        for (String a : Prefs.APPS) if ((app == null || a.equals(app)) && !Cart.lines(this, a).isEmpty()) q.add("cart:" + a);
+        if (q.isEmpty()) { toast("السلة فاضية"); return; }
+        Prefs.setQueue(this, q);
+        String first = q.get(0).substring(5);
+        if (!Launch.open(this, first)) {
+            Prefs.setQueue(this, new ArrayList<>());
+            toast("ما لقيت تطبيق " + Prefs.appName(first));
+        } else toast("يضيف سلة " + Prefs.appName(first) + (q.size() > 1 ? " وبعدها " + Prefs.appName(q.get(1).substring(5)) : ""));
+    }
+
+    private void shareBasket(String app, List<Cart.Line> lines) {
+        StringBuilder b = new StringBuilder("🛒 سلة " + Prefs.appName(app) + "\n\n");
+        double total = 0;
+        for (Cart.Line l : lines) {
+            b.append("• ").append(l.name).append(l.qty > 1 ? " ×" + l.qty : "").append(" — ").append(Item.money(l.price * l.qty)).append(" ر.س\n");
+            total += l.price * l.qty;
+        }
+        b.append("\nالمجموع: ").append(Item.money(total)).append(" ر.س");
         Intent i = new Intent(Intent.ACTION_SEND);
         i.setType("text/plain");
-        i.putExtra(Intent.EXTRA_TEXT, b.toString().trim());
+        i.putExtra(Intent.EXTRA_TEXT, b.toString());
         startActivity(Intent.createChooser(i, "شارك السلة"));
     }
 

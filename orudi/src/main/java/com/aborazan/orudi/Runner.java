@@ -36,7 +36,7 @@ final class Runner {
     private final int w, h;
     private final Map<String, Item> found = new LinkedHashMap<>();
     private boolean tabChecked, dumped;
-    private int misses;
+    private int misses, popups;
 
     Runner(AccessibilityService svc, String app, AtomicBoolean stop, Consumer<String> say) {
         this.svc = svc;
@@ -93,6 +93,7 @@ final class Runner {
     }
 
     private void searchOne(String section, String word) {
+        popups = 0;
         AccessibilityNodeInfo field = openSearch();
         if (field == null) { misses++; log("ما لقيت خانة البحث لـ " + word); return; }
         if (!type(field, word)) { misses++; log("ما قدرت أكتب " + word + " في البحث"); return; }
@@ -135,65 +136,251 @@ final class Runner {
         log("🔎 " + word + ": " + got + " منتج جديد، " + offers + " عليها عرض");
     }
 
+    // ------------------------------------------------------------------ "اعتمد": fill the shop's own cart
+
+    /** Adds each basket line to the shop's cart. Never pays or confirms an order. @return a short summary */
+    String approve(List<Cart.Line> lines) {
+        log("===== اعتماد سلة " + Prefs.appName(app) + " (" + lines.size() + " منتج) =====");
+        int ok = 0, n = 0;
+        List<String> miss = new ArrayList<>(), pricey = new ArrayList<>();
+        String sum;
+        try {
+            for (Cart.Line l : lines) {
+                n++;
+                say.accept("🛒 " + Prefs.appName(app) + " " + n + "/" + lines.size() + ": " + shortName(l.name));
+                String r = addOne(l);
+                if (r.equals("ok")) ok++;
+                else if (r.startsWith("price ")) pricey.add(l.name + " (صار " + r.substring(6) + ")");
+                else miss.add(l.name);
+                if (misses >= 3) { log("وقفت: ما قدرت أوصل للبحث ثلاث مرات ورا بعض"); break; }
+            }
+            if (ok > 0) openShopCart();
+        } finally {
+            sum = "انضاف " + ok + " من " + lines.size()
+                    + (miss.isEmpty() ? "" : "\n❌ ما لقيته: " + String.join("، ", miss))
+                    + (pricey.isEmpty() ? "" : "\n⚠ صار أغلى وما أضفته: " + String.join("، ", pricey));
+            String time = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date());
+            Cart.setLastResult(svc, app, time + "  " + sum);
+            log("🛒 " + sum);
+            log("===== انتهى =====");
+        }
+        return sum;
+    }
+
+    private static String shortName(String s) { return s.length() > 28 ? s.substring(0, 28) + "…" : s; }
+
+    private static final java.util.regex.Pattern SIZE = java.util.regex.Pattern.compile("\\d+(?:[.,]\\d+)?\\s*(?:كجم|كيلو|جم|جرام|غرام|غم|مل|لتر|حبة|حبات|g|kg|ml)");
+
+    /** What to type to find it: the first words of its name, plus its size. */
+    private static String query(String name) {
+        String[] ws = name.replaceAll("[()،,]", " ").trim().split("\\s+");
+        StringBuilder q = new StringBuilder();
+        for (int i = 0; i < Math.min(5, ws.length); i++) q.append(i == 0 ? "" : " ").append(ws[i]);
+        java.util.regex.Matcher m = SIZE.matcher(name);
+        if (m.find() && !q.toString().contains(m.group())) q.append(' ').append(m.group());
+        return q.toString();
+    }
+
+    private String addOne(Cart.Line l) {
+        popups = 0;
+        String q = query(l.name);
+        AccessibilityNodeInfo field = openSearch();
+        if (field == null) { misses++; log("ما لقيت خانة البحث لـ " + l.name); return "miss"; }
+        if (!type(field, q)) { misses++; log("ما قدرت أكتب " + q); return "miss"; }
+        misses = 0;
+        sleep(2200);
+        hideKeyboard();
+        if (!tabChecked && !keeta) { pickGroceriesTab(); tabChecked = true; }
+        Item want = new Item();
+        want.name = l.name;
+        want.app = app;
+        String wantKey = Item.norm(l.name);
+        for (int page = 0; page <= 2; page++) {
+            List<Item> its = readScreen();
+            if (its.isEmpty() && page == 0) {
+                sleep(1800);
+                its = readScreen();
+                if (its.isEmpty() && submit(q)) its = readScreen();
+            }
+            Item best = null;
+            double bs = 0;
+            for (Item it : its) {
+                if (it.out) continue;
+                double sc = Item.norm(it.name).equals(wantKey) ? 2 : Match.same(want, it);
+                if (sc > bs) { bs = sc; best = it; }
+            }
+            if (best != null && bs >= 0.75) {
+                if (best.best() > l.price * 1.15 + 0.5) {
+                    log("⚠ " + l.name + ": السعر صار " + Item.money(best.best()) + " بدل " + Item.money(l.price) + "، ما أضفته");
+                    return "price " + Item.money(best.best());
+                }
+                return press(best, l.qty) ? "ok" : "miss";
+            }
+            if (page == 0) {
+                AccessibilityNodeInfo r = root();
+                if (r != null) log("👁 دورت «" + q + "»:" + Reader.dump(Reader.tokens(r, w, h), w, h));
+            }
+            if (page < 2) { swipeUp(); sleep(1300); }
+        }
+        log("❌ ما لقيت " + l.name);
+        return "miss";
+    }
+
+    private static final String[] ADD_WORDS = {"إضافة منتج", "اضافة منتج", "إضافة", "اضافة", "أضف", "اضف", "+", "＋"};
+    private static final String[] PLUS_WORDS = {"زيادة", "زياده", "increase", "plus", "+", "＋", "إضافة", "اضافة"};
+
+    /** Taps the card's add button, then its + until the quantity is reached. */
+    private boolean press(Item it, int qty) {
+        int x = it.addX, y = it.addY;
+        if (x < 0) {
+            Rect b = findInCard(it, ADD_WORDS);
+            if (b != null) { x = b.centerX(); y = b.centerY(); }
+        }
+        if (x < 0) {
+            log("ما لقيت زر الإضافة لـ " + it.name + ":" + cardDump(it));
+            return false;
+        }
+        tap(x, y);
+        sleep(1300);
+        int done = 1;
+        for (int i = 1; i < qty; i++) {
+            Rect b = findInCard(it, PLUS_WORDS);
+            if (b == null) {
+                log("ما لقيت زر ＋ للكمية بعد الإضافة:" + cardDump(it));
+                break;
+            }
+            tap(b.centerX(), b.centerY());
+            done++;
+            sleep(800);
+        }
+        log("➕ " + it.name + " × " + done + (done < qty ? " (من " + qty + ")" : ""));
+        if (done < qty || qty == 1) log("👁 الكرت بعد الإضافة:" + cardDump(it));
+        return true;
+    }
+
+    /** The bounds of a button inside the product's card whose text/description is one of words. */
+    private Rect findInCard(Item it, String[] words) {
+        AccessibilityNodeInfo r = root();
+        if (r == null || it.cardL < 0) return null;
+        List<Rect> hits = new ArrayList<>();
+        collectIn(r, it, words, hits, 0);
+        Rect best = null;
+        for (Rect b : hits) if (best == null || b.width() * b.height() < best.width() * best.height()) best = b;
+        return best;
+    }
+
+    private void collectIn(AccessibilityNodeInfo n, Item it, String[] words, List<Rect> out, int depth) {
+        if (n == null || depth > 70 || !n.isVisibleToUser()) return;
+        Rect b = new Rect();
+        n.getBoundsInScreen(b);
+        boolean inside = b.centerX() > it.cardL && b.centerX() < it.cardR && b.centerY() > it.cardT && b.centerY() < it.cardB;
+        if (inside) {
+            for (String line : text(n).split("\\n")) {
+                String t = line.trim();
+                if (t.isEmpty()) continue;
+                for (String wd : words) {
+                    boolean hit = wd.length() <= 1 ? t.equals(wd) : t.contains(wd);
+                    if (hit) { out.add(b); break; }
+                }
+            }
+        }
+        for (int i = 0; i < n.getChildCount(); i++) collectIn(n.getChild(i), it, words, out, depth + 1);
+    }
+
+    private String cardDump(Item it) {
+        AccessibilityNodeInfo r = root();
+        if (r == null) return "";
+        List<Reader.Tok> in = new ArrayList<>();
+        for (Reader.Tok t : Reader.tokens(r, w, h)) {
+            int cx = t.r.centerX(), cy = t.r.centerY();
+            if (cx > it.cardL && cx < it.cardR && cy > it.cardT && cy < it.cardB) in.add(t);
+        }
+        return Reader.dump(in, w, h);
+    }
+
+    /** At the end: open the shop's cart page so he can check it. Never goes further. */
+    private void openShopCart() {
+        AccessibilityNodeInfo r = root();
+        if (r == null) return;
+        AccessibilityNodeInfo c = findContains(r, new String[]{"عرض السلة"}, 0, h);
+        if (c == null) c = findExact(r, "السلة", 0, h);
+        if (c != null) {
+            log("👆 فتحت السلة للمراجعة");
+            click(c);
+            sleep(1500);
+        } else log("ما لقيت زر السلة، افتحها بنفسك");
+    }
+
     private List<Item> readScreen() {
         AccessibilityNodeInfo r = root();
         if (r == null) return new ArrayList<>();
-        dismissPopups(r);
+        if (dismissPopups(r)) r = root();
+        if (r == null) return new ArrayList<>();
         return Reader.items(Reader.tokens(r, w, h), w, h);
     }
 
     // ------------------------------------------------------------------ getting to the search box
 
     private AccessibilityNodeInfo openSearch() {
-        int backs = 0;
-        for (int a = 0; a < 8; a++) {
+        int backs = 0, empty = 0, taps = 0;
+        long until = System.currentTimeMillis() + 25000;
+        while (System.currentTimeMillis() < until) {
             AccessibilityNodeInfo r = root();
             if (r == null) {
                 sleep(1200);
                 r = root();
-                if (r == null) { log("ما أشوف " + Prefs.appName(app) + " قدامي"); throw new Stop(); }
+                if (r == null) { log("ما أشوف " + Prefs.appName(app) + " قدامي:" + windows()); throw new Stop(); }
             }
-            dismissPopups(r);
-            r = root();
-            if (r == null) { sleep(1000); continue; }
+            if (dismissPopups(r)) continue;
             List<Reader.Tok> toks = Reader.tokens(r, w, h);
-            if (toks.size() < 3) { sleep(1200); continue; } // still loading: wait, never press back on an empty screen
+            if (toks.size() < 3) {
+                // still loading, or this app hides its text: wait, never press back on an empty screen
+                empty++;
+                if (empty == 3) log("👁 الشاشة فاضية (" + toks.size() + " نص):" + windows());
+                if (keeta && empty == 4) keetaBlind();
+                sleep(1200);
+                continue;
+            }
             AccessibilityNodeInfo ed = findEditable(r, true);
             if (ed != null) return ed;
             if (keeta) {
                 // groceries live in كيمارت; the search at the top of Keeta's home is for restaurants
                 AccessibilityNodeInfo go = findExact(r, "GO", 0, h / 2);
-                if (go != null) {
+                if (go != null && taps < 4) {
                     Rect gr = new Rect();
                     go.getBoundsInScreen(gr);
                     log("👆 بحث كيمارت");
                     tap((int) (w * 0.62f), gr.centerY());
-                    sleep(1800);
+                    taps++;
+                    waitEditable(4000);
                     continue;
                 }
                 AccessibilityNodeInfo km = findExact(r, "كيمارت", 0, h * 3 / 4);
                 if (km == null) km = findContains(r, new String[]{"keemart", "Keemart"}, 0, h * 3 / 4);
-                if (km != null && a < 5) {
+                if (km != null && taps < 4) {
                     log("👆 كيمارت");
                     click(km);
-                    sleep(2500);
+                    taps++;
+                    sleep(2800);
                     continue;
                 }
             }
             AccessibilityNodeInfo fake = findEditable(r, false);
             AccessibilityNodeInfo bar = fake != null ? fake : findContains(r, new String[]{"ناقصك", "ابحث", "بحث عن"}, 0, h / 2);
-            if (bar != null) {
+            if (bar != null && taps < 4) {
                 log("👆 شريط البحث (يفتح صفحة البحث)");
                 Rect br = new Rect();
                 bar.getBoundsInScreen(br);
                 tap(br.centerX(), br.centerY());
-                sleep(1800);
+                taps++;
+                waitEditable(5000);
                 continue;
             }
             AccessibilityNodeInfo tab = findExact(r, "مقاضي", h * 3 / 4, h);
-            if (tab != null && a < 4) {
+            if (tab != null && !keeta && taps < 4) {
                 log("👆 تبويب مقاضي تحت");
                 click(tab);
+                taps++;
                 sleep(1500);
                 continue;
             }
@@ -203,7 +390,80 @@ final class Runner {
             backs++;
             sleep(1500);
         }
+        log("ما لقيت البحث خلال 25 ثانية");
         return null;
+    }
+
+    /** After tapping a search bar: wait for the real search box, up to ms. */
+    private void waitEditable(long ms) {
+        long until = System.currentTimeMillis() + ms;
+        while (System.currentTimeMillis() < until) {
+            sleep(500);
+            AccessibilityNodeInfo r = root();
+            if (r != null && findEditable(r, true) != null) return;
+        }
+    }
+
+    // ------------------------------------------------------------------ Keeta when its screen can't be read
+
+    /**
+     * Keeta's home may show nothing readable. Then work by position like a finger:
+     * if an advert darkens the screen tap its ✕ (top left), then tap كيمارت (2nd icon from the right, first row).
+     */
+    private void keetaBlind() {
+        int lum = topBrightness();
+        log("🎯 كيتا ما ينقرأ: أشتغل بالمكان (سطوع أعلى الشاشة " + lum + ")");
+        if (lum >= 0 && lum < 150) {
+            log("✖ إعلان مغطي الشاشة: أضغط ✕ فوق يسار");
+            tap((int) (w * 0.045f), (int) (h * 0.10f));
+            sleep(1500);
+            int again = topBrightness();
+            if (again >= 0 && again < 150) {
+                log("↩ الإعلان باقي: رجوع مرة وحدة");
+                svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+                sleep(1500);
+            }
+        }
+        log("👆 مكان أيقونة كيمارت");
+        tap((int) (w * 0.705f), (int) (h * 0.21f));
+        sleep(3000);
+    }
+
+    /** Average brightness (0-255) of a strip near the top of the screen; Keeta's home is bright yellow there. -1 = unknown. */
+    private int topBrightness() {
+        final int[] out = {-1};
+        CountDownLatch done = new CountDownLatch(1);
+        try {
+            svc.takeScreenshot(android.view.Display.DEFAULT_DISPLAY, svc.getMainExecutor(), new AccessibilityService.TakeScreenshotCallback() {
+                @Override
+                public void onSuccess(AccessibilityService.ScreenshotResult res) {
+                    try {
+                        android.graphics.Bitmap hw = android.graphics.Bitmap.wrapHardwareBuffer(res.getHardwareBuffer(), res.getColorSpace());
+                        android.graphics.Bitmap bm = hw == null ? null : hw.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
+                        res.getHardwareBuffer().close();
+                        if (bm != null) {
+                            long sum = 0;
+                            int n = 0;
+                            int y = (int) (bm.getHeight() * 0.06f);
+                            for (int x = bm.getWidth() / 4; x < bm.getWidth() * 3 / 4; x += 8) {
+                                int c = bm.getPixel(x, y);
+                                sum += (((c >> 16) & 255) * 30 + ((c >> 8) & 255) * 59 + (c & 255) * 11) / 100;
+                                n++;
+                            }
+                            out[0] = n == 0 ? -1 : (int) (sum / n);
+                        }
+                    } catch (Exception ignored) {}
+                    done.countDown();
+                }
+
+                @Override
+                public void onFailure(int code) { done.countDown(); }
+            });
+            done.await(3, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            throw new Stop();
+        } catch (Exception ignored) {}
+        return out[0];
     }
 
     private boolean type(AccessibilityNodeInfo field, String word) {
@@ -293,30 +553,100 @@ final class Runner {
         } catch (Stop s) { throw s; } catch (Exception ignored) {}
     }
 
-    /** "rate your order" and other windows that cover the screen. */
-    private void dismissPopups(AccessibilityNodeInfo r) {
-        AccessibilityNodeInfo later = findExactAny(r, new String[]{"لاحقاً", "لاحقا", "ليس الآن", "ليس الان", "تخطي", "تخطى", "إغلاق", "اغلاق"});
-        if (later != null) { log("✖ سكّرت نافذة"); click(later); sleep(900); return; }
-        if (findContains(r, new String[]{"قيّم تجربتك", "قيم تجربتك", "قيّم طلبك", "قيم طلبك", "هدية رجعتك", "لف الآن", "لف الان"}, 0, h) != null) {
-            log("✖ سكّرت نافذة التقييم");
-            svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+    private static final String[] CLOSE_WORDS = {"لاحقا", "ليس الان", "تخطي", "تخطى", "اغلاق", "اغلق", "close", "Close", "✕", "×"};
+    private static final String[] AD_WORDS = {"قيم تجربتك", "قيم طلبك", "هديه رجعتك", "لف الان", "فعل الاشعارات"};
+
+    /** Adverts and "rate your order" windows: tap their close button, or press back once. @return true if one was closed */
+    private boolean dismissPopups(AccessibilityNodeInfo r) {
+        // a close button that never goes away (a field's ✕…) must not trap us
+        if (popups >= 4) return false;
+        AccessibilityNodeInfo close = findNorm(r, CLOSE_WORDS, true);
+        if (close != null) {
+            log("✖ سكّرت نافذة («" + text(close).replace('\n', ' ') + "»)");
+            click(close);
+            popups++;
             sleep(1000);
+            return true;
         }
+        AccessibilityNodeInfo ad = findNorm(r, AD_WORDS, false);
+        if (ad != null) {
+            log("✖ سكّرت نافذة بالرجوع («" + text(ad).replace('\n', ' ') + "»)");
+            svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+            popups++;
+            sleep(1200);
+            return true;
+        }
+        return false;
+    }
+
+    /** Arabic without harakat/tanween and with plain alef, so "لاحقًا" = "لاحقاً" = "لاحقا". */
+    private static String plain(String s) {
+        return s.replaceAll("[\\u064B-\\u0652\\u0640]", "").replaceAll("[أإآ]", "ا").replace('ة', 'ه').replace('ى', 'ي').trim();
+    }
+
+    /** exact: a whole line equals the word (buttons); otherwise the text contains it. */
+    private AccessibilityNodeInfo findNorm(AccessibilityNodeInfo n, String[] words, boolean exact) {
+        if (n == null || !n.isVisibleToUser()) return null;
+        for (String line : text(n).split("\\n")) {
+            String t = plain(line);
+            if (t.isEmpty()) continue;
+            for (String wd : words) {
+                String x = plain(wd);
+                if (exact ? t.equals(x) : t.contains(x)) return n;
+            }
+        }
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo f = findNorm(n.getChild(i), words, exact);
+            if (f != null) return f;
+        }
+        return null;
     }
 
     // ------------------------------------------------------------------ the Ninja window
 
+    /** The shop's window with the most text on it (an app can have several windows open). */
     private AccessibilityNodeInfo root() {
+        AccessibilityNodeInfo best = null;
+        int bestN = -1;
         try {
             for (AccessibilityWindowInfo win : svc.getWindows()) {
-                if (win.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
                 AccessibilityNodeInfo r = win.getRoot();
-                if (r != null && r.getPackageName() != null && app.equals(Prefs.appOf(svc, r.getPackageName().toString()))) return r;
+                if (r == null || r.getPackageName() == null || !app.equals(Prefs.appOf(svc, r.getPackageName().toString()))) continue;
+                int n = Reader.tokens(r, w, h).size();
+                if (n > bestN) { bestN = n; best = r; }
             }
         } catch (Exception ignored) {}
         AccessibilityNodeInfo r = svc.getRootInActiveWindow();
-        if (r != null && r.getPackageName() != null && app.equals(Prefs.appOf(svc, r.getPackageName().toString()))) return r;
-        return null;
+        if (r != null && r.getPackageName() != null && app.equals(Prefs.appOf(svc, r.getPackageName().toString()))) {
+            int n = Reader.tokens(r, w, h).size();
+            if (n > bestN) { bestN = n; best = r; }
+        }
+        return best;
+    }
+
+    /** For the log: every window on the screen and how much text each one shows. */
+    private String windows() {
+        StringBuilder b = new StringBuilder();
+        try {
+            for (AccessibilityWindowInfo win : svc.getWindows()) {
+                AccessibilityNodeInfo r = win.getRoot();
+                b.append(" [type=").append(win.getType())
+                        .append(" pkg=").append(r == null || r.getPackageName() == null ? "?" : r.getPackageName())
+                        .append(" title=").append(win.getTitle())
+                        .append(" nodes=").append(count(r, 0))
+                        .append(" texts=").append(r == null ? 0 : Reader.tokens(r, w, h).size()).append(']');
+            }
+        } catch (Exception e) { b.append(" (").append(e).append(')'); }
+        AccessibilityNodeInfo a = svc.getRootInActiveWindow();
+        b.append(" active=").append(a == null || a.getPackageName() == null ? "?" : a.getPackageName());
+        return b.toString();
+    }
+
+    private static int count(AccessibilityNodeInfo n, int depth) {
+        if (n == null || depth > 80) return 0;
+        int c = 1;
+        for (int i = 0; i < n.getChildCount(); i++) c += count(n.getChild(i), depth + 1);
+        return c;
     }
 
     /** strict: a box that really takes typing; otherwise anything that looks like a text box. */

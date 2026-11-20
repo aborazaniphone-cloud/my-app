@@ -235,10 +235,13 @@ final class Reader {
             boolean prem = false, outOf = false, low = false;
             int dn = 0; double dp = 0;
             String textName = "";
+            int ax = -1, ay = -1, cardBottom = p.r.bottom;
             for (Tok t : toks) {
                 if (t == p || t.text.startsWith(PHOTO)) continue;
                 int cx = t.r.centerX(), cy = t.r.centerY();
                 if (cx <= left || cx >= right || cy < p.r.top || cy >= bottom) continue;
+                cardBottom = Math.max(cardBottom, t.r.bottom);
+                if (ax < 0 && (t.text.trim().equals("إضافة منتج") || t.text.trim().equals("اضافة منتج"))) { ax = cx; ay = cy; }
                 if (t.kind == PRICE && t.prices != null) for (double v : t.prices) ps.add(v);
                 if (t.kind == NAME && textName.isEmpty()) textName = t.name;
                 if (t.prem) prem = true;
@@ -254,6 +257,9 @@ final class Reader {
             it.premium = prem;
             it.out = outOf;
             it.low7 = low;
+            it.addX = ax;
+            it.addY = ay;
+            it.cardL = left; it.cardR = right; it.cardT = p.r.top; it.cardB = cardBottom;
             it.dealCount = dn;
             it.dealPrice = dp;
             add(out, it);
@@ -299,6 +305,10 @@ final class Reader {
             }
             Item it = make(name, arr);
             if (it == null) continue;
+            int top = n.r.top;
+            for (Tok m : mine) top = Math.min(top, m.r.top);
+            it.cardL = n.r.left - w / 25; it.cardR = n.r.right + w / 25;
+            it.cardT = top - h / 6; it.cardB = n.r.bottom + h / 40;
             for (Tok m : mine) {
                 if (m.low7) it.low7 = true;
                 if (m.prem) it.premium = true;

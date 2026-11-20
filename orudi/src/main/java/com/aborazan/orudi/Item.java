@@ -21,6 +21,8 @@ final class Item {
     String tag = "";
     double prevMin;
     String prevDate = "";
+    /** Where it is on the screen right now (only while reading; -1 = unknown). */
+    int addX = -1, addY = -1, cardL = -1, cardT = -1, cardR = -1, cardB = -1;
 
     String key() { return norm(name); }
 

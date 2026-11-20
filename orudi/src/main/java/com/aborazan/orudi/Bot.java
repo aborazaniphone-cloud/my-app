@@ -64,7 +64,8 @@ public class Bot extends AccessibilityService {
             if (!running()) app = shop;
             showBubble();
             List<String> q = Prefs.queue(this);
-            if (!q.isEmpty() && q.get(0).equals(shop) && !running() && !pending) {
+            boolean mine = !q.isEmpty() && (q.get(0).equals(shop) || q.get(0).equals("cart:" + shop));
+            if (mine && !running() && !pending) {
                 pending = true;
                 h.postDelayed(() -> {
                     pending = false;
@@ -204,12 +205,22 @@ public class Bot extends AccessibilityService {
         final String shop = app == null ? "ninja" : app;
         stop.set(false);
         Runner r = new Runner(this, shop, stop, this::say);
+        List<String> q0 = Prefs.queue(this);
+        final boolean cart = !q0.isEmpty() && q0.get(0).equals("cart:" + shop);
+        final String job = cart ? "cart:" + shop : shop;
         worker = new Thread(() -> {
             boolean ok = false, stopped = false;
             try {
-                int n = r.runAll();
-                say(n > 0 ? "✅ " + Prefs.appName(shop) + ": " + n + " منتج" : "ما قريت ولا منتج، شوف السجل");
-                ok = true;
+                if (cart) {
+                    List<Cart.Line> lines = Cart.lines(this, shop);
+                    if (lines.isEmpty()) say("سلة " + Prefs.appName(shop) + " فاضية");
+                    else say("✅ " + r.approve(lines).split("\n")[0]);
+                    ok = true;
+                } else {
+                    int n = r.runAll();
+                    say(n > 0 ? "✅ " + Prefs.appName(shop) + ": " + n + " منتج" : "ما قريت ولا منتج، شوف السجل");
+                    ok = true;
+                }
             } catch (Runner.Stop s) {
                 Journal.add(this, "⏹ وقف");
                 say("⏹ وقف");
@@ -224,11 +235,11 @@ public class Bot extends AccessibilityService {
             }
             // "compare now": move on to the next shop, then the report
             List<String> q = Prefs.queue(this);
-            if (!q.isEmpty() && q.get(0).equals(shop)) q.remove(0);
+            if (!q.isEmpty() && q.get(0).equals(job)) q.remove(0);
             if (stopped) q.clear();
             Prefs.setQueue(this, q);
             if (!q.isEmpty()) {
-                String next = q.get(0);
+                String next = q.get(0).replace("cart:", "");
                 say("⏭ أفتح " + Prefs.appName(next) + "…");
                 h.postDelayed(() -> {
                     if (!Launch.open(this, next)) {
@@ -237,7 +248,7 @@ public class Bot extends AccessibilityService {
                         openReport();
                     }
                 }, 2500);
-            } else if (ok) h.postDelayed(this::openReport, 1200);
+            } else if (ok && !cart) h.postDelayed(this::openReport, 1200);
         }, "orudi");
         worker.start();
         paint();
