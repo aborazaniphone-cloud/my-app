@@ -38,6 +38,12 @@ final class Prefs {
         p(c).edit().putFloat("px_" + k, x).putFloat("py_" + k, y).apply();
     }
 
+    // ---- the group message (sent only when the user presses its button)
+    static final String DEF_GROUP = "Operation Squad";
+    static final String DEF_MSG = "اعضاء القروب المحترم يسرني انضمامي لكم بديلا عن سكواد النايم (محدثكم SquadAi)";
+    static String group(Context c) { return p(c).getString("group", DEF_GROUP); }
+    static String message(Context c) { return p(c).getString("msg", DEF_MSG); }
+
     static String placeName(String k) {
         for (int i = 0; i < PLACES.length; i++) if (PLACES[i].equals(k)) return PLACE_NAMES[i];
         return k;

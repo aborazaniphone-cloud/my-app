@@ -106,6 +106,23 @@ public class MainActivity extends Activity {
         }), full(this, 40, 8));
         list.addView(places);
 
+        // ---- group message
+        LinearLayout gm = card(this);
+        gm.addView(tv(this, "💬 رسالة القروب", 17, INK, true));
+        gm.addView(tv(this, "ما تنرسل إلا لما تضغط زرها من الفقاعة: ضغطة مطوّلة ← 💬 رسالة القروب. تروح للشات ← Private ← القروب، وتكتبها وترسلها.", 13, MUTED, false));
+        gm.addView(tv(this, "\nاسم القروب", 13, INK, true));
+        android.widget.EditText gName = input(this, Prefs.group(this), "Operation Squad", false);
+        gm.addView(gName);
+        gm.addView(tv(this, "\nالرسالة", 13, INK, true));
+        android.widget.EditText gMsg = input(this, Prefs.message(this), "", true);
+        gm.addView(gMsg);
+        gm.addView(button(this, "حفظ", GREEN, WHITE, v -> {
+            Prefs.p(this).edit().putString("group", gName.getText().toString().trim())
+                    .putString("msg", gMsg.getText().toString().trim()).apply();
+            toast("حفظت");
+        }), full(this, 44, 8));
+        list.addView(gm);
+
         // ---- log
         LinearLayout log = card(this);
         log.addView(tv(this, "📄 السجل", 17, INK, true));

@@ -186,6 +186,7 @@ public class Bot extends AccessibilityService {
         worker = new Thread(() -> {
             try {
                 if (job == null) r.runAll();
+                else if (job.equals("groupmsg")) r.groupMessage();
                 else {
                     Journal.add(this, "===== تشغيل مهمة وحدة: " + job + " =====");
                     runOne(r, job);
@@ -248,6 +249,8 @@ public class Bot extends AccessibilityService {
             String k = Prefs.JOBS[i];
             box.addView(button(this, "▶ " + Prefs.JOB_NAMES[i], GREEN2, WHITE, v -> { closeMenu(); startRun(k); }), full(this, 40, 6));
         }
+        box.addView(tv(this, "\nيدوي", 13, INK, true));
+        box.addView(button(this, "💬 رسالة القروب", GOLD, INK, v -> { closeMenu(); startRun("groupmsg"); }), full(this, 40, 6));
         box.addView(button(this, "إغلاق", PALE, INK, v -> closeMenu()), full(this, 40, 10));
 
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(px(260), -2, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,

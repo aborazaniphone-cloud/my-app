@@ -5,6 +5,9 @@ import android.accessibilityservice.GestureDescription;
 import android.graphics.Bitmap;
 import android.graphics.Path;
 import android.graphics.Rect;
+import android.os.Bundle;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 
 import java.util.List;
 import java.util.Random;
@@ -441,6 +444,153 @@ final class Runner {
             if (d < s.w * 0.45 && d < bd) { bd = d; best = l; }
         }
         return best;
+    }
+
+    // ================================================================== group message
+
+    /** Chat → Private → the group → writes the message and sends it. Runs only from its own button. */
+    void groupMessage() {
+        String group = Prefs.group(svc), msg = Prefs.message(svc);
+        if (group.isEmpty() || msg.isEmpty()) { status.say("اكتب اسم القروب والرسالة في التطبيق"); return; }
+        java.util.regex.Matcher lm = java.util.regex.Pattern.compile("[A-Za-z]{4,}").matcher(msg);
+        mark = lm.find() ? lm.group().toLowerCase() : null;
+        log("===== رسالة القروب: " + group + " =====");
+        status.say("رسالة القروب");
+        if (!goHome()) return;
+
+        // 1) the chat bar in the middle at the bottom
+        Screen s = look("القاعدة");
+        if (s == null) return;
+        Screen.Word bar = s.anyLine("Breaking News", "System", "Notice");
+        if (bar != null) tapMid(bar.r, "شريط الشات");
+        else tapAt((int) (s.w * 0.45f), (int) (s.h * 0.94f), "شريط الشات (مكانه)");
+        sleep(900, 1300);
+
+        // 2) Private
+        Screen c = null;
+        for (int i = 0; i < 4 && (c == null || c.line("Private") == null); i++) { sleep(500, 800); c = look("الشات"); }
+        Screen.Word priv = c == null ? null : c.line("Private");
+        if (priv == null) { log("ما لقيت Private"); status.say("ما لقيت Private"); return; }
+        tapMid(priv.r, "Private");
+
+        // 3) the group, scrolling down the list if needed
+        String want = group.toLowerCase().replaceAll("[^a-z0-9]", "");
+        Screen.Word g = null;
+        for (int i = 0; i < 6 && g == null; i++) {
+            Screen l = look("قائمة الخاص");
+            if (l != null)
+                for (Screen.Word w : l.lines)
+                    if (w.low.replaceAll("[^a-z0-9]", "").contains(want)) { g = w; break; }
+            if (g == null && l != null) {
+                swipe(l.w / 2, (int) (l.h * 0.70f), l.w / 2, (int) (l.h * 0.35f));
+                sleep(700, 1000);
+            }
+        }
+        if (g == null) { log("ما لقيت القروب " + group); status.say("ما لقيت القروب"); return; }
+        tapMid(g.r, group);
+        sleep(900, 1300);
+
+        // 4) the message box
+        Screen ch = look("محادثة القروب");
+        Screen.Word box = ch == null ? null : ch.anyLine("Send a message", "Send a", "message");
+        if (box != null) tapMid(box.r, "خانة الرسالة");
+        else if (ch != null) tapAt((int) (ch.w * 0.35f), (int) (ch.h * 0.92f), "خانة الرسالة (مكانها)");
+        sleep(1200, 1600);
+
+        AccessibilityNodeInfo in = inputBox();
+        if (in == null) { log("ما لقيت خانة كتابة مفتوحة (الكيبورد ما طلع؟)"); status.say("ما قدرت أكتب"); return; }
+        boolean ok = setText(in, msg);
+        log(ok ? "✍ كتبت الرسالة مباشرة" : "الكتابة المباشرة ما مشت، أجرب اللصق");
+        if (!ok) {
+            ok = paste(in, msg);
+            log(ok ? "✍ لصقت الرسالة" : "اللصق ما مشى");
+        }
+        if (!ok) { status.say("ما قدرت أكتب الرسالة"); return; }
+        sleep(500, 800);
+
+        // 5) send: the keyboard's enter first, then a Send button on the screen
+        boolean entered = in.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId());
+        log("⏎ إدخال الكيبورد: " + (entered ? "انضغط" : "ما مشى"));
+        sleep(1200, 1600);
+        Screen after = look("بعد الإرسال");
+        if (after != null && !sentShows(after)) {
+            Screen.Word send = after.exact("Send", "SEND");
+            if (send != null) { tapMid(send.r, "Send"); sleep(1000, 1400); after = look("بعد Send"); }
+        }
+        if (after != null && sentShows(after)) { log("✅ انرسلت الرسالة"); status.say("✅ انرسلت الرسالة"); }
+        else { log("ما تأكدت إن الرسالة انرسلت، شوف الشات"); status.say("شيّك على الشات"); }
+        back();
+        sleep(700, 1000);
+        goHome();
+    }
+
+    /** The message is up in the chat (above the typing bar), recognised by its English word. */
+    private String mark;
+
+    private boolean sentShows(Screen s) {
+        if (mark == null) return false;
+        for (Screen.Word w : s.lines)
+            if (w.low.contains(mark) && w.cy() < s.h * 0.85f) return true;
+        return false;
+    }
+
+    /** The text box the keyboard is typing into, in any window. */
+    private AccessibilityNodeInfo inputBox() {
+        AccessibilityNodeInfo f = svc.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        if (f != null && f.isEditable()) return f;
+        try {
+            for (AccessibilityWindowInfo w : svc.getWindows()) {
+                AccessibilityNodeInfo r = w.getRoot();
+                AccessibilityNodeInfo e = findEditable(r, 0);
+                if (e != null) return e;
+            }
+        } catch (Exception ignored) {}
+        AccessibilityNodeInfo r = svc.getRootInActiveWindow();
+        return findEditable(r, 0);
+    }
+
+    private AccessibilityNodeInfo findEditable(AccessibilityNodeInfo n, int depth) {
+        if (n == null || depth > 30) return null;
+        if (n.isEditable()) return n;
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo e = findEditable(n.getChild(i), depth + 1);
+            if (e != null) return e;
+        }
+        return null;
+    }
+
+    private boolean setText(AccessibilityNodeInfo n, String text) {
+        Bundle b = new Bundle();
+        b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
+        boolean done = n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+        n.refresh();
+        CharSequence now = n.getText();
+        return done && now != null && now.toString().contains(text.substring(0, Math.min(8, text.length())));
+    }
+
+    private boolean paste(AccessibilityNodeInfo n, String text) {
+        CountDownLatch put = new CountDownLatch(1);
+        svc.getMainExecutor().execute(() -> {
+            try {
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) svc.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("jundi", text));
+            } catch (Exception ignored) {}
+            put.countDown();
+        });
+        try { put.await(2, TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
+        n.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+        boolean done = n.performAction(AccessibilityNodeInfo.ACTION_PASTE);
+        n.refresh();
+        CharSequence now = n.getText();
+        return done && now != null && now.length() > 0;
+    }
+
+    private void swipe(int x1, int y1, int x2, int y2) {
+        Path p = new Path();
+        p.moveTo(x1, y1);
+        p.lineTo(x2, y2);
+        log("↕ تمرير القائمة");
+        gesture(p, 400 + rnd.nextInt(150));
     }
 
     // ================================================================== moving around
