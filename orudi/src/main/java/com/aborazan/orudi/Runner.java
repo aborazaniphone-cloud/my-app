@@ -37,6 +37,8 @@ final class Runner {
     private final Map<String, Item> found = new LinkedHashMap<>();
     private boolean tabChecked, dumped;
     private int misses, popups;
+    /** What was typed last: Keeta shows it at the top of the results, tapping it reopens the search box. */
+    private String lastQuery;
 
     Runner(AccessibilityService svc, String app, AtomicBoolean stop, Consumer<String> say) {
         this.svc = svc;
@@ -142,7 +144,7 @@ final class Runner {
     String approve(List<Cart.Line> lines) {
         log("===== اعتماد سلة " + Prefs.appName(app) + " (" + lines.size() + " منتج) =====");
         int ok = 0, n = 0;
-        List<String> miss = new ArrayList<>(), pricey = new ArrayList<>();
+        List<String> miss = new ArrayList<>(), pricey = new ArrayList<>(), part = new ArrayList<>();
         String sum;
         try {
             for (Cart.Line l : lines) {
@@ -150,6 +152,7 @@ final class Runner {
                 say.accept("🛒 " + Prefs.appName(app) + " " + n + "/" + lines.size() + ": " + shortName(l.name));
                 String r = addOne(l);
                 if (r.equals("ok")) ok++;
+                else if (r.startsWith("part ")) { ok++; part.add(l.name + " (" + r.substring(5) + " من " + l.qty + ")"); }
                 else if (r.startsWith("price ")) pricey.add(l.name + " (صار " + r.substring(6) + ")");
                 else miss.add(l.name);
                 if (misses >= 3) { log("وقفت: ما قدرت أوصل للبحث ثلاث مرات ورا بعض"); break; }
@@ -158,6 +161,7 @@ final class Runner {
         } finally {
             sum = "انضاف " + ok + " من " + lines.size()
                     + (miss.isEmpty() ? "" : "\n❌ ما لقيته: " + String.join("، ", miss))
+                    + (part.isEmpty() ? "" : "\n➖ الكمية ما اكتملت: " + String.join("، ", part))
                     + (pricey.isEmpty() ? "" : "\n⚠ صار أغلى وما أضفته: " + String.join("، ", pricey));
             String time = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date());
             Cart.setLastResult(svc, app, time + "  " + sum);
@@ -214,7 +218,8 @@ final class Runner {
                     log("⚠ " + l.name + ": السعر صار " + Item.money(best.best()) + " بدل " + Item.money(l.price) + "، ما أضفته");
                     return "price " + Item.money(best.best());
                 }
-                return press(best, l.qty) ? "ok" : "miss";
+                int got = press(best, l.qty);
+                return got <= 0 ? "miss" : got < l.qty ? "part " + got : "ok";
             }
             if (page == 0) {
                 AccessibilityNodeInfo r = root();
@@ -229,33 +234,93 @@ final class Runner {
     private static final String[] ADD_WORDS = {"إضافة منتج", "اضافة منتج", "إضافة", "اضافة", "أضف", "اضف", "+", "＋"};
     private static final String[] PLUS_WORDS = {"زيادة", "زياده", "increase", "plus", "+", "＋", "إضافة", "اضافة"};
 
-    /** Taps the card's add button, then its + until the quantity is reached. */
-    private boolean press(Item it, int qty) {
+    /** Taps the card's add button, then its + until the quantity is reached. @return how many were added (0 = none) */
+    private int press(Item it, int qty) {
         int x = it.addX, y = it.addY;
+        String how = "زر الإضافة";
         if (x < 0) {
             Rect b = findInCard(it, ADD_WORDS);
             if (b != null) { x = b.centerX(); y = b.centerY(); }
         }
         if (x < 0) {
-            log("ما لقيت زر الإضافة لـ " + it.name + ":" + cardDump(it));
-            return false;
+            // Keeta's ＋ is a green icon on the picture with no text: look for a small button above the price
+            Rect b = findIcon(it);
+            if (b != null) { x = b.centerX(); y = b.centerY(); how = "أيقونة ＋"; }
         }
+        if (x < 0 && it.priceTop > 0 && it.priceRight > 0) {
+            // last resort: where Keeta draws it, bottom-left corner of the picture
+            x = Math.max(4, it.priceRight - (int) (w * 0.235f));
+            y = it.priceTop - (int) (h * 0.035f);
+            how = "مكان ＋";
+        }
+        if (x < 0) {
+            log("ما لقيت زر الإضافة لـ " + it.name + ":" + cardDump(it));
+            return 0;
+        }
+        String before = keeta ? cartBar() : "";
         tap(x, y);
         sleep(1300);
+        // an offer sheet ("أضف العرض / لا، شكرًا") may pop up over the card: close it, the deal still counts in the cart
+        popups = 0;
+        AccessibilityNodeInfo r = root();
+        if (r != null && dismissPopups(r)) sleep(600);
+        if (keeta) {
+            String after = cartBar();
+            log("🧮 " + how + " — السلة قبل: " + before + " / بعد: " + after);
+        }
         int done = 1;
         for (int i = 1; i < qty; i++) {
             Rect b = findInCard(it, PLUS_WORDS);
             if (b == null) {
-                log("ما لقيت زر ＋ للكمية بعد الإضافة:" + cardDump(it));
+                log("ما لقيت زر زيادة الكمية:" + cardDump(it));
                 break;
             }
             tap(b.centerX(), b.centerY());
             done++;
             sleep(800);
+            r = root();
+            if (r != null && dismissPopups(r)) sleep(600);
         }
         log("➕ " + it.name + " × " + done + (done < qty ? " (من " + qty + ")" : ""));
-        if (done < qty || qty == 1) log("👁 الكرت بعد الإضافة:" + cardDump(it));
-        return true;
+        if (done < qty || keeta) log("👁 الكرت بعد الإضافة:" + cardDump(it));
+        return done;
+    }
+
+    /** The text of the cart strip at the bottom (to see whether adding changed it). */
+    private String cartBar() {
+        AccessibilityNodeInfo r = root();
+        if (r == null) return "?";
+        StringBuilder b = new StringBuilder();
+        for (Reader.Tok t : Reader.tokens(r, w, h)) {
+            if (t.r.centerY() < h * 0.86f) continue;
+            String x = t.text.replace('\n', ' ').trim();
+            if (x.matches(".*\\d.*")) b.append(x).append(' ');
+        }
+        return b.length() == 0 ? "—" : b.toString().trim();
+    }
+
+    /** A small clickable thing with no text in the picture area just above the price. */
+    private Rect findIcon(Item it) {
+        if (it.priceTop < 0 || it.cardL < 0) return null;
+        AccessibilityNodeInfo r = root();
+        if (r == null) return null;
+        List<Rect> hits = new ArrayList<>();
+        collectIcons(r, it, hits, 0);
+        Rect best = null;
+        for (Rect b : hits) if (best == null || b.width() * b.height() < best.width() * best.height()) best = b;
+        return best;
+    }
+
+    private void collectIcons(AccessibilityNodeInfo n, Item it, List<Rect> out, int depth) {
+        if (n == null || depth > 70 || !n.isVisibleToUser()) return;
+        Rect b = new Rect();
+        n.getBoundsInScreen(b);
+        boolean small = b.width() > 0 && b.width() < w / 7 && b.height() > 0 && b.height() < w / 7;
+        int left = it.priceRight > 0 ? it.priceRight - w / 3 : it.cardL - w / 20;
+        int right = it.priceRight > 0 ? it.priceRight + w / 30 : it.cardR;
+        boolean place = b.centerX() > left && b.centerX() < right && b.centerY() > it.priceTop - h / 6 && b.centerY() < it.priceTop + h / 100;
+        if (small && place && n.isClickable() && text(n).isEmpty()) out.add(b);
+        for (int i = 0; i < n.getChildCount(); i++) collectIcons(n.getChild(i), it, out, depth + 1);
     }
 
     /** The bounds of a button inside the product's card whose text/description is one of words. */
@@ -354,6 +419,20 @@ final class Runner {
                     taps++;
                     waitEditable(4000);
                     continue;
+                }
+                // results page: the last word sits in the bar at the top; tapping it opens the box again (no back needed)
+                if (lastQuery != null && taps < 4) {
+                    AccessibilityNodeInfo bar = findExact(r, lastQuery, 0, h * 12 / 100);
+                    if (bar == null) bar = findContains(r, new String[]{lastQuery}, 0, h * 12 / 100);
+                    if (bar != null) {
+                        log("👆 شريط البحث فوق");
+                        Rect br = new Rect();
+                        bar.getBoundsInScreen(br);
+                        tap(br.centerX(), br.centerY());
+                        taps++;
+                        waitEditable(4000);
+                        continue;
+                    }
                 }
                 AccessibilityNodeInfo km = findExact(r, "كيمارت", 0, h * 3 / 4);
                 if (km == null) km = findContains(r, new String[]{"keemart", "Keemart"}, 0, h * 3 / 4);
@@ -477,6 +556,7 @@ final class Runner {
             f.performAction(AccessibilityNodeInfo.ACTION_CLICK);
             sleep(400);
             boolean ok = f.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+            if (ok) lastQuery = word;
             if (!ok) {
                 // paste it instead
                 try {
@@ -487,7 +567,7 @@ final class Runner {
                     sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, f.getText() == null ? 0 : f.getText().length());
                     f.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, sel);
                     ok = f.performAction(AccessibilityNodeInfo.ACTION_PASTE);
-                    if (ok) log("📋 لصقت " + word);
+                    if (ok) { log("📋 لصقت " + word); lastQuery = word; }
                 } catch (Exception ignored) {}
             }
             if (ok) {
@@ -553,7 +633,8 @@ final class Runner {
         } catch (Stop s) { throw s; } catch (Exception ignored) {}
     }
 
-    private static final String[] CLOSE_WORDS = {"لاحقا", "ليس الان", "تخطي", "تخطى", "اغلاق", "اغلق", "close", "Close", "✕", "×"};
+    private static final String[] CLOSE_WORDS = {"لاحقا", "ليس الان", "تخطي", "تخطى", "اغلاق", "اغلق", "close", "Close", "✕", "×",
+            "لا، شكرا", "لا شكرا", "لا ، شكرا", "لا،شكرا"};
     private static final String[] AD_WORDS = {"قيم تجربتك", "قيم طلبك", "هديه رجعتك", "لف الان", "فعل الاشعارات"};
 
     /** Adverts and "rate your order" windows: tap their close button, or press back once. @return true if one was closed */

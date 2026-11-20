@@ -27,8 +27,9 @@ final class Reader {
         int kind;              // NAME, PRICE, PREMIUM, DEAL, OUT, CARD, OTHER
         double[] prices;       // for PRICE
         int dealN; double dealP;
-        String name = "";
+        String name = "", lowText = "";
         boolean prem, outOf, deal, low7;
+        double dealPct;
         Tok(String text, Rect r) { this.text = text; this.r = r; }
     }
 
@@ -115,7 +116,24 @@ final class Reader {
             return DEAL;
         }
         if (s.contains("نفذ") || s.contains("غير متوفر") || s.contains("غير متاح")) return OUT;
-        if (s.contains("أقل سعر") || s.contains("اقل سعر")) { into.low7 = true; return LOW; }
+        if (s.contains("أقل سعر") || s.contains("اقل سعر")) { into.low7 = true; into.lowText = s; return LOW; }
+        // Keeta: "2 مقابل ﷼ 12.95" and "اشتر 2 بخصم 20%"
+        if (s.contains("مقابل")) {
+            Matcher m = Pattern.compile("(\\d+)\\s*مقابل\\D*?(\\d+(?:[.,]\\d{1,2})?)").matcher(s);
+            if (m.find()) {
+                into.dealN = Integer.parseInt(m.group(1));
+                into.dealP = Double.parseDouble(m.group(2).replace(',', '.'));
+                return DEAL;
+            }
+        }
+        if (s.contains("اشتر") && s.contains("بخصم")) {
+            Matcher m = Pattern.compile("اشتر[يى]?\\s*(\\d+)\\D*?بخصم\\s*(\\d+)\\s*%").matcher(s);
+            if (m.find()) {
+                into.dealN = Integer.parseInt(m.group(1));
+                into.dealPct = Double.parseDouble(m.group(2));
+            }
+            return DEAL;
+        }
         if (s.contains("متبقي") || s.contains("خيارات")) return OTHER;
         if (s.startsWith("عروض") && s.length() < 16) return OTHER; // a promo pill on the card, not the name
         boolean money = CURRENCY.matcher(s).find();
@@ -208,7 +226,8 @@ final class Reader {
             it.premium = t.prem;
             it.out = t.outOf;
             it.low7 = t.low7;
-            if (t.deal) { it.dealCount = t.dealN; it.dealPrice = t.dealP; }
+            it.lowText = t.lowText;
+            if (t.deal) it.deal(t.dealN, t.dealP, t.dealPct);
             add(out, it);
         }
         if (!photos.isEmpty()) byPhoto(photos, toks, w, h, out);
@@ -233,7 +252,8 @@ final class Reader {
             String name = p.text.split("\\n")[0].substring(PHOTO.length()).replaceFirst("^\\s*[:：]\\s*", "").trim();
             List<Double> ps = new ArrayList<>();
             boolean prem = false, outOf = false, low = false;
-            int dn = 0; double dp = 0;
+            int dn = 0; double dp = 0, dpct = 0;
+            String lowText = "";
             String textName = "";
             int ax = -1, ay = -1, cardBottom = p.r.bottom;
             for (Tok t : toks) {
@@ -246,8 +266,8 @@ final class Reader {
                 if (t.kind == NAME && textName.isEmpty()) textName = t.name;
                 if (t.prem) prem = true;
                 if (t.outOf) outOf = true;
-                if (t.low7) low = true;
-                if (t.deal) { dn = t.dealN; dp = t.dealP; }
+                if (t.low7) { low = true; lowText = t.lowText; }
+                if (t.deal) { dn = t.dealN; dp = t.dealP; dpct = t.dealPct; }
             }
             if (name.length() < 3) name = textName;
             double[] arr = new double[ps.size()];
@@ -260,8 +280,8 @@ final class Reader {
             it.addX = ax;
             it.addY = ay;
             it.cardL = left; it.cardR = right; it.cardT = p.r.top; it.cardB = cardBottom;
-            it.dealCount = dn;
-            it.dealPrice = dp;
+            it.lowText = lowText;
+            it.deal(dn, dp, dpct);
             add(out, it);
         }
     }
@@ -305,15 +325,19 @@ final class Reader {
             }
             Item it = make(name, arr);
             if (it == null) continue;
-            int top = n.r.top;
-            for (Tok m : mine) top = Math.min(top, m.r.top);
+            int top = n.r.top, pTop = Integer.MAX_VALUE, pRight = -1;
+            for (Tok m : mine) {
+                top = Math.min(top, m.r.top);
+                if (m.kind == PRICE) { pTop = Math.min(pTop, m.r.top); pRight = Math.max(pRight, m.r.right); }
+            }
             it.cardL = n.r.left - w / 25; it.cardR = n.r.right + w / 25;
             it.cardT = top - h / 6; it.cardB = n.r.bottom + h / 40;
+            if (pTop != Integer.MAX_VALUE) { it.priceTop = pTop; it.priceRight = pRight; }
             for (Tok m : mine) {
-                if (m.low7) it.low7 = true;
+                if (m.low7) { it.low7 = true; it.lowText = m.lowText; }
                 if (m.prem) it.premium = true;
                 if (m.outOf) it.out = true;
-                if (m.deal) { it.dealCount = m.dealN; it.dealPrice = m.dealP; }
+                if (m.deal) it.deal(m.dealN, m.dealP, m.dealPct);
             }
             add(out, it);
         }

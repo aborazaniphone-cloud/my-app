@@ -432,7 +432,7 @@ public class MainActivity extends Activity {
         int d = (int) Math.round(it.discount());
         if (d > 0) top.addView(pill("−" + d + "%", OK, WHITE), gap());
         if (it.premium) top.addView(pill("👑 بريميوم", 0xFFF3E9FF, 0xFF5B2BB5), gap());
-        if (it.tag.startsWith("🔥") || it.low7) top.addView(pill("🔥 أرخص سعر", PEACH, ORANGE), gap());
+        if (it.tag.startsWith("🔥") || it.low7) top.addView(pill(it.low7 && !it.lowText.isEmpty() ? "🔥 " + it.lowText : "🔥 أرخص سعر", PEACH, ORANGE), gap());
         else if (it.tag.startsWith("⚠")) top.addView(pill("⚠ خصم وهمي؟", RED_BG, RED), gap());
         body.addView(top);
 
@@ -446,10 +446,10 @@ public class MainActivity extends Activity {
         StringBuilder sub = new StringBuilder();
         String pu = it.perUnit();
         if (!pu.isEmpty()) sub.append("⚖ ").append(pu).append("   ");
-        if (it.hasDeal()) sub.append("🏷 اشتري ").append(it.dealCount).append(" بـ ").append(Item.money(it.dealPrice))
+        if (it.hasDeal()) sub.append("🏷 اشتري ").append(it.dealCount).append(it.dealPct > 0 ? " بخصم " + Math.round(it.dealPct) + "% = " : " بـ ").append(Item.money(it.dealPrice))
                 .append(" (الحبة ").append(Item.money(it.best())).append(")");
         if (sub.length() > 0) body.addView(tv(this, sub.toString().trim(), 12, MUTED, false));
-        if (!it.tag.isEmpty() && !it.tag.startsWith("🔥 أقل سعر من أسبوع"))
+        if (!it.tag.isEmpty() && !it.tag.contains("حسب كيتا"))
             body.addView(tv(this, it.tag, 12, it.tag.startsWith("⚠") ? RED : MUTED, false));
 
         Match.Pair p = pairOf.get(it);

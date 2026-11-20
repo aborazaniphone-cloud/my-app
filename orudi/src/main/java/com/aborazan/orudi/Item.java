@@ -11,6 +11,10 @@ final class Item {
     String app = "ninja";
     /** Keeta writes "أقل سعر 7 أيام" on prices that are their lowest of the week. */
     boolean low7;
+    /** Keeta's own words for it: "أقل سعر 30 يوم". */
+    String lowText = "";
+    /** "اشتر 2 بخصم 20%" → 20 (the deal price is worked out from the price). */
+    double dealPct;
     /** Price now, and the crossed-out price before the discount (0 = no discount shown). */
     double price, old;
     /** "Buy 3 for 12.95" → 3 and 12.95. */
@@ -22,7 +26,15 @@ final class Item {
     double prevMin;
     String prevDate = "";
     /** Where it is on the screen right now (only while reading; -1 = unknown). */
-    int addX = -1, addY = -1, cardL = -1, cardT = -1, cardR = -1, cardB = -1;
+    int addX = -1, addY = -1, cardL = -1, cardT = -1, cardR = -1, cardB = -1, priceTop = -1, priceRight = -1;
+
+    /** Puts a "buy N…" deal on the item: either a price for N, or a percent off N. */
+    void deal(int n, double p, double pct) {
+        if (n <= 1) return;
+        dealCount = n;
+        if (p > 0) dealPrice = p;
+        else if (pct > 0 && pct < 90) { dealPct = pct; dealPrice = Math.round(price * n * (1 - pct / 100) * 100) / 100.0; }
+    }
 
     String key() { return norm(name); }
 
@@ -50,7 +62,7 @@ final class Item {
     // ------------------------------------------------------------------ size and price per kilo / litre
 
     private static final String NUM = "(\\d+(?:\\.\\d+)?)";
-    private static final String UNIT = "(كيلوجرام|كيلو جرام|كيلوغرام|كيلو|كجم|كغم|كغ|كج|kg|جرام|غرام|جم|غم|gm|g|ملل|مل|ml|لترات|لتر|ltr|l|ل)";
+    private static final String UNIT = "(كيلوجرام|كيلو جرام|كيلوغرام|كيلو|كجم|كغم|كغ|كج|kg|جراما|جرام|غراما|غرام|جم|غم|gm|g|ملل|مل|ml|لترات|لتر|ltr|l|ل)";
     private static final Pattern MULTI = Pattern.compile(NUM + "\\s*[x×*]\\s*" + NUM + "\\s*" + UNIT + "(?![\\p{L}])", Pattern.CASE_INSENSITIVE);
     private static final Pattern MULTI2 = Pattern.compile(NUM + "\\s*" + UNIT + "\\s*[x×*]\\s*" + NUM + "(?![\\d.])", Pattern.CASE_INSENSITIVE);
     private static final Pattern ONE = Pattern.compile(NUM + "\\s*" + UNIT + "(?![\\p{L}])", Pattern.CASE_INSENSITIVE);
@@ -68,7 +80,7 @@ final class Item {
     }
 
     private double[] parseSize() {
-        String s = digits(name);
+        String s = digits(name).replaceAll("[\\u064B-\\u0652]", "");
         Matcher m = MULTI.matcher(s);
         if (m.find()) {
             double[] u = unit(m.group(3));
@@ -98,7 +110,7 @@ final class Item {
         switch (u) {
             case "كيلوجرام": case "كيلو جرام": case "كيلوغرام": case "كيلو": case "كجم": case "كغم": case "كغ": case "كج": case "kg":
                 return new double[]{1, 0};
-            case "جرام": case "غرام": case "جم": case "غم": case "gm": case "g":
+            case "جرام": case "غرام": case "جراما": case "غراما": case "جم": case "غم": case "gm": case "g":
                 return new double[]{0.001, 0};
             case "ملل": case "مل": case "ml":
                 return new double[]{0.001, 1};

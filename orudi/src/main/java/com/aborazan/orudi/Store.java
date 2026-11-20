@@ -144,7 +144,7 @@ final class Store {
     }
 
     private static String tag(Item it) {
-        if (it.prevMin <= 0) return it.low7 ? "🔥 أقل سعر من أسبوع (حسب كيتا)" : "";
+        if (it.prevMin <= 0) return it.low7 ? "🔥 " + (it.lowText.isEmpty() ? "أقل سعر" : it.lowText) + " (حسب كيتا)" : "";
         double now = it.best();
         if (now < it.prevMin - 0.01) return "🔥 أرخص من أي يوم قبل";
         if (now <= it.prevMin + 0.01) return "＝ نفس أقل سعر شفته";
@@ -177,6 +177,8 @@ final class Store {
             o.put("n", it.name);
             o.put("a", it.app);
             o.put("l7", it.low7);
+            o.put("lt", it.lowText);
+            o.put("dpc", it.dealPct);
             o.put("s", it.section);
             o.put("w", it.word);
             o.put("p", it.price);
@@ -213,6 +215,8 @@ final class Store {
             it.name = o.optString("n");
             it.app = o.optString("a", "ninja");
             it.low7 = o.optBoolean("l7", false);
+            it.lowText = o.optString("lt", "");
+            it.dealPct = o.optDouble("dpc", 0);
             it.section = o.optString("s");
             it.word = o.optString("w");
             it.price = o.optDouble("p", 0);
