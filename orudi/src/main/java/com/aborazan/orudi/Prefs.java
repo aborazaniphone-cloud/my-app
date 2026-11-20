@@ -57,19 +57,59 @@ final class Prefs {
     static int minDiscount(Context c) { return p(c).getInt("mind", 15); }
     static void setMinDiscount(Context c, int n) { p(c).edit().putInt("mind", Math.max(1, Math.min(80, n))).apply(); }
 
-    // ---- the Ninja app
-    static String pkg(Context c) { return p(c).getString("pkg", null); }
-    static void setPkg(Context c, String s) { p(c).edit().putString("pkg", s).apply(); }
+    // ---- the shops
+    static final String[] APPS = {"ninja", "keeta"};
+    static final String[] APP_NAMES = {"نينجا", "كيتا"};
+    static final int[] APP_COLORS = {0xFF5B2BB5, 0xFFE0A100};
+    private static final String[][] APP_LABELS = {{"نينجا", "ninja"}, {"كيتا", "keeta"}};
 
-    static boolean isNinja(Context c, String pkg) {
-        if (pkg == null) return false;
-        String saved = pkg(c);
-        if (saved != null && saved.equals(pkg)) return true;
-        String l = pkg.toLowerCase();
-        return l.contains("ninja") && !l.contains("fruit") && !l.contains("game");
+    static int appIndex(String app) {
+        for (int i = 0; i < APPS.length; i++) if (APPS[i].equals(app)) return i;
+        return 0;
     }
 
-    /** Set by "open Ninja and start": the bubble starts by itself once Ninja opens. */
-    static boolean autoStart(Context c) { return p(c).getBoolean("auto", false); }
-    static void setAutoStart(Context c, boolean on) { p(c).edit().putBoolean("auto", on).apply(); }
+    static String appName(String app) { return APP_NAMES[appIndex(app)]; }
+    static int appColor(String app) { return APP_COLORS[appIndex(app)]; }
+    static String[] appLabels(String app) { return APP_LABELS[appIndex(app)]; }
+
+    static boolean appOn(Context c, String app) { return p(c).getBoolean("app_" + app, true); }
+    static void setAppOn(Context c, String app, boolean on) { p(c).edit().putBoolean("app_" + app, on).apply(); }
+
+    static String pkg(Context c, String app) {
+        String v = p(c).getString("pkg_" + app, null);
+        if (v == null && "ninja".equals(app)) v = p(c).getString("pkg", null); // from 1.0/1.1
+        return v;
+    }
+    static void setPkg(Context c, String app, String s) { p(c).edit().putString("pkg_" + app, s).apply(); }
+
+    /** Which shop an app id belongs to, or null. */
+    static String appOf(Context c, String pkg) {
+        if (pkg == null) return null;
+        for (String a : APPS) if (pkg.equals(pkg(c, a))) return a;
+        String l = pkg.toLowerCase();
+        if (l.contains("ninja") && !l.contains("fruit") && !l.contains("game")) return "ninja";
+        if (l.contains("keeta") || l.startsWith("com.sankuai.sailor")) return "keeta";
+        return null;
+    }
+
+    /** Shops still to be searched one after another (set by "compare now"); the bubble works through them. */
+    static List<String> queue(Context c) {
+        List<String> q = new ArrayList<>();
+        for (String s : p(c).getString("queue", "").split(",")) if (!s.trim().isEmpty()) q.add(s.trim());
+        return q;
+    }
+    static void setQueue(Context c, List<String> q) { p(c).edit().putString("queue", String.join(",", q)).apply(); }
+
+    // ---- products ticked for the basket
+    static java.util.Set<String> picks(Context c) { return new java.util.HashSet<>(p(c).getStringSet("picks", new java.util.HashSet<>())); }
+    static void setPick(Context c, String key, boolean on) {
+        java.util.Set<String> s = picks(c);
+        if (on) s.add(key); else s.remove(key);
+        p(c).edit().putStringSet("picks", s).apply();
+    }
+    static void clearPicks(Context c) { p(c).edit().remove("picks").apply(); }
+
+    /** Free delivery from this amount (SAR). */
+    static int freeFrom(Context c) { return p(c).getInt("free", 35); }
+    static void setFreeFrom(Context c, int n) { p(c).edit().putInt("free", Math.max(0, Math.min(500, n))).apply(); }
 }

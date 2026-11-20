@@ -15,12 +15,13 @@ import android.view.accessibility.AccessibilityEvent;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static com.aborazan.orudi.Ui.*;
 
 /**
- * The 🛒 bubble. Shows only while Ninja is open.
+ * The 🛒 bubble. Shows only while Ninja or Keeta is open.
  * Tap → goes through the search words and reads the offers; tap again → stops at once.
  * Long-press → opens the report.
  */
@@ -32,6 +33,8 @@ public class Bot extends AccessibilityService {
     private final Handler h = new Handler(Looper.getMainLooper());
     private final AtomicBoolean stop = new AtomicBoolean(false);
     private volatile Thread worker;
+    /** The shop on screen now. */
+    private volatile String app;
 
     static boolean on() { return instance != null; }
 
@@ -55,12 +58,18 @@ public class Bot extends AccessibilityService {
     public void onAccessibilityEvent(AccessibilityEvent e) {
         if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || e.getPackageName() == null) return;
         String p = e.getPackageName().toString();
-        if (Prefs.isNinja(this, p)) {
-            if (!p.equals(Prefs.pkg(this))) Prefs.setPkg(this, p);
+        String shop = Prefs.appOf(this, p);
+        if (shop != null) {
+            if (!p.equals(Prefs.pkg(this, shop))) Prefs.setPkg(this, shop, p);
+            if (!running()) app = shop;
             showBubble();
-            if (Prefs.autoStart(this) && !running()) {
-                Prefs.setAutoStart(this, false);
-                h.postDelayed(() -> { if (bubble != null && !running()) startRun(); }, 3500);
+            List<String> q = Prefs.queue(this);
+            if (!q.isEmpty() && q.get(0).equals(shop) && !running() && !pending) {
+                pending = true;
+                h.postDelayed(() -> {
+                    pending = false;
+                    if (bubble != null && !running() && shop.equals(app)) startRun();
+                }, 4000);
             }
             return;
         }
@@ -80,6 +89,8 @@ public class Bot extends AccessibilityService {
             return ime != null && ime.startsWith(p + "/");
         } catch (Exception e) { return false; }
     }
+
+    private boolean pending;
 
     private int px(float v) { return dp(this, v); }
 
@@ -135,7 +146,10 @@ public class Bot extends AccessibilityService {
                     return moved[0];
             }
         });
-        bubble.setOnClickListener(v -> { if (running()) stopRun(); else startRun(); });
+        bubble.setOnClickListener(v -> {
+            if (running()) { Prefs.setQueue(this, new java.util.ArrayList<>()); stopRun(); }
+            else startRun();
+        });
         bubble.setOnLongClickListener(v -> { if (!running()) openReport(); return true; });
         paint();
         try { wm.addView(bubble, blp); } catch (Exception e) { bubble = null; }
@@ -187,17 +201,19 @@ public class Bot extends AccessibilityService {
 
     private void startRun() {
         if (running()) return;
+        final String shop = app == null ? "ninja" : app;
         stop.set(false);
-        Runner r = new Runner(this, stop, this::say);
+        Runner r = new Runner(this, shop, stop, this::say);
         worker = new Thread(() -> {
-            boolean report = false;
+            boolean ok = false, stopped = false;
             try {
                 int n = r.runAll();
-                say(n > 0 ? "✅ خلصت: " + n + " منتج" : "ما قريت ولا منتج، شوف السجل");
-                report = n > 0;
+                say(n > 0 ? "✅ " + Prefs.appName(shop) + ": " + n + " منتج" : "ما قريت ولا منتج، شوف السجل");
+                ok = true;
             } catch (Runner.Stop s) {
                 Journal.add(this, "⏹ وقف");
                 say("⏹ وقف");
+                stopped = true;
             } catch (Exception e) {
                 Journal.add(this, "خطأ: " + e);
                 say("صار خطأ، شوف السجل");
@@ -206,7 +222,22 @@ public class Bot extends AccessibilityService {
                 h.post(this::paint);
                 h.postDelayed(() -> { if (!running()) removeNote(); }, 4000);
             }
-            if (report) h.postDelayed(this::openReport, 1200);
+            // "compare now": move on to the next shop, then the report
+            List<String> q = Prefs.queue(this);
+            if (!q.isEmpty() && q.get(0).equals(shop)) q.remove(0);
+            if (stopped) q.clear();
+            Prefs.setQueue(this, q);
+            if (!q.isEmpty()) {
+                String next = q.get(0);
+                say("⏭ أفتح " + Prefs.appName(next) + "…");
+                h.postDelayed(() -> {
+                    if (!Launch.open(this, next)) {
+                        Journal.add(this, "ما لقيت تطبيق " + Prefs.appName(next));
+                        Prefs.setQueue(this, new java.util.ArrayList<>());
+                        openReport();
+                    }
+                }, 2500);
+            } else if (ok) h.postDelayed(this::openReport, 1200);
         }, "orudi");
         worker.start();
         paint();

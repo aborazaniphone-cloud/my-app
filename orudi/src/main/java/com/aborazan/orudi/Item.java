@@ -7,6 +7,10 @@ import java.util.regex.Pattern;
 /** One product read from the Ninja screen. */
 final class Item {
     String name = "", section = "", word = "";
+    /** Which shop: "ninja" or "keeta". */
+    String app = "ninja";
+    /** Keeta writes "أقل سعر 7 أيام" on prices that are their lowest of the week. */
+    boolean low7;
     /** Price now, and the crossed-out price before the discount (0 = no discount shown). */
     double price, old;
     /** "Buy 3 for 12.95" → 3 and 12.95. */
@@ -19,6 +23,9 @@ final class Item {
     String prevDate = "";
 
     String key() { return norm(name); }
+
+    /** Unique across shops. */
+    String id() { return app + "|" + key(); }
 
     /** The best price for one piece: the shown price, or the "buy N for X" price if that is cheaper. */
     double best() {
@@ -87,6 +94,13 @@ final class Item {
                 return new double[]{1, 1};
         }
         return null;
+    }
+
+    /** Price per kilo/litre/piece for sorting (MAX if unknown). */
+    double unitPrice() {
+        double[] z = size();
+        if (z == null || z[0] <= 0 || (z[1] != 2 && z[0] < 0.02)) return Double.MAX_VALUE;
+        return best() / z[0];
     }
 
     /** "8.40 ر.س/كجم" or "" */

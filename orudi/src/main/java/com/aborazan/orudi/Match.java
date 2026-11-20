@@ -1,0 +1,90 @@
+package com.aborazan.orudi;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/** Finds the same product in Ninja and Keeta, even when the two shops write its name a bit differently. */
+final class Match {
+    private Match() {}
+
+    static final class Pair {
+        final Item a, b; // a = ninja, b = keeta
+        final double score;
+        Pair(Item a, Item b, double score) { this.a = a; this.b = b; this.score = score; }
+        Item cheaper() { return b.best() < a.best() ? b : a; }
+        Item dearer() { return cheaper() == a ? b : a; }
+        double saving() { return Math.abs(a.best() - b.best()); }
+        double savingPct() { double hi = Math.max(a.best(), b.best()); return hi <= 0 ? 0 : saving() / hi * 100; }
+    }
+
+    private static final Set<String> STOP = new HashSet<>(Arrays.asList(
+            "من", "مع", "في", "و", "بال", "عبوه", "عبوة", "حبه", "حبة", "حبات", "قطعه", "قطع", "كيس", "علبه", "علب",
+            "جم", "جرام", "غرام", "غم", "كجم", "كيلو", "مل", "لتر", "ل", "g", "kg", "ml", "x", "طازج", "طازجه"));
+
+    private static final String[][] KINDS = {
+            {"كامل", "قليل", "خالي", "لايت", "منزوع"},
+            {"ابيض", "بيضاء", "داكن", "داكنه", "دارك"},
+            {"بقري", "غنم", "ماعز"},
+            {"مجمد", "مجمده", "مبرد", "مبرده"}};
+
+    private static Set<String> words(Item it) {
+        Set<String> s = new HashSet<>();
+        for (String w : Item.norm(it.name).split(" ")) {
+            if (w.isEmpty() || STOP.contains(w)) continue;
+            if (w.matches("\\d+(\\.\\d+)?")) continue; // sizes are compared on their own
+            if (w.startsWith("ال") && w.length() > 4) w = w.substring(2);
+            s.add(w);
+        }
+        return s;
+    }
+
+    /** 0..1: how sure we are that it's the same product. */
+    static double same(Item x, Item y) {
+        double[] sx = x.size(), sy = y.size();
+        if (sx != null && sy != null) {
+            if (sx[1] != sy[1]) return 0;
+            if (Math.abs(sx[0] - sy[0]) > Math.max(sx[0], sy[0]) * 0.04) return 0;
+        }
+        Set<String> a = words(x), b = words(y);
+        if (a.isEmpty() || b.isEmpty()) return 0;
+        // "full fat" vs "low fat", "white" vs "dark"…: different products even if the rest matches
+        for (String[] grp : KINDS) {
+            String ka = null, kb = null;
+            for (String k : grp) { if (a.contains(k)) ka = k; if (b.contains(k)) kb = k; }
+            if (ka != null && kb != null && !ka.equals(kb)) return 0;
+            if ((ka == null) != (kb == null)) return 0;
+        }
+        int common = 0;
+        for (String w : a) if (b.contains(w)) common++;
+        double j = common / (double) Math.min(a.size(), b.size());
+        if (sx == null || sy == null) j *= 0.85; // no size to confirm: be stricter
+        return j;
+    }
+
+    /** Best one-to-one pairs between the two shops. */
+    static List<Pair> pairs(List<Item> all) {
+        List<Item> n = new ArrayList<>(), k = new ArrayList<>();
+        for (Item it : all) {
+            if (it.out) continue;
+            if ("keeta".equals(it.app)) k.add(it); else n.add(it);
+        }
+        List<Pair> cand = new ArrayList<>();
+        for (Item a : n) for (Item b : k) {
+            double s = same(a, b);
+            if (s >= 0.6) cand.add(new Pair(a, b, s));
+        }
+        cand.sort((p, q) -> Double.compare(q.score, p.score));
+        Set<Item> used = new HashSet<>();
+        List<Pair> out = new ArrayList<>();
+        for (Pair p : cand) {
+            if (used.contains(p.a) || used.contains(p.b)) continue;
+            used.add(p.a);
+            used.add(p.b);
+            out.add(p);
+        }
+        return out;
+    }
+}

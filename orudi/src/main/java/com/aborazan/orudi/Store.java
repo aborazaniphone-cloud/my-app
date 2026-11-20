@@ -37,12 +37,14 @@ final class Store {
     }
 
     /** Compares each product with its earlier days, writes today's prices, and saves the report. */
-    static synchronized void save(Context c, List<Item> items) {
+    static synchronized void save(Context c, String app, List<Item> items) {
         String day = today();
         JSONObject hist = readJson(historyFile(c));
         for (Item it : items) {
-            String k = it.key();
+            // Ninja's history from 1.0/1.1 was kept under the bare name
+            String k = it.id();
             JSONArray days = hist.optJSONArray(k);
+            if (days == null && "ninja".equals(app)) days = hist.optJSONArray(it.key());
             if (days == null) days = new JSONArray();
             double min = 0;
             String minDay = "";
@@ -72,10 +74,23 @@ final class Store {
         if (hist.length() > 6000) trim(hist);
         writeJson(historyFile(c), hist);
 
+        // the report keeps the other shop's products from its last run
+        JSONObject old = readJson(reportFile(c));
         JSONObject rep = new JSONObject();
         try {
-            rep.put("time", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date()));
+            JSONObject times = old.optJSONObject("times");
+            if (times == null) {
+                times = new JSONObject();
+                if (old.has("time")) times.put("ninja", old.optString("time"));
+            }
+            times.put(app, new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date()));
+            rep.put("times", times);
             JSONArray arr = new JSONArray();
+            JSONArray was = old.optJSONArray("items");
+            if (was != null) for (int i = 0; i < was.length(); i++) {
+                JSONObject o = was.optJSONObject(i);
+                if (o != null && !app.equals(o.optString("a", "ninja"))) arr.put(o);
+            }
             for (Item it : items) arr.put(toJson(it));
             rep.put("items", arr);
         } catch (Exception ignored) {}
@@ -87,7 +102,7 @@ final class Store {
     }
 
     private static String tag(Item it) {
-        if (it.prevMin <= 0) return "";
+        if (it.prevMin <= 0) return it.low7 ? "🔥 أقل سعر من أسبوع (حسب كيتا)" : "";
         double now = it.best();
         if (now < it.prevMin - 0.01) return "🔥 أرخص من أي يوم قبل";
         if (now <= it.prevMin + 0.01) return "＝ نفس أقل سعر شفته";
@@ -118,6 +133,8 @@ final class Store {
         JSONObject o = new JSONObject();
         try {
             o.put("n", it.name);
+            o.put("a", it.app);
+            o.put("l7", it.low7);
             o.put("s", it.section);
             o.put("w", it.word);
             o.put("p", it.price);
@@ -133,10 +150,17 @@ final class Store {
         return o;
     }
 
-    /** The last report: its time and its products. */
-    static synchronized List<Item> load(Context c, String[] timeOut) {
+    /** When each shop was last searched ("" if never). */
+    static synchronized String time(Context c, String app) {
         JSONObject rep = readJson(reportFile(c));
-        if (timeOut != null && timeOut.length > 0) timeOut[0] = rep.optString("time", "");
+        JSONObject times = rep.optJSONObject("times");
+        if (times != null) return times.optString(app, "");
+        return "ninja".equals(app) ? rep.optString("time", "") : "";
+    }
+
+    /** The last report's products (all shops). */
+    static synchronized List<Item> load(Context c) {
+        JSONObject rep = readJson(reportFile(c));
         List<Item> out = new ArrayList<>();
         JSONArray arr = rep.optJSONArray("items");
         if (arr == null) return out;
@@ -145,6 +169,8 @@ final class Store {
             if (o == null) continue;
             Item it = new Item();
             it.name = o.optString("n");
+            it.app = o.optString("a", "ninja");
+            it.low7 = o.optBoolean("l7", false);
             it.section = o.optString("s");
             it.word = o.optString("w");
             it.price = o.optDouble("p", 0);

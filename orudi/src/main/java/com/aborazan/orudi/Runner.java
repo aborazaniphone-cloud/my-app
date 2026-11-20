@@ -29,6 +29,8 @@ final class Runner {
     static final class Stop extends RuntimeException {}
 
     private final AccessibilityService svc;
+    private final String app;
+    private final boolean keeta;
     private final AtomicBoolean stop;
     private final Consumer<String> say;
     private final int w, h;
@@ -36,8 +38,10 @@ final class Runner {
     private boolean tabChecked, dumped;
     private int misses;
 
-    Runner(AccessibilityService svc, AtomicBoolean stop, Consumer<String> say) {
+    Runner(AccessibilityService svc, String app, AtomicBoolean stop, Consumer<String> say) {
         this.svc = svc;
+        this.app = app;
+        this.keeta = "keeta".equals(app);
         this.stop = stop;
         this.say = say;
         DisplayMetrics dm = new DisplayMetrics();
@@ -60,7 +64,7 @@ final class Runner {
 
     /** @return how many products were read */
     int runAll() {
-        log("===== بداية التشغيل =====");
+        log("===== بداية التشغيل: " + Prefs.appName(app) + " =====");
         List<String[]> jobs = new ArrayList<>();
         for (int i = 0; i < Prefs.SECTIONS.length; i++) {
             if (!Prefs.sectionOn(svc, Prefs.SECTIONS[i])) continue;
@@ -70,7 +74,7 @@ final class Runner {
         try {
             for (String[] j : jobs) {
                 n++;
-                say.accept("🔎 " + j[1] + "  (" + n + "/" + jobs.size() + ")");
+                say.accept(Prefs.appName(app) + " 🔎 " + j[1] + "  (" + n + "/" + jobs.size() + ")");
                 searchOne(j[0], j[1]);
                 if (misses >= 3) {
                     log("وقفت: ما قدرت أوصل للبحث ثلاث مرات ورا بعض");
@@ -80,7 +84,7 @@ final class Runner {
             }
         } finally {
             if (!found.isEmpty()) {
-                Store.save(svc, new ArrayList<>(found.values()));
+                Store.save(svc, app, new ArrayList<>(found.values()));
                 log("📦 حفظت " + found.size() + " منتج");
             }
             log("===== انتهى =====");
@@ -95,7 +99,7 @@ final class Runner {
         misses = 0;
         sleep(2200);
         hideKeyboard();
-        if (!tabChecked) { pickGroceriesTab(); tabChecked = true; }
+        if (!tabChecked && !keeta) { pickGroceriesTab(); tabChecked = true; }
 
         int pages = Prefs.pages(svc);
         int got = 0, offers = 0;
@@ -105,6 +109,7 @@ final class Runner {
             if (its.isEmpty() && page == 0) {
                 sleep(1800); // results still loading
                 its = readScreen();
+                if (its.isEmpty() && submit(word)) its = readScreen();
             }
             if (page == 0 && (its.isEmpty() || !dumped)) {
                 AccessibilityNodeInfo r = root();
@@ -118,6 +123,7 @@ final class Runner {
                 if (found.containsKey(k)) continue;
                 it.section = section;
                 it.word = word;
+                it.app = app;
                 found.put(k, it);
                 got++;
                 if (it.isOffer()) offers++;
@@ -145,7 +151,7 @@ final class Runner {
             if (r == null) {
                 sleep(1200);
                 r = root();
-                if (r == null) { log("ما أشوف نينجا قدامي"); throw new Stop(); }
+                if (r == null) { log("ما أشوف " + Prefs.appName(app) + " قدامي"); throw new Stop(); }
             }
             dismissPopups(r);
             r = root();
@@ -154,6 +160,26 @@ final class Runner {
             if (toks.size() < 3) { sleep(1200); continue; } // still loading: wait, never press back on an empty screen
             AccessibilityNodeInfo ed = findEditable(r, true);
             if (ed != null) return ed;
+            if (keeta) {
+                // groceries live in كيمارت; the search at the top of Keeta's home is for restaurants
+                AccessibilityNodeInfo go = findExact(r, "GO", 0, h / 2);
+                if (go != null) {
+                    Rect gr = new Rect();
+                    go.getBoundsInScreen(gr);
+                    log("👆 بحث كيمارت");
+                    tap((int) (w * 0.62f), gr.centerY());
+                    sleep(1800);
+                    continue;
+                }
+                AccessibilityNodeInfo km = findExact(r, "كيمارت", 0, h * 3 / 4);
+                if (km == null) km = findContains(r, new String[]{"keemart", "Keemart"}, 0, h * 3 / 4);
+                if (km != null && a < 5) {
+                    log("👆 كيمارت");
+                    click(km);
+                    sleep(2500);
+                    continue;
+                }
+            }
             AccessibilityNodeInfo fake = findEditable(r, false);
             AccessibilityNodeInfo bar = fake != null ? fake : findContains(r, new String[]{"ناقصك", "ابحث", "بحث عن"}, 0, h / 2);
             if (bar != null) {
@@ -219,6 +245,30 @@ final class Runner {
         return false;
     }
 
+    /** Keeta waits for "search": tap the «بحث "word"» line under the suggestions. */
+    private boolean submit(String word) {
+        AccessibilityNodeInfo r = root();
+        if (r == null) return false;
+        AccessibilityNodeInfo s = findSubmit(r, word);
+        if (s == null) return false;
+        log("👆 بحث \"" + word + "\"");
+        click(s);
+        sleep(2500);
+        hideKeyboard();
+        return true;
+    }
+
+    private AccessibilityNodeInfo findSubmit(AccessibilityNodeInfo n, String word) {
+        if (n == null || !n.isVisibleToUser()) return null;
+        String t = text(n);
+        if (!n.isEditable() && t.contains("بحث") && t.contains(word) && t.length() < word.length() + 14) return n;
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo f = findSubmit(n.getChild(i), word);
+            if (f != null) return f;
+        }
+        return null;
+    }
+
     /** The search page has tabs مقاضي / المطاعم / جمال / صيدلية at the top: stay in مقاضي. */
     private void pickGroceriesTab() {
         AccessibilityNodeInfo r = root();
@@ -245,9 +295,9 @@ final class Runner {
 
     /** "rate your order" and other windows that cover the screen. */
     private void dismissPopups(AccessibilityNodeInfo r) {
-        AccessibilityNodeInfo later = findExactAny(r, new String[]{"لاحقاً", "لاحقا", "ليس الآن", "ليس الان", "تخطي", "تخطى"});
+        AccessibilityNodeInfo later = findExactAny(r, new String[]{"لاحقاً", "لاحقا", "ليس الآن", "ليس الان", "تخطي", "تخطى", "إغلاق", "اغلاق"});
         if (later != null) { log("✖ سكّرت نافذة"); click(later); sleep(900); return; }
-        if (findContains(r, new String[]{"قيّم تجربتك", "قيم تجربتك", "قيّم طلبك", "قيم طلبك"}, 0, h) != null) {
+        if (findContains(r, new String[]{"قيّم تجربتك", "قيم تجربتك", "قيّم طلبك", "قيم طلبك", "هدية رجعتك", "لف الآن", "لف الان"}, 0, h) != null) {
             log("✖ سكّرت نافذة التقييم");
             svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
             sleep(1000);
@@ -261,11 +311,11 @@ final class Runner {
             for (AccessibilityWindowInfo win : svc.getWindows()) {
                 if (win.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
                 AccessibilityNodeInfo r = win.getRoot();
-                if (r != null && r.getPackageName() != null && Prefs.isNinja(svc, r.getPackageName().toString())) return r;
+                if (r != null && r.getPackageName() != null && app.equals(Prefs.appOf(svc, r.getPackageName().toString()))) return r;
             }
         } catch (Exception ignored) {}
         AccessibilityNodeInfo r = svc.getRootInActiveWindow();
-        if (r != null && r.getPackageName() != null && Prefs.isNinja(svc, r.getPackageName().toString())) return r;
+        if (r != null && r.getPackageName() != null && app.equals(Prefs.appOf(svc, r.getPackageName().toString()))) return r;
         return null;
     }
 

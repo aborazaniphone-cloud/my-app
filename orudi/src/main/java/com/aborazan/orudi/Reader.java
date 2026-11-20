@@ -28,11 +28,11 @@ final class Reader {
         double[] prices;       // for PRICE
         int dealN; double dealP;
         String name = "";
-        boolean prem, outOf, deal;
+        boolean prem, outOf, deal, low7;
         Tok(String text, Rect r) { this.text = text; this.r = r; }
     }
 
-    static final int OTHER = 0, NAME = 1, PRICE = 2, PREMIUM = 3, DEAL = 4, OUT = 5, CARD = 6;
+    static final int OTHER = 0, NAME = 1, PRICE = 2, PREMIUM = 3, DEAL = 4, OUT = 5, CARD = 6, LOW = 7;
 
     // ------------------------------------------------------------------ collecting the text
 
@@ -115,6 +115,9 @@ final class Reader {
             return DEAL;
         }
         if (s.contains("نفذ") || s.contains("غير متوفر") || s.contains("غير متاح")) return OUT;
+        if (s.contains("أقل سعر") || s.contains("اقل سعر")) { into.low7 = true; return LOW; }
+        if (s.contains("متبقي") || s.contains("خيارات")) return OTHER;
+        if (s.startsWith("عروض") && s.length() < 16) return OTHER; // a promo pill on the card, not the name
         boolean money = CURRENCY.matcher(s).find();
         String bare = CURRENCY.matcher(s).replaceAll(" ").replace("-", " ").trim();
         if (letters(bare) == 0 && !bare.contains("%") && !bare.contains(":")) {
@@ -186,6 +189,7 @@ final class Reader {
         else if (deal) t.kind = DEAL;
         else if (prem) t.kind = PREMIUM;
         else if (outOf) t.kind = OUT;
+        else if (t.low7) t.kind = LOW;
     }
 
     /** All products on this screen. */
@@ -203,6 +207,7 @@ final class Reader {
             if (it == null) continue;
             it.premium = t.prem;
             it.out = t.outOf;
+            it.low7 = t.low7;
             if (t.deal) { it.dealCount = t.dealN; it.dealPrice = t.dealP; }
             add(out, it);
         }
@@ -227,7 +232,7 @@ final class Reader {
             }
             String name = p.text.split("\\n")[0].substring(PHOTO.length()).replaceFirst("^\\s*[:：]\\s*", "").trim();
             List<Double> ps = new ArrayList<>();
-            boolean prem = false, outOf = false;
+            boolean prem = false, outOf = false, low = false;
             int dn = 0; double dp = 0;
             String textName = "";
             for (Tok t : toks) {
@@ -238,6 +243,7 @@ final class Reader {
                 if (t.kind == NAME && textName.isEmpty()) textName = t.name;
                 if (t.prem) prem = true;
                 if (t.outOf) outOf = true;
+                if (t.low7) low = true;
                 if (t.deal) { dn = t.dealN; dp = t.dealP; }
             }
             if (name.length() < 3) name = textName;
@@ -247,6 +253,7 @@ final class Reader {
             if (it == null) continue;
             it.premium = prem;
             it.out = outOf;
+            it.low7 = low;
             it.dealCount = dn;
             it.dealPrice = dp;
             add(out, it);
@@ -258,7 +265,7 @@ final class Reader {
         List<Tok> names = new ArrayList<>(), marks = new ArrayList<>();
         for (Tok t : toks) {
             if (t.kind == NAME) names.add(t);
-            else if (t.kind == PRICE || t.kind == DEAL || t.kind == PREMIUM || t.kind == OUT) marks.add(t);
+            else if (t.kind == PRICE || t.kind == DEAL || t.kind == PREMIUM || t.kind == OUT || t.kind == LOW) marks.add(t);
         }
         Map<Tok, List<Tok>> owner = new LinkedHashMap<>();
         for (Tok n : names) owner.put(n, new ArrayList<>());
@@ -280,9 +287,20 @@ final class Reader {
             if (ps.isEmpty() || ps.size() > 4) continue;
             double[] arr = new double[ps.size()];
             for (int i = 0; i < arr.length; i++) arr[i] = ps.get(i);
-            Item it = make(n.name, arr);
+            // the size line just under the name ("250 جرام", "32×12 جرام") belongs to it
+            String name = n.name;
+            for (Tok o : names) {
+                if (o == n || !owner.get(o).isEmpty()) continue;
+                int gap = o.r.top - n.r.bottom;
+                if (gap >= -4 && gap < h / 30 && sameColumn(o.r, n.r, w) && o.name.length() <= 22 && o.name.matches(".*\\d.*")) {
+                    name = name + " " + o.name;
+                    break;
+                }
+            }
+            Item it = make(name, arr);
             if (it == null) continue;
             for (Tok m : mine) {
+                if (m.low7) it.low7 = true;
                 if (m.prem) it.premium = true;
                 if (m.outOf) it.out = true;
                 if (m.deal) { it.dealCount = m.dealN; it.dealPrice = m.dealP; }
