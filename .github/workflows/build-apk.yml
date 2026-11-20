@@ -39,6 +39,7 @@ jobs:
           cp tarjem/build/outputs/apk/full/debug/tarjem-full-debug.apk Tarjem.apk
           cp tarjem/build/outputs/apk/lite/debug/tarjem-lite-debug.apk TarjemLite.apk
           cp jundi/build/outputs/apk/debug/jundi-debug.apk Jundi.apk
+          cp orudi/build/outputs/apk/debug/orudi-debug.apk Orudi.apk
 
       - uses: actions/upload-artifact@v4
         with:
@@ -52,6 +53,7 @@ jobs:
             Tarjem.apk
             TarjemLite.apk
             Jundi.apk
+            Orudi.apk
 
       - name: Publish to Releases (latest)
         uses: softprops/action-gh-release@v2
@@ -67,4 +69,5 @@ jobs:
             Tarjem.apk
             TarjemLite.apk
             Jundi.apk
+            Orudi.apk
           make_latest: true

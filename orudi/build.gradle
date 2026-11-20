@@ -1,0 +1,36 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.aborazan.orudi'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.aborazan.orudi'
+        // gestures + reading other app windows from the accessibility service
+        minSdk 30
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        fixed {
+            storeFile file('../app/laqta.keystore')
+            storePassword 'laqta123'
+            keyAlias 'laqta'
+            keyPassword 'laqta123'
+        }
+    }
+
+    buildTypes {
+        debug { signingConfig signingConfigs.fixed }
+        release { signingConfig signingConfigs.fixed }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
