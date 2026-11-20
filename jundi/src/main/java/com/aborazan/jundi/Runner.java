@@ -258,11 +258,22 @@ final class Runner {
             log("🎯 شكل الحلبة: تطابق " + Math.round(hit.score * 100) + "% عند (" + hit.x + "," + hit.y + ")");
             if (hit.score < Shape.GOOD) continue;
             tapAt(hit.x, hit.y, "مبنى الحلبة");
-            Screen s = look("بعد ضغط الحلبة");
-            if (s == null) continue;
-            Screen.Word vs = vsNear(s, hit.x, hit.y);
-            if (vs == null) { log("ما لقيت زر VS"); goHome(); continue; }
-            tap(vs.r, "VS");
+            sleep(300, 500);
+            Shape.Blob btn = null;
+            Bitmap after = shot();
+            if (after != null) {
+                try { btn = Shape.vsButton(after, hit.x, hit.y); } finally { after.recycle(); }
+                log("🟠 " + Shape.lastNote);
+            }
+            if (btn != null) {
+                int r = Math.max(4, btn.size / 5);
+                tapAt(btn.x + rnd.nextInt(2 * r + 1) - r, btn.y + rnd.nextInt(2 * r + 1) - r, "VS");
+            } else {
+                Screen s = look("بعد ضغط الحلبة");
+                Screen.Word vs = s == null ? null : vsNear(s, hit.x, hit.y);
+                if (vs == null) { log("ما لقيت زر VS"); goHome(); continue; }
+                tap(vs.r, "VS (كلام)");
+            }
             for (int i = 0; i < 4; i++) {
                 sleep(700, 1100);
                 Screen a = look("الحلبة");
@@ -372,9 +383,17 @@ final class Runner {
         Bitmap b = shot();
         if (b == null) { log("ما قدرت أصوّر الشاشة"); return null; }
         try {
-            Screen s = Screen.read(b);
+            Screen s;
+            try { s = Screen.read(b); }
+            catch (Exception first) {
+                // the reader sometimes isn't ready on the very first look: one more try
+                sleep(900, 1200);
+                s = Screen.read(b);
+            }
             if (note != null) log("👁 " + note + ":" + s.dump());
             return s;
+        } catch (Stop st) {
+            throw st;
         } catch (Exception e) {
             String m = String.valueOf(e.getMessage()).toLowerCase();
             String why = m.contains("download") || m.contains("waiting")

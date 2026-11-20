@@ -7,6 +7,8 @@ import android.graphics.Color;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Finds a building by its look, not by a fixed spot: the user taught a small picture of it once,
@@ -18,7 +20,7 @@ final class Shape {
     /** Part of the screen width cut around the tap when teaching. */
     static final float CUT = 0.14f;
     /** How alike the spot must be (1 = identical). */
-    static final double GOOD = 0.55;
+    static final double GOOD = 0.75;
 
     static final class Hit {
         final int x, y;
@@ -150,6 +152,97 @@ final class Shape {
                 if (score > best) { best = score; at[0] = x; at[1] = y; }
             }
         }
+        return best;
+    }
+
+    // ------------------------------------------------------------------ the VS button
+
+    /** A round orange button found on the screen (screen pixels). */
+    static final class Blob {
+        final int x, y, size;
+        Blob(int x, int y, int size) { this.x = x; this.y = y; this.size = size; }
+        @Override public String toString() { return "(" + x + "," + y + " حجم " + size + ")"; }
+    }
+
+    /** Last search, for the log. */
+    static String lastNote = "";
+
+    /**
+     * After the arena building is tapped, two orange round buttons come up under it side by side:
+     * VS on the left, i on the right. Finds the pair near (bx, by) and returns the left one, or null.
+     */
+    static Blob vsButton(Bitmap shot, int bx, int by) {
+        final int W = 360;
+        double f = (double) W / shot.getWidth();
+        int H = (int) Math.round(shot.getHeight() * f);
+        Bitmap small = Bitmap.createScaledBitmap(shot, W, H, true);
+        int[] px = new int[W * H];
+        small.getPixels(px, 0, W, 0, 0, W, H);
+        if (small != shot) small.recycle();
+
+        // search box: a bit above the building to well under it
+        int cx = (int) (bx * f), cy = (int) (by * f);
+        int x0 = Math.max(0, cx - (int) (W * 0.35)), x1 = Math.min(W, cx + (int) (W * 0.35));
+        int y0 = Math.max(0, cy - (int) (W * 0.10)), y1 = Math.min(H, cy + (int) (W * 0.45));
+
+        boolean[] orange = new boolean[W * H];
+        for (int y = y0; y < y1; y++)
+            for (int x = x0; x < x1; x++) {
+                int p = px[y * W + x];
+                int r = Color.red(p), g = Color.green(p), b = Color.blue(p);
+                orange[y * W + x] = r > 200 && g > 85 && g < 195 && b < 110 && r - g > 50 && g - b > 40;
+            }
+
+        // connected orange patches
+        List<Blob> blobs = new ArrayList<>();
+        boolean[] seen = new boolean[W * H];
+        int[] stack = new int[W * H];
+        for (int y = y0; y < y1; y++)
+            for (int x = x0; x < x1; x++) {
+                int i = y * W + x;
+                if (!orange[i] || seen[i]) continue;
+                int sp = 0, n = 0, minX = x, maxX = x, minY = y, maxY = y;
+                stack[sp++] = i;
+                seen[i] = true;
+                while (sp > 0) {
+                    int k = stack[--sp];
+                    int kx = k % W, ky = k / W;
+                    n++;
+                    if (kx < minX) minX = kx; if (kx > maxX) maxX = kx;
+                    if (ky < minY) minY = ky; if (ky > maxY) maxY = ky;
+                    int[] nb = {k - 1, k + 1, k - W, k + W};
+                    for (int q : nb) {
+                        if (q < 0 || q >= W * H) continue;
+                        int qx = q % W;
+                        if (Math.abs(qx - kx) > 1) continue;
+                        if (orange[q] && !seen[q]) { seen[q] = true; stack[sp++] = q; }
+                    }
+                }
+                int bw = maxX - minX + 1, bh = maxY - minY + 1;
+                // a round button: about square, a sensible size, mostly filled
+                if (bw < W * 0.05 || bw > W * 0.22) continue;
+                double ratio = (double) bw / bh;
+                if (ratio < 0.7 || ratio > 1.4) continue;
+                if (n < bw * bh * 0.35) continue;
+                blobs.add(new Blob((int) Math.round((minX + bw / 2.0) / f), (int) Math.round((minY + bh / 2.0) / f),
+                        (int) Math.round(Math.max(bw, bh) / f)));
+            }
+
+        // two of them side by side, same size, same height → the left one is VS
+        Blob best = null;
+        double bestD = Double.MAX_VALUE;
+        for (Blob a : blobs)
+            for (Blob b : blobs) {
+                if (a == b || b.x <= a.x) continue;
+                double size = (a.size + b.size) / 2.0;
+                if (Math.abs(a.size - b.size) > size * 0.3) continue;
+                if (Math.abs(a.y - b.y) > size * 0.35) continue;
+                double gap = b.x - a.x;
+                if (gap < size * 0.9 || gap > size * 1.9) continue;
+                double d = Math.hypot((a.x + b.x) / 2.0 - bx, (a.y + b.y) / 2.0 - by);
+                if (d < bestD) { bestD = d; best = a; }
+            }
+        lastNote = "دوائر برتقالية: " + blobs + (best != null ? " ← VS " + best : " ← ما لقيت زوج");
         return best;
     }
 }
