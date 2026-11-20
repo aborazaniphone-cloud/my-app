@@ -887,7 +887,7 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
             cp.setMargins(0, dp(this, 10), 0, 0);
             c.addView(cb, cp);
-            c.addView(chipEditor(Prefs.words(this, i), "أضف كلمة…", ws -> Prefs.setWords(this, k, ws)));
+            c.addView(chipEditor(Prefs.words(this, i), "أضف كلمة…", ws -> Prefs.setWordList(this, k, ws)));
         }
         c.addView(button(this, "رجّع الكلمات الأصلية", PALE, INK, v -> {
             for (int i = 0; i < Prefs.SECTIONS.length; i++) Prefs.setWords(this, i, Prefs.SECTION_WORDS[i]);
