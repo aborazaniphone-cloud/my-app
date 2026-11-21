@@ -873,16 +873,19 @@ final class Pilot {
             case 14: // new customer form
                 if (fillCustomer(ns)) return;
                 if (filledFirst && filledLast && filledMobile) {
-                    n = buttonBelow(ns, "حفظ", typedTop());
+                    n = byId(ns, "form-customer_form-submit-button"); // the customer form's own «حفظ»
+                    if (n == null) n = buttonBelow(ns, "حفظ", typedTop());
                     if (n == null) n = lowest(ns, "حفظ");
-                    if (n != null) { tap(n, "حفظ العميل"); go(15); return; }
+                    if (n != null) { tap(n, "حفظ العميل"); customerSavedAt = System.currentTimeMillis(); go(15); return; }
+                    android.graphics.Rect off = anywhere("form-customer_form-submit-button");
+                    if (off != null) { boolean up = off.centerY() > svc.getResources().getDisplayMetrics().heightPixels / 2; nudge(up); log("customer «حفظ» off screen — moving the page " + (up ? "up" : "down")); return; }
                 }
                 seek("بيانات العميل");
                 return;
 
             case 15: // إنشاء الطلب — but first save any section still open (Salla refuses otherwise)
                 if (++wait < 2) return;
-                if (openSaves < 2) {
+                if (openSaves < 2 && System.currentTimeMillis() - customerSavedAt > 2500) { // Salla needs a moment to save the customer
                     N pending = null;
                     for (N x : ns) if (!x.edit && x.norm.equals("حفظ") && x.enabled && !inBar(x)) { pending = x; break; }
                     if (pending != null) { openSaves++; tap(pending, "حفظ قسم مفتوح"); wait = 0; return; }
@@ -987,6 +990,7 @@ final class Pilot {
 
     private boolean filledFirst, filledLast, filledMobile;
     private boolean mapSet, mapTyped, addingAgain;
+    private long customerSavedAt;
     private int emptyTicks, productRetries;
     private int mapTries, mapAt = -10;
 
@@ -1791,7 +1795,7 @@ final class Pilot {
             if (a == null) continue;
             CharSequence t = a.getText();
             if (t != null && t.length() < 200 && nz(t.toString()).contains(nw)) return true;
-            for (int i = 0; i < a.getChildCount(); i++) q.add(a.getChild(i));
+            for (int i = 0; i < a.getChildCount(); i++) { AccessibilityNodeInfo c = a.getChild(i); if (c != null) q.add(c); }
         }
         return false;
     }
@@ -1808,7 +1812,7 @@ final class Pilot {
             if (a == null) continue;
             String v = a.getViewIdResourceName();
             if (v != null && v.endsWith(id)) { android.graphics.Rect b = new android.graphics.Rect(); a.getBoundsInScreen(b); return b; }
-            for (int i = 0; i < a.getChildCount(); i++) q.add(a.getChild(i));
+            for (int i = 0; i < a.getChildCount(); i++) { AccessibilityNodeInfo c = a.getChild(i); if (c != null) q.add(c); }
         }
         return null;
     }
