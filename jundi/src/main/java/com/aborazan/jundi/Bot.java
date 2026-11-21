@@ -313,25 +313,32 @@ public class Bot extends AccessibilityService {
                 Bitmap b = grab();
                 if (b == null) continue;
                 boolean dig = false, plane = false, base = false;
-                Shape.Hit help = null;
+                Shape.Hit help = null, lucky = null;
                 String why = "";
                 try {
                     if (Shape.taught(this, "digger")) {
                         Shape.Hit hit = Shape.findNear(this, "digger", b, 0.12f, 0.08f);
-                        if (hit != null && hit.score >= 0.85) { dig = true; why = "أيقونة " + Math.round(hit.score * 100) + "%"; }
+                        if (hit != null && hit.score >= 0.85 && hit.score <= 1.0) { dig = true; why = "أيقونة " + Math.round(hit.score * 100) + "%"; }
                     }
                     if (Shape.taught(this, "plane")) {
                         Shape.Hit hit = Shape.findNear(this, "plane", b, 0.12f, 0.08f);
-                        if (hit != null && hit.score >= 0.85) { plane = true; why = "أيقونة " + Math.round(hit.score * 100) + "%"; }
+                        if (hit != null && hit.score >= 0.85 && hit.score <= 1.0) { plane = true; why = "أيقونة " + Math.round(hit.score * 100) + "%"; }
                     }
                     // the Alliance help fist next to the Alliance button
                     if (Shape.taught(this, "help")) {
                         Shape.Hit hh = Shape.findNear(this, "help", b, 0.08f, 0.06f);
+                        if (hh != null && hh.score > 1.0) hh = null; // a flat screen (loading): not a real match
+                        double need = Prefs.p(this).getBoolean("help_live", false) ? 0.75 : 0.65;
                         if (hh != null && hh.score >= 0.60 && System.currentTimeMillis() - lastHelpNote > 60_000L) {
                             lastHelpNote = System.currentTimeMillis();
-                            Journal.add(this, "🤝 شكل قريب من قبضة المساعدة: تطابق " + Math.round(hh.score * 100) + "%");
+                            Journal.add(this, "🤝 قبضة المساعدة: تطابق " + Math.round(hh.score * 100) + "% عند (" + hh.x + "," + hh.y + ")"
+                                    + (hh.score >= need ? "" : " أقل من الحد " + Math.round(need * 100) + "%"));
                         }
-                        if (hh != null && hh.score >= 0.75) help = hh;
+                        if (hh != null && hh.score >= need) help = hh;
+                    }
+                    if (Shape.taught(this, "lucky")) {
+                        Shape.Hit lh = Shape.findNear(this, "lucky", b, 0.12f, 0.08f);
+                        if (lh != null && lh.score >= 0.80 && lh.score <= 1.0) lucky = lh;
                     }
                     // read only the bottom part: the bubble spot and the chat bar, it's quick
                     int W = b.getWidth(), H = b.getHeight();
@@ -375,6 +382,7 @@ public class Bot extends AccessibilityService {
                     planeShown = true;
                 }
                 // another notice sits in the bubble spot (and blocks the digger): open it to clear it
+                if (bubbleWord == null && lucky != null && base) { bubbleWord = "lucky"; bubbleX = lucky.x; bubbleY = lucky.y; }
                 if (job == null && !dig && !plane && bubbleWord != null && now - lastClear >= 60_000L && clearAllowed(bubbleWord, now)) {
                     lastClear = now;
                     Journal.add(this, "🔔 تنبيه في مكان الفقاعة (" + bubbleWord + ")، أفتحه");
@@ -442,6 +450,11 @@ public class Bot extends AccessibilityService {
                 v -> { closeMenu(); teach("one:digger"); }), full(this, 40, 6));
         box.addView(button(this, (Shape.taught(this, "plane") ? "✅ " : "🎯 ") + "علّمني أيقونة الطيارة", WHITE, INK,
                 v -> { closeMenu(); teach("one:plane"); }), full(this, 40, 6));
+        boolean helpLive = Prefs.p(this).getBoolean("help_live", false);
+        box.addView(button(this, (helpLive ? "✅ " : "🎯 ") + "علّمني قبضة المساعدة", WHITE, INK,
+                v -> { closeMenu(); teach("one:help"); }), full(this, 40, 6));
+        box.addView(button(this, (Shape.taught(this, "lucky") ? "✅ " : "🎯 ") + "علّمني Lucky Gift", WHITE, INK,
+                v -> { closeMenu(); teach("one:lucky"); }), full(this, 40, 6));
         boolean w = Prefs.watch(this);
         box.addView(button(this, w ? "👁 المراقبة: شغالة (اضغط للإيقاف)" : "👁 المراقبة: طافية (اضغط للتشغيل)",
                 w ? GREEN : PALE, w ? WHITE : INK, v -> { closeMenu(); toggleWatch(); }), full(this, 40, 6));
@@ -469,7 +482,9 @@ public class Bot extends AccessibilityService {
         boolean one = k.startsWith("one:");
         String name = shape ? "نص مبنى الحلبة (1 من 2)" : vsPic ? "صورة VS اللي فوق المبنى (2 من 2)"
                 : k.equals("one:digger") ? "أيقونة الحفار (فوق شريط الشات)"
-                : k.equals("one:plane") ? "أيقونة الطيارة المعطلة (فوق شريط الشات)" : Prefs.placeName(k);
+                : k.equals("one:plane") ? "أيقونة الطيارة المعطلة (فوق شريط الشات)"
+                : k.equals("one:help") ? "قبضة المساعدة (جنب Alliance)"
+                : k.equals("one:lucky") ? "أيقونة Lucky Gift" : Prefs.placeName(k);
         TextView t = tv(this, "اضغط على " + name + " في اللعبة\n(اضغط هنا بالنص للإلغاء ✕)", 16, WHITE, true);
         t.setGravity(Gravity.CENTER);
         t.setBackground(round(this, 0xCC1B1B1B, 14));
@@ -491,7 +506,10 @@ public class Bot extends AccessibilityService {
                 int x = (int) ev.getRawX(), y = (int) ev.getRawY();
                 closeTeach();
                 String key = k.substring(4);
-                learnShape(key, x, y, 0.09f, key.equals("digger") ? "أيقونة الحفار" : "أيقونة الطيارة", null);
+                String what = key.equals("digger") ? "أيقونة الحفار" : key.equals("plane") ? "أيقونة الطيارة"
+                        : key.equals("help") ? "قبضة المساعدة" : "أيقونة Lucky Gift";
+                if (key.equals("help")) Prefs.p(this).edit().putBoolean("help_live", true).apply();
+                learnShape(key, x, y, key.equals("help") ? 0.087f : 0.09f, what, null);
                 return true;
             }
             if (vsPic) {
