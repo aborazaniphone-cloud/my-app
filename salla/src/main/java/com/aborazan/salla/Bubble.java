@@ -309,10 +309,10 @@ public class Bubble extends AccessibilityService {
 
     /** Opens the customer's chat with the message typed in, then presses WhatsApp's send button. */
     private void sendConfirm(Order o) {
-        if (o == null || o.phone9().length() < 9) { Pilot.note("📩 no message: no phone number"); return; }
+        if (o == null || o.phone9().length() < (o.dial.isEmpty() ? 9 : 7)) { Pilot.note("📩 no message: no phone number"); return; }
         Pilot.note("📩 message to " + o.phone + " — opening WhatsApp");
         String pkg = Order.prefs(this).getString("waPkg", WA);
-        String url = "https://api.whatsapp.com/send?phone=966" + o.phone9() + "&text=" + android.net.Uri.encode(confirmText(this, o));
+        String url = "https://api.whatsapp.com/send?phone=" + o.dialCode() + o.phone9() + "&text=" + android.net.Uri.encode(confirmText(this, o));
         Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         i.setPackage(pkg);
         try { startActivity(i); }

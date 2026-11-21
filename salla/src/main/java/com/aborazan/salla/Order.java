@@ -22,12 +22,16 @@ final class Order {
     String ship = "auto", pay = "auto";
 
     /** Shipping: chosen by hand, else yes when there is a national short address. */
-    boolean needsShipping() { return "ship".equals(ship) || (!"pickup".equals(ship) && hasShort()); }
+    boolean needsShipping() { return "ship".equals(ship) || (!"pickup".equals(ship) && (hasShort() || intl())); }
     /** Payment: chosen by hand, else paid for pick-up at the warehouse, unpaid (bank transfer) when shipped. */
     boolean paid() { return "paid".equals(pay) || (!"unpaid".equals(pay) && !needsShipping()); }
     /** The name was guessed from an unlabelled line (it may really be part of the address). */
     transient boolean nameGuessed;
     String raw = "", name = "", phone = "", city = "", district = "", shortAddr = "", location = "", notes = "";
+    /** Outside Saudi Arabia (Gulf): the country's name and dialling code; "" for a Saudi order. */
+    String country = "", dial = "";
+    boolean intl() { return !country.isEmpty() || !dial.isEmpty(); }
+    String dialCode() { return dial.isEmpty() ? "966" : dial; }
     boolean done;
 
     // ------------------------------------------------------------------ handy forms
@@ -35,8 +39,19 @@ final class Order {
     String firstName() { String[] p = name.trim().split("\\s+", 2); return p.length > 0 ? p[0] : ""; }
     String lastName() { String[] p = name.trim().split("\\s+", 2); return p.length > 1 ? p[1] : ""; }
     /** 0534004468 → 534004468 (Salla's mobile box comes after a +966 picker). */
-    String phone9() { return phone.startsWith("0") ? phone.substring(1) : phone; }
-    String phoneIntl() { return phone.isEmpty() ? "" : "+966" + phone9(); }
+    String phone9() { return !dial.isEmpty() ? phone : phone.startsWith("0") ? phone.substring(1) : phone; }
+    String phoneIntl() { return phone.isEmpty() ? "" : "+" + dialCode() + phone9(); }
+    /** As shown and typed back in the order screen: "+974 55515771" for a Gulf number. */
+    String phoneShown() { return dial.isEmpty() ? phone : "+" + dial + " " + phone; }
+
+    /** Typed by hand: "+974 5551 5771" / "00974…" keep their country; anything else is Saudi. */
+    void setPhone(String typed) {
+        String d = latinDigits(typed == null ? "" : typed).replaceAll("[^0-9+]", "");
+        Matcher m = PHONE_GULF.matcher(d.replace("+", "00"));
+        if (m.find()) { dial = m.group(1); phone = m.group(2); if (country.isEmpty()) country = countryOf(dial); return; }
+        dial = "";
+        phone = normPhone(d);
+    }
     String fullAddress() {
         StringBuilder b = new StringBuilder();
         for (String s : new String[]{city, district, shortAddr}) if (!s.isEmpty()) { if (b.length() > 0) b.append(" - "); b.append(s); }
@@ -50,7 +65,8 @@ final class Order {
         add(l, "الاسم الأول", firstName());
         add(l, "اسم العائلة", lastName());
         add(l, "الجوال 5xx", phone9());
-        add(l, "الجوال 05x", phone);
+        add(l, "الجوال 05x", dial.isEmpty() ? phone : phoneShown());
+        add(l, "الدولة", country);
         add(l, "المدينة", city);
         add(l, "الحي والعنوان", district);
         add(l, "العنوان المختصر", shortAddr);
@@ -71,6 +87,17 @@ final class Order {
     // ------------------------------------------------------------------ reading the WhatsApp message
 
     private static final Pattern PHONE = Pattern.compile("(?:\\+?966|00966|0)?5\\d{8}");
+    /** Gulf numbers with their country code: 00974 5551 5771 (Qatar), 965 Kuwait, 971 UAE, 973 Bahrain, 968 Oman. */
+    private static final Pattern PHONE_GULF = Pattern.compile("(?:\\+|00)(974|965|971|973|968)(\\d{7,9})(?!\\d)");
+    /** {name, code, words…}: a Gulf country named anywhere in the message. */
+    private static final String[][] COUNTRIES = {
+            {"قطر", "974", "قطر", "qatar", "doha", "الدوحة", "الدوحه", "الوكرة"},
+            {"الكويت", "965", "الكويت", "kuwait"},
+            {"الإمارات", "971", "الإمارات", "الامارات", "uae", "emirates", "dubai", "دبي", "أبوظبي", "ابوظبي", "abu dhabi", "الشارقة", "sharjah"},
+            {"البحرين", "973", "البحرين", "bahrain", "manama", "المنامة"},
+            {"عُمان", "968", "سلطنة عمان", "oman", "muscat", "مسقط"},
+    };
+    static String countryOf(String code) { for (String[] c : COUNTRIES) if (c[1].equals(code)) return c[0]; return ""; }
     private static final Pattern SHORT = Pattern.compile("(?<![A-Za-z])([A-Za-z]{4})\\s?(\\d{4})(?!\\d)");
     private static final Pattern AMOUNT_LABEL = Pattern.compile("(?:المبلغ|الإجمالي|الاجمالي|إجمالي|اجمالي|المجموع|القيمة|السعر|الحساب|total|amount)\\s*[:：\\-=]?\\s*([0-9][0-9,٬]*(?:[.٫][0-9]{1,2})?)", Pattern.CASE_INSENSITIVE);
     private static final Pattern AMOUNT_RIYAL = Pattern.compile("([0-9][0-9,٬]*(?:[.٫][0-9]{1,2})?)\\s*(?:ريال|ر\\.?\\s?س|sar|﷼)", Pattern.CASE_INSENSITIVE);
@@ -184,7 +211,14 @@ final class Order {
             // pull out what we recognise anywhere in the line
             Matcher u = URL.matcher(line);
             if (u.find()) { if (o.location.isEmpty()) o.location = u.group(); line = line.replace(u.group(), " ").trim(); }
-            String squashed = line.replaceAll("[\\s\\-()]", "");
+            String squashed = line.replaceAll("[\\s\\-()_.]", "");
+            Matcher gp = PHONE_GULF.matcher(squashed.replace("+", "00").replaceAll("^0{3,}", "00"));
+            if (gp.find() && o.phone.isEmpty()) {
+                o.dial = gp.group(1); o.phone = gp.group(2);
+                String rest = line.replaceAll("[\\d+_\\-()]", " ").replaceAll("(?i)phone|mobile|tel|whatsapp|جوال|الجوال|هاتف|رقم", " ");
+                if (rest.replaceAll("[^\\p{L}\\d]", "").isEmpty()) continue;
+                line = removeDigitsRun(line.replace('_', ' '), gp.group());
+            }
             Matcher ph = PHONE.matcher(squashed);
             if (ph.find() && o.phone.isEmpty()) {
                 o.phone = normPhone(ph.group());
@@ -209,6 +243,17 @@ final class Order {
         }
 
         String a = String.join(" - ", addr).trim();
+        String pad = " " + norm(text.replace('_', ' ').replace('-', ' ')) + " ";
+        for (String[] c : COUNTRIES) {
+            for (int i = 2; i < c.length && o.country.isEmpty(); i++) if (indexOfWord(pad, norm(c[i])) >= 0) o.country = c[0];
+            if (!o.country.isEmpty()) { if (o.dial.isEmpty()) o.dial = c[1]; break; }
+        }
+        if (o.country.isEmpty() && !o.dial.isEmpty()) o.country = countryOf(o.dial);
+        if (o.intl()) { // a Gulf address: keep it whole for copying, no Saudi city guessing
+            o.district = a.replace('_', ' ');
+            o.name = o.name.replaceAll("[^\\p{L}\\p{M}\\s.'\\-]", " ").replaceAll("\\s{2,}", " ").trim();
+            return o;
+        }
         if (o.city.isEmpty()) {
             String[] found = cityIn(a);
             if (found != null) {
@@ -342,7 +387,7 @@ final class Order {
         JSONObject j = new JSONObject();
         try {
             j.put("id", id).put("at", at).put("raw", raw).put("name", name).put("phone", phone).put("city", city)
-                    .put("district", district).put("short", shortAddr).put("loc", location).put("notes", notes).put("done", done).put("sno", sallaNo).put("plink", payLink).put("total", total).put("amt", amount).put("ship", ship).put("pay", pay);
+                    .put("district", district).put("short", shortAddr).put("loc", location).put("notes", notes).put("done", done).put("sno", sallaNo).put("plink", payLink).put("total", total).put("amt", amount).put("ship", ship).put("pay", pay).put("cty", country).put("dial", dial);
         } catch (Exception ignored) {}
         return j;
     }
@@ -355,6 +400,7 @@ final class Order {
         o.city = j.optString("city"); o.district = j.optString("district"); o.shortAddr = j.optString("short");
         o.location = j.optString("loc"); o.notes = j.optString("notes"); o.done = j.optBoolean("done"); o.sallaNo = j.optString("sno"); o.payLink = j.optString("plink", ""); o.total = j.optString("total", "");
         o.amount = j.optString("amt"); o.ship = j.optString("ship", "auto"); o.pay = j.optString("pay", "auto");
+        o.country = j.optString("cty", ""); o.dial = j.optString("dial", "");
         return o;
     }
 
@@ -408,8 +454,8 @@ final class Order {
     ArrayList<String> missing() {
         ArrayList<String> m = new ArrayList<>();
         if (name.trim().isEmpty()) m.add("الاسم");
-        if (phone.replaceAll("\\D", "").length() < 9) m.add("رقم الجوال");
-        if ("ship".equals(ship) && !hasShort()) m.add("العنوان الوطني المختصر (الطلب يحتاج شحن)");
+        if (phone.replaceAll("\\D", "").length() < (dial.isEmpty() ? 9 : 7)) m.add("رقم الجوال");
+        if ("ship".equals(ship) && !hasShort() && !intl()) m.add("العنوان الوطني المختصر (الطلب يحتاج شحن)");
         return m;
     }
 
@@ -424,7 +470,7 @@ final class Order {
         Order n = parse(text);
         long now = System.currentTimeMillis();
         for (Order o : all(c)) {
-            if (o.done || o.raw.isEmpty() || now - o.at > 10 * 60_000L || (o.missing().isEmpty() && o.hasShort())) continue;
+            if (o.done || o.raw.isEmpty() || now - o.at > 10 * 60_000L || (o.missing().isEmpty() && (o.hasShort() || o.intl()))) continue;
             o.merge(n);
             o.at = now;
             o.save(c);
@@ -451,7 +497,8 @@ final class Order {
             // a second "name" line is really the address
             n.district = n.district.isEmpty() ? n.name : n.name + " - " + n.district;
         } else if (name.isEmpty()) name = n.name;
-        if (phone.isEmpty()) phone = n.phone;
+        if (phone.isEmpty()) { phone = n.phone; dial = n.dial; }
+        if (country.isEmpty()) country = n.country;
         if (city.isEmpty()) city = n.city;
         if (district.isEmpty()) district = n.district;
         else if (!n.district.isEmpty() && !district.contains(n.district)) district = district + " - " + n.district;

@@ -28,7 +28,7 @@ final class Pilot {
     private static final String[] STEP_NAME = {
             "فتح طلب جديد", "فتح طلب جديد", "البحث عن المنتج", "اختيار المنتج", "شحن وتوصيل", "العنوان المختصر",
             "اختيار العنوان", "شحن مدفوع", "سمسا", "حفظ العنوان", "التأكد من العنوان", "حالة الدفع",
-            "البحث عن العميل", "اختيار العميل", "عميل جديد", "إنشاء الطلب", "التأكد من الطلب", "سمسا مرة ثانية", "تحويل بنكي", "حفظ الدفع", "التأكد من الدفع", "مسح المسودة القديمة", "تأكيد مسح المسودة", "البدء من جديد", "السعر", "الحساب البنكي", "اختيار الحساب", "رفع الإيصال", "اختيار صورة الإيصال", "انتظار رفع الإيصال", "الرجوع لقائمة الطلبات", "رابط الدفع"};
+            "البحث عن العميل", "اختيار العميل", "عميل جديد", "إنشاء الطلب", "التأكد من الطلب", "سمسا مرة ثانية", "تحويل بنكي", "حفظ الدفع", "التأكد من الدفع", "مسح المسودة القديمة", "تأكيد مسح المسودة", "البدء من جديد", "السعر", "الحساب البنكي", "اختيار الحساب", "رفع الإيصال", "اختيار صورة الإيصال", "انتظار رفع الإيصال", "الرجوع لقائمة الطلبات", "رابط الدفع", "عنوان دولي (يدوي)"};
 
     private final AccessibilityService svc;
     private final Host host;
@@ -135,7 +135,7 @@ final class Pilot {
 
     private void step() {
         if (System.currentTimeMillis() < holdUntil) return;
-        if (++ticks > 200) { stop("طوّلت كثير ووقفت. أرسل السجل 📄"); return; }
+        if (step != 32 && !dialManual && ++ticks > 200) { stop("طوّلت كثير ووقفت. أرسل السجل 📄"); return; }
         if (step == 28 && pickedReceipt && sallaOnTop()) { log("back in Salla"); pickerPkg = ""; go(29); }
         AccessibilityNodeInfo root = root();
         if (root == null) { if (++wait > 8) stop("ما أشوف تطبيق سلة"); return; }
@@ -165,7 +165,7 @@ final class Pilot {
         }
 
         // a Salla error message on screen?
-        if (step >= 9) {
+        if (step >= 9 && step != 32 && !order.intl()) {
             N err = findText(ns, "تحديد موقع الشحن");
             if (err != null) { stop("⛔ سلة ما عرفت العنوان المختصر وتبي تحديد الموقع على الخريطة. حدده بيدك وكمّل"); return; }
         }
@@ -517,9 +517,25 @@ final class Pilot {
                     return;
                 }
                 n = findText(ns, "شحن وتوصيل");
-                if (n != null) { if (choose(ns, n, "شحن وتوصيل")) go(5); return; }
+                if (n != null) { if (choose(ns, n, "شحن وتوصيل")) go(order.intl() ? 32 : 5); return; }
                 seek("شحن وتوصيل");
                 return;
+
+            case 32: { // a Gulf address (no Saudi short code): filled in by hand; we wait for it to be saved, then carry on
+                wait++;
+                if (wait == 1) log("international address (" + order.country + ") — waiting for it to be filled in by hand: " + order.district);
+                if (wait == 1 || wait % 25 == 0)
+                    host.say("🌍 عنوان دولي (" + order.country + "): اختر الدولة وعبّ العنوان واختر الشحن واضغط «حفظ»، وأنا أكمل بعدها");
+                boolean open = byId(ns, "form-address_form-submit-button") != null || anywhere("form-address_form-submit-button") != null;
+                if (open) intlFormSeen = true;
+                if (wait >= 3 && (addressSaved(ns) || (intlFormSeen && !open))) {
+                    log("international address saved by hand");
+                    for (N x : ns) if (!x.edit && x.norm.length() < 120 && (x.norm.contains("مده الشحن") || x.norm.contains(","))) log("  shipping summary: " + x.label);
+                    go(11); return;
+                }
+                if (wait > 900) stop("ما انحفظ العنوان الدولي خلال ١٥ دقيقة. احفظه وكمّل بيدك");
+                return;
+            }
 
             case 5: // العنوان الوطني المختصر
                 n = edit(ns, "ادخل الرمز المختصر", "ابحث عن عنوانك", "الوطني المختصر");
@@ -821,6 +837,61 @@ final class Pilot {
     }
 
     private boolean filledFirst, filledLast, filledMobile;
+    private boolean intlFormSeen, dialSet, dialManual, dialTyped;
+    private int dialTaps, dialAt = -10, dialWait;
+
+    /**
+     * Gulf customer: the mobile box sits after a «+966 ⥥» country picker. Open it, search the code, pick the
+     * country; if that can't be done, ask for it by hand and wait till the picker shows the right code.
+     */
+    private boolean pickDial(ArrayList<N> ns, N mobileBox) {
+        String want = "+" + order.dial;
+        dialWait++;
+        N pk = null; // the picker: a short "+966 ⥥" next to the mobile box
+        for (N x : ns) {
+            if (x.edit) continue;
+            String t = x.norm.replaceAll("[^+0-9]", "");
+            if (t.matches("\\+\\d{1,4}") && x.norm.length() <= 10 && Math.abs(x.r.centerY() - mobileBox.r.centerY()) < 150 && (pk == null || x.r.width() > pk.r.width())) pk = x;
+        }
+        if (pk != null && pk.norm.replaceAll("[^+0-9]", "").equals(want)) {
+            dialSet = true; dialManual = false; log("country code " + want + " chosen");
+            return true;
+        }
+        if (dialManual) {
+            if (dialWait % 25 == 0) host.say("📱 اختر مفتاح الدولة " + want + " (" + order.country + ") جنب رقم الجوال بيدك، وأنا أكمل");
+            if (dialWait > 600) stop("ما تغيّر مفتاح الجوال لـ " + want + ". غيّره وكمّل بيدك");
+            return true;
+        }
+        if (dialWait - dialAt < 2) return true;
+        // the list is open: a search box, then the country's row
+        if (dialTaps > 0) {
+            N row = null;
+            for (N x : ns) {
+                if (x.edit || x == pk || x.norm.length() > 60) continue;
+                String t = x.norm.replaceAll("\\s", "");
+                if (t.contains(want) || t.contains(order.dial + "+") || x.norm.contains(Order.norm(order.country)) || x.norm.contains(english(order.dial)))
+                    if (pk == null || Math.abs(x.r.centerY() - pk.r.centerY()) > 20) { row = x; break; }
+            }
+            if (row != null) { tap(row, "الدولة " + row.label); dialAt = dialWait; return true; }
+            if (!dialTyped) for (N x : ns) {
+                if (!x.edit || x == mobileBox) continue;
+                String l = nz(x.label);
+                if (l.contains("بحث") || l.contains("search") || l.contains("country") || l.contains("الدوله")) { type(x, order.dial, "بحث الدولة"); dialTyped = true; dialAt = dialWait; return true; }
+            }
+        }
+        if (pk != null && dialTaps < 3 && (dialTaps == 0 || dialWait - dialAt > 5)) { dialTaps++; tap(pk, "مفتاح الدولة " + pk.label); dialAt = dialWait; return true; }
+        if (dialWait > 14) {
+            dialManual = true; dialWait = 0;
+            log("country picker: couldn't do it — asking for it by hand");
+            host.say("📱 اختر مفتاح الدولة " + want + " (" + order.country + ") جنب رقم الجوال بيدك، وأنا أكمل");
+        }
+        return true;
+    }
+
+    private static String english(String dial) {
+        switch (dial) { case "974": return "qatar"; case "965": return "kuwait"; case "971": return "emirates"; case "973": return "bahrain"; case "968": return "oman"; }
+        return "\u0000";
+    }
 
     private boolean fillCustomer(ArrayList<N> ns) {
         for (N n : ns) {
@@ -831,7 +902,10 @@ final class Pilot {
                 String last = order.lastName().isEmpty() ? order.firstName() : order.lastName();
                 type(n, last, "الاسم الأخير"); filledLast = true; return true;
             }
-            if (!filledMobile && (l.contains("جوال") || l.contains("000-000") || l.contains("966"))) { type(n, mobile, "رقم الجوال"); filledMobile = true; return true; }
+            if (!filledMobile && (l.contains("جوال") || l.contains("000-000") || l.contains("966"))) {
+                if (order.intl() && !dialSet) return pickDial(ns, n);
+                type(n, mobile, "رقم الجوال"); filledMobile = true; return true;
+            }
         }
         return false;
     }

@@ -107,14 +107,14 @@ public class OrderActivity extends Activity {
         opt.addView(toggle(
                 "✅ مدفوع", paid, v -> { collect(); order.pay = "paid"; order.save(this); render(); },
                 "⏳ غير مدفوع", !paid, v -> { collect(); order.pay = "unpaid"; order.save(this); render(); }));
-        opt.addView(tv(this, (ship ? "📦 شحن سمسا" : "🏪 بدون شحن") + "  •  "
+        opt.addView(tv(this, (ship ? (order.intl() ? "🌍 شحن دولي " + order.country : "📦 شحن سمسا") : "🏪 بدون شحن") + "  •  "
                 + (paid ? "مدفوع كاملًا" : "غير مدفوع + تحويل بنكي")
                 + ("auto".equals(order.ship) && "auto".equals(order.pay) ? "  (تلقائي)" : ""), 13, MUTED, false));
         col.addView(opt);
 
         LinearLayout c = card(this);
         name = field(c, "👤 الاسم", order.name);
-        phone = field(c, "📱 الجوال", order.phone);
+        phone = field(c, "📱 الجوال", order.phoneShown());
         phone.setInputType(android.text.InputType.TYPE_CLASS_PHONE);
         city = field(c, "🏙️ المدينة", order.city);
         district = field(c, "📍 الحي والعنوان", order.district);
@@ -181,7 +181,7 @@ public class OrderActivity extends Activity {
     private void collect() {
         order.amount = Order.latinDigits(amount.getText().toString()).replaceAll("[^0-9.]", "");
         order.name = name.getText().toString().trim();
-        order.phone = Order.normPhone(Order.latinDigits(phone.getText().toString()));
+        order.setPhone(phone.getText().toString());
         order.city = city.getText().toString().trim();
         order.district = district.getText().toString().trim();
         order.shortAddr = shortAddr.getText().toString().trim().toUpperCase(java.util.Locale.ROOT);

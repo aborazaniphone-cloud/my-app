@@ -137,9 +137,9 @@ public class QuickActivity extends Activity {
 
     static String summary(Order o) {
         StringBuilder s = new StringBuilder();
-        s.append(o.phone.isEmpty() ? "📱 بدون جوال" : "📱 " + o.phone);
+        s.append(o.phone.isEmpty() ? "📱 بدون جوال" : "📱 " + o.phoneShown());
         s.append("  •  💰 ").append(o.amount.isEmpty() ? "سعر المنتج" : o.amount + " ريال");
-        s.append("\n").append(o.needsShipping() ? "📦 شحن سمسا " + o.shortAddr : "🏪 بدون شحن");
+        s.append("\n").append(o.needsShipping() ? (o.intl() ? "🌍 شحن دولي — " + o.country + " (العنوان تعبّيه بيدك)" : "📦 شحن سمسا " + o.shortAddr) : "🏪 بدون شحن");
         s.append("  •  ").append(o.paid() ? "✅ مدفوع" : "⏳ غير مدفوع + تحويل بنكي");
         return s.toString();
     }
