@@ -159,6 +159,7 @@ final class Pilot {
         step = next;
         stepGen++;
         wait = 0; scrollsDown = 0; scrollsUp = 0; noMove = 0; seekUp = false; settle = false; centerTries = 0;
+        wbAt = -10; // the waybill steps' own pause between taps
     }
 
     // ------------------------------------------------------------------ the steps
@@ -973,17 +974,39 @@ final class Pilot {
 
     // ------------------------------------------------------------------ the waybill job (steps 40–49)
 
-    private int wbWant, wbAt = -10, wbActTaps, wbExecTaps, wbForm, wbRetries, wbChipTaps, wbCartonTaps;
+    private int wbTickState, wbTickTries, wbDotTaps, wbWant, wbAt = -10, wbActTaps, wbExecTaps, wbForm, wbRetries, wbChipTaps, wbCartonTaps;
     private boolean wbOpened, wbNewLogged, wbUrlTapped, wbDownloading;
     private long wbBrowserAt;
+    private String wbTickSig = "";
     private final java.util.HashSet<String> wbBefore = new java.util.HashSet<>();
 
     /** The order's number in the (searched) orders list. */
     private N wbRow(ArrayList<N> ns) {
         N best = null;
-        for (N x : ns)
-            if (!x.edit && x.norm.length() <= wbNo.length() + 4 && digits(x.norm).equals(wbNo) && (best == null || x.r.top < best.r.top)) best = x;
+        for (N x : ns) {
+            if (x.edit) continue;
+            String first = Order.latinDigits(x.norm).trim().split("\\s+")[0].replace("#", ""); // the list row is one button: "301248619 944.39 منذ… إجراءات الطلب… الاسم… الحالة"
+            if ((first.equals(wbNo) || (x.norm.length() <= wbNo.length() + 4 && digits(x.norm).equals(wbNo))) && (best == null || x.r.top < best.r.top)) best = x;
+        }
         return best;
+    }
+
+    /** The tick box on the order's row: right end of its first line (Arabic page). */
+    private void wbTick(N row) {
+        DisplayMetrics m = svc.getResources().getDisplayMetrics();
+        float x = m.widthPixels * 0.925f;
+        float y = row.r.top + Math.min(row.r.height() / 4f, 30 * m.density);
+        gesture(x, y);
+        log("tap ✓ the order's box at " + (int) x + "," + (int) y);
+    }
+
+    /** The «•••» (إجراءات الطلب) on the order's row: left end of its first line (it isn't a node of its own). */
+    private void wbDots(N row) {
+        DisplayMetrics m = svc.getResources().getDisplayMetrics();
+        float x = row.r.left + m.widthPixels * 0.08f;
+        float y = row.r.top + Math.min(row.r.height() / 4f, 30 * m.density);
+        gesture(x, y);
+        log("tap «•••» إجراءات الطلب at " + (int) x + "," + (int) y + " (row " + row.r.toShortString() + ")");
     }
 
     /** The button that opens the order's actions: «إجراءات الطلب», or the ⌄ icon on the order page. */
@@ -1062,19 +1085,6 @@ final class Pilot {
                 hideKeyboard();
                 wbBefore.clear();
                 for (N x : ns) wbBefore.add(x.norm + "@" + x.r.left);
-                N box = null;
-                for (N x : ns)
-                    if (x.checkable && Math.abs(x.r.centerY() - row.r.centerY()) <= Math.max(60, row.r.height() * 2)
-                            && (box == null || Math.abs(x.r.centerY() - row.r.centerY()) < Math.abs(box.r.centerY() - row.r.centerY()))) box = x;
-                if (box != null) {
-                    if (box.checked) log("order already ticked");
-                    else tap(box, "تحديد الطلب #" + wbNo);
-                } else { // the box isn't readable: it sits right of the number (Arabic page)
-                    DisplayMetrics m = svc.getResources().getDisplayMetrics();
-                    float x = Math.min(row.r.right + 40 * m.density, m.widthPixels - 18 * m.density);
-                    gesture(x, row.r.exactCenterY());
-                    log("tap the order's box at " + (int) x + "," + row.r.centerY());
-                }
                 wbWant = 0;
                 go(42);
                 return;
@@ -1095,11 +1105,32 @@ final class Pilot {
                     for (N x : ns) if (!x.edit && !x.norm.isEmpty() && !wbBefore.contains(x.norm + "@" + x.r.left)) items.append('«').append(x.label).append("» ");
                     log("new after ticking: " + items.toString().trim());
                 }
-                if (wait - wbAt < 3) return;
+                if (wait < 2 || wait - wbAt < 3) return; // keyboard going down, or the last tap still opening
+                N row = wbRow(ns);
+                if (row != null && wbDotTaps < 3) {
+                    if (wbTickState == 1) { // just ticked: did the screen change (selection shown)?
+                        StringBuilder nu = new StringBuilder();
+                        for (N x : ns) if (!x.edit && !x.norm.isEmpty() && !wbBefore.contains(x.norm + "@" + x.r.left)) nu.append('«').append(x.label).append("» ");
+                        boolean changed = !posSig.equals(wbTickSig) || nu.length() > 0;
+                        log("after ✓: " + (changed ? "screen changed " + nu.toString().trim() : "nothing changed"));
+                        if (!changed && wbTickTries < 3) { wbTickState = 0; } else wbTickState = 2;
+                    }
+                    if (wbTickState == 0) { // ✓ first, then «•••»
+                        wbTickTries++;
+                        wbBefore.clear();
+                        for (N x : ns) wbBefore.add(x.norm + "@" + x.r.left);
+                        wbTickSig = posSig;
+                        wbTickState = 1; wbAt = wait;
+                        wbTick(row);
+                        return;
+                    }
+                    wbDotTaps++; wbAt = wait; wbDots(row);
+                    if (wbWant == 1 && wbDotTaps == 2 && wbTickTries == 0) wbTickState = 0; // the label round: «•••» alone didn't open it — tick first
+                    return;
+                }
                 N act = wbActions(ns);
                 if (act != null && wbActTaps < 4) { wbActTaps++; wbAt = wait; tap(act, "إجراءات الطلب"); return; }
-                N row = wbRow(ns);
-                if (!wbOpened && row != null && wait >= 5) { wbOpened = true; wbAt = wait; tap(row, "فتح الطلب #" + wbNo); return; }
+                if (!wbOpened && row != null) { wbOpened = true; wbAt = wait; clickNode(row, "فتح الطلب #" + wbNo); return; }
                 if (wait > 22) stop("حددت الطلب بس ما لقيت «إجراءات الطلب». أرسل السجل 📄");
                 return;
             }
@@ -1181,7 +1212,7 @@ final class Pilot {
                 if (wait < 3) return;
                 log("status changed: تم التنفيذ ✅ (" + hints(ns) + ")");
                 order.done = true;
-                wbWant = 1; wbActTaps = 0;
+                wbWant = 1; wbActTaps = 0; wbDotTaps = 0; wbTickState = 2; wbTickTries = 0;
                 go(42);
                 return;
             }
@@ -1201,7 +1232,7 @@ final class Pilot {
                         log("label not ready yet — closing the sheet and trying again (" + wbRetries + ")");
                         svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
                         acted();
-                        wbActTaps = 0;
+                        wbActTaps = 0; wbDotTaps = 0;
                         go(42);
                     }
                     return;
@@ -1276,7 +1307,7 @@ final class Pilot {
         }
         if (wait % 5 == 0) log("waiting for the label page… (on screen: " + (pkg.isEmpty() ? "?" : pkg) + ")");
         if (wait > 20) {
-            if (sallaOnTop() && wbRetries++ < 3) { log("the label didn't open — trying again"); wbActTaps = 0; wbWant = 1; go(42); return; }
+            if (sallaOnTop() && wbRetries++ < 3) { log("the label didn't open — trying again"); wbActTaps = 0; wbDotTaps = 0; wbWant = 1; go(42); return; }
             stop("⛔ ما قدرت أقرأ رابط البوليصة. إذا هي مفتوحة قدامك احفظها PDF وأرسلها بيدك");
         }
     }
