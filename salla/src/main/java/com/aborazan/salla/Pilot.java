@@ -596,7 +596,7 @@ final class Pilot {
                     if (l.contains("بريدي") || l.contains("postal") || l.contains("zip")) { key = "zip"; v = "00000"; }
                     else if (l.contains("المبني") || l.contains("المبنى") || l.contains("building")) { key = "bld"; v = intlPart("(?i)(?:house|villa|building|bldg|منزل|بيت|فيلا|مبنى|مبني)\\s*(?:no\\.?|#|رقم)?\\s*(\\d+)", "1"); }
                     else if (l.contains("الاضافي") || l.contains("additional")) { key = "add"; v = "0"; }
-                    else if (l.contains("الشارع") || l.contains("street")) { key = "st"; v = order.district; }
+                    else if (l.contains("الشارع") || l.contains("street")) { key = "st"; v = shortStreet(); }
                     else if (l.contains("وصف العنوان") || l.contains("description")) { key = "desc"; v = order.district; }
                     if (key == null || intlFilled.contains(key) || v == null || v.isEmpty()) continue;
                     if (!ensureVisible(x, "خانة " + key)) return;
@@ -945,6 +945,27 @@ final class Pilot {
     private String intlPart(String re, String fallback) {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile(re).matcher(order.district + " " + order.raw);
         return m.find() ? m.group(1) : fallback;
+    }
+
+    /**
+     * A short, clean street line for a Gulf address: no country or city, no house/building (it has its own box),
+     * no dashes or marks — "Doha qatar - Zone 55 - Baida algaa ST 778 - House 16" → "Baida algaa ST 778 Zone 55".
+     */
+    private String shortStreet() {
+        String d = order.district.replace('_', ' ');
+        d = d.replaceAll("(?i)\\b(?:house|villa|building|bldg|flat|apt)\\s*(?:no\\.?|#)?\\s*\\d+", " ")
+             .replaceAll("(?:منزل|بيت|فيلا|مبنى|مبني|شقة|شقه)\\s*(?:رقم)?\\s*\\d+", " ");
+        String zone = "";
+        java.util.regex.Matcher z = java.util.regex.Pattern.compile("(?i)\\b(?:zone|منطقة|منطقه)\\s*(\\d+)").matcher(d);
+        if (z.find()) { zone = "Zone " + z.group(1); d = d.replace(z.group(), " "); }
+        d = d.replaceAll("(?i)\\b(?:qatar|doha|kuwait|bahrain|manama|oman|muscat|uae|dubai|state of)\\b", " ")
+             .replaceAll("(?:قطر|الدوحة|الدوحه|الكويت|البحرين|المنامة|مسقط|عمان|الإمارات|الامارات|دبي)", " ")
+             .replaceAll("[\\-_,،.:;#/\\\\|()\\[\\]*+\"']", " ")
+             .replaceAll("\\s+", " ").trim();
+        String st = (d + (zone.isEmpty() ? "" : " " + zone)).trim();
+        if (st.isEmpty()) st = zone.isEmpty() ? capital(order.dial) : zone;
+        if (st.length() > 40) st = st.substring(0, 40).replaceAll("\\s+\\S*$", "").trim();
+        return st;
     }
 
     private static String capital(String dial) {
