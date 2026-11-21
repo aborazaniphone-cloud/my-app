@@ -974,6 +974,8 @@ final class Pilot {
 
     // ------------------------------------------------------------------ the waybill job (steps 40–49)
 
+    private boolean wbOnePicked;
+    private N wbListClose;
     private int wbExecScrolls, wbCartonFix, wbTickTries, wbDotTaps, wbWant, wbAt = -10, wbActTaps, wbExecTaps, wbForm, wbRetries, wbChipTaps, wbCartonTaps;
     private boolean wbOpened, wbNewLogged, wbUrlTapped, wbDownloading;
     private long wbBrowserAt;
@@ -1199,32 +1201,34 @@ final class Pilot {
                     wbForm = 1;
                     return;
                 }
-                if (wbForm == 1) { // the list is open: pick 1
-                    N one = null;
+                if (wbForm == 1) { // the list is open: 1 is pressed ONCE (a second press un-picks it), then the list is closed
+                    N one = null, close = null;
                     StringBuilder nu = new StringBuilder();
                     for (N x : ns) {
                         if (x.edit || wbBefore.contains(x.norm + "@" + x.r.left + "," + x.r.top)) continue;
-                        if (nu.length() < 300) nu.append('«').append(x.label).append("» ");
+                        if (nu.length() < 300) nu.append('«').append(x.label).append(x.checkable ? (x.checked ? "(●)" : "(○)") : "").append("» ");
                         if (digits(x.norm).equals("1") && x.norm.length() <= 3 && (one == null || x.r.top < one.r.top)) one = x;
+                        if (x.norm.equals("⬵") && (close == null || x.r.top > close.r.top)) close = x;
                     }
                     log("cartons list: " + nu.toString().trim());
-                    if (one != null) { wbPress(one, "1 كرتون"); wbForm = 2; return; }
-                    wbForm = 0; // not open yet: tap the box again
+                    if (one == null) { wbForm = 0; return; } // not open yet: tap the box again
+                    wbListClose = close;
+                    if (!wbOnePicked) { wbOnePicked = true; wbPress(one, "1 كرتون"); wbForm = 5; return; }
+                    // already pressed before: press again only if it reads as NOT picked
+                    if (one.checkable && !one.checked) { wbPress(one, "1 كرتون (كان مو محدد)"); wbForm = 5; return; }
+                    if (one.checkable && one.checked) { log("1 is picked ✓"); wbForm = 5; return; }
+                    stop("ما قدرت أتأكد إن «عدد الكراتين» = 1. اختر 1 بيدك واضغط «تنفيذ الإجراء»");
                     return;
                 }
-                if (wbForm == 2) { // 1 shows in the box?
-                    N box = byId(ns, "boxes");
-                    boolean ok = false;
-                    if (box != null) {
-                        if (digits(box.label).equals("1")) ok = true;
-                        for (N x : ns) if (!x.edit && digits(x.norm).equals("1") && x.norm.length() <= 3 && Rect.intersects(x.r, box.r)) ok = true;
-                    }
-                    if (ok) log("cartons: 1 ✓");
-                    else if (wbCartonTaps >= 2) log("cartons: can't see the 1 in the box — trying «تنفيذ الإجراء»");
-                    else { log("cartons: not set yet — again"); wbForm = 0; return; }
+                if (wbForm == 5) { // close the cartons list with its own ⬵ (not the window's)
+                    N close = null;
+                    for (N x : ns) if (!x.edit && x.norm.equals("⬵") && !wbBefore.contains(x.norm + "@" + x.r.left + "," + x.r.top) && (close == null || x.r.top > close.r.top)) close = x;
+                    if (close != null) wbPress(close, "إغلاق قائمة الكراتين"); // only while the list is really still open
+                    else log("cartons list closed by itself");
                     wbForm = 3;
                     return;
                 }
+                if (wbForm == 2) wbForm = 3;
                 if (exec == null) { // below the screen: move the window up till it shows
                     if (++wbExecScrolls > 6) { stop("ما بان زر «تنفيذ الإجراء». اضغطه بيدك"); return; }
                     swipe(true);
@@ -1241,7 +1245,7 @@ final class Pilot {
                 wait++;
                 N exec = wbExec(ns);
                 if (exec != null || wbFormStillOpen()) {
-                    if (findText(ns, "اختر قيمة واحدة") != null && wbCartonFix < 2) { // Salla: cartons empty
+                    if (findText(ns, "اختر قيمة واحدة") != null && wbCartonFix < 1) { // Salla: cartons empty
                         wbCartonFix++;
                         log("Salla says the cartons are empty — choosing again");
                         wbForm = 0; wbCartonTaps = 0;
