@@ -521,8 +521,171 @@ final class Runner {
             tap(all.r, "Claim All");
             confirm("بعد Claim All");
         } else log("ما فيه Claim All (ما فيه مكافآت جاهزة)");
-        look("الرادار بعد الاستلام");
-        log("مهام الرادار نفسها: أحتاج صورة نافذة المهمة لما تضغطها عشان أكملها");
+        radarTasks(look("الرادار بعد الاستلام"));
+    }
+
+    /**
+     * Radar task of my own digger ("Dig Up Treasure") or broken plane ("Test Flight"), the first one found:
+     * 1) its message to the alert group, 2) back to the radar, the task, Go at the bottom,
+     * 3) tap it on the map, its button (shovel / gear), a free squad, March,
+     * 4) watch the countdown on that button; from 3 s, tap it fast until it's gone, 5) home.
+     */
+    private void radarTasks(Screen s) {
+        if (s == null) return;
+        Screen.Word t = radarTask(s);
+        if (t == null) { log("ما فيه مهمة حفار ولا طيارة في الرادار"); return; }
+        boolean dig = t.low.replace(" ", "").contains("dig");
+        String what = dig ? "🚜 مهمة الحفار" : "✈️ مهمة الطيارة";
+        log("لقيت " + what + " في الرادار");
+
+        // 1) the message first
+        status.say(dig ? "🚜 عندي كنز، أرسل للقروب" : "✈️ عندي طيارة، أرسل للقروب");
+        sendToGroup(Prefs.alertGroup(svc), dig ? Prefs.radarDigMessage(svc) : Prefs.radarPlaneMessage(svc));
+
+        // 2) back to the radar, the same task, Go
+        if (!goHome()) return;
+        s = open("radar", "Radar", "Claim All", "task rewards");
+        t = s == null ? null : radarTask(s);
+        if (t == null) { log("رجعت للرادار وما لقيت المهمة"); return; }
+        tapMid(t.r, what);
+        Screen p = look("نافذة " + what);
+        Screen.Word go = null;
+        if (p != null) for (Screen.Word l : p.lines)
+            if (l.r.centerY() > p.h * 0.55f && l.low.replaceAll("[^a-z]", "").equals("go")) go = l;
+        if (go == null) { log("ما لقيت زر Go تحت"); back(); sleep(700, 1000); return; }
+        tapMid(go.r, "Go");
+        sleep(2500, 3500); // the map flies to it
+
+        // 3) the squad
+        int[] at = radarSend(dig);
+        if (at == null) return;
+        log(what + ": أرسلت فيلق");
+
+        // 4) the countdown on the button, then fast taps
+        grab(dig, at[0], at[1]);
+        goHome();
+    }
+
+    private Screen.Word radarTask(Screen s) {
+        return s.anyLine("Dig Up Treasure", "DigUpTreasure", "Test Flight", "TestFlight");
+    }
+
+    /** Reads the countdown on the button; from 3 s down, taps the button fast until it goes (20 s at most). */
+    private void grab(boolean dig, int bx, int by) {
+        String key = dig ? "digbtn" : "planebtn";
+        long end = System.currentTimeMillis() + 10 * 60_000L; // the march + the countdown: 10 minutes at most
+        int lost = 0;
+        while (System.currentTimeMillis() < end) {
+            check();
+            status.say("⏳ أنتظر العداد");
+            int left = countdown(bx, by);
+            if (left < 0) {
+                // no number on the button: show it again by tapping the digger / plane
+                if (++lost % 3 == 0) {
+                    Screen m = look("على الخريطة (أرجّع الزر)");
+                    if (m != null && popup(m)) continue;
+                    android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
+                    ((android.view.WindowManager) svc.getSystemService(android.content.Context.WINDOW_SERVICE)).getDefaultDisplay().getRealMetrics(dm);
+                    tapAt(dm.widthPixels / 2 + rnd.nextInt(21) - 10, dm.heightPixels / 2 + rnd.nextInt(21) - 10, dig ? "الحفار" : "الطيارة");
+                }
+                if (lost > 60) { log("ما قريت العداد"); return; }
+                sleep(300, 500);
+                continue;
+            }
+            lost = 0;
+            if (left > 3) { sleep(left > 20 ? 4000 : 200, left > 20 ? 6000 : 400); continue; }
+            log("⏱ العداد " + left + "، أضغط متواصل");
+            status.say("🔥 أضغط!");
+            long stopAt = System.currentTimeMillis() + 20_000L, nextCheck = System.currentTimeMillis() + 4000L;
+            int taps = 0;
+            while (System.currentTimeMillis() < stopAt) {
+                check();
+                Path p = new Path();
+                p.moveTo(bx + rnd.nextInt(11) - 5, by + rnd.nextInt(11) - 5);
+                gesture(p, 40 + rnd.nextInt(30));
+                taps++;
+                try { Thread.sleep(90 + rnd.nextInt(60)); } catch (InterruptedException e) { throw new Stop(); }
+                if (System.currentTimeMillis() > nextCheck) {
+                    nextCheck = System.currentTimeMillis() + 3000L;
+                    Bitmap b = svc.grab();
+                    if (b == null) continue;
+                    Shape.Hit h;
+                    try { h = Shape.findNear(svc, key, b, 0.06f, 0.04f); } finally { b.recycle(); }
+                    if (h == null || h.score < 0.5) { log("الزر اختفى"); break; }
+                }
+            }
+            log("🎁 ضغطت " + taps + " مرة على " + (dig ? "الكنز" : "الطيارة"));
+            return;
+        }
+        log("طال الانتظار، رجعت");
+    }
+
+    /** The seconds left written on the button (mm:ss, h:mm:ss or a plain number), or -1. */
+    private int countdown(int bx, int by) {
+        Bitmap b = svc.grab();
+        if (b == null) return -1;
+        try {
+            int r = Math.round(b.getWidth() * 0.09f);
+            int l = Math.max(0, bx - r), t = Math.max(0, by - r);
+            int w = Math.min(b.getWidth() - l, 2 * r), h = Math.min(b.getHeight() - t, 2 * r);
+            Bitmap piece = Bitmap.createBitmap(b, l, t, w, h);
+            Screen s;
+            try { s = Screen.readAsIs(piece); } finally { piece.recycle(); }
+            int best = -1;
+            for (Screen.Word x : s.lines) {
+                String c = x.text.replaceAll("[^0-9:]", "");
+                if (c.isEmpty()) continue;
+                int secs = 0;
+                try { for (String part : c.split(":")) if (!part.isEmpty()) secs = secs * 60 + Integer.parseInt(part); }
+                catch (NumberFormatException e) { continue; }
+                if (best < 0 || secs < best) best = secs;
+            }
+            return best;
+        } catch (Exception e) {
+            return -1;
+        } finally {
+            b.recycle();
+        }
+    }
+
+    /** On the map after Go: taps the digger / plane in the middle, its picture button, a free squad, March. */
+    private int[] radarSend(boolean dig) {
+        String key = dig ? "digbtn" : "planebtn";
+        String name = dig ? "زر الحفر (الفاس)" : "زر الطيارة (الترس)";
+        if (!Shape.taught(svc, key)) {
+            log("ما علمتني " + name + " (ضغطة مطوّلة على الفقاعة ← علّمني " + name + " وهو طالع)");
+            status.say("علّمني " + name);
+            return null;
+        }
+        for (int i = 0; i < 3; i++) {
+            check();
+            Screen m = look("على الخريطة");
+            if (m == null) continue;
+            if (popup(m)) continue;
+            tapAt(m.w / 2 + rnd.nextInt(21) - 10, m.h / 2 + rnd.nextInt(21) - 10, dig ? "الحفار" : "الطيارة");
+            sleep(500, 800);
+            Bitmap b = shot();
+            if (b == null) continue;
+            Shape.Hit h;
+            try { h = Shape.findNear(svc, key, b, 0.25f, 0.15f); } finally { b.recycle(); }
+            if (h != null) log("🎯 " + name + ": تطابق " + Math.round(h.score * 100) + "% عند (" + h.x + "," + h.y + ")");
+            if (h == null || h.score < 0.70 || h.score > 1.0) { log("ما لقيت " + name); back(); sleep(700, 1000); continue; }
+            tapAt(h.x, h.y, name);
+            int[] at = {h.x, h.y};
+            Screen q = squadScreen();
+            if (q == null) { back(); sleep(700, 1000); continue; }
+            if (tired(q)) return null;
+            q = freeSquad(q, 1);
+            if (q == null) { log("ما فيه فيلق فاضي"); back(); sleep(700, 1000); return null; }
+            Screen.Word send = q.exact("March");
+            if (send == null) send = q.anyLine("March", "Confirm", "Deploy");
+            if (send == null) { log("ما لقيت زر الإرسال"); back(); sleep(700, 1000); return null; }
+            tapMid(send.r, "إرسال (" + send.text + ")");
+            Screen after = look("بعد الإرسال");
+            if (after != null && (tired(after) || busy(after))) return null;
+            return at;
+        }
+        return null;
     }
 
     /**

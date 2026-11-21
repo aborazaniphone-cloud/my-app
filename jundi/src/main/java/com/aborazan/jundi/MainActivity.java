@@ -140,8 +140,16 @@ public class MainActivity extends Activity {
         dg.addView(tv(this, "\nرسالة الطيارة", 13, INK, true));
         android.widget.EditText pMsg = input(this, Prefs.planeMessage(this), "", true);
         dg.addView(pMsg);
+        dg.addView(tv(this, "\nرسالة كنز الرادار (حفاري أنا)", 13, INK, true));
+        android.widget.EditText rdMsg = input(this, Prefs.radarDigMessage(this), "", true);
+        dg.addView(rdMsg);
+        dg.addView(tv(this, "\nرسالة طيارة الرادار (طيارتي أنا)", 13, INK, true));
+        android.widget.EditText rpMsg = input(this, Prefs.radarPlaneMessage(this), "", true);
+        dg.addView(rpMsg);
         dg.addView(button(this, "حفظ", GREEN, WHITE, v -> {
             Prefs.p(this).edit().putString("alert_group", aGroup.getText().toString().trim())
+                    .putString("rdig_msg", rdMsg.getText().toString().trim())
+                    .putString("rplane_msg", rpMsg.getText().toString().trim())
                     .putString("dig_msg", dMsg.getText().toString().trim())
                     .putString("plane_msg", pMsg.getText().toString().trim()).apply();
             toast("حفظت");

@@ -50,6 +50,11 @@ final class Prefs {
     static final String DEF_PLANE_MSG = "عطل طياره الحقواااااا SquadAi";
     static String digMessage(Context c) { return p(c).getString("dig_msg", DEF_DIG_MSG); }
     static String planeMessage(Context c) { return p(c).getString("plane_msg", DEF_PLANE_MSG); }
+    static final String DEF_RDIG_MSG = "عندي كنز ياشباب الحقوا وانا قدامكم SquadAi";
+    static final String DEF_RPLANE_MSG = "عندي طيارة ياشباب الحقوا قبل لايرووووح SquadAi";
+    /** Sent when the radar has my own digger / plane task, before sending a squad to it. */
+    static String radarDigMessage(Context c) { return p(c).getString("rdig_msg", DEF_RDIG_MSG); }
+    static String radarPlaneMessage(Context c) { return p(c).getString("rplane_msg", DEF_RPLANE_MSG); }
     static String alertGroup(Context c) { return p(c).getString("alert_group", DEF_GROUP); }
     static boolean watch(Context c) { return p(c).getBoolean("dig_watch", false); }
     static void setWatch(Context c, boolean on) { p(c).edit().putBoolean("dig_watch", on).apply(); }
