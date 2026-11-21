@@ -53,6 +53,7 @@ final class Runner {
                     case "trucks": trucks(); break;
                     case "arena": arena(); break;
                     case "radar": radar(); break;
+                    case "boss": boss(); break;
                 }
             } catch (Stop s) {
                 throw s;
@@ -341,6 +342,118 @@ final class Runner {
         else tapMid(world.r, "زر الرجوع للقاعدة (نفس المكان)");
         sleep(1800, 2500);
         goHome();
+    }
+
+    /** How many hits on the Wanted Boss. */
+    static final int BOSS_HITS = 3;
+
+    /**
+     * Wanted Boss: Events → Wanted Boss → Go (the game flies to the boss), then three times:
+     * tap the boss in the middle, the left button with the two swords, pick a squad (1, 2, 3), March.
+     * Stays on the boss between hits; at the end goes back to BASE.
+     */
+    private void boss() {
+        if (!goHome()) return;
+        Screen s0 = look("القاعدة");
+        if (s0 == null) return;
+        // Events: by its word under the icon, else the taught or default place
+        Screen.Word ev = s0.exact("Events");
+        if (ev != null) tapAt(ev.r.centerX(), ev.r.top - (int) (s0.h * 0.025f), "Events");
+        else { float[] p = Prefs.place(svc, "events"); tapAt((int) (p[0] * s0.w), (int) (p[1] * s0.h), "Events (المكان)"); }
+        sleep(1200, 1800);
+
+        // find the Wanted Boss tab, scrolling the event list if needed
+        Screen s = null;
+        Screen.Word wb = null;
+        for (int i = 0; i < 6 && wb == null; i++) {
+            s = look("قائمة الأحداث");
+            if (s == null) return;
+            wb = s.line("Wanted Boss");
+            if (wb == null) wb = s.line("WantedBoss");
+            if (wb != null) break;
+            if (i < 3) swipe(s.w / 2, (int) (s.h * 0.17f), s.w / 2 - (int) (s.w * 0.35f), (int) (s.h * 0.17f)); // tabs along the top
+            else swipe((int) (s.w * 0.12f), (int) (s.h * 0.65f), (int) (s.w * 0.12f), (int) (s.h * 0.35f)); // or down the side
+            sleep(700, 1000);
+        }
+        if (wb == null) { log("ما لقيت Wanted Boss في الأحداث"); status.say("ما لقيت Wanted Boss"); return; }
+        tap(wb.r, "Wanted Boss");
+        Screen g = look("صفحة Wanted Boss");
+        Screen.Word go = g == null ? null : g.exact("Go", "GO", "Go!");
+        if (go == null && g != null) go = g.anyLine("Go to", "Go");
+        if (go == null) { log("ما لقيت زر Go"); return; }
+        tapMid(go.r, "Go");
+        sleep(2500, 3500); // the map flies to the boss
+
+        int hits = 0, misses = 0;
+        while (hits < BOSS_HITS && misses < 3) {
+            check();
+            status.say("Wanted Boss: " + hits + " من " + BOSS_HITS);
+            Screen m = look("عند الوحش");
+            if (m == null) { misses++; continue; }
+            if (closeChat(m)) { misses++; continue; }
+            // the boss sits in the middle of the screen after Go
+            tapAt(m.w / 2 + rnd.nextInt(21) - 10, m.h / 2 + rnd.nextInt(21) - 10, "الوحش");
+            sleep(500, 800);
+            if (!swords()) { misses++; back(); sleep(700, 1000); continue; }
+
+            // the squads: take a free one (1, 2, 3 in turn), then send it
+            Screen q = null;
+            for (int i = 0; i < 4; i++) {
+                q = look("اختيار الفيلق");
+                if (q != null && q.anyLine("March", "Confirm", "Deploy", "Battle", "Attack", "Go") != null) break;
+                sleep(500, 800);
+            }
+            if (q == null) { misses++; continue; }
+            if (tired(q)) return;
+            Screen.Word sq = q.exact("Squad " + (hits + 1), "Team " + (hits + 1), "Formation " + (hits + 1), String.valueOf(hits + 1));
+            if (sq != null) { tapMid(sq.r, "الفيلق " + (hits + 1)); q = look("بعد اختيار الفيلق"); if (q == null) { misses++; continue; } }
+            else log("ما لقيت رقم الفيلق " + (hits + 1) + "، أرسل اللي مختار");
+            Screen.Word send = q.exact("March", "Confirm", "Deploy", "Battle", "Attack", "Go");
+            if (send == null) send = q.anyLine("March", "Confirm", "Deploy");
+            if (send == null) { log("ما لقيت زر الإرسال"); misses++; back(); sleep(700, 1000); continue; }
+            tapMid(send.r, "إرسال (" + send.text + ")");
+            Screen after = look("بعد الإرسال");
+            if (after != null && tired(after)) return;
+            if (after != null && after.anyLine("No idle", "no available", "All squads", "busy") != null) {
+                log("ما فيه فيلق فاضي"); back(); sleep(700, 1000); misses++; continue;
+            }
+            hits++;
+            misses = 0;
+            log("👹 ضربة على الوحش (" + hits + " من " + BOSS_HITS + ")");
+            sleep(1500, 2500);
+        }
+        log("Wanted Boss: " + hits + " ضربات");
+        status.say("Wanted Boss: " + hits + " ضربات");
+    }
+
+    /** The left button with two swords next to the boss: by word, then by its taught look. */
+    private boolean swords() {
+        Screen s = look("بعد ضغط الوحش");
+        Screen.Word w = s == null ? null : s.exact("Attack", "Challenge", "Fight");
+        if (w != null) { tapMid(w.r, "زر السيفين (" + w.text + ")"); return true; }
+        if (!Shape.taught(svc, "swords")) {
+            log("ما علمتني زر السيفين (ضغطة مطوّلة على الفقاعة ← علّمني زر السيفين وهو طالع)");
+            status.say("علّمني زر السيفين");
+            return false;
+        }
+        Bitmap b = shot();
+        if (b == null) return false;
+        Shape.Hit h;
+        try { h = Shape.findNear(svc, "swords", b, 0.25f, 0.15f); } finally { b.recycle(); }
+        if (h != null) log("⚔ زر السيفين: تطابق " + Math.round(h.score * 100) + "% عند (" + h.x + "," + h.y + ")");
+        if (h == null || h.score < 0.70 || h.score > 1.0) { log("ما لقيت زر السيفين"); return false; }
+        tapAt(h.x, h.y, "زر السيفين");
+        return true;
+    }
+
+    /** Out of stamina: stop the boss job. */
+    private boolean tired(Screen s) {
+        if (s.anyLine("Insufficient Stamina", "Not enough Stamina", "Stamina is insufficient", "Restore Stamina", "Get Stamina") == null) return false;
+        log("خلصت الستامينا، وقفت");
+        status.say("خلصت الستامينا");
+        back();
+        sleep(700, 1000);
+        return true;
     }
 
     /** Radar: Claim All. Doing each radar task needs its windows in the log first. */

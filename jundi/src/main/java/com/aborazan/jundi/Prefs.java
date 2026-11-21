@@ -13,15 +13,15 @@ final class Prefs {
     static boolean isGame(String pkg) { return pkg != null && pkg.toLowerCase().contains("lastwar"); }
 
     // ---- jobs, in the order they run
-    static final String[] JOBS = {"res", "secret", "trucks", "arena", "radar"};
-    static final String[] JOB_NAMES = {"جمع الموارد", "المهام السرية", "الشاحنات", "الحلبة", "الرادار"};
+    static final String[] JOBS = {"res", "secret", "trucks", "arena", "radar", "boss"};
+    static final String[] JOB_NAMES = {"جمع الموارد", "المهام السرية", "الشاحنات", "الحلبة", "الرادار", "👹 Wanted Boss"};
 
     static boolean job(Context c, String k) { return p(c).getBoolean("job_" + k, true); }
     static void setJob(Context c, String k, boolean on) { p(c).edit().putBoolean("job_" + k, on).apply(); }
 
     // ---- places the user taught by tapping on the game screen (fractions of the screen)
-    static final String[] PLACES = {"secret", "trucks", "radar"};
-    static final String[] PLACE_NAMES = {"مبنى المهام السرية", "زر الشاحنات", "زر الرادار"};
+    static final String[] PLACES = {"secret", "trucks", "radar", "events"};
+    static final String[] PLACE_NAMES = {"مبنى المهام السرية", "زر الشاحنات", "زر الرادار", "زر Events"};
 
     /** Defaults for the two side buttons measured from the user's own video (tablet, portrait). */
     static float[] place(Context c, String k) {
@@ -29,6 +29,7 @@ final class Prefs {
         if (s.contains("px_" + k)) return new float[]{s.getFloat("px_" + k, 0), s.getFloat("py_" + k, 0)};
         if (k.equals("trucks")) return new float[]{0.059f, 0.631f};
         if (k.equals("radar")) return new float[]{0.059f, 0.707f};
+        if (k.equals("events")) return new float[]{0.925f, 0.108f}; // top right, from the user's screenshot
         return null;
     }
 
