@@ -28,7 +28,7 @@ final class Pilot {
     private static final String[] STEP_NAME = {
             "فتح طلب جديد", "فتح طلب جديد", "البحث عن المنتج", "اختيار المنتج", "شحن وتوصيل", "العنوان المختصر",
             "اختيار العنوان", "شحن مدفوع", "سمسا", "حفظ العنوان", "التأكد من العنوان", "حالة الدفع",
-            "البحث عن العميل", "اختيار العميل", "عميل جديد", "إنشاء الطلب", "التأكد من الطلب", "سمسا مرة ثانية", "تحويل بنكي", "حفظ الدفع", "التأكد من الدفع", "مسح المسودة القديمة", "تأكيد مسح المسودة", "البدء من جديد", "السعر", "الحساب البنكي", "اختيار الحساب", "رفع الإيصال", "اختيار صورة الإيصال", "انتظار رفع الإيصال", "الرجوع لقائمة الطلبات", "رابط الدفع", "عنوان دولي (يدوي)", "اختيار الدولة", "تعبئة العنوان الدولي"};
+            "البحث عن العميل", "اختيار العميل", "عميل جديد", "إنشاء الطلب", "التأكد من الطلب", "سمسا مرة ثانية", "تحويل بنكي", "حفظ الدفع", "التأكد من الدفع", "مسح المسودة القديمة", "تأكيد مسح المسودة", "البدء من جديد", "السعر", "الحساب البنكي", "اختيار الحساب", "رفع الإيصال", "اختيار صورة الإيصال", "انتظار رفع الإيصال", "الرجوع لقائمة الطلبات", "رابط الدفع", "عنوان دولي (يدوي)", "اختيار الدولة", "تعبئة العنوان الدولي", "تحديد المدينة على الخريطة"};
 
     private final AccessibilityService svc;
     private final Host host;
@@ -135,7 +135,7 @@ final class Pilot {
 
     private void step() {
         if (System.currentTimeMillis() < holdUntil) return;
-        if (step != 32 && step != 33 && step != 34 && !dialManual && ++ticks > 300) { stop("طوّلت كثير ووقفت. أرسل السجل 📄"); return; }
+        if (step != 32 && step != 33 && step != 34 && step != 35 && !dialManual && ++ticks > 300) { stop("طوّلت كثير ووقفت. أرسل السجل 📄"); return; }
         if (step == 28 && pickedReceipt && sallaOnTop()) { log("back in Salla"); pickerPkg = ""; go(29); }
         AccessibilityNodeInfo root = root();
         if (root == null) { if (++wait > 8) stop("ما أشوف تطبيق سلة"); return; }
@@ -528,7 +528,7 @@ final class Pilot {
                 N dd = null; // the dropdown under the label: «السعودية»
                 if (lbl != null) for (N x : ns)
                     if (!x.edit && x != lbl && !x.norm.trim().equals("*") && !x.norm.trim().isEmpty() && x.r.top > lbl.r.top + 20 && x.r.top < lbl.r.top + 260 && (dd == null || x.r.top < dd.r.top)) dd = x;
-                if (dd != null && isCountry(dd)) { log("country chosen: " + dd.label); go(34); return; }
+                if (dd != null && isCountry(dd)) { log("country chosen: " + dd.label); go(mapSet ? 34 : 35); return; }
                 if (wait > 50) { log("country picker: couldn't do it — by hand"); go(32); return; }
                 // Salla filled a Saudi national address (the map moved): «تعديل العنوان» brings the country box back
                 N edit = findText(ns, "تعديل العنوان");
@@ -551,6 +551,41 @@ final class Pilot {
                 if (dd != null && (countryTaps == 0 || wait - countryAt > 6) && countryTaps < 3) {
                     if (!ensureVisible(dd, "اختر الدولة")) return;
                     countryTaps++; countryTyped = false; tap(dd, "اختر الدولة («" + dd.label + "»)"); countryAt = wait;
+                }
+                return;
+            }
+
+            case 35: { // the map must point inside that country (SMSA refuses otherwise): search «الدوحة» in the map box, pick it
+                wait++;
+                if (wait < 2) return;
+                String city = order.city.isEmpty() ? capital(order.dial) : order.city;
+                String q = mapTries < 2 ? city : englishCity(order.dial);
+                N box = null; // the search box over the map («بيانات الشحن» / «ابحث عن عنوان»)
+                for (N x : ns) if (x.edit) { String l = nz(x.label); if (l.contains("بيانات الشحن") || l.contains("ابحث عن عنوان") || l.contains("عنوانك")) { box = x; break; } }
+                if (box == null) {
+                    if (wait > 20) { log("map search box not found — going on"); mapSet = true; go(34); return; }
+                    seek("بيانات الشحن");
+                    return;
+                }
+                if (!mapTyped) {
+                    if (!ensureVisible(box, "بحث الخريطة")) return;
+                    type(box, q, "بحث الخريطة"); mapTyped = true; mapAt = wait; mapTries++; return;
+                }
+                if (wait - mapAt < 2) return;
+                N sug = null; // the first match under the box that names the city (not the box, not the city list further down)
+                for (N x : ns) {
+                    if (x.edit || x.r.top < box.r.bottom - 5 || x.r.top > box.r.bottom + 700 || x.norm.length() > 150) continue;
+                    String t = x.norm;
+                    if ((t.contains(nz(city)) || t.contains("doha") || t.contains(nz(englishCity(order.dial)))) && !t.contains("اختر") && (sug == null || x.r.top < sug.r.top)) sug = x;
+                }
+                if (sug != null) {
+                    if (!ensureVisible(sug, "اقتراح " + q)) return;
+                    tap(sug, "الخريطة: " + sug.label); mapSet = true; log("map set to " + q);
+                    countryTaps = 0; countryTyped = false; editTaps = 0; go(33); return; // the country again: picking a place may reset it
+                }
+                if (wait - mapAt > 6) {
+                    if (mapTries < 3) { mapTyped = false; log("no suggestion for «" + q + "» — again"); return; }
+                    log("map: no suggestion — going on"); mapSet = true; go(34);
                 }
                 return;
             }
@@ -931,6 +966,14 @@ final class Pilot {
     }
 
     private boolean filledFirst, filledLast, filledMobile;
+    private boolean mapSet, mapTyped;
+    private int mapTries, mapAt = -10;
+
+    private static String englishCity(String dial) {
+        switch (dial) { case "974": return "Doha"; case "965": return "Kuwait City"; case "971": return "Dubai"; case "973": return "Manama"; case "968": return "Muscat"; }
+        return "";
+    }
+
     private boolean intlFormSeen, dialSet, dialManual, dialTyped, countryTyped, citySet, cityTyped;
     private int countryTaps, countryAt = -10, countrySwipes, editTaps, cityTaps, cityAt = -10;
     private final java.util.HashSet<String> intlFilled = new java.util.HashSet<>();
