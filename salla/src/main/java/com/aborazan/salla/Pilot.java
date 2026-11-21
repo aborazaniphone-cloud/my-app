@@ -993,7 +993,7 @@ final class Pilot {
     /** The number a list row starts with — after the ✓ mark («㚳») Salla puts in front once it's ticked. */
     private static String wbRowNo(N x) {
         String l = Order.latinDigits(x.norm).trim();
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(\\S{0,3}\\s*)#?(\\d{6,})(\\s|$)").matcher(l);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^([^\\d\\s#]{0,3}\\s*)#?(\\d{6,})(\\s|$)").matcher(l);
         return m.find() ? m.group(2) : "";
     }
 
