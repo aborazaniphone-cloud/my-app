@@ -456,6 +456,17 @@ final class Runner {
         sendToGroup(group, msg);
     }
 
+    /** A notice sits in the bubble spot above the chat bar: open it, come back, and centre the base again. */
+    void clearBubble(int x, int y) {
+        log("===== 🔔 فتح تنبيه الفقاعة =====");
+        status.say("🔔 أفتح التنبيه");
+        tapAt(x, y, "التنبيه");
+        sleep(1200, 1700);
+        goHome();
+        recenter();
+        status.say(null);
+    }
+
     /** An alert came up (dig / plane): its message to the alert group. */
     void alertMessage(String kind) {
         boolean dig = kind.equals("dig");

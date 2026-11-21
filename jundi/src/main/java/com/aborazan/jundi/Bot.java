@@ -202,6 +202,10 @@ public class Bot extends AccessibilityService {
                 else if (job.equals("groupmsg")) r.groupMessage();
                 else if (job.equals("digmsg")) r.alertMessage("dig");
                 else if (job.equals("planemsg")) r.alertMessage("plane");
+                else if (job.startsWith("clear:")) {
+                    String[] xy = job.substring(6).split(",");
+                    r.clearBubble(Integer.parseInt(xy[0]), Integer.parseInt(xy[1]));
+                }
                 else {
                     Journal.add(this, "===== تشغيل مهمة وحدة: " + job + " =====");
                     runOne(r, job);
@@ -249,6 +253,30 @@ public class Bot extends AccessibilityService {
         if (on) startWatch(); else stopWatch();
     }
 
+    /** Words that mark a notice in the bubble spot to open: NEW, Lucky Gift, and the two groups that write. */
+    private static final String[] BUBBLE_WORDS = {"new", "lucky", "gift", "operation", "squad", "season"};
+    private volatile String bubbleWord;
+    private volatile int bubbleX, bubbleY;
+    private long lastClear;
+    private final java.util.Map<String, java.util.ArrayDeque<Long>> clears = new java.util.HashMap<>();
+    private final java.util.Map<String, Long> pausedTill = new java.util.HashMap<>();
+
+    /** The same notice opened 3 times in 10 minutes → leave it alone for 10 minutes. */
+    private boolean clearAllowed(String k, long now) {
+        Long till = pausedTill.get(k);
+        if (till != null && now < till) return false;
+        java.util.ArrayDeque<Long> q = clears.computeIfAbsent(k, x -> new java.util.ArrayDeque<>());
+        while (!q.isEmpty() && now - q.peekFirst() > 10 * 60_000L) q.pollFirst();
+        if (q.size() >= 3) {
+            pausedTill.put(k, now + 10 * 60_000L);
+            q.clear();
+            Journal.add(this, "🔔 تنبيه «" + k + "» يرجع كل مرة، أتركه 10 دقايق");
+            return false;
+        }
+        q.addLast(now);
+        return true;
+    }
+
     /** Was each alert showing at the last check? A message goes out only when one newly appears. */
     private boolean digShown, planeShown;
 
@@ -275,15 +303,29 @@ public class Bot extends AccessibilityService {
                         Shape.Hit hit = Shape.findNear(this, "plane", b, 0.12f, 0.08f);
                         if (hit != null && hit.score >= 0.85) { plane = true; why = "أيقونة " + Math.round(hit.score * 100) + "%"; }
                     }
-                    // the chat bar lines: read only the bottom strip, it's quick
-                    int top = (int) (b.getHeight() * 0.88f);
-                    Bitmap strip = Bitmap.createBitmap(b, 0, top, b.getWidth(), b.getHeight() - top);
+                    // read only the bottom part: the bubble spot and the chat bar, it's quick
+                    int W = b.getWidth(), H = b.getHeight();
+                    int top = (int) (H * 0.78f);
+                    Bitmap strip = Bitmap.createBitmap(b, 0, top, W, H - top);
                     try {
                         Screen s = Screen.readAsIs(strip);
+                        boolean base = false;
                         for (Screen.Word l : s.lines) {
                             String t = l.low.replaceAll("[^a-z]", "");
                             if (t.contains("digup") || t.contains("uptreasure")) { dig = true; why = "كلام: " + l.text; }
                             if (t.contains("testflight") || t.contains("flightfail")) { plane = true; why = "كلام: " + l.text; }
+                            if (t.equals("world") || t.equals("base")) base = true;
+                        }
+                        // the bubble spot: where the digger icon was taught, else its usual place
+                        float bx = Prefs.p(this).getFloat("shape_x_digger", 0.72f), by = Prefs.p(this).getFloat("shape_y_digger", 0.86f);
+                        bubbleWord = null;
+                        if (base) for (Screen.Word w : s.words) {
+                            float fx = (float) w.cx() / W, fy = (float) (w.cy() + top) / H;
+                            if (Math.abs(fx - bx) > 0.13f || Math.abs(fy - by) > 0.045f) continue;
+                            String t = w.low.replaceAll("[^a-z0-9]", "");
+                            for (String k : BUBBLE_WORDS)
+                                if (t.contains(k)) { bubbleWord = k; bubbleX = w.cx(); bubbleY = w.cy() + top; break; }
+                            if (bubbleWord != null) break;
                         }
                     } catch (Exception ignored) {
                     } finally { strip.recycle(); }
@@ -302,6 +344,12 @@ public class Bot extends AccessibilityService {
                     p.edit().putLong("plane_last", now).apply();
                     Journal.add(this, "✈️ طيارة معطلة جديدة (" + why + ")");
                     planeShown = true;
+                }
+                // another notice sits in the bubble spot (and blocks the digger): open it to clear it
+                if (job == null && !dig && !plane && bubbleWord != null && now - lastClear >= 60_000L && clearAllowed(bubbleWord, now)) {
+                    lastClear = now;
+                    Journal.add(this, "🔔 تنبيه في مكان الفقاعة (" + bubbleWord + ")، أفتحه");
+                    job = "clear:" + bubbleX + "," + bubbleY;
                 }
                 // gone from the screen → the next one counts as new
                 if (!dig) digShown = false;
