@@ -877,8 +877,8 @@ final class Pilot {
                     if (n == null) n = buttonBelow(ns, "حفظ", typedTop());
                     if (n == null) n = lowest(ns, "حفظ");
                     if (n != null) { tap(n, "حفظ العميل"); customerSavedAt = System.currentTimeMillis(); go(15); return; }
-                    android.graphics.Rect off = anywhere("form-customer_form-submit-button");
-                    if (off != null) { boolean up = off.centerY() > svc.getResources().getDisplayMetrics().heightPixels / 2; nudge(up); log("customer «حفظ» off screen — moving the page " + (up ? "up" : "down")); return; }
+                    android.graphics.Rect offC = anywhere("form-customer_form-submit-button");
+                    if (offC != null) { boolean up = offC.centerY() > svc.getResources().getDisplayMetrics().heightPixels / 2; nudge(up); log("customer «حفظ» off screen — moving the page " + (up ? "up" : "down")); return; }
                 }
                 seek("بيانات العميل");
                 return;
