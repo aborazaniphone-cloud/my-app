@@ -1055,7 +1055,8 @@ final class Pilot {
         for (N x : ns) {
             if (x.edit) continue;
             String t = x.norm.replaceAll("[^+0-9]", "");
-            if (t.matches("\\+\\d{1,4}") && x.norm.length() <= 10 && Math.abs(x.r.centerY() - mobileBox.r.centerY()) < 150 && (pk == null || x.r.width() > pk.r.width())) pk = x;
+            // the picker itself shows the arrow («+966 ⥥»); the rows of its open list («قطر +974») don't
+            if (t.matches("\\+\\d{1,4}") && x.norm.contains("⥥") && x.norm.length() <= 12 && Math.abs(x.r.centerY() - mobileBox.r.centerY()) < 150) pk = x;
         }
         if (pk != null && pk.norm.replaceAll("[^+0-9]", "").equals(want)) {
             dialSet = true; dialManual = false; log("country code " + want + " chosen");
