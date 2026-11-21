@@ -271,7 +271,7 @@ public class Bot extends AccessibilityService {
     }
 
     private final java.util.Random rnd = new java.util.Random();
-    private long helpSeenAt, helpWait, lastHelp, helpGap;
+    private long helpSeenAt, helpWait, lastHelp, helpGap, lastHelpNote;
 
     /** Words that mark a notice in the bubble spot to open: NEW, Lucky Gift, and the two groups that write. */
     private static final String[] BUBBLE_WORDS = {"new", "lucky", "gift", "operation", "squad", "season"};
@@ -327,7 +327,11 @@ public class Bot extends AccessibilityService {
                     // the Alliance help fist next to the Alliance button
                     if (Shape.taught(this, "help")) {
                         Shape.Hit hh = Shape.findNear(this, "help", b, 0.08f, 0.06f);
-                        if (hh != null && hh.score >= 0.80) help = hh;
+                        if (hh != null && hh.score >= 0.60 && System.currentTimeMillis() - lastHelpNote > 60_000L) {
+                            lastHelpNote = System.currentTimeMillis();
+                            Journal.add(this, "🤝 شكل قريب من قبضة المساعدة: تطابق " + Math.round(hh.score * 100) + "%");
+                        }
+                        if (hh != null && hh.score >= 0.75) help = hh;
                     }
                     // read only the bottom part: the bubble spot and the chat bar, it's quick
                     int W = b.getWidth(), H = b.getHeight();

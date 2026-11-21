@@ -501,22 +501,31 @@ final class Runner {
         writeAndSend(msg);
     }
 
-    /** From the base: the chat bar at the bottom → the Private tab. */
+    /** From the base: the chat bar at the bottom → the Private tab. Tries twice. */
     private boolean openPrivate() {
-        if (!goHome()) return false;
-        Screen s = look("القاعدة");
-        if (s == null) return false;
-        Screen.Word bar = s.anyLine("Breaking News", "System", "Notice");
-        if (bar != null) tapMid(bar.r, "شريط الشات");
-        else tapAt((int) (s.w * 0.45f), (int) (s.h * 0.94f), "شريط الشات (مكانه)");
-        sleep(900, 1300);
-        Screen c = null;
-        for (int i = 0; i < 4 && (c == null || c.line("Private") == null); i++) { sleep(500, 800); c = look("الشات"); }
-        Screen.Word priv = c == null ? null : c.line("Private");
-        if (priv == null) { log("ما لقيت Private"); status.say("ما لقيت Private"); return false; }
-        tapMid(priv.r, "Private");
-        sleep(700, 1000);
-        return true;
+        for (int attempt = 0; attempt < 2; attempt++) {
+            if (!goHome()) return false;
+            Screen s = look("القاعدة");
+            if (s == null) return false;
+            // the small handle just above the chat lines: the lines themselves can be links (Dig Up Treasure…)
+            Screen.Word bar = s.anyLine("Breaking News", "System", "Notice");
+            int x = bar != null ? bar.cx() : (int) (s.w * 0.45f);
+            int y = bar != null ? bar.r.top - (int) (s.h * 0.012f) : (int) (s.h * 0.915f);
+            tapAt(x + rnd.nextInt(21) - 10, y, "مقبض الشات");
+            sleep(900, 1300);
+            Screen c = null;
+            for (int i = 0; i < 4 && (c == null || c.line("Private") == null); i++) { sleep(500, 800); c = look("الشات"); }
+            Screen.Word priv = c == null ? null : c.line("Private");
+            if (priv != null) {
+                tapMid(priv.r, "Private");
+                sleep(700, 1000);
+                return true;
+            }
+            log("ما انفتح الشات، أرجع وأعيد");
+        }
+        log("ما لقيت Private");
+        status.say("ما لقيت Private");
+        return false;
     }
 
     /** Inside a conversation: types the message in the box and sends it, then back to the base. */
