@@ -974,7 +974,7 @@ final class Pilot {
 
     // ------------------------------------------------------------------ the waybill job (steps 40–49)
 
-    private int wbTickTries, wbDotTaps, wbWant, wbAt = -10, wbActTaps, wbExecTaps, wbForm, wbRetries, wbChipTaps, wbCartonTaps;
+    private int wbCartonFix, wbTickTries, wbDotTaps, wbWant, wbAt = -10, wbActTaps, wbExecTaps, wbForm, wbRetries, wbChipTaps, wbCartonTaps;
     private boolean wbOpened, wbNewLogged, wbUrlTapped, wbDownloading;
     private long wbBrowserAt;
     private final java.util.HashSet<String> wbBefore = new java.util.HashSet<>();
@@ -1060,9 +1060,10 @@ final class Pilot {
         return true;
     }
 
-    /** The boxes that show once «تم التنفيذ» is chosen. */
+    /** The boxes that show once «تم التنفيذ» is chosen (also when they're below the screen). */
     private boolean wbFormOpen(ArrayList<N> ns) {
-        return findText(ns, "عدد الكراتين") != null || findText(ns, "اشعار العميل") != null || edit(ns, "الكراتين", "كراتين") != null;
+        return byId(ns, "boxes") != null || byId(ns, "send_status_sms") != null || findText(ns, "عدد الكراتين") != null
+                || findText(ns, "اشعار العميل") != null || anywhere("boxes") != null || anywhere("send_status_sms") != null;
     }
 
     /** «تنفيذ الإجراء» of the status window (by its id when Salla gives one). */
@@ -1161,59 +1162,67 @@ final class Pilot {
                 return;
             }
 
-            case 44: { // «تم التنفيذ» — the «تنفيذ الإجراء» button is there from the start; the form's boxes only after choosing
+            case 44: { // «تم التنفيذ» once; the form is open when its boxes (ids boxes / send_status_sms) exist, even below the screen
                 wait++;
-                if (wbFormOpen(ns)) { log("«تم التنفيذ» form is open"); wbForm = 0; go(45); return; }
-                N chip = wbDoneChip(ns);
-                if (chip != null && wbChipTaps < 4 && (wbChipTaps == 0 || wait - wbAt >= 3)) { wbChipTaps++; wbAt = wait; wbPress(chip, "تم التنفيذ"); return; }
-                if (wbChipTaps >= 4 && wait - wbAt >= 3) { log("no form boxes after «تم التنفيذ» — going on to «تنفيذ الإجراء»"); wbForm = 4; go(45); return; }
+                if (wbFormOpen(ns)) { log("«تم التنفيذ» form is open"); wbForm = 0; wbCartonTaps = 0; go(45); return; }
+                if (wbChipTaps > 0 && wait - wbAt < 3) return;
+                N chip = wbDoneChip(ns); // where it is now (the window moves)
+                if (chip != null && wbChipTaps < 3) { wbChipTaps++; wbAt = wait; wbPress(chip, "تم التنفيذ"); return; }
                 if (wait > 20) stop("اخترت «تم التنفيذ» وما طلع نموذج التنفيذ. أرسل السجل 📄");
                 return;
             }
 
-            case 45: { // the form: no SMS, cartons = 1, product details left as they are, then «تنفيذ الإجراء»
+            case 45: { // عدد الكراتين = 1 (a dropdown), SMS and «عدم ارسال تفاصيل المنتجات» left unticked, then «تنفيذ الإجراء»
                 wait++;
                 N exec = wbExec(ns);
                 if (exec == null) { if (wait > 10) stop("راح نموذج «تم التنفيذ» قبل لا أعبّيه. أرسل السجل 📄"); return; }
                 if (wait - wbAt < 2) return;
                 wbAt = wait;
-                if (wbForm == 0) { wbForm = 1; if (wbUntick(ns, "اشعار العميل")) return; }
-                if (wbForm == 1) { wbForm = 2; if (wbUntick(ns, "عدم ارسال تفاصيل المنتجات")) return; }
-                if (wbForm == 2) { // عدد الكراتين *
-                    N box = edit(ns, "الكراتين", "كراتين");
-                    if (box != null) {
-                        wbForm = 4;
-                        if (!digits(box.text).equals("1")) { type(box, "1", "عدد الكراتين"); return; }
-                        log("cartons already 1");
-                    } else {
-                        N label = findText(ns, "عدد الكراتين");
-                        if (label == null) { log("form: no «عدد الكراتين»"); wbForm = 4; }
-                        else {
-                            N shown = null, field = null;
-                            for (N x : ns) {
-                                if (x.edit || x == label || x.r.top < label.r.bottom - 5 || x.r.top > label.r.bottom + 70 * svc.getResources().getDisplayMetrics().density) continue;
-                                if (x.norm.equals("1")) shown = x;
-                                if (field == null) field = x;
-                            }
-                            if (shown != null) { log("cartons: 1 ✓"); wbForm = 4; }
-                            else if (field != null && wbCartonTaps < 3) { wbCartonTaps++; wbPress(field, "خانة عدد الكراتين"); wbForm = 3; return; }
-                            else { log("cartons: field not found"); wbForm = 4; }
-                        }
+                if (wbForm == 0) { // open the cartons list
+                    if (wbCartonTaps >= 4) { stop("ما قدرت أختار «عدد الكراتين». اختر 1 بيدك واضغط «تنفيذ الإجراء»"); return; }
+                    N box = byId(ns, "boxes");
+                    if (box == null) {
+                        if (anywhere("boxes") == null) { log("no cartons box in this form — straight to «تنفيذ الإجراء»"); wbForm = 3; return; }
+                        swipe(true);
+                        log("cartons box is below the screen — moving the window up");
+                        return;
                     }
-                }
-                if (wbForm == 3) { // the cartons list is open: pick 1
-                    N one = null;
-                    N label = findText(ns, "عدد الكراتين");
-                    for (N x : ns) if (!x.edit && x.norm.equals("1") && (label == null || x.r.top > label.r.top) && (one == null || x.r.top < one.r.top)) one = x;
-                    if (one != null) { wbPress(one, "1 كرتون"); wbForm = 2; return; } // then check it shows 1
-                    wbForm = 2;
+                    wbBefore.clear();
+                    for (N x : ns) wbBefore.add(x.norm + "@" + x.r.left + "," + x.r.top);
+                    wbCartonTaps++;
+                    wbPress(box, "عدد الكراتين");
+                    wbForm = 1;
                     return;
                 }
-                if (wbForm == 4) {
-                    wbExecTaps++;
-                    wbPress(exec, "تنفيذ الإجراء");
-                    go(46);
+                if (wbForm == 1) { // the list is open: pick 1
+                    N one = null;
+                    StringBuilder nu = new StringBuilder();
+                    for (N x : ns) {
+                        if (x.edit || wbBefore.contains(x.norm + "@" + x.r.left + "," + x.r.top)) continue;
+                        if (nu.length() < 300) nu.append('«').append(x.label).append("» ");
+                        if (digits(x.norm).equals("1") && x.norm.length() <= 3 && (one == null || x.r.top < one.r.top)) one = x;
+                    }
+                    log("cartons list: " + nu.toString().trim());
+                    if (one != null) { wbPress(one, "1 كرتون"); wbForm = 2; return; }
+                    wbForm = 0; // not open yet: tap the box again
+                    return;
                 }
+                if (wbForm == 2) { // 1 shows in the box?
+                    N box = byId(ns, "boxes");
+                    boolean ok = false;
+                    if (box != null) {
+                        if (digits(box.label).equals("1")) ok = true;
+                        for (N x : ns) if (!x.edit && digits(x.norm).equals("1") && x.norm.length() <= 3 && Rect.intersects(x.r, box.r)) ok = true;
+                    }
+                    if (ok) log("cartons: 1 ✓");
+                    else if (wbCartonTaps >= 2) log("cartons: can't see the 1 in the box — trying «تنفيذ الإجراء»");
+                    else { log("cartons: not set yet — again"); wbForm = 0; return; }
+                    wbForm = 3;
+                    return;
+                }
+                wbExecTaps++;
+                wbPress(exec, "تنفيذ الإجراء");
+                go(46);
                 return;
             }
 
@@ -1221,6 +1230,13 @@ final class Pilot {
                 wait++;
                 N exec = wbExec(ns);
                 if (exec != null) {
+                    if (findText(ns, "اختر قيمة واحدة") != null && wbCartonFix < 2) { // Salla: cartons empty
+                        wbCartonFix++;
+                        log("Salla says the cartons are empty — choosing again");
+                        wbForm = 0; wbCartonTaps = 0;
+                        go(45);
+                        return;
+                    }
                     N e = problem(ns);
                     if (e != null && wait >= 3) { log("Salla says: " + e.label); stop("⛔ سلة رفضت «تم التنفيذ»: " + e.label); return; }
                     if (wait == 6 && wbExecTaps < 2) { wbExecTaps++; wbPress(exec, "تنفيذ الإجراء (مرة ثانية)"); return; }
