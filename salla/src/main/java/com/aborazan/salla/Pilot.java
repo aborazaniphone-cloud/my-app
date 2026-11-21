@@ -28,7 +28,7 @@ final class Pilot {
     private static final String[] STEP_NAME = {
             "فتح طلب جديد", "فتح طلب جديد", "البحث عن المنتج", "اختيار المنتج", "شحن وتوصيل", "العنوان المختصر",
             "اختيار العنوان", "شحن مدفوع", "سمسا", "حفظ العنوان", "التأكد من العنوان", "حالة الدفع",
-            "البحث عن العميل", "اختيار العميل", "عميل جديد", "إنشاء الطلب", "التأكد من الطلب", "سمسا مرة ثانية", "تحويل بنكي", "حفظ الدفع", "التأكد من الدفع", "مسح المسودة القديمة", "تأكيد مسح المسودة", "البدء من جديد", "السعر", "الحساب البنكي", "اختيار الحساب", "رفع الإيصال", "اختيار صورة الإيصال", "انتظار رفع الإيصال", "الرجوع لقائمة الطلبات", "رابط الدفع", "عنوان دولي (يدوي)"};
+            "البحث عن العميل", "اختيار العميل", "عميل جديد", "إنشاء الطلب", "التأكد من الطلب", "سمسا مرة ثانية", "تحويل بنكي", "حفظ الدفع", "التأكد من الدفع", "مسح المسودة القديمة", "تأكيد مسح المسودة", "البدء من جديد", "السعر", "الحساب البنكي", "اختيار الحساب", "رفع الإيصال", "اختيار صورة الإيصال", "انتظار رفع الإيصال", "الرجوع لقائمة الطلبات", "رابط الدفع", "عنوان دولي (يدوي)", "اختيار الدولة", "تعبئة العنوان الدولي"};
 
     private final AccessibilityService svc;
     private final Host host;
@@ -135,7 +135,7 @@ final class Pilot {
 
     private void step() {
         if (System.currentTimeMillis() < holdUntil) return;
-        if (step != 32 && !dialManual && ++ticks > 200) { stop("طوّلت كثير ووقفت. أرسل السجل 📄"); return; }
+        if (step != 32 && step != 33 && step != 34 && !dialManual && ++ticks > 300) { stop("طوّلت كثير ووقفت. أرسل السجل 📄"); return; }
         if (step == 28 && pickedReceipt && sallaOnTop()) { log("back in Salla"); pickerPkg = ""; go(29); }
         AccessibilityNodeInfo root = root();
         if (root == null) { if (++wait > 8) stop("ما أشوف تطبيق سلة"); return; }
@@ -165,7 +165,7 @@ final class Pilot {
         }
 
         // a Salla error message on screen?
-        if (step >= 9 && step != 32 && !order.intl()) {
+        if (step >= 9 && step < 32 && !order.intl()) {
             N err = findText(ns, "تحديد موقع الشحن");
             if (err != null) { stop("⛔ سلة ما عرفت العنوان المختصر وتبي تحديد الموقع على الخريطة. حدده بيدك وكمّل"); return; }
         }
@@ -517,9 +517,64 @@ final class Pilot {
                     return;
                 }
                 n = findText(ns, "شحن وتوصيل");
-                if (n != null) { if (choose(ns, n, "شحن وتوصيل")) go(order.intl() ? 32 : 5); return; }
+                if (n != null) { if (choose(ns, n, "شحن وتوصيل")) go(order.intl() ? 33 : 5); return; }
                 seek("شحن وتوصيل");
                 return;
+
+            case 33: { // a Gulf address: «اختر الدولة» → the order's country (Salla fills a Saudi address from the phone's location first)
+                wait++;
+                if (wait < 2) return; // the shipping form is opening
+                N lbl = findText(ns, "اختر الدولة");
+                N dd = null; // the dropdown under the label: «السعودية»
+                if (lbl != null) for (N x : ns)
+                    if (!x.edit && x != lbl && !x.norm.trim().equals("*") && !x.norm.trim().isEmpty() && x.r.top > lbl.r.top + 20 && x.r.top < lbl.r.top + 260 && (dd == null || x.r.top < dd.r.top)) dd = x;
+                if (dd != null && isCountry(dd)) { log("country chosen: " + dd.label); go(34); return; }
+                if (wait > 45) { log("country picker: couldn't do it — by hand"); go(32); return; }
+                if (countryTaps > 0 && wait - countryAt >= 2) { // the list is open (or should be)
+                    N row = null;
+                    for (N x : ns) if (!x.edit && x != dd && x.norm.length() < 40 && isCountry(x)) { row = x; break; }
+                    if (row != null) { tap(row, "الدولة " + row.label); countryAt = wait; return; }
+                    if (!countryTyped) for (N x : ns) {
+                        if (!x.edit) continue;
+                        String l = nz(x.label);
+                        if (l.contains("بحث") || l.contains("search") || l.contains("الدوله") || l.contains("country")) { type(x, order.country, "بحث الدولة"); countryTyped = true; countryAt = wait; return; }
+                    }
+                    if (lbl == null && countrySwipes < 12) { countrySwipes++; swipe(true); countryAt = wait; log("country list: scrolling (" + countrySwipes + ")"); return; }
+                }
+                if (lbl == null) { if (countryTaps == 0) seek("اختر الدولة"); return; }
+                if (dd != null && (countryTaps == 0 || wait - countryAt > 6) && countryTaps < 3) {
+                    if (!ensureVisible(dd, "اختر الدولة")) return;
+                    countryTaps++; countryTyped = false; tap(dd, "اختر الدولة («" + dd.label + "»)"); countryAt = wait;
+                }
+                return;
+            }
+
+            case 34: { // the address boxes for that country; then the courier and حفظ like a Saudi address
+                wait++;
+                if (wait < 3) return; // the form changes after the country
+                if (wait == 3) for (N x : ns) if (x.edit) log("  box [" + x.label + "] = " + x.text);
+                for (N x : ns) {
+                    if (!x.edit || x.r.top < headerBottom()) continue;
+                    String l = nz(x.label);
+                    String key = null, v = null;
+                    if (l.contains("بريدي") || l.contains("postal") || l.contains("zip")) { key = "zip"; v = "00000"; }
+                    else if (l.contains("المبني") || l.contains("المبنى") || l.contains("building")) { key = "bld"; v = intlPart("(?i)(?:house|villa|building|bldg|منزل|بيت|فيلا|مبنى|مبني)\\s*(?:no\\.?|#|رقم)?\\s*(\\d+)", "1"); }
+                    else if (l.contains("الاضافي") || l.contains("additional")) { key = "add"; v = "0"; }
+                    else if (l.contains("الشارع") || l.contains("street")) { key = "st"; v = order.district; }
+                    else if (l.contains("وصف العنوان") || l.contains("description")) { key = "desc"; v = order.district; }
+                    else if (l.contains("المدينه") || l.contains("city")) { key = "city"; v = order.city.isEmpty() ? capital(order.dial) : order.city; }
+                    else if (l.contains("الحي") || l.contains("المنطقه") || l.contains("zone") || l.contains("district")) { key = "zone"; v = intlPart("(?i)(?:zone|منطقة|منطقه)\\s*(\\d+)", ""); if (!v.isEmpty()) v = "Zone " + v; else v = order.district; }
+                    else if (l.contains("العنوان") || l.contains("address")) { key = "addr"; v = order.district; }
+                    if (key == null || intlFilled.contains(key) || v == null || v.isEmpty()) continue;
+                    intlFilled.add(key);
+                    type(x, v, "عنوان دولي: " + key);
+                    return;
+                }
+                if (wait < 7) return;
+                log("international address boxes filled: " + intlFilled);
+                go(7); // سمسا → شحن مدفوع → حفظ
+                return;
+            }
 
             case 32: { // a Gulf address (no Saudi short code): filled in by hand; we wait for it to be saved, then carry on
                 wait++;
@@ -555,6 +610,7 @@ final class Pilot {
                 n = smsa(ns);
                 if (n != null) { if (choose(ns, n, "سمسا")) go(8); return; }
                 if (++wait < 3) return;
+                if (order.intl() && wait > 15) { log("no SMSA for this address — by hand"); go(32); return; }
                 seek("سمسا");
                 return;
 
@@ -599,6 +655,7 @@ final class Pilot {
                 if (addressSaved(ns) || (wait >= 3 && !formOpen)) { log("address saved"); go(afterAddress); return; }
                 if (wait >= 6 && formOpen && !addressSaved(ns)) {
                     if (saveTries < 2) { saveTries++; log("address not saved yet — pressing حفظ again (" + saveTries + ")"); go(9); return; }
+                    if (order.intl()) { log("international address not saved — something is missing; by hand"); host.say("🌍 كمّل خانات العنوان الناقصة واضغط «حفظ»، وأنا أكمل بعدها"); go(32); return; }
                     stop("ما قدرت أحفظ العنوان (زر «حفظ» حق الشحن). احفظه بيدك وكمّل");
                     return;
                 }
@@ -837,7 +894,26 @@ final class Pilot {
     }
 
     private boolean filledFirst, filledLast, filledMobile;
-    private boolean intlFormSeen, dialSet, dialManual, dialTyped;
+    private boolean intlFormSeen, dialSet, dialManual, dialTyped, countryTyped;
+    private int countryTaps, countryAt = -10, countrySwipes;
+    private final java.util.HashSet<String> intlFilled = new java.util.HashSet<>();
+
+    /** The order's country on this row: «قطر» / «Qatar» (not a longer text that happens to mention it). */
+    private boolean isCountry(N x) {
+        String t = x.norm.replaceAll("[^\\p{L} ]", " ").replaceAll("\\s+", " ").trim();
+        return t.equals(nz(order.country)) || t.equals(english(order.dial)) || t.startsWith(nz(order.country) + " ") || t.startsWith(english(order.dial) + " ");
+    }
+
+    /** A number out of the order's address ("House 16" → 16), or the fallback. */
+    private String intlPart(String re, String fallback) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(re).matcher(order.district + " " + order.raw);
+        return m.find() ? m.group(1) : fallback;
+    }
+
+    private static String capital(String dial) {
+        switch (dial) { case "974": return "الدوحة"; case "965": return "الكويت"; case "971": return "دبي"; case "973": return "المنامة"; case "968": return "مسقط"; }
+        return "";
+    }
     private int dialTaps, dialAt = -10, dialWait;
 
     /**
