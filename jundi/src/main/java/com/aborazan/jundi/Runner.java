@@ -456,6 +456,14 @@ final class Runner {
         sendToGroup(group, msg);
     }
 
+    /** Taps the Alliance help fist, somewhere inside it, not always the middle. */
+    void help(int x, int y) {
+        int r = 25;
+        tapAt(x + rnd.nextInt(2 * r + 1) - r, y + rnd.nextInt(2 * r + 1) - r, "🤝 مساعدة التحالف");
+        log("🤝 ساعدت التحالف");
+        status.say(null);
+    }
+
     /** A notice sits in the bubble spot above the chat bar: open it, come back, and centre the base again. */
     void clearBubble(int x, int y) {
         log("===== 🔔 فتح تنبيه الفقاعة =====");

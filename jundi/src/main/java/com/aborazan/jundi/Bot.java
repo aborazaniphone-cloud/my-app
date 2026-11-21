@@ -46,6 +46,7 @@ public class Bot extends AccessibilityService {
 
     @Override
     protected void onServiceConnected() {
+        builtInHelp();
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         instance = this;
     }
@@ -72,6 +73,18 @@ public class Bot extends AccessibilityService {
         inGame = false;
         stopRun();
         hideAll();
+    }
+
+    /** The Alliance help fist comes inside the app (cut from the user's own screenshot, 1560 px wide). */
+    private void builtInHelp() {
+        if (Shape.taught(this, "help")) return;
+        try (java.io.InputStream in = getAssets().open("help.png");
+             java.io.FileOutputStream out = new java.io.FileOutputStream(Shape.file(this, "help"))) {
+            byte[] buf = new byte[8192];
+            for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+            Prefs.p(this).edit().putInt("shape_w_help", 1560)
+                    .putFloat("shape_x_help", 0.8026f).putFloat("shape_y_help", 0.7068f).apply();
+        } catch (Exception ignored) {}
     }
 
     /** The keyboard opening over the game is not leaving the game. */
@@ -202,6 +215,10 @@ public class Bot extends AccessibilityService {
                 else if (job.equals("groupmsg")) r.groupMessage();
                 else if (job.equals("digmsg")) r.alertMessage("dig");
                 else if (job.equals("planemsg")) r.alertMessage("plane");
+                else if (job.startsWith("help:")) {
+                    String[] xy = job.substring(5).split(",");
+                    r.help(Integer.parseInt(xy[0]), Integer.parseInt(xy[1]));
+                }
                 else if (job.startsWith("clear:")) {
                     String[] xy = job.substring(6).split(",");
                     r.clearBubble(Integer.parseInt(xy[0]), Integer.parseInt(xy[1]));
@@ -253,6 +270,9 @@ public class Bot extends AccessibilityService {
         if (on) startWatch(); else stopWatch();
     }
 
+    private final java.util.Random rnd = new java.util.Random();
+    private long helpSeenAt, helpWait, lastHelp, helpGap;
+
     /** Words that mark a notice in the bubble spot to open: NEW, Lucky Gift, and the two groups that write. */
     private static final String[] BUBBLE_WORDS = {"new", "lucky", "gift", "operation", "squad", "season"};
     private volatile String bubbleWord;
@@ -288,11 +308,12 @@ public class Bot extends AccessibilityService {
         if (watcher != null || !Prefs.watch(this)) return;
         watcher = new Thread(() -> {
             while (watcher == Thread.currentThread() && Prefs.watch(this)) {
-                try { Thread.sleep(5000); } catch (InterruptedException e) { break; }
+                try { Thread.sleep(4000 + rnd.nextInt(3001)); } catch (InterruptedException e) { break; }
                 if (!inGame || running() || menu != null || teachLayer != null) continue;
                 Bitmap b = grab();
                 if (b == null) continue;
-                boolean dig = false, plane = false;
+                boolean dig = false, plane = false, base = false;
+                Shape.Hit help = null;
                 String why = "";
                 try {
                     if (Shape.taught(this, "digger")) {
@@ -303,13 +324,17 @@ public class Bot extends AccessibilityService {
                         Shape.Hit hit = Shape.findNear(this, "plane", b, 0.12f, 0.08f);
                         if (hit != null && hit.score >= 0.85) { plane = true; why = "أيقونة " + Math.round(hit.score * 100) + "%"; }
                     }
+                    // the Alliance help fist next to the Alliance button
+                    if (Shape.taught(this, "help")) {
+                        Shape.Hit hh = Shape.findNear(this, "help", b, 0.08f, 0.06f);
+                        if (hh != null && hh.score >= 0.80) help = hh;
+                    }
                     // read only the bottom part: the bubble spot and the chat bar, it's quick
                     int W = b.getWidth(), H = b.getHeight();
                     int top = (int) (H * 0.78f);
                     Bitmap strip = Bitmap.createBitmap(b, 0, top, W, H - top);
                     try {
                         Screen s = Screen.readAsIs(strip);
-                        boolean base = false;
                         for (Screen.Word l : s.lines) {
                             String t = l.low.replaceAll("[^a-z]", "");
                             if (t.contains("digup") || t.contains("uptreasure")) { dig = true; why = "كلام: " + l.text; }
@@ -350,6 +375,17 @@ public class Bot extends AccessibilityService {
                     lastClear = now;
                     Journal.add(this, "🔔 تنبيه في مكان الفقاعة (" + bubbleWord + ")، أفتحه");
                     job = "clear:" + bubbleX + "," + bubbleY;
+                }
+                // the help fist: not at once, after a random wait, and never at a steady beat
+                if (help == null) helpSeenAt = 0;
+                else if (job == null && base) {
+                    if (helpSeenAt == 0) { helpSeenAt = now; helpWait = 5_000 + rnd.nextInt(40_001); }
+                    if (now - helpSeenAt >= helpWait && now - lastHelp >= helpGap) {
+                        lastHelp = now;
+                        helpGap = 30_000 + rnd.nextInt(90_001);
+                        helpSeenAt = 0;
+                        job = "help:" + help.x + "," + help.y;
+                    }
                 }
                 // gone from the screen → the next one counts as new
                 if (!dig) digShown = false;
