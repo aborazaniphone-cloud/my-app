@@ -638,9 +638,28 @@ final class Runner {
         status.say("🔔 أفتح التنبيه");
         tapAt(x, y, "التنبيه");
         sleep(1200, 1700);
+        luckyGift();
         goHome();
         recenter();
         status.say(null);
+    }
+
+    /** In the chat the notice opened: taps the newest yellow "Lucky Gift" box; the gift opens by itself. */
+    private void luckyGift() {
+        Screen s = look("الشات بعد التنبيه");
+        if (s == null) return;
+        Screen.Word best = null;
+        for (Screen.Word l : s.lines) {
+            String c = l.low.replaceAll("[^a-z]", "");
+            if (!c.contains("luckygift") || c.contains("sent")) continue;
+            if (l.r.centerY() > s.h * 0.90f) continue; // not the chat bar at the bottom
+            if (best == null || l.r.centerY() > best.r.centerY()) best = l;
+        }
+        if (best == null) { log("ما فيه مستطيل Lucky Gift"); return; }
+        tapMid(best.r, "🎁 Lucky Gift");
+        sleep(2000, 2800);
+        look("بعد فتح الهدية");
+        log("🎁 فتحت Lucky Gift");
     }
 
     /** An alert came up (dig / plane): its message to the alert group. */
