@@ -14,7 +14,7 @@ final class Prefs {
 
     // ---- jobs, in the order they run
     static final String[] JOBS = {"res", "secret", "trucks", "arena", "radar", "boss"};
-    static final String[] JOB_NAMES = {"جمع الموارد", "المهام السرية", "الشاحنات", "الحلبة", "الرادار", "👹 Wanted Boss"};
+    static final String[] JOB_NAMES = {"جمع الموارد", "المهام السرية", "الشاحنات", "الحلبة", "الرادار", "👹 الوحش المطلوب"};
 
     static boolean job(Context c, String k) { return p(c).getBoolean("job_" + k, true); }
     static void setJob(Context c, String k, boolean on) { p(c).edit().putBoolean("job_" + k, on).apply(); }

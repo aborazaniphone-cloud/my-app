@@ -362,68 +362,123 @@ final class Runner {
         else { float[] p = Prefs.place(svc, "events"); tapAt((int) (p[0] * s0.w), (int) (p[1] * s0.h), "Events (المكان)"); }
         sleep(1200, 1800);
 
-        // find the Wanted Boss tab, scrolling the event list if needed
+        // the game opens Events on the last tab used; if it isn't Wanted Boss, drag the tab bar along the top
         Screen s = null;
-        Screen.Word wb = null;
-        for (int i = 0; i < 6 && wb == null; i++) {
+        boolean page = false;
+        for (int i = 0; i < 14 && !page; i++) {
             s = look("قائمة الأحداث");
             if (s == null) return;
-            wb = s.line("Wanted Boss");
-            if (wb == null) wb = s.line("WantedBoss");
-            if (wb != null) break;
-            if (i < 3) swipe(s.w / 2, (int) (s.h * 0.17f), s.w / 2 - (int) (s.w * 0.35f), (int) (s.h * 0.17f)); // tabs along the top
-            else swipe((int) (s.w * 0.12f), (int) (s.h * 0.65f), (int) (s.w * 0.12f), (int) (s.h * 0.35f)); // or down the side
+            if (bossPage(s)) { page = true; break; }
+            Screen.Word tab = bossTab(s);
+            if (tab != null) {
+                tap(tab.r, "تبويب Wanted Boss");
+                sleep(800, 1200);
+                continue;
+            }
+            int y = (int) (s.h * 0.10f);
+            // first towards the right end of the bar, then back the other way
+            if (i < 7) swipe((int) (s.w * 0.80f), y, (int) (s.w * 0.25f), y);
+            else swipe((int) (s.w * 0.25f), y, (int) (s.w * 0.80f), y);
             sleep(700, 1000);
         }
-        if (wb == null) { log("ما لقيت Wanted Boss في الأحداث"); status.say("ما لقيت Wanted Boss"); return; }
-        tap(wb.r, "Wanted Boss");
-        Screen g = look("صفحة Wanted Boss");
-        Screen.Word go = g == null ? null : g.exact("Go", "GO", "Go!");
-        if (go == null && g != null) go = g.anyLine("Go to", "Go");
+        if (!page) { log("ما لقيت Wanted Boss في الأحداث"); status.say("ما لقيت الوحش في الأحداث"); return; }
+        Screen.Word go = s.exact("Go", "GO", "Go!");
         if (go == null) { log("ما لقيت زر Go"); return; }
         tapMid(go.r, "Go");
         sleep(2500, 3500); // the map flies to the boss
 
         int hits = 0, misses = 0;
-        while (hits < BOSS_HITS && misses < 3) {
+        while (hits < BOSS_HITS && misses < 4) {
             check();
-            status.say("Wanted Boss: " + hits + " من " + BOSS_HITS);
+            status.say("👹 الوحش: " + hits + " من " + BOSS_HITS);
             Screen m = look("عند الوحش");
             if (m == null) { misses++; continue; }
             if (closeChat(m)) { misses++; continue; }
+            if (popup(m)) continue;
             // the boss sits in the middle of the screen after Go
             tapAt(m.w / 2 + rnd.nextInt(21) - 10, m.h / 2 + rnd.nextInt(21) - 10, "الوحش");
             sleep(500, 800);
+            Screen after0 = look("بعد ضغط الوحش");
+            if (after0 != null && popup(after0)) continue; // e.g. "New Record!" with Confirm: closed, try again
             if (!swords()) { misses++; back(); sleep(700, 1000); continue; }
 
-            // the squads: take a free one (1, 2, 3 in turn), then send it
-            Screen q = null;
-            for (int i = 0; i < 4; i++) {
-                q = look("اختيار الفيلق");
-                if (q != null && q.anyLine("March", "Confirm", "Deploy", "Battle", "Attack", "Go") != null) break;
-                sleep(500, 800);
-            }
-            if (q == null) { misses++; continue; }
+            // the squads: a free one (1, 2, 3 in turn; the next one if it is still out), then March
+            Screen q = squadScreen();
+            if (q == null) { misses++; back(); sleep(700, 1000); continue; }
             if (tired(q)) return;
-            Screen.Word sq = q.exact("Squad " + (hits + 1), "Team " + (hits + 1), "Formation " + (hits + 1), String.valueOf(hits + 1));
-            if (sq != null) { tapMid(sq.r, "الفيلق " + (hits + 1)); q = look("بعد اختيار الفيلق"); if (q == null) { misses++; continue; } }
-            else log("ما لقيت رقم الفيلق " + (hits + 1) + "، أرسل اللي مختار");
-            Screen.Word send = q.exact("March", "Confirm", "Deploy", "Battle", "Attack", "Go");
+            q = freeSquad(q, hits + 1);
+            if (q == null) { log("ما فيه فيلق فاضي"); back(); sleep(700, 1000); misses++; continue; }
+            Screen.Word send = q.exact("March");
             if (send == null) send = q.anyLine("March", "Confirm", "Deploy");
             if (send == null) { log("ما لقيت زر الإرسال"); misses++; back(); sleep(700, 1000); continue; }
             tapMid(send.r, "إرسال (" + send.text + ")");
             Screen after = look("بعد الإرسال");
             if (after != null && tired(after)) return;
-            if (after != null && after.anyLine("No idle", "no available", "All squads", "busy") != null) {
-                log("ما فيه فيلق فاضي"); back(); sleep(700, 1000); misses++; continue;
-            }
+            if (after != null && busy(after)) { log("الفيلق لسا برا"); back(); sleep(700, 1000); misses++; continue; }
             hits++;
             misses = 0;
             log("👹 ضربة على الوحش (" + hits + " من " + BOSS_HITS + ")");
             sleep(1500, 2500);
         }
-        log("Wanted Boss: " + hits + " ضربات");
-        status.say("Wanted Boss: " + hits + " ضربات");
+        log("الوحش: " + hits + " ضربات");
+        status.say("👹 الوحش: " + hits + " ضربات");
+    }
+
+    /** The Wanted Boss page: its text about the boss and the Go button. */
+    private boolean bossPage(Screen s) {
+        if (s.exact("Go", "GO", "Go!") == null) return false;
+        for (Screen.Word l : s.lines)
+            if (l.r.centerY() > s.h * 0.20f && l.low.replace(" ", "").contains("wantedboss")) return true;
+        return false;
+    }
+
+    /** The Wanted Boss tab in the bar along the top. */
+    private Screen.Word bossTab(Screen s) {
+        for (Screen.Word l : s.lines)
+            if (l.r.centerY() < s.h * 0.15f && l.low.replace(" ", "").contains("wanted")) return l;
+        return null;
+    }
+
+    /** A window over the map with Confirm (e.g. "New Record!"): tap it away. */
+    private boolean popup(Screen s) {
+        Screen.Word c = s.exact("Confirm", "OK", "Tap to close", "Tap anywhere to close");
+        if (c == null || s.has("March")) return false;
+        tapMid(c.r, "نافذة (" + c.text + ")");
+        sleep(700, 1000);
+        return true;
+    }
+
+    private Screen squadScreen() {
+        for (int i = 0; i < 4; i++) {
+            Screen q = look("اختيار الفيلق");
+            if (q != null && (q.has("March") || busy(q))) return q;
+            sleep(500, 800);
+        }
+        return null;
+    }
+
+    /** "Send your Squads back to base before marching out again": the chosen squad is still out. */
+    private boolean busy(Screen s) {
+        return s.anyLine("back to base before", "marching out again", "No idle", "no available") != null;
+    }
+
+    /** Taps squad n (or the next ones) in the squad bar at the bottom until one shows March without the busy note. */
+    private Screen freeSquad(Screen q, int n) {
+        for (int k = 0; k < 4; k++) {
+            int want = (n - 1 + k) % 4 + 1;
+            Screen.Word tab = null;
+            for (Screen.Word l : q.lines)
+                if (l.text.trim().equals(String.valueOf(want)) && l.r.centerY() > q.h * 0.86f && l.r.centerY() < q.h * 0.95f) { tab = l; break; }
+            if (tab == null) {
+                if (k == 0 && !busy(q) && q.has("March")) { log("ما لقيت رقم الفيلق " + want + " تحت، أرسل اللي مختار"); return q; }
+                continue;
+            }
+            tapMid(tab.r, "الفيلق " + want);
+            Screen r = look("بعد اختيار الفيلق " + want);
+            if (r != null && r.has("March") && !busy(r)) return r;
+            q = r == null ? q : r;
+        }
+        return null;
     }
 
     /** The left button with two swords next to the boss: by word, then by its taught look. */
