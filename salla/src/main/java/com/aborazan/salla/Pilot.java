@@ -643,7 +643,8 @@ final class Pilot {
                     else if (l.contains("المبني") || l.contains("المبنى") || l.contains("building")) { key = "bld"; v = intlPart("(?i)(?:house|villa|building|bldg|منزل|بيت|فيلا|مبنى|مبني)\\s*(?:no\\.?|#|رقم)?\\s*(\\d+)", "1"); }
                     else if (l.contains("الاضافي") || l.contains("additional")) { key = "add"; v = "0"; }
                     else if (l.contains("الشارع") || l.contains("street")) { key = "st"; v = shortStreet(); }
-                    else if (l.contains("وصف العنوان") || l.contains("description")) { key = "desc"; v = order.district; }
+                    else if (l.contains("وصف العنوان") || l.contains("description")) { key = "desc"; v = shortStreet(); }
+                    else if (l.contains("الحي") || l.contains("district") || l.contains("zone")) { key = "zone"; v = englishZone(); } // Salla wants it in English only
                     if (key == null || intlFilled.contains(key) || v == null || v.isEmpty()) continue;
                     if (!ensureVisible(x, "خانة " + key)) return;
                     intlFilled.add(key);
@@ -651,6 +652,11 @@ final class Pilot {
                     return;
                 }
                 if (wait < 5) return;
+                if (!intlFilled.contains("st") || !intlFilled.contains("bld")) { // the boxes are further down: go and find them
+                    if (wait > 40) { log("international address boxes not found — by hand"); host.say("🌍 عبّ الشارع ورقم المبنى (بالإنجليزي) واضغط «حفظ»، وأنا أكمل بعدها"); go(32); return; }
+                    seek(!intlFilled.contains("st") ? "الشارع" : "رقم المبنى");
+                    return;
+                }
                 log("international address boxes filled: " + intlFilled);
                 go(7); // سمسا → شحن مدفوع → حفظ
                 return;
@@ -1021,6 +1027,12 @@ final class Pilot {
         if (st.isEmpty()) st = zone.isEmpty() ? capital(order.dial) : zone;
         if (st.length() > 40) st = st.substring(0, 40).replaceAll("\\s+\\S*$", "").trim();
         return st;
+    }
+
+    /** «Zone 55» out of the address, else the city in English (Salla takes the district in English only). */
+    private String englishZone() {
+        java.util.regex.Matcher z = java.util.regex.Pattern.compile("(?i)(?:zone|منطقة|منطقه)\\s*(\\d+)").matcher(order.district + " " + order.raw);
+        return z.find() ? "Zone " + z.group(1) : englishCity(order.dial);
     }
 
     private static String capital(String dial) {
