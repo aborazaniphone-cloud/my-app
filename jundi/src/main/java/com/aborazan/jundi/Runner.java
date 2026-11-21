@@ -567,7 +567,23 @@ final class Runner {
     }
 
     private Screen.Word radarTask(Screen s) {
-        return s.anyLine("Dig Up Treasure", "DigUpTreasure", "Test Flight", "TestFlight");
+        Screen.Word w = s.anyLine("Dig Up Treasure", "DigUpTreasure", "Test Flight", "TestFlight");
+        if (w != null) return w;
+        // by the task icons the user taught on the radar screen
+        Bitmap b = shot();
+        if (b == null) return null;
+        try {
+            for (String k : new String[]{"rdig", "rplane"}) {
+                if (!Shape.taught(svc, k)) continue;
+                Shape.Hit h = Shape.find(svc, k, b, 0.05f, 0.95f, 0f, 1f);
+                if (h == null) continue;
+                log("🎯 " + (k.equals("rdig") ? "مهمة الحفار" : "مهمة الطيارة") + " في الرادار: تطابق " + Math.round(h.score * 100) + "% عند (" + h.x + "," + h.y + ")");
+                if (h.score < 0.80 || h.score > 1.0) continue;
+                int r = Math.max(10, Math.round(b.getWidth() * 0.02f));
+                return new Screen.Word(k.equals("rdig") ? "Dig Up Treasure" : "Test Flight", new Rect(h.x - r, h.y - r, h.x + r, h.y + r));
+            }
+        } finally { b.recycle(); }
+        return null;
     }
 
     /** Reads the countdown on the button; from 3 s down, taps the button fast until it goes (20 s at most). */

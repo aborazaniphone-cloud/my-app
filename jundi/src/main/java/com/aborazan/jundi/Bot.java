@@ -461,6 +461,10 @@ public class Bot extends AccessibilityService {
                 v -> { closeMenu(); teach("one:digbtn"); }), full(this, 40, 6));
         box.addView(button(this, (Shape.taught(this, "planebtn") ? "✅ " : "🎯 ") + "علّمني زر الطيارة (الترس)", WHITE, INK,
                 v -> { closeMenu(); teach("one:planebtn"); }), full(this, 40, 6));
+        box.addView(button(this, (Shape.taught(this, "rdig") ? "✅ " : "🎯 ") + "علّمني مهمة الحفار (الرادار)", WHITE, INK,
+                v -> { closeMenu(); teach("one:rdig"); }), full(this, 40, 6));
+        box.addView(button(this, (Shape.taught(this, "rplane") ? "✅ " : "🎯 ") + "علّمني مهمة الطيارة (الرادار)", WHITE, INK,
+                v -> { closeMenu(); teach("one:rplane"); }), full(this, 40, 6));
         boolean w = Prefs.watch(this);
         box.addView(button(this, w ? "👁 المراقبة: شغالة (اضغط للإيقاف)" : "👁 المراقبة: طافية (اضغط للتشغيل)",
                 w ? GREEN : PALE, w ? WHITE : INK, v -> { closeMenu(); toggleWatch(); }), full(this, 40, 6));
@@ -493,7 +497,9 @@ public class Bot extends AccessibilityService {
                 : k.equals("one:lucky") ? "أيقونة Lucky Gift"
                 : k.equals("one:swords") ? "الزر الأيسر أبو السيفين (جنب الوحش)"
                 : k.equals("one:digbtn") ? "زر الفاس جنب الحفار"
-                : k.equals("one:planebtn") ? "زر الترس جنب الطيارة" : Prefs.placeName(k);
+                : k.equals("one:planebtn") ? "زر الترس جنب الطيارة"
+                : k.equals("one:rdig") ? "أيقونة مهمة الحفار في الرادار"
+                : k.equals("one:rplane") ? "أيقونة مهمة الطيارة في الرادار" : Prefs.placeName(k);
         TextView t = tv(this, "اضغط على " + name + " في اللعبة\n(اضغط هنا بالنص للإلغاء ✕)", 16, WHITE, true);
         t.setGravity(Gravity.CENTER);
         t.setBackground(round(this, 0xCC1B1B1B, 14));
@@ -517,7 +523,8 @@ public class Bot extends AccessibilityService {
                 String key = k.substring(4);
                 String what = key.equals("digger") ? "أيقونة الحفار" : key.equals("plane") ? "أيقونة الطيارة"
                         : key.equals("help") ? "قبضة المساعدة" : key.equals("swords") ? "زر السيفين"
-                        : key.equals("digbtn") ? "زر الحفر (الفاس)" : key.equals("planebtn") ? "زر الطيارة (الترس)" : "أيقونة Lucky Gift";
+                        : key.equals("digbtn") ? "زر الحفر (الفاس)" : key.equals("planebtn") ? "زر الطيارة (الترس)"
+                        : key.equals("rdig") ? "مهمة الحفار في الرادار" : key.equals("rplane") ? "مهمة الطيارة في الرادار" : "أيقونة Lucky Gift";
                 if (key.equals("help")) Prefs.p(this).edit().putBoolean("help_live", true).apply();
                 learnShape(key, x, y, key.equals("help") ? 0.087f : 0.09f, what, null);
                 return true;
