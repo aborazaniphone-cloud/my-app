@@ -974,10 +974,9 @@ final class Pilot {
 
     // ------------------------------------------------------------------ the waybill job (steps 40–49)
 
-    private int wbTickState, wbTickTries, wbDotTaps, wbWant, wbAt = -10, wbActTaps, wbExecTaps, wbForm, wbRetries, wbChipTaps, wbCartonTaps;
+    private int wbTickTries, wbDotTaps, wbWant, wbAt = -10, wbActTaps, wbExecTaps, wbForm, wbRetries, wbChipTaps, wbCartonTaps;
     private boolean wbOpened, wbNewLogged, wbUrlTapped, wbDownloading;
     private long wbBrowserAt;
-    private String wbTickSig = "";
     private final java.util.HashSet<String> wbBefore = new java.util.HashSet<>();
 
     /** The order's number in the (searched) orders list. */
@@ -985,10 +984,23 @@ final class Pilot {
         N best = null;
         for (N x : ns) {
             if (x.edit) continue;
-            String first = Order.latinDigits(x.norm).trim().split("\\s+")[0].replace("#", ""); // the list row is one button: "301248619 944.39 منذ… إجراءات الطلب… الاسم… الحالة"
+            String first = wbRowNo(x); // the list row is one button: "[㚳 when ticked] 301248619 944.39 منذ… إجراءات الطلب… الاسم… الحالة"
             if ((first.equals(wbNo) || (x.norm.length() <= wbNo.length() + 4 && digits(x.norm).equals(wbNo))) && (best == null || x.r.top < best.r.top)) best = x;
         }
         return best;
+    }
+
+    /** The number a list row starts with — after the ✓ mark («㚳») Salla puts in front once it's ticked. */
+    private static String wbRowNo(N x) {
+        String l = Order.latinDigits(x.norm).trim();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(\\S{0,3}\\s*)#?(\\d{6,})(\\s|$)").matcher(l);
+        return m.find() ? m.group(2) : "";
+    }
+
+    /** Ticked: something (the ✓ «㚳») stands before the order number in its row. */
+    private static boolean wbTicked(N row) {
+        String l = Order.latinDigits(row.norm).trim();
+        return !l.isEmpty() && !Character.isDigit(l.charAt(0)) && l.charAt(0) != '#';
     }
 
     /** The tick box on the order's row: right end of its first line (Arabic page). */
@@ -1108,24 +1120,11 @@ final class Pilot {
                 if (wait < 2 || wait - wbAt < 3) return; // keyboard going down, or the last tap still opening
                 N row = wbRow(ns);
                 if (row != null && wbDotTaps < 3) {
-                    if (wbTickState == 1) { // just ticked: did the screen change (selection shown)?
-                        StringBuilder nu = new StringBuilder();
-                        for (N x : ns) if (!x.edit && !x.norm.isEmpty() && !wbBefore.contains(x.norm + "@" + x.r.left)) nu.append('«').append(x.label).append("» ");
-                        boolean changed = !posSig.equals(wbTickSig) || nu.length() > 0;
-                        log("after ✓: " + (changed ? "screen changed " + nu.toString().trim() : "nothing changed"));
-                        if (!changed && wbTickTries < 3) { wbTickState = 0; } else wbTickState = 2;
-                    }
-                    if (wbTickState == 0) { // ✓ first, then «•••»
-                        wbTickTries++;
-                        wbBefore.clear();
-                        for (N x : ns) wbBefore.add(x.norm + "@" + x.r.left);
-                        wbTickSig = posSig;
-                        wbTickState = 1; wbAt = wait;
-                        wbTick(row);
-                        return;
-                    }
+                    if (!wbTicked(row)) { // ✓ first (Salla shows «㚳» before the number once it's ticked), then «•••»
+                        if (wbTickTries < 4) { wbTickTries++; wbAt = wait; wbTick(row); return; }
+                        log("✓ not showing after " + wbTickTries + " tries — «•••» anyway");
+                    } else log("order is ticked ✓");
                     wbDotTaps++; wbAt = wait; wbDots(row);
-                    if (wbWant == 1 && wbDotTaps == 2 && wbTickTries == 0) wbTickState = 0; // the label round: «•••» alone didn't open it — tick first
                     return;
                 }
                 N act = wbActions(ns);
@@ -1212,7 +1211,7 @@ final class Pilot {
                 if (wait < 3) return;
                 log("status changed: تم التنفيذ ✅ (" + hints(ns) + ")");
                 order.done = true;
-                wbWant = 1; wbActTaps = 0; wbDotTaps = 0; wbTickState = 2; wbTickTries = 0;
+                wbWant = 1; wbActTaps = 0; wbDotTaps = 0; wbTickTries = 0;
                 go(42);
                 return;
             }
