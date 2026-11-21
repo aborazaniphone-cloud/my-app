@@ -569,7 +569,7 @@ final class Pilot {
                 wait++;
                 if (wait < 2) return;
                 String city = order.city.isEmpty() ? capital(order.dial) : order.city;
-                String q = mapTries < 2 ? city : englishCity(order.dial);
+                String q = mapTries < 2 ? city + " " + order.country : englishCity(order.dial) + " " + english(order.dial); // «الدوحة قطر»
                 N box = null; // the search box over the map («بيانات الشحن» / «ابحث عن عنوان»)
                 for (N x : ns) if (x.edit) { String l = nz(x.label); if (l.contains("بيانات الشحن") || l.contains("ابحث عن عنوان") || l.contains("عنوانك")) { box = x; break; } }
                 if (box == null) {
@@ -582,15 +582,16 @@ final class Pilot {
                     type(box, q, "بحث الخريطة"); mapTyped = true; mapAt = wait; mapTries++; return;
                 }
                 if (wait - mapAt < 2) return;
-                N sug = null; // the first match under the box that names the city (not the box, not the city list further down)
+                N sug = null; // the suggestion naming the city AND the country («الدوحة، قطر») — never one in Saudi Arabia
                 for (N x : ns) {
-                    if (x.edit || x.r.top < box.r.bottom - 5 || x.r.top > box.r.bottom + 700 || x.norm.length() > 150) continue;
+                    if (x.edit || x.norm.length() > 150) continue;
                     String t = x.norm;
-                    if ((t.contains(nz(city)) || t.contains("doha") || t.contains(nz(englishCity(order.dial)))) && !t.contains("اختر") && (sug == null || x.r.top < sug.r.top)) sug = x;
+                    boolean cityOk = t.contains(nz(city)) || t.contains(englishCity(order.dial).toLowerCase(Locale.ROOT));
+                    boolean countryOk = t.contains(nz(order.country)) || t.contains(english(order.dial));
+                    if (cityOk && countryOk && !t.contains("السعوديه") && !t.contains("saudi") && !t.contains("اختر") && (sug == null || x.r.top < sug.r.top)) sug = x;
                 }
-                if (sug != null) {
-                    if (!ensureVisible(sug, "اقتراح " + q)) return;
-                    tap(sug, "الخريطة: " + sug.label); mapSet = true; log("map set to " + q);
+                if (sug != null) { // pressed where it is (the keyboard is up: the page can't move, so no dragging toward it)
+                    pressFixed(sug, "الخريطة: " + sug.label); acted(); mapSet = true; log("map set to " + q);
                     countryTaps = 0; countryTyped = false; editTaps = 0; go(33); return; // the country again: picking a place may reset it
                 }
                 if (wait - mapAt > 6) {
