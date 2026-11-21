@@ -1056,8 +1056,27 @@ final class Pilot {
             if (x.checkable && Math.abs(x.r.centerY() - t.r.centerY()) <= Math.max(40, t.r.height())) { box = x; break; }
         if (box == null) { log("form: «" + words + "» — can't read its box, leaving it"); return false; }
         if (!box.checked) { log("form: «" + words + "» is not ticked ✓"); return false; }
-        tap(box, "إلغاء علامة «" + words + "»");
+        wbPress(box, "إلغاء علامة «" + words + "»");
         return true;
+    }
+
+    /** The boxes that show once «تم التنفيذ» is chosen. */
+    private boolean wbFormOpen(ArrayList<N> ns) {
+        return findText(ns, "عدد الكراتين") != null || findText(ns, "اشعار العميل") != null || edit(ns, "الكراتين", "كراتين") != null;
+    }
+
+    /** «تنفيذ الإجراء» of the status window (by its id when Salla gives one). */
+    private N wbExec(ArrayList<N> ns) {
+        for (N x : ns) if (x.id.startsWith("form-action-status") && x.id.endsWith("submit-button") && !x.norm.isEmpty()) return x;
+        return button(ns, "تنفيذ الإجراء");
+    }
+
+    /** The window is fixed on screen (the tabs only sit behind it): tap the button where it is, never drag the page. */
+    private void wbPress(N b, String why) {
+        DisplayMetrics m = svc.getResources().getDisplayMetrics();
+        boolean on = !b.r.isEmpty() && b.r.centerY() > 0 && b.r.centerY() < m.heightPixels && b.r.centerX() > 0 && b.r.centerX() < m.widthPixels;
+        if (on && gesture(b.r.exactCenterX(), b.r.exactCenterY())) { log("tap " + why + " at " + b.r.centerX() + "," + b.r.centerY() + " (finger)"); return; }
+        clickNode(b, why);
     }
 
     private void waybillStep(ArrayList<N> ns) {
@@ -1142,18 +1161,19 @@ final class Pilot {
                 return;
             }
 
-            case 44: { // «تم التنفيذ»
+            case 44: { // «تم التنفيذ» — the «تنفيذ الإجراء» button is there from the start; the form's boxes only after choosing
                 wait++;
-                if (button(ns, "تنفيذ الإجراء") != null) { wbForm = 0; go(45); return; }
+                if (wbFormOpen(ns)) { log("«تم التنفيذ» form is open"); wbForm = 0; go(45); return; }
                 N chip = wbDoneChip(ns);
-                if (chip != null && wait % 3 == 1 && wbChipTaps < 4) { wbChipTaps++; tap(chip, "تم التنفيذ"); return; }
-                if (wait > 14) stop("اخترت «تم التنفيذ» وما طلع نموذج التنفيذ. أرسل السجل 📄");
+                if (chip != null && wbChipTaps < 4 && (wbChipTaps == 0 || wait - wbAt >= 3)) { wbChipTaps++; wbAt = wait; wbPress(chip, "تم التنفيذ"); return; }
+                if (wbChipTaps >= 4 && wait - wbAt >= 3) { log("no form boxes after «تم التنفيذ» — going on to «تنفيذ الإجراء»"); wbForm = 4; go(45); return; }
+                if (wait > 20) stop("اخترت «تم التنفيذ» وما طلع نموذج التنفيذ. أرسل السجل 📄");
                 return;
             }
 
             case 45: { // the form: no SMS, cartons = 1, product details left as they are, then «تنفيذ الإجراء»
                 wait++;
-                N exec = button(ns, "تنفيذ الإجراء");
+                N exec = wbExec(ns);
                 if (exec == null) { if (wait > 10) stop("راح نموذج «تم التنفيذ» قبل لا أعبّيه. أرسل السجل 📄"); return; }
                 if (wait - wbAt < 2) return;
                 wbAt = wait;
@@ -1176,7 +1196,7 @@ final class Pilot {
                                 if (field == null) field = x;
                             }
                             if (shown != null) { log("cartons: 1 ✓"); wbForm = 4; }
-                            else if (field != null && wbCartonTaps < 3) { wbCartonTaps++; tap(field, "خانة عدد الكراتين"); wbForm = 3; return; }
+                            else if (field != null && wbCartonTaps < 3) { wbCartonTaps++; wbPress(field, "خانة عدد الكراتين"); wbForm = 3; return; }
                             else { log("cartons: field not found"); wbForm = 4; }
                         }
                     }
@@ -1185,14 +1205,13 @@ final class Pilot {
                     N one = null;
                     N label = findText(ns, "عدد الكراتين");
                     for (N x : ns) if (!x.edit && x.norm.equals("1") && (label == null || x.r.top > label.r.top) && (one == null || x.r.top < one.r.top)) one = x;
-                    if (one != null) { tap(one, "1 كرتون"); wbForm = 2; return; } // then check it shows 1
+                    if (one != null) { wbPress(one, "1 كرتون"); wbForm = 2; return; } // then check it shows 1
                     wbForm = 2;
                     return;
                 }
                 if (wbForm == 4) {
-                    if (!ensureVisible(exec, "تنفيذ الإجراء")) return;
                     wbExecTaps++;
-                    tap(exec, "تنفيذ الإجراء");
+                    wbPress(exec, "تنفيذ الإجراء");
                     go(46);
                 }
                 return;
@@ -1200,11 +1219,11 @@ final class Pilot {
 
             case 46: { // waiting for Salla to apply «تم التنفيذ»
                 wait++;
-                N exec = button(ns, "تنفيذ الإجراء");
+                N exec = wbExec(ns);
                 if (exec != null) {
                     N e = problem(ns);
                     if (e != null && wait >= 3) { log("Salla says: " + e.label); stop("⛔ سلة رفضت «تم التنفيذ»: " + e.label); return; }
-                    if (wait == 6 && wbExecTaps < 2) { wbExecTaps++; tap(exec, "تنفيذ الإجراء (مرة ثانية)"); return; }
+                    if (wait == 6 && wbExecTaps < 2) { wbExecTaps++; wbPress(exec, "تنفيذ الإجراء (مرة ثانية)"); return; }
                     if (wait > 20) stop("ضغطت «تنفيذ الإجراء» والنموذج ما تسكّر. شيّك على الطلب");
                     return;
                 }
