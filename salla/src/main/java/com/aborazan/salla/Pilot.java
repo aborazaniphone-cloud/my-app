@@ -521,7 +521,7 @@ final class Pilot {
                 seek("شحن وتوصيل");
                 return;
 
-            case 33: { // a Gulf address: «اختر الدولة» → the order's country (Salla fills a Saudi address from the phone's location first)
+            case 33: { // a Gulf address: «اختر الدولة» → the order's country
                 wait++;
                 if (wait < 2) return; // the shipping form is opening
                 N lbl = findText(ns, "اختر الدولة");
@@ -529,19 +529,25 @@ final class Pilot {
                 if (lbl != null) for (N x : ns)
                     if (!x.edit && x != lbl && !x.norm.trim().equals("*") && !x.norm.trim().isEmpty() && x.r.top > lbl.r.top + 20 && x.r.top < lbl.r.top + 260 && (dd == null || x.r.top < dd.r.top)) dd = x;
                 if (dd != null && isCountry(dd)) { log("country chosen: " + dd.label); go(34); return; }
-                if (wait > 45) { log("country picker: couldn't do it — by hand"); go(32); return; }
+                if (wait > 50) { log("country picker: couldn't do it — by hand"); go(32); return; }
+                // Salla filled a Saudi national address (the map moved): «تعديل العنوان» brings the country box back
+                N edit = findText(ns, "تعديل العنوان");
+                if (lbl == null && edit != null && editTaps < 3 && wait - countryAt >= 3) {
+                    if (!ensureVisible(edit, "تعديل العنوان")) return;
+                    editTaps++; tap(edit, "تعديل العنوان (عنوان سعودي تعبّى من الخريطة)"); countryAt = wait; return;
+                }
                 if (countryTaps > 0 && wait - countryAt >= 2) { // the list is open (or should be)
                     N row = null;
                     for (N x : ns) if (!x.edit && x != dd && x.norm.length() < 40 && isCountry(x)) { row = x; break; }
-                    if (row != null) { tap(row, "الدولة " + row.label); countryAt = wait; return; }
+                    if (row != null) { if (!ensureVisible(row, "الدولة")) return; tap(row, "الدولة " + row.label); countryAt = wait; return; }
                     if (!countryTyped) for (N x : ns) {
                         if (!x.edit) continue;
                         String l = nz(x.label);
-                        if (l.contains("بحث") || l.contains("search") || l.contains("الدوله") || l.contains("country")) { type(x, order.country, "بحث الدولة"); countryTyped = true; countryAt = wait; return; }
+                        boolean under = dd != null && x.r.top >= dd.r.bottom - 10 && x.r.top < dd.r.bottom + 320;
+                        if (under || l.contains("بحث") || l.contains("search")) { type(x, order.country, "بحث الدولة"); countryTyped = true; countryAt = wait; return; }
                     }
-                    if (lbl == null && countrySwipes < 12) { countrySwipes++; swipe(true); countryAt = wait; log("country list: scrolling (" + countrySwipes + ")"); return; }
                 }
-                if (lbl == null) { if (countryTaps == 0) seek("اختر الدولة"); return; }
+                if (lbl == null) { if (countryTaps == 0 && edit == null) seek("اختر الدولة"); return; }
                 if (dd != null && (countryTaps == 0 || wait - countryAt > 6) && countryTaps < 3) {
                     if (!ensureVisible(dd, "اختر الدولة")) return;
                     countryTaps++; countryTyped = false; tap(dd, "اختر الدولة («" + dd.label + "»)"); countryAt = wait;
@@ -549,10 +555,40 @@ final class Pilot {
                 return;
             }
 
-            case 34: { // the address boxes for that country; then the courier and حفظ like a Saudi address
+            case 34: { // the city (a list like the country), then the street and building boxes; then the courier and حفظ
                 wait++;
-                if (wait < 3) return; // the form changes after the country
-                if (wait == 3) for (N x : ns) if (x.edit) log("  box [" + x.label + "] = " + x.text);
+                if (wait < 2) return;
+                if (wait == 2) for (N x : ns) if (x.edit) log("  box [" + x.label + "] = " + x.text);
+                if (!citySet) {
+                    N clbl = findText(ns, "اختر المدينة");
+                    N cb = null; // the city dropdown under its label
+                    if (clbl != null) for (N x : ns)
+                        if (!x.edit && x != clbl && !x.norm.trim().equals("*") && !x.norm.trim().isEmpty() && x.r.top > clbl.r.top + 20 && x.r.top < clbl.r.top + 260 && (cb == null || x.r.top < cb.r.top)) cb = x;
+                    String want = order.city.isEmpty() ? capital(order.dial) : order.city;
+                    if (cb != null && !cb.norm.contains("اختر المدينه") && !cb.norm.contains("جاري التحميل")) { citySet = true; log("city chosen: " + cb.label); return; }
+                    if (wait > 40) { log("city: couldn't choose it — by hand"); host.say("🌍 اختر المدينة (" + want + ") وكمّل العنوان واضغط «حفظ»، وأنا أكمل بعدها"); go(32); return; }
+                    if (cb != null && cb.norm.contains("جاري التحميل")) return; // the cities are loading
+                    if (cityTaps > 0 && wait - cityAt >= 2) {
+                        N row = null;
+                        for (N x : ns) {
+                            if (x.edit || x == cb || x.norm.length() > 40) continue;
+                            String t = x.norm.replaceAll("[^\\p{L} ]", " ").replaceAll("\\s+", " ").trim();
+                            if (t.equals(nz(want)) || t.equals("doha") || t.startsWith(nz(want) + " ")) { row = x; break; }
+                        }
+                        if (row != null) { if (!ensureVisible(row, "المدينة")) return; tap(row, "المدينة " + row.label); cityAt = wait; return; }
+                        if (!cityTyped) for (N x : ns) {
+                            if (!x.edit) continue;
+                            String l = nz(x.label);
+                            boolean under = cb != null && x.r.top >= cb.r.bottom - 10 && x.r.top < cb.r.bottom + 320;
+                            if (under || l.contains("بحث") || l.contains("search")) { type(x, want, "بحث المدينة"); cityTyped = true; cityAt = wait; return; }
+                        }
+                    }
+                    if (cb != null && (cityTaps == 0 || wait - cityAt > 6) && cityTaps < 3) {
+                        if (!ensureVisible(cb, "اختر المدينة")) return;
+                        cityTaps++; cityTyped = false; tap(cb, "اختر المدينة"); cityAt = wait;
+                    } else if (cb == null && clbl == null && cityTaps == 0) seek("اختر المدينة");
+                    return;
+                }
                 for (N x : ns) {
                     if (!x.edit || x.r.top < headerBottom()) continue;
                     String l = nz(x.label);
@@ -562,15 +598,13 @@ final class Pilot {
                     else if (l.contains("الاضافي") || l.contains("additional")) { key = "add"; v = "0"; }
                     else if (l.contains("الشارع") || l.contains("street")) { key = "st"; v = order.district; }
                     else if (l.contains("وصف العنوان") || l.contains("description")) { key = "desc"; v = order.district; }
-                    else if (l.contains("المدينه") || l.contains("city")) { key = "city"; v = order.city.isEmpty() ? capital(order.dial) : order.city; }
-                    else if (l.contains("الحي") || l.contains("المنطقه") || l.contains("zone") || l.contains("district")) { key = "zone"; v = intlPart("(?i)(?:zone|منطقة|منطقه)\\s*(\\d+)", ""); if (!v.isEmpty()) v = "Zone " + v; else v = order.district; }
-                    else if (l.contains("العنوان") || l.contains("address")) { key = "addr"; v = order.district; }
                     if (key == null || intlFilled.contains(key) || v == null || v.isEmpty()) continue;
+                    if (!ensureVisible(x, "خانة " + key)) return;
                     intlFilled.add(key);
                     type(x, v, "عنوان دولي: " + key);
                     return;
                 }
-                if (wait < 7) return;
+                if (wait < 5) return;
                 log("international address boxes filled: " + intlFilled);
                 go(7); // سمسا → شحن مدفوع → حفظ
                 return;
@@ -583,7 +617,7 @@ final class Pilot {
                     host.say("🌍 عنوان دولي (" + order.country + "): اختر الدولة وعبّ العنوان واختر الشحن واضغط «حفظ»، وأنا أكمل بعدها");
                 boolean open = byId(ns, "form-address_form-submit-button") != null || anywhere("form-address_form-submit-button") != null;
                 if (open) intlFormSeen = true;
-                if (wait >= 3 && (addressSaved(ns) || (intlFormSeen && !open))) {
+                if (wait >= 3 && addressSaved(ns) && !open) { // the saved summary («سمسا … مدة الشحن»), not just a folded section
                     log("international address saved by hand");
                     for (N x : ns) if (!x.edit && x.norm.length() < 120 && (x.norm.contains("مده الشحن") || x.norm.contains(","))) log("  shipping summary: " + x.label);
                     go(11); return;
@@ -652,14 +686,17 @@ final class Pilot {
                 wait++;
                 if (noShipping) { if (wait >= 2) go(11); return; }
                 boolean formOpen = byId(ns, "form-address_form-submit-button") != null || anywhere("form-address_form-submit-button") != null;
-                if (addressSaved(ns) || (wait >= 3 && !formOpen)) { log("address saved"); go(afterAddress); return; }
+                if (addressSaved(ns) || (wait >= 3 && !formOpen && !order.intl())) { log("address saved"); go(afterAddress); return; }
                 if (wait >= 6 && formOpen && !addressSaved(ns)) {
                     if (saveTries < 2) { saveTries++; log("address not saved yet — pressing حفظ again (" + saveTries + ")"); go(9); return; }
                     if (order.intl()) { log("international address not saved — something is missing; by hand"); host.say("🌍 كمّل خانات العنوان الناقصة واضغط «حفظ»، وأنا أكمل بعدها"); go(32); return; }
                     stop("ما قدرت أحفظ العنوان (زر «حفظ» حق الشحن). احفظه بيدك وكمّل");
                     return;
                 }
-                if (wait > 14) { log("address form closed — going on"); go(afterAddress); }
+                if (wait > 14) {
+                    if (order.intl()) { log("international address: no saved summary — by hand"); host.say("🌍 تأكد من العنوان واضغط «حفظ»، وأنا أكمل بعدها"); go(32); return; }
+                    log("address form closed — going on"); go(afterAddress);
+                }
                 return;
             }
 
@@ -894,8 +931,8 @@ final class Pilot {
     }
 
     private boolean filledFirst, filledLast, filledMobile;
-    private boolean intlFormSeen, dialSet, dialManual, dialTyped, countryTyped;
-    private int countryTaps, countryAt = -10, countrySwipes;
+    private boolean intlFormSeen, dialSet, dialManual, dialTyped, countryTyped, citySet, cityTyped;
+    private int countryTaps, countryAt = -10, countrySwipes, editTaps, cityTaps, cityAt = -10;
     private final java.util.HashSet<String> intlFilled = new java.util.HashSet<>();
 
     /** The order's country on this row: «قطر» / «Qatar» (not a longer text that happens to mention it). */
@@ -1688,13 +1725,60 @@ final class Pilot {
     private void nudge(boolean up) {
         DisplayMetrics m = svc.getResources().getDisplayMetrics();
         float x = m.widthPixels / 2f, a = m.heightPixels * 0.55f, b = m.heightPixels * 0.35f;
+        drag(x, up ? a : b, up ? b : a, 400);
+    }
+
+    /**
+     * Where Salla's Google map sits on screen {top, bottom}, or null. A finger drag on the map moves the map,
+     * not the page — and Salla then fills in a Saudi national address from wherever the map stopped.
+     */
+    private int[] mapBand() {
+        ArrayList<N> ns = lastNs;
+        if (ns == null) return null;
+        int top = Integer.MAX_VALUE, bot = -1;
+        for (N n : ns) {
+            if (n.edit) continue;
+            String t = n.norm;
+            if (t.contains("map data") || t.contains("خرائط google") || t.contains("عناصر التحك") || t.equals("google")
+                    || t.contains("show your location") || t.equals("البنود") || t.startsWith("البنود (")) { top = Math.min(top, n.r.top); bot = Math.max(bot, n.r.bottom); }
+        }
+        if (bot < 0) return null;
+        int h = svc.getResources().getDisplayMetrics().heightPixels;
+        int mapTop = Math.min(top, bot - (int) (h * 0.38f)); // the controls sit at the map's bottom; the map is about a third of the screen tall
+        for (N n : ns) // its top is right under the short-address hint when that's on screen
+            if (!n.edit && n.norm.contains("العنوان المختصر يجب") && n.r.bottom < bot - 200 && n.r.bottom > mapTop - 250) mapTop = Math.max(mapTop, n.r.bottom);
+        return new int[]{Math.max(0, mapTop - 30), bot + 50};
+    }
+
+    /** A vertical finger drag that never starts or passes over the map; if there's no room, the page's own scroll. */
+    private void drag(float x, float a, float b, long ms) {
+        int[] map = mapBand();
+        if (map != null && Math.max(a, b) > map[0] && Math.min(a, b) < map[1]) {
+            DisplayMetrics m = svc.getResources().getDisplayMetrics();
+            float upTop = headerBottom() + 30, upBot = map[0], dnTop = map[1], dnBot = barTop(m) - 30;
+            float upRoom = upBot - upTop, dnRoom = dnBot - dnTop;
+            float room = Math.max(upRoom, dnRoom), len = Math.min(Math.abs(a - b), room - 40);
+            if (len >= 150) {
+                float mid = upRoom >= dnRoom ? (upTop + upBot) / 2f : (dnTop + dnBot) / 2f;
+                float na = a > b ? mid + len / 2f : mid - len / 2f, nb = a > b ? mid - len / 2f : mid + len / 2f;
+                log("drag beside the map (" + (int) na + "→" + (int) nb + ", map " + map[0] + "-" + map[1] + ")");
+                a = na; b = nb;
+            } else {
+                AccessibilityNodeInfo r = root();
+                AccessibilityNodeInfo sc = r == null ? null : biggestScrollable(r);
+                boolean ok = sc != null && sc.performAction(a > b ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
+                acted();
+                log("map fills the screen — page scroll " + (a > b ? "down" : "up") + (ok ? "" : " (FAILED)"));
+                return;
+            }
+        }
         host.passThrough();
         Path p = new Path();
-        p.moveTo(x, up ? a : b);
-        p.lineTo(x, up ? b : a);
+        p.moveTo(x, a);
+        p.lineTo(x, b);
         try {
             svc.dispatchGesture(new GestureDescription.Builder()
-                    .addStroke(new GestureDescription.StrokeDescription(p, 0, 400)).build(), null, null);
+                    .addStroke(new GestureDescription.StrokeDescription(p, 0, ms)).build(), null, null);
         } catch (Exception ignored) {}
     }
 
@@ -1713,14 +1797,7 @@ final class Pilot {
         float dist = Math.max(-m.heightPixels * 0.45f, Math.min(m.heightPixels * 0.45f, cy - want)); // >0: page up
         float x = m.widthPixels / 2f, mid = m.heightPixels * 0.5f;
         float a = mid + dist / 2f, b = mid - dist / 2f;
-        host.passThrough();
-        Path p = new Path();
-        p.moveTo(x, a);
-        p.lineTo(x, b);
-        try {
-            svc.dispatchGesture(new GestureDescription.Builder()
-                    .addStroke(new GestureDescription.StrokeDescription(p, 0, 500)).build(), null, null);
-        } catch (Exception ignored) {}
+        drag(x, a, b, 500);
         log("bring «" + why + "» to the middle (" + (int) cy + " → " + (int) want + ")");
         return false;
     }
@@ -1780,14 +1857,7 @@ final class Pilot {
     private void swipe(boolean down) {
         DisplayMetrics m = svc.getResources().getDisplayMetrics();
         float x = m.widthPixels / 2f, a = m.heightPixels * 0.70f, b = m.heightPixels * 0.35f;
-        host.passThrough();
-        Path p = new Path();
-        p.moveTo(x, down ? a : b);
-        p.lineTo(x, down ? b : a);
-        try {
-            svc.dispatchGesture(new GestureDescription.Builder()
-                    .addStroke(new GestureDescription.StrokeDescription(p, 0, 350)).build(), null, null);
-        } catch (Exception ignored) {}
+        drag(x, down ? a : b, down ? b : a, 350);
     }
 
     // ------------------------------------------------------------------ log
