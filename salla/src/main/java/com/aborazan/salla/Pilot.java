@@ -88,7 +88,10 @@ final class Pilot {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (!running) return;
-            try { step(); } catch (Exception e) { log("ERR " + e); }
+            try { step(); } catch (Exception e) {
+                StackTraceElement[] st = e.getStackTrace();
+                log("ERR " + e + (st.length > 0 ? " at " + st[0] : "") + (st.length > 1 ? " ← " + st[1] : ""));
+            }
             if (running) h.postDelayed(this, 1000);
         }
     };
@@ -669,7 +672,7 @@ final class Pilot {
                     host.say("🌍 عنوان دولي (" + order.country + "): اختر الدولة وعبّ العنوان واختر الشحن واضغط «حفظ»، وأنا أكمل بعدها");
                 boolean open = byId(ns, "form-address_form-submit-button") != null || anywhere("form-address_form-submit-button") != null;
                 if (open) intlFormSeen = true;
-                if (wait >= 3 && addressSaved(ns) && !open) { // the saved summary («سمسا … مدة الشحن»), not just a folded section
+                if (wait >= 3 && !open && (addressSaved(ns) || anywhereText("مدة الشحن"))) { // the saved summary («سمسا … مدة الشحن»), not just a folded section
                     log("international address saved by hand");
                     for (N x : ns) if (!x.edit && x.norm.length() < 120 && (x.norm.contains("مده الشحن") || x.norm.contains(","))) log("  shipping summary: " + x.label);
                     go(11); return;
@@ -738,7 +741,7 @@ final class Pilot {
                 wait++;
                 if (noShipping) { if (wait >= 2) go(11); return; }
                 boolean formOpen = byId(ns, "form-address_form-submit-button") != null || anywhere("form-address_form-submit-button") != null;
-                if (addressSaved(ns) || (wait >= 3 && !formOpen && !order.intl())) { log("address saved"); go(afterAddress); return; }
+                if (addressSaved(ns) || (wait >= 3 && !formOpen && (!order.intl() || anywhereText("مدة الشحن")))) { log("address saved"); go(afterAddress); return; }
                 if (wait >= 6 && formOpen && !addressSaved(ns)) {
                     if (saveTries < 2) { saveTries++; log("address not saved yet — pressing حفظ again (" + saveTries + ")"); go(9); return; }
                     if (order.intl()) { log("international address not saved — something is missing; by hand"); host.say("🌍 كمّل خانات العنوان الناقصة واضغط «حفظ»، وأنا أكمل بعدها"); go(32); return; }
@@ -1771,6 +1774,24 @@ final class Pilot {
         boolean up = n.r.centerY() >= barTop(svc.getResources().getDisplayMetrics()) - 20;
         nudge(up);
         log("move page " + (up ? "up" : "down") + " to bring «" + why + "» into view");
+        return false;
+    }
+
+    /** Some words anywhere on the page, also scrolled out of sight. */
+    private boolean anywhereText(String w) {
+        AccessibilityNodeInfo r = root();
+        if (r == null) return false;
+        String nw = nz(w);
+        java.util.ArrayDeque<AccessibilityNodeInfo> q = new java.util.ArrayDeque<>();
+        q.add(r);
+        int seen = 0;
+        while (!q.isEmpty() && seen++ < 4000) {
+            AccessibilityNodeInfo a = q.poll();
+            if (a == null) continue;
+            CharSequence t = a.getText();
+            if (t != null && t.length() < 200 && nz(t.toString()).contains(nw)) return true;
+            for (int i = 0; i < a.getChildCount(); i++) q.add(a.getChild(i));
+        }
         return false;
     }
 
