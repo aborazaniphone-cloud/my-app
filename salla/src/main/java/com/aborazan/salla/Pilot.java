@@ -224,7 +224,7 @@ final class Pilot {
                     return;
                 }
                 // an old draft opens straight on «تعديل الطلب» (إضافة منتج + مسح المسودة) instead of the product search
-                if (isOrderPage(ns)) {
+                if (isOrderPage(ns) && !addingAgain) {
                     if (draftClears < 2) { log("old draft opened — clearing it"); go(21); return; }
                     stop("سلة تفتح مسودة قديمة كل مرة. امسحها بيدك وأعد المحاولة");
                     return;
@@ -237,7 +237,7 @@ final class Pilot {
 
             case 3: // tap the product card
                 n = valueBelow(ns, product, typedTop());
-                if (n != null && wait >= 1) { tap(n, "المنتج " + product); go(order.amount.isEmpty() ? 4 : 24); return; }
+                if (n != null && wait >= 1) { addingAgain = false; tap(n, "المنتج " + product); go(order.amount.isEmpty() ? 4 : 24); return; }
                 if (++wait > 8) stop("ما لقيت المنتج «" + product + "». تأكد إنه موجود وفيه كمية");
                 return;
 
@@ -245,6 +245,16 @@ final class Pilot {
                 wait++;
                 N price = null;
                 for (N x : ns) if (x.edit && x.id.startsWith("editable-input") && (price == null || x.r.top < price.r.top)) price = x;
+                if (price == null && findText(ns, "ابدأ بإضافة أول منتج") != null) { // Salla didn't take the product: add it again
+                    if (++emptyTicks < 4) return;
+                    if (productRetries >= 2) { stop("سلة ما ضافت المنتج «" + product + "». أضفه بيدك وكمّل"); return; }
+                    N add = findText(ns, "إضافة منتج");
+                    if (add != null) {
+                        productRetries++; emptyTicks = 0; addingAgain = true;
+                        log("the product didn't go in — adding it again (" + productRetries + ")");
+                        tap(add, "إضافة منتج"); go(2); return;
+                    }
+                }
                 if (price == null) { // the page may be moving (keyboard closing): only a long absence counts
                     if (!ns.isEmpty() && ++priceMissing > 8)
                         stop("ما لقيت خانة سعر المنتج. اكتب المبلغ " + order.amount + " بيدك وكمّل");
@@ -966,7 +976,8 @@ final class Pilot {
     }
 
     private boolean filledFirst, filledLast, filledMobile;
-    private boolean mapSet, mapTyped;
+    private boolean mapSet, mapTyped, addingAgain;
+    private int emptyTicks, productRetries;
     private int mapTries, mapAt = -10;
 
     private static String englishCity(String dial) {
