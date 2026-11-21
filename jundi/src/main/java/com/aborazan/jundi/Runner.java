@@ -554,9 +554,10 @@ final class Runner {
             if (l.r.centerY() > p.h * 0.55f && l.low.replaceAll("[^a-z]", "").equals("go")) go = l;
         if (go == null) { log("ما لقيت زر Go تحت"); back(); sleep(700, 1000); return; }
         tapMid(go.r, "Go");
+        Prefs.p(svc).edit().putLong("own_until", System.currentTimeMillis() + 15 * 60_000L).apply();
         sleep(2500, 3500); // the map flies to it
 
-        // 3) the squad
+        // 3) share it, then the squad
         int[] at = radarSend(dig);
         if (at == null) return;
         log(what + ": أرسلت فيلق");
@@ -567,7 +568,7 @@ final class Runner {
     }
 
     private Screen.Word radarTask(Screen s) {
-        Screen.Word w = s.anyLine("Dig Up Treasure", "DigUpTreasure", "Test Flight", "TestFlight");
+        Screen.Word w = s.anyLine("Dig Up Treasure", "DigUpTreasure", "Dig Up", "Treasure", "Test Flight", "TestFlight");
         if (w != null) return w;
         // by the task icons the user taught on the radar screen
         Bitmap b = shot();
@@ -584,6 +585,30 @@ final class Runner {
             }
         } finally { b.recycle(); }
         return null;
+    }
+
+    /** The share mark at the top right of the shovel / gear window: posts the dig in chat; picks "field gun" if asked. */
+    private boolean share() {
+        if (!Shape.taught(svc, "sharebtn")) { log("ما علمتني زر المشاركة، أكمل بدونها"); return false; }
+        Bitmap b = shot();
+        if (b == null) return false;
+        Shape.Hit h;
+        try { h = Shape.findNear(svc, "sharebtn", b, 0.15f, 0.12f); } finally { b.recycle(); }
+        if (h != null) log("🎯 زر المشاركة: تطابق " + Math.round(h.score * 100) + "% عند (" + h.x + "," + h.y + ")");
+        if (h == null || h.score < 0.70 || h.score > 1.0) { log("ما لقيت زر المشاركة"); return false; }
+        tapAt(h.x, h.y, "📣 مشاركة");
+        for (int i = 0; i < 3; i++) {
+            Screen s = look("نافذة المشاركة");
+            if (s == null) break;
+            Screen.Word g = s.line("field gun");
+            if (g == null) g = s.line("fieldgun");
+            if (g != null) { tapMid(g.r, "قروب field gun"); continue; }
+            Screen.Word ok = s.exact("Send", "Share", "Confirm", "OK");
+            if (ok != null && !s.has("March")) { tapMid(ok.r, ok.text); continue; }
+            break;
+        }
+        log("📣 شاركت الحفار");
+        return true;
     }
 
     /** Reads the countdown on the button; from 3 s down, taps the button fast until it goes (20 s at most). */
@@ -688,6 +713,15 @@ final class Runner {
             if (h == null || h.score < 0.70 || h.score > 1.0) { log("ما لقيت " + name); back(); sleep(700, 1000); continue; }
             tapAt(h.x, h.y, name);
             int[] at = {h.x, h.y};
+            if (share()) {
+                // back to the same window for the squad
+                Screen w = look("بعد المشاركة");
+                if (w == null || !w.has("March")) {
+                    tapAt(m.w / 2 + rnd.nextInt(21) - 10, m.h / 2 + rnd.nextInt(21) - 10, dig ? "الحفار" : "الطيارة");
+                    sleep(500, 800);
+                    tapAt(at[0], at[1], name);
+                }
+            }
             Screen q = squadScreen();
             if (q == null) { back(); sleep(700, 1000); continue; }
             if (tired(q)) return null;

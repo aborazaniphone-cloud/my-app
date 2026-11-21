@@ -348,6 +348,7 @@ public class Bot extends AccessibilityService {
                         Screen s = Screen.readAsIs(strip);
                         for (Screen.Word l : s.lines) {
                             String t = l.low.replaceAll("[^a-z]", "");
+                            if (t.startsWith("squad") && (t.contains("digup") || t.contains("testflight"))) continue; // my own (Squad07)
                             if (t.contains("digup") || t.contains("uptreasure")) { dig = true; why = "كلام: " + l.text; }
                             if (t.contains("testflight") || t.contains("flightfail")) { plane = true; why = "كلام: " + l.text; }
                             if (t.equals("world") || t.equals("base")) base = true;
@@ -370,6 +371,8 @@ public class Bot extends AccessibilityService {
                 long now = System.currentTimeMillis();
                 android.content.SharedPreferences p = Prefs.p(this);
                 String job = null;
+                // my own digger / plane from the radar: no alert for it
+                if (now < p.getLong("own_until", 0)) { if (dig || plane) { digShown = dig; planeShown = plane; } dig = false; plane = false; }
                 if (dig && !digShown && now - p.getLong("dig_last", 0) >= Prefs.ALERT_GAP_MS) {
                     job = "digmsg";
                     p.edit().putLong("dig_last", now).apply();
@@ -465,6 +468,8 @@ public class Bot extends AccessibilityService {
                 v -> { closeMenu(); teach("one:rdig"); }), full(this, 40, 6));
         box.addView(button(this, (Shape.taught(this, "rplane") ? "✅ " : "🎯 ") + "علّمني مهمة الطيارة (الرادار)", WHITE, INK,
                 v -> { closeMenu(); teach("one:rplane"); }), full(this, 40, 6));
+        box.addView(button(this, (Shape.taught(this, "sharebtn") ? "✅ " : "🎯 ") + "علّمني زر المشاركة (نافذة الفاس)", WHITE, INK,
+                v -> { closeMenu(); teach("one:sharebtn"); }), full(this, 40, 6));
         boolean w = Prefs.watch(this);
         box.addView(button(this, w ? "👁 المراقبة: شغالة (اضغط للإيقاف)" : "👁 المراقبة: طافية (اضغط للتشغيل)",
                 w ? GREEN : PALE, w ? WHITE : INK, v -> { closeMenu(); toggleWatch(); }), full(this, 40, 6));
@@ -499,7 +504,8 @@ public class Bot extends AccessibilityService {
                 : k.equals("one:digbtn") ? "زر الفاس جنب الحفار"
                 : k.equals("one:planebtn") ? "زر الترس جنب الطيارة"
                 : k.equals("one:rdig") ? "أيقونة مهمة الحفار في الرادار"
-                : k.equals("one:rplane") ? "أيقونة مهمة الطيارة في الرادار" : Prefs.placeName(k);
+                : k.equals("one:rplane") ? "أيقونة مهمة الطيارة في الرادار"
+                : k.equals("one:sharebtn") ? "علامة المشاركة أعلى يمين نافذة الفاس" : Prefs.placeName(k);
         TextView t = tv(this, "اضغط على " + name + " في اللعبة\n(اضغط هنا بالنص للإلغاء ✕)", 16, WHITE, true);
         t.setGravity(Gravity.CENTER);
         t.setBackground(round(this, 0xCC1B1B1B, 14));
@@ -524,7 +530,8 @@ public class Bot extends AccessibilityService {
                 String what = key.equals("digger") ? "أيقونة الحفار" : key.equals("plane") ? "أيقونة الطيارة"
                         : key.equals("help") ? "قبضة المساعدة" : key.equals("swords") ? "زر السيفين"
                         : key.equals("digbtn") ? "زر الحفر (الفاس)" : key.equals("planebtn") ? "زر الطيارة (الترس)"
-                        : key.equals("rdig") ? "مهمة الحفار في الرادار" : key.equals("rplane") ? "مهمة الطيارة في الرادار" : "أيقونة Lucky Gift";
+                        : key.equals("rdig") ? "مهمة الحفار في الرادار" : key.equals("rplane") ? "مهمة الطيارة في الرادار"
+                        : key.equals("sharebtn") ? "زر المشاركة" : "أيقونة Lucky Gift";
                 if (key.equals("help")) Prefs.p(this).edit().putBoolean("help_live", true).apply();
                 learnShape(key, x, y, key.equals("help") ? 0.087f : 0.09f, what, null);
                 return true;
