@@ -974,7 +974,7 @@ final class Pilot {
 
     // ------------------------------------------------------------------ the waybill job (steps 40–49)
 
-    private int wbCartonFix, wbTickTries, wbDotTaps, wbWant, wbAt = -10, wbActTaps, wbExecTaps, wbForm, wbRetries, wbChipTaps, wbCartonTaps;
+    private int wbExecScrolls, wbCartonFix, wbTickTries, wbDotTaps, wbWant, wbAt = -10, wbActTaps, wbExecTaps, wbForm, wbRetries, wbChipTaps, wbCartonTaps;
     private boolean wbOpened, wbNewLogged, wbUrlTapped, wbDownloading;
     private long wbBrowserAt;
     private final java.util.HashSet<String> wbBefore = new java.util.HashSet<>();
@@ -1064,6 +1064,11 @@ final class Pilot {
     private boolean wbFormOpen(ArrayList<N> ns) {
         return byId(ns, "boxes") != null || byId(ns, "send_status_sms") != null || findText(ns, "عدد الكراتين") != null
                 || findText(ns, "اشعار العميل") != null || anywhere("boxes") != null || anywhere("send_status_sms") != null;
+    }
+
+    /** The «تم التنفيذ» form is still there (its cartons box or its button), on screen or below it. */
+    private boolean wbFormStillOpen() {
+        return anywhere("boxes") != null || anywhere("form-action-status_1-submit-button") != null;
     }
 
     /** «تنفيذ الإجراء» of the status window (by its id when Salla gives one). */
@@ -1174,8 +1179,8 @@ final class Pilot {
 
             case 45: { // عدد الكراتين = 1 (a dropdown), SMS and «عدم ارسال تفاصيل المنتجات» left unticked, then «تنفيذ الإجراء»
                 wait++;
-                N exec = wbExec(ns);
-                if (exec == null) { if (wait > 10) stop("راح نموذج «تم التنفيذ» قبل لا أعبّيه. أرسل السجل 📄"); return; }
+                N exec = wbExec(ns); // may be below the screen (null) while the form is open
+                if (exec == null && !wbFormStillOpen()) { if (wait > 10) stop("راح نموذج «تم التنفيذ» قبل لا أعبّيه. أرسل السجل 📄"); return; }
                 if (wait - wbAt < 2) return;
                 wbAt = wait;
                 if (wbForm == 0) { // open the cartons list
@@ -1220,6 +1225,12 @@ final class Pilot {
                     wbForm = 3;
                     return;
                 }
+                if (exec == null) { // below the screen: move the window up till it shows
+                    if (++wbExecScrolls > 6) { stop("ما بان زر «تنفيذ الإجراء». اضغطه بيدك"); return; }
+                    swipe(true);
+                    log("«تنفيذ الإجراء» is below the screen — moving the window up");
+                    return;
+                }
                 wbExecTaps++;
                 wbPress(exec, "تنفيذ الإجراء");
                 go(46);
@@ -1229,7 +1240,7 @@ final class Pilot {
             case 46: { // waiting for Salla to apply «تم التنفيذ»
                 wait++;
                 N exec = wbExec(ns);
-                if (exec != null) {
+                if (exec != null || wbFormStillOpen()) {
                     if (findText(ns, "اختر قيمة واحدة") != null && wbCartonFix < 2) { // Salla: cartons empty
                         wbCartonFix++;
                         log("Salla says the cartons are empty — choosing again");
@@ -1239,7 +1250,7 @@ final class Pilot {
                     }
                     N e = problem(ns);
                     if (e != null && wait >= 3) { log("Salla says: " + e.label); stop("⛔ سلة رفضت «تم التنفيذ»: " + e.label); return; }
-                    if (wait == 6 && wbExecTaps < 2) { wbExecTaps++; wbPress(exec, "تنفيذ الإجراء (مرة ثانية)"); return; }
+                    if (wait == 6 && wbExecTaps < 2 && exec != null) { wbExecTaps++; wbPress(exec, "تنفيذ الإجراء (مرة ثانية)"); return; }
                     if (wait > 20) stop("ضغطت «تنفيذ الإجراء» والنموذج ما تسكّر. شيّك على الطلب");
                     return;
                 }
