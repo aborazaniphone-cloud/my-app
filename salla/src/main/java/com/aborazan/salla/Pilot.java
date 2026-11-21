@@ -44,7 +44,7 @@ final class Pilot {
         this.svc = svc;
         this.host = host;
         this.order = order;
-        this.product = Order.prefs(svc).getString("pName", "تيست");
+        this.product = order.intl() ? "Oud sample" : Order.prefs(svc).getString("pName", "تيست"); // Gulf orders: the international product
         this.code = order.shortAddr.trim().toUpperCase(Locale.ROOT);
         this.mobile = order.phone9();
     }
