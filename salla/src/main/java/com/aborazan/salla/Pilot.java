@@ -171,8 +171,8 @@ final class Pilot {
         }
 
         // walked off the order page by mistake (home page, or the side menu opened)?
-        if (((step >= 4 && step <= 20) || step == 24)
-                && (findText(ns, "حياك الله") != null || findText(ns, "الادوات المساعده") != null)) {
+        if (((step >= 4 && step <= 20) || step == 24 || (step >= 32 && step <= 35))
+                && (findText(ns, "حياك الله") != null || findText(ns, "الادوات المساعده") != null || findText(ns, "منتج جديد") != null)) {
             stop("⛔ طلعت من صفحة الطلب بالغلط. ارجع للطلب (المسودة) وكمّل بيدك، أو امسحها وأعد المحاولة");
             return;
         }
@@ -517,7 +517,7 @@ final class Pilot {
                     return;
                 }
                 n = findText(ns, "شحن وتوصيل");
-                if (n != null) { if (choose(ns, n, "شحن وتوصيل")) go(order.intl() ? 33 : 5); return; }
+                if (n != null) { if (choose(ns, n, "شحن وتوصيل")) go(order.intl() ? 35 : 5); return; } // Gulf: the map search first (it sets the country too)
                 seek("شحن وتوصيل");
                 return;
 
@@ -1778,10 +1778,17 @@ final class Pilot {
     /** Top of the fixed bottom bar («إنشاء الطلب» / «مسح المسودة»), or of the tab bar. */
     private int barTop(DisplayMetrics m) {
         int top = (int) (m.heightPixels * 0.92f);
+        boolean navHigh = false; // the keyboard is up: the bottom bar (and the tabs) float right above it
         for (N x : lastNs)
-            if (!x.edit && x.r.top > m.heightPixels * 0.6f && (x.norm.contains("انشاء الطلب") || x.norm.contains("مسح المسوده")
-                    || x.norm.contains("الرئيسيه") || x.norm.equals("الطلبات") || x.norm.contains("التقارير") || x.norm.contains("مشمر")))
-                top = Math.min(top, x.r.top - 40);
+            if (!x.edit && x.r.top > m.heightPixels * 0.25f && x.r.top <= m.heightPixels * 0.6f && (x.norm.contains("الرئيسيه") || x.norm.contains("التقارير") || x.norm.contains("مشمر")))
+                navHigh = true;
+        for (N x : lastNs) {
+            if (x.edit) continue;
+            boolean nav = x.norm.contains("الرئيسيه") || x.norm.equals("الطلبات") || x.norm.contains("التقارير") || x.norm.contains("مشمر");
+            boolean bar = x.norm.contains("انشاء الطلب") || x.norm.contains("مسح المسوده");
+            float low = navHigh ? m.heightPixels * 0.25f : m.heightPixels * 0.6f;
+            if ((nav || bar) && x.r.top > low) top = Math.min(top, x.r.top - 40);
+        }
         return top;
     }
 
