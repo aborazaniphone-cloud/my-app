@@ -67,6 +67,13 @@
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- the order's shipping label (PDF), handed to WhatsApp -->
+        <provider
+            android:name=".Waybill$Files"
+            android:authorities="com.aborazan.salla.files"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <service
             android:name=".Bubble"
             android:label="@string/bubble_name"

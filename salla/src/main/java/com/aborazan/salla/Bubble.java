@@ -43,6 +43,9 @@ public class Bubble extends AccessibilityService {
     private Pilot pilot;
     /** Set when "add in the Salla app" is pressed: the autopilot starts as soon as Salla is on screen. */
     static boolean autoStart;
+    /** Set from the 📦 choice on our own confirmation message: run the waybill job on this Salla order number. */
+    static String waybillNo;
+    static String waybillName = "";
     private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
 
     static boolean on() { return instance != null; }
@@ -92,6 +95,11 @@ public class Bubble extends AccessibilityService {
                 autoStart = false;
                 h.postDelayed(this::startPilot, 2500);
             }
+            if (isSalla(p) && waybillNo != null && !piloting()) {
+                String no = waybillNo;
+                waybillNo = null;
+                h.postDelayed(() -> startWaybill(no), 2500);
+            }
             return;
         }
         if (p.equals(getPackageName()) || p.equals("com.android.systemui") || p.equals("android") || isKeyboard(p)) return;
@@ -111,6 +119,7 @@ public class Bubble extends AccessibilityService {
         if (sallaOnScreen()) return;
         if (pilot.finishing()) { h.postDelayed(this.checkStillInSalla, 2000); return; } // order just confirmed: Salla is changing pages
         if (pilot.inPicker()) return; // we opened the photo picker ourselves (receipt)
+        if (pilot.away()) return; // the shipping label opened in the browser — on purpose
         pilot.stop("طلعت من سلة فوقفت");
         where = "";
         hideAll();
@@ -276,6 +285,63 @@ public class Bubble extends AccessibilityService {
         paint();
     }
 
+    // ------------------------------------------------------------------ the waybill job: «تم التنفيذ» + the label to the customer
+
+    /** The saved order with this Salla number, or a bare one (no phone: the chat is then picked by hand). */
+    static Order orderBySallaNo(android.content.Context c, String no) {
+        for (Order o : Order.all(c)) if (no.equals(o.sallaNo)) return o;
+        return null;
+    }
+
+    private void startWaybill(String no) {
+        if (piloting()) return;
+        Order found = orderBySallaNo(this, no);
+        final Order o;
+        if (found != null) o = found;
+        else { o = new Order(); o.sallaNo = no; o.name = waybillName; }
+        Pilot.note("📦 waybill job for #" + no + (found == null ? " (order not saved here: no phone)" : " → " + o.phone));
+        hidePanel();
+        pilot = Pilot.waybill(this, new Pilot.Host() {
+            @Override public void say(String s) { toast(s); paint(); }
+            @Override public void stopped(String why) {
+                paint();
+                Toast.makeText(Bubble.this, why, Toast.LENGTH_LONG).show();
+                java.io.File f = pilot == null ? null : pilot.waybillFile();
+                if (f != null) h.postDelayed(() -> sendWaybill(o, no, f), 1500);
+            }
+            @Override public void passThrough() { letTouchesThrough(); }
+        }, o, no);
+        pilot.start();
+        paint();
+    }
+
+    static final String DEFAULT_WB_MSG = "هذي بوليصة شحن طلبك رقم {رقم_الطلب} 📦";
+
+    /** The PDF to the customer's chat (WhatsApp asks «إرسال؟» — pressed for him), then a short line about it. */
+    private void sendWaybill(Order o, String no, java.io.File f) {
+        boolean hasPhone = o.phone9().length() >= (o.dial.isEmpty() ? 9 : 7);
+        String pkg = Order.prefs(this).getString("waPkg", WA);
+        android.net.Uri u = Waybill.uri(f);
+        Intent i = new Intent(Intent.ACTION_SEND).setType("application/pdf")
+                .putExtra(Intent.EXTRA_STREAM, u)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        i.setClipData(ClipData.newRawUri("بوليصة", u));
+        if (hasPhone) i.putExtra("jid", o.dialCode() + o.phone9() + "@s.whatsapp.net");
+        i.setPackage(pkg);
+        Pilot.note("📦 sending the label to " + (hasPhone ? o.phone : "(chat picked by hand)") + " via " + pkg);
+        try { startActivity(i); }
+        catch (Exception e) {
+            try { i.setPackage(pkg.equals(WA) ? WAB : WA); startActivity(i); }
+            catch (Exception e2) { Pilot.note("📦 FAILED: WhatsApp would not open (" + e2 + ")"); toast("ما قدرت أفتح الواتساب للبوليصة"); return; }
+        }
+        if (!hasPhone) { toast("📦 الطلب مو محفوظ عندي: اختر محادثة العميل وأرسل"); return; }
+        pressSend("📦", "📦 أرسلت البوليصة للعميل", () -> {
+            String t = Order.prefs(this).getString("wbMsg", DEFAULT_WB_MSG)
+                    .replace("{رقم_الطلب}", "#" + no).replace("{الاسم}", o.name.trim()).trim();
+            h.postDelayed(() -> sendText(o, t, "📦"), 2500);
+        });
+    }
+
     // ------------------------------------------------------------------ "your order is in" message to the customer
 
     static final String DEFAULT_MSG = "السلام عليكم {الاسم} 🌹\nتم إضافة طلبك في نظامنا برقم {رقم_الطلب} ✅\nالمبلغ: {المبلغ} ريال\nشاكرين لك ثقتك 🙏";
@@ -307,29 +373,38 @@ public class Bubble extends AccessibilityService {
 
     private Runnable confirm;
 
-    /** Opens the customer's chat with the message typed in, then presses WhatsApp's send button. */
     private void sendConfirm(Order o) {
         if (o == null || o.phone9().length() < (o.dial.isEmpty() ? 9 : 7)) { Pilot.note("📩 no message: no phone number"); return; }
-        Pilot.note("📩 message to " + o.phone + " — opening WhatsApp");
+        sendText(o, confirmText(this, o), "📩");
+    }
+
+    /** Opens the customer's chat with the message typed in, then presses WhatsApp's send button. */
+    private void sendText(Order o, String text, String tag) {
+        Pilot.note(tag + " message to " + o.phone + " — opening WhatsApp");
         String pkg = Order.prefs(this).getString("waPkg", WA);
-        String url = "https://api.whatsapp.com/send?phone=" + o.dialCode() + o.phone9() + "&text=" + android.net.Uri.encode(confirmText(this, o));
+        String url = "https://api.whatsapp.com/send?phone=" + o.dialCode() + o.phone9() + "&text=" + android.net.Uri.encode(text);
         Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         i.setPackage(pkg);
         try { startActivity(i); }
         catch (Exception e) {
             try { i.setPackage(pkg.equals(WA) ? WAB : WA); startActivity(i); }
-            catch (Exception e2) { Pilot.note("📩 FAILED: WhatsApp would not open (" + e2 + ")"); toast("ما قدرت أفتح الواتساب لرسالة التأكيد"); return; }
+            catch (Exception e2) { Pilot.note(tag + " FAILED: WhatsApp would not open (" + e2 + ")"); toast("ما قدرت أفتح الواتساب"); return; }
         }
+        pressSend(tag, tag.equals("📩") ? "📩 أرسلت للعميل إن طلبه انضاف" : "📦 أرسلت رسالة البوليصة", null);
+    }
+
+    /** Presses WhatsApp's send button (the chat's arrow, or «إرسال» in its "send this file?" box) within 15 s. */
+    private void pressSend(String tag, String doneToast, Runnable after) {
         final long until = System.currentTimeMillis() + 15_000;
         final boolean[] sent = {false};
         final String[] seenPkg = {""};
         confirm = () -> {
             if (sent[0]) return;
-            if (System.currentTimeMillis() > until) { confirm = null; Pilot.note("📩 FAILED: no send button within 15 s — screen: " + seenPkg[0]); toast("ما قدرت أضغط إرسال في الواتساب. أرسل الرسالة بيدك"); return; }
+            if (System.currentTimeMillis() > until) { confirm = null; Pilot.note(tag + " FAILED: no send button within 15 s — screen: " + seenPkg[0]); toast("ما قدرت أضغط إرسال في الواتساب. أرسل بيدك"); return; }
             AccessibilityNodeInfo root = getRootInActiveWindow();
             if (root == null || root.getPackageName() == null) return;
             String p = root.getPackageName().toString();
-            if (!p.equals(seenPkg[0])) { seenPkg[0] = p; Pilot.note("📩 on screen: " + p); }
+            if (!p.equals(seenPkg[0])) { seenPkg[0] = p; Pilot.note(tag + " on screen: " + p); }
             if (!p.equals(WA) && !p.equals(WAB)) return;
             List<AccessibilityNodeInfo> b = root.findAccessibilityNodeInfosByViewId(p + ":id/send");
             AccessibilityNodeInfo send = b == null || b.isEmpty() ? null : b.get(0);
@@ -338,8 +413,9 @@ public class Bubble extends AccessibilityService {
             if (send.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
                 sent[0] = true;
                 confirm = null;
-                Pilot.note("📩 SENT ✅ (" + p + ")");
-                toast("📩 أرسلت للعميل إن طلبه انضاف");
+                Pilot.note(tag + " SENT ✅ (" + p + ")");
+                toast(doneToast);
+                if (after != null) after.run();
             }
         };
         h.postDelayed(new Runnable() { // also check on a timer, in case the chat opens without screen events
@@ -351,6 +427,8 @@ public class Bubble extends AccessibilityService {
         if (n == null) return null;
         CharSequence d = n.getContentDescription();
         if (d != null && n.isClickable()) for (String w : words) if (d.toString().trim().equalsIgnoreCase(w)) return n;
+        CharSequence t = n.getText(); // a dialog button («Send» / «إرسال»)
+        if (t != null && n.isClickable()) for (String w : words) if (t.toString().trim().equalsIgnoreCase(w)) return n;
         for (int i = 0; i < n.getChildCount(); i++) {
             AccessibilityNodeInfo r = byDesc(n.getChild(i), words);
             if (r != null) return r;

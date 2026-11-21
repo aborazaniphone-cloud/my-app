@@ -28,7 +28,9 @@ final class Pilot {
     private static final String[] STEP_NAME = {
             "فتح طلب جديد", "فتح طلب جديد", "البحث عن المنتج", "اختيار المنتج", "شحن وتوصيل", "العنوان المختصر",
             "اختيار العنوان", "شحن مدفوع", "سمسا", "حفظ العنوان", "التأكد من العنوان", "حالة الدفع",
-            "البحث عن العميل", "اختيار العميل", "عميل جديد", "إنشاء الطلب", "التأكد من الطلب", "سمسا مرة ثانية", "تحويل بنكي", "حفظ الدفع", "التأكد من الدفع", "مسح المسودة القديمة", "تأكيد مسح المسودة", "البدء من جديد", "السعر", "الحساب البنكي", "اختيار الحساب", "رفع الإيصال", "اختيار صورة الإيصال", "انتظار رفع الإيصال", "الرجوع لقائمة الطلبات", "رابط الدفع", "عنوان دولي (يدوي)", "اختيار الدولة", "تعبئة العنوان الدولي", "تحديد المدينة على الخريطة"};
+            "البحث عن العميل", "اختيار العميل", "عميل جديد", "إنشاء الطلب", "التأكد من الطلب", "سمسا مرة ثانية", "تحويل بنكي", "حفظ الدفع", "التأكد من الدفع", "مسح المسودة القديمة", "تأكيد مسح المسودة", "البدء من جديد", "السعر", "الحساب البنكي", "اختيار الحساب", "رفع الإيصال", "اختيار صورة الإيصال", "انتظار رفع الإيصال", "الرجوع لقائمة الطلبات", "رابط الدفع", "عنوان دولي (يدوي)", "اختيار الدولة", "تعبئة العنوان الدولي", "تحديد المدينة على الخريطة", "", "", "", "",
+            "البوليصة: البحث عن الطلب", "البوليصة: تحديد الطلب", "البوليصة: إجراءات الطلب", "البوليصة: تغيير حالة الطلب", "البوليصة: تم التنفيذ",
+            "البوليصة: نموذج التنفيذ", "البوليصة: انتظار التنفيذ", "البوليصة: طباعة بوليصة الشحن", "البوليصة: قراءة الرابط", "البوليصة: التنزيل"};
 
     private final AccessibilityService svc;
     private final Host host;
@@ -49,10 +51,37 @@ final class Pilot {
         this.mobile = order.phone9();
     }
 
+    /** The other job: an order already in Salla → «تم التنفيذ» → its shipping label as a PDF (steps 40–49). */
+    private boolean waybill;
+    private String wbNo = "";
+    private volatile java.io.File wbFile;
+    private volatile String wbErr;
+
+    static Pilot waybill(AccessibilityService svc, Host host, Order order, String no) {
+        Pilot p = new Pilot(svc, host, order);
+        p.waybill = true;
+        p.wbNo = no;
+        return p;
+    }
+
+    /** The downloaded label once the job is done (null otherwise). */
+    java.io.File waybillFile() { return wbFile; }
+
+    /** We opened the browser ourselves (the label): Salla being gone is expected. */
+    boolean away() { return running && (step == 48 || step == 49); }
+
     boolean running() { return running; }
 
     void start() {
         running = true;
+        if (waybill) {
+            LOG.setLength(0);
+            log("=== WAYBILL " + new java.util.Date() + " | #" + wbNo + " | " + order.name + " | " + order.phone);
+            host.say("🤖 أنفّذ الطلب #" + wbNo + " وأطلع البوليصة… لا تلمس الشاشة");
+            step = 40;
+            h.postDelayed(tick, 1200);
+            return;
+        }
         if (order.paid()) receiptName = Receipt.make(svc, order);
         // keep the bubble's WhatsApp lines (🧾 / 📩) from before this run
         StringBuilder keep = new StringBuilder();
@@ -138,6 +167,7 @@ final class Pilot {
 
     private void step() {
         if (System.currentTimeMillis() < holdUntil) return;
+        if (step == 48 || step == 49) { browserStep(); return; }
         if (step != 32 && step != 33 && step != 34 && step != 35 && !dialManual && ++ticks > 300) { stop("طوّلت كثير ووقفت. أرسل السجل 📄"); return; }
         if (step == 28 && pickedReceipt && sallaOnTop()) { log("back in Salla"); pickerPkg = ""; go(29); }
         AccessibilityNodeInfo root = root();
@@ -151,7 +181,7 @@ final class Pilot {
 
         // "تأكيد الانتقال": never leave the order page half done
         // before a new order starts (or once it's saved) nothing can be lost: leave; in the middle of one: stay
-        boolean mayLeave = step <= 1 || step == 30 || step == 31;
+        boolean mayLeave = step <= 1 || step == 30 || step == 31 || step >= 40;
         N stay = findText(ns, "البقاء في هذه الصفحة");
         if (stay != null) {
             N leave = findText(ns, "مغادرة هذه الصفحة");
@@ -198,6 +228,8 @@ final class Pilot {
                 if (d.matches("\\d+(\\.\\d+)?") && !d.equals(order.total)) { order.total = d.replaceAll("\\.0+$", ""); break; }
             }
         }
+
+        if (step >= 40) { waybillStep(ns); return; }
 
         N n;
         switch (step) {
@@ -936,6 +968,316 @@ final class Pilot {
                 }
                 return;
             }
+        }
+    }
+
+    // ------------------------------------------------------------------ the waybill job (steps 40–49)
+
+    private int wbWant, wbAt = -10, wbActTaps, wbExecTaps, wbForm, wbRetries, wbChipTaps, wbCartonTaps;
+    private boolean wbOpened, wbNewLogged, wbUrlTapped, wbDownloading;
+    private long wbBrowserAt;
+    private final java.util.HashSet<String> wbBefore = new java.util.HashSet<>();
+
+    /** The order's number in the (searched) orders list. */
+    private N wbRow(ArrayList<N> ns) {
+        N best = null;
+        for (N x : ns)
+            if (!x.edit && x.norm.length() <= wbNo.length() + 4 && digits(x.norm).equals(wbNo) && (best == null || x.r.top < best.r.top)) best = x;
+        return best;
+    }
+
+    /** The button that opens the order's actions: «إجراءات الطلب», or the ⌄ icon on the order page. */
+    private N wbActions(ArrayList<N> ns) {
+        N a = button(ns, "إجراءات الطلب");
+        if (a == null) a = button(ns, "الإجراءات");
+        if (a == null) a = button(ns, "إجراءات");
+        if (a == null) for (N x : ns) if (x.id.startsWith("dropdown") && (a == null || x.r.top < a.r.top)) a = x;
+        if (a == null) for (N x : ns) if (x.norm.equals("ቯ")) { a = x; break; }
+        return a;
+    }
+
+    /** «تم التنفيذ» among the status choices — not the status words shown on the list rows behind the sheet. */
+    private N wbDoneChip(ArrayList<N> ns) {
+        String[] other = {"بانتظار المراجعة", "قيد التنفيذ", "جاري التوصيل", "تم التوصيل", "تم الشحن", "ملغي", "مسترجع", "بانتظار الدفع", "جاري التجهيز", "جاهز للشحن"};
+        int count = 0, sumY = 0;
+        for (N x : ns) {
+            if (x.edit) continue;
+            for (String o : other) if (x.norm.equals(nz(o))) { count++; sumY += x.r.centerY(); break; }
+        }
+        if (count < 3) return null;
+        int mid = sumY / count;
+        N best = null;
+        for (N x : ns)
+            if (!x.edit && x.norm.equals(nz("تم التنفيذ")) && (best == null || Math.abs(x.r.centerY() - mid) < Math.abs(best.r.centerY() - mid))) best = x;
+        return best;
+    }
+
+    /** A tick box on the same row as these words: untick it if it's ticked (left alone if its state can't be read). */
+    private boolean wbUntick(ArrayList<N> ns, String words) {
+        N t = findText(ns, words);
+        if (t == null) { log("form: no «" + words + "»"); return false; }
+        N box = t.checkable ? t : null;
+        if (box == null) for (N x : ns)
+            if (x.checkable && Math.abs(x.r.centerY() - t.r.centerY()) <= Math.max(40, t.r.height())) { box = x; break; }
+        if (box == null) { log("form: «" + words + "» — can't read its box, leaving it"); return false; }
+        if (!box.checked) { log("form: «" + words + "» is not ticked ✓"); return false; }
+        tap(box, "إلغاء علامة «" + words + "»");
+        return true;
+    }
+
+    private void waybillStep(ArrayList<N> ns) {
+        N n;
+        switch (step) {
+            case 40: { // the orders list and its search box
+                wait++;
+                if (wait - wbAt < 2) return;
+                if (findText(ns, "تغيير حالة الطلب") != null && wait < 8) { // something left open on top
+                    wbAt = wait;
+                    svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+                    acted();
+                    log("a sheet is open — back");
+                    return;
+                }
+                N box = byId(ns, "resource-search");
+                if (box == null) for (N x : ns) if (x.edit && nz(x.label).contains("بحث")) { box = x; break; }
+                if (box != null) { type(box, wbNo, "رقم الطلب"); go(41); return; }
+                N tab = lowest(ns, "الطلبات");
+                if (tab != null && wait % 3 == 0) { wbAt = wait; tap(tab, "تبويب الطلبات"); return; }
+                if (wait % 4 == 1 && findText(ns, "كل الطلبات") != null) revealHeader();
+                if (wait > 16) stop("ما لقيت خانة البحث في الطلبات. أرسل السجل 📄");
+                return;
+            }
+
+            case 41: { // the searched order: tick its box
+                wait++;
+                N row = wbRow(ns);
+                if (row == null || wait < 3) {
+                    if (wait == 5 && android.os.Build.VERSION.SDK_INT >= 30 && lastTyped != null) { // the list didn't filter: press «بحث» on the keyboard
+                        lastTyped.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId());
+                        log("search: enter");
+                    }
+                    if (wait > 15) stop("ما لقيت الطلب #" + wbNo + " في قائمة الطلبات");
+                    return;
+                }
+                hideKeyboard();
+                wbBefore.clear();
+                for (N x : ns) wbBefore.add(x.norm + "@" + x.r.left);
+                N box = null;
+                for (N x : ns)
+                    if (x.checkable && Math.abs(x.r.centerY() - row.r.centerY()) <= Math.max(60, row.r.height() * 2)
+                            && (box == null || Math.abs(x.r.centerY() - row.r.centerY()) < Math.abs(box.r.centerY() - row.r.centerY()))) box = x;
+                if (box != null) {
+                    if (box.checked) log("order already ticked");
+                    else tap(box, "تحديد الطلب #" + wbNo);
+                } else { // the box isn't readable: it sits right of the number (Arabic page)
+                    DisplayMetrics m = svc.getResources().getDisplayMetrics();
+                    float x = Math.min(row.r.right + 40 * m.density, m.widthPixels - 18 * m.density);
+                    gesture(x, row.r.exactCenterY());
+                    log("tap the order's box at " + (int) x + "," + row.r.centerY());
+                }
+                wbWant = 0;
+                go(42);
+                return;
+            }
+
+            case 42: { // open «إجراءات الطلب» (for the status first, then for the label)
+                wait++;
+                if (button(ns, "تغيير حالة الطلب") != null || button(ns, "طباعة بوليصة الشحن") != null) {
+                    StringBuilder items = new StringBuilder();
+                    for (N x : ns) if (!x.edit && !x.norm.isEmpty() && !wbBefore.contains(x.norm + "@" + x.r.left)) items.append('«').append(x.label).append("» ");
+                    log("order actions: " + items.toString().trim());
+                    go(wbWant == 0 ? 43 : 47);
+                    return;
+                }
+                if (!wbNewLogged && wait == 2) { // what showed up after ticking the order (to learn the page)
+                    wbNewLogged = true;
+                    StringBuilder items = new StringBuilder();
+                    for (N x : ns) if (!x.edit && !x.norm.isEmpty() && !wbBefore.contains(x.norm + "@" + x.r.left)) items.append('«').append(x.label).append("» ");
+                    log("new after ticking: " + items.toString().trim());
+                }
+                if (wait - wbAt < 3) return;
+                N act = wbActions(ns);
+                if (act != null && wbActTaps < 4) { wbActTaps++; wbAt = wait; tap(act, "إجراءات الطلب"); return; }
+                N row = wbRow(ns);
+                if (!wbOpened && row != null && wait >= 5) { wbOpened = true; wbAt = wait; tap(row, "فتح الطلب #" + wbNo); return; }
+                if (wait > 22) stop("حددت الطلب بس ما لقيت «إجراءات الطلب». أرسل السجل 📄");
+                return;
+            }
+
+            case 43: { // «تغيير حالة الطلب» → the status choices
+                wait++;
+                if (wbDoneChip(ns) != null) { go(44); return; }
+                if (wait % 3 == 1 && (n = button(ns, "تغيير حالة الطلب")) != null) { tap(n, "تغيير حالة الطلب"); return; }
+                if (wait > 14) stop("ضغطت «تغيير حالة الطلب» وما طلعت الحالات. أرسل السجل 📄");
+                return;
+            }
+
+            case 44: { // «تم التنفيذ»
+                wait++;
+                if (button(ns, "تنفيذ الإجراء") != null) { wbForm = 0; go(45); return; }
+                N chip = wbDoneChip(ns);
+                if (chip != null && wait % 3 == 1 && wbChipTaps < 4) { wbChipTaps++; tap(chip, "تم التنفيذ"); return; }
+                if (wait > 14) stop("اخترت «تم التنفيذ» وما طلع نموذج التنفيذ. أرسل السجل 📄");
+                return;
+            }
+
+            case 45: { // the form: no SMS, cartons = 1, product details left as they are, then «تنفيذ الإجراء»
+                wait++;
+                N exec = button(ns, "تنفيذ الإجراء");
+                if (exec == null) { if (wait > 10) stop("راح نموذج «تم التنفيذ» قبل لا أعبّيه. أرسل السجل 📄"); return; }
+                if (wait - wbAt < 2) return;
+                wbAt = wait;
+                if (wbForm == 0) { wbForm = 1; if (wbUntick(ns, "اشعار العميل")) return; }
+                if (wbForm == 1) { wbForm = 2; if (wbUntick(ns, "عدم ارسال تفاصيل المنتجات")) return; }
+                if (wbForm == 2) { // عدد الكراتين *
+                    N box = edit(ns, "الكراتين", "كراتين");
+                    if (box != null) {
+                        wbForm = 4;
+                        if (!digits(box.text).equals("1")) { type(box, "1", "عدد الكراتين"); return; }
+                        log("cartons already 1");
+                    } else {
+                        N label = findText(ns, "عدد الكراتين");
+                        if (label == null) { log("form: no «عدد الكراتين»"); wbForm = 4; }
+                        else {
+                            N shown = null, field = null;
+                            for (N x : ns) {
+                                if (x.edit || x == label || x.r.top < label.r.bottom - 5 || x.r.top > label.r.bottom + 70 * svc.getResources().getDisplayMetrics().density) continue;
+                                if (x.norm.equals("1")) shown = x;
+                                if (field == null) field = x;
+                            }
+                            if (shown != null) { log("cartons: 1 ✓"); wbForm = 4; }
+                            else if (field != null && wbCartonTaps < 3) { wbCartonTaps++; tap(field, "خانة عدد الكراتين"); wbForm = 3; return; }
+                            else { log("cartons: field not found"); wbForm = 4; }
+                        }
+                    }
+                }
+                if (wbForm == 3) { // the cartons list is open: pick 1
+                    N one = null;
+                    N label = findText(ns, "عدد الكراتين");
+                    for (N x : ns) if (!x.edit && x.norm.equals("1") && (label == null || x.r.top > label.r.top) && (one == null || x.r.top < one.r.top)) one = x;
+                    if (one != null) { tap(one, "1 كرتون"); wbForm = 2; return; } // then check it shows 1
+                    wbForm = 2;
+                    return;
+                }
+                if (wbForm == 4) {
+                    if (!ensureVisible(exec, "تنفيذ الإجراء")) return;
+                    wbExecTaps++;
+                    tap(exec, "تنفيذ الإجراء");
+                    go(46);
+                }
+                return;
+            }
+
+            case 46: { // waiting for Salla to apply «تم التنفيذ»
+                wait++;
+                N exec = button(ns, "تنفيذ الإجراء");
+                if (exec != null) {
+                    N e = problem(ns);
+                    if (e != null && wait >= 3) { log("Salla says: " + e.label); stop("⛔ سلة رفضت «تم التنفيذ»: " + e.label); return; }
+                    if (wait == 6 && wbExecTaps < 2) { wbExecTaps++; tap(exec, "تنفيذ الإجراء (مرة ثانية)"); return; }
+                    if (wait > 20) stop("ضغطت «تنفيذ الإجراء» والنموذج ما تسكّر. شيّك على الطلب");
+                    return;
+                }
+                if (wait < 3) return;
+                log("status changed: تم التنفيذ ✅ (" + hints(ns) + ")");
+                order.done = true;
+                wbWant = 1; wbActTaps = 0;
+                go(42);
+                return;
+            }
+
+            case 47: { // «طباعة بوليصة الشحن» (Salla may need a moment to issue the label)
+                wait++;
+                N pr = button(ns, "طباعة بوليصة الشحن");
+                if (pr == null) pr = button(ns, "طباعة البوليصة");
+                if (pr == null) {
+                    if (wait - wbAt >= 3) { N act = wbActions(ns); if (act != null && wbActTaps < 6) { wbActTaps++; wbAt = wait; tap(act, "إجراءات الطلب"); } }
+                    if (wait > 25) stop("ما لقيت «طباعة بوليصة الشحن». أرسل السجل 📄");
+                    return;
+                }
+                if (!pr.enabled) {
+                    if (wait % 6 == 0) {
+                        if (++wbRetries > 8) { stop("البوليصة ما جهزت للحين. جرّب بعد دقيقة"); return; }
+                        log("label not ready yet — closing the sheet and trying again (" + wbRetries + ")");
+                        svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+                        acted();
+                        wbActTaps = 0;
+                        go(42);
+                    }
+                    return;
+                }
+                tap(pr, "طباعة بوليصة الشحن");
+                wbBrowserAt = System.currentTimeMillis();
+                wbUrlTapped = false;
+                go(48);
+                return;
+            }
+        }
+    }
+
+    /** Steps 48–49: the label opened in the browser — read its address, download it as a PDF. */
+    private void browserStep() {
+        if (step == 49) {
+            if (wbFile != null) { stop("📦✅ بوليصة الطلب #" + wbNo + " جاهزة"); return; }
+            if (wbErr != null) { stop("⛔ ما قدرت أنزّل البوليصة (" + wbErr + "). هي مفتوحة قدامك: احفظها PDF وأرسلها بيدك"); return; }
+            if (++wait > 60) stop("⛔ تنزيل البوليصة طوّل. هي مفتوحة قدامك: احفظها PDF وأرسلها بيدك");
+            return;
+        }
+        wait++;
+        String url = null, pkg = "";
+        AccessibilityNodeInfo bar = null;
+        try {
+            for (AccessibilityWindowInfo w : svc.getWindows()) {
+                if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                AccessibilityNodeInfo r = w.getRoot();
+                if (r == null || r.getPackageName() == null) continue;
+                String p = r.getPackageName().toString();
+                if (p.equals(svc.getPackageName()) || p.equals("com.android.systemui")) continue;
+                r.refresh();
+                java.util.ArrayDeque<AccessibilityNodeInfo> q = new java.util.ArrayDeque<>();
+                q.add(r);
+                int seen = 0;
+                while (!q.isEmpty() && seen++ < 3000) {
+                    AccessibilityNodeInfo a = q.poll();
+                    if (a == null) continue;
+                    String id = a.getViewIdResourceName() == null ? "" : a.getViewIdResourceName();
+                    String t = a.getText() == null ? "" : a.getText().toString().trim();
+                    boolean isBar = id.endsWith("url_bar") || id.endsWith("location_bar_edit_text") || id.endsWith("url_field") || id.endsWith("mozac_browser_toolbar_url_view");
+                    if (isBar && bar == null) bar = a;
+                    if (!t.isEmpty() && t.length() < 2000 && (isBar || t.matches("(?i)(https?://)?[\\w.-]*salla\\.\\w+/\\S+") || t.matches("(?i)https?://\\S+\\.pdf\\S*"))) {
+                        if (url == null || isBar) { url = t; pkg = p; }
+                    }
+                    for (int i = 0; i < a.getChildCount(); i++) { AccessibilityNodeInfo c = a.getChild(i); if (c != null) q.add(c); }
+                }
+                if (url != null && !Bubble.isSalla(p)) break;
+            }
+        } catch (Exception e) { log("browser read: " + e); }
+        if (url != null) {
+            boolean cut = url.contains("…") || url.endsWith("...") || !url.contains("/");
+            if (cut && bar != null && !wbUrlTapped) { // shortened on screen: tap the address bar to see it whole
+                wbUrlTapped = true;
+                bar.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                acted();
+                log("address shortened (" + url + ") — tapping the bar");
+                return;
+            }
+            if (!cut) {
+                if (!url.matches("(?i)^https?://.*")) url = "https://" + url;
+                log("label address (" + pkg + "): " + url);
+                if (wbUrlTapped) svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); // leave the address bar
+                final String u = url;
+                go(49);
+                new Thread(() -> {
+                    try { wbFile = Waybill.fetch(svc, u, wbNo); }
+                    catch (Exception e) { log("📦 download failed: " + e); wbErr = e.getMessage() == null ? e.toString() : e.getMessage(); }
+                }).start();
+                return;
+            }
+        }
+        if (wait % 5 == 0) log("waiting for the label page… (on screen: " + (pkg.isEmpty() ? "?" : pkg) + ")");
+        if (wait > 20) {
+            if (sallaOnTop() && wbRetries++ < 3) { log("the label didn't open — trying again"); wbActTaps = 0; wbWant = 1; go(42); return; }
+            stop("⛔ ما قدرت أقرأ رابط البوليصة. إذا هي مفتوحة قدامك احفظها PDF وأرسلها بيدك");
         }
     }
 

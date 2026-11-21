@@ -49,8 +49,16 @@ public class QuickActivity extends Activity {
             return;
         }
         if (Order.isOurConfirmation(t)) {
-            Toast.makeText(this, "⛔ هذي رسالة التأكيد حقتنا، انسخ رسالة الطلب نفسها", Toast.LENGTH_LONG).show();
-            finish();
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("#\\s*(\\d{6,})").matcher(Order.latinDigits(t));
+            if (!m.find()) {
+                Toast.makeText(this, "⛔ هذي رسالة التأكيد حقتنا وما فيها رقم الطلب", Toast.LENGTH_LONG).show();
+                finish();
+                return;
+            }
+            String name = "";
+            java.util.regex.Matcher g = java.util.regex.Pattern.compile("السلام عليكم\\s+([^\\n🌹]+)").matcher(t);
+            if (g.find()) name = g.group(1).trim();
+            showWaybill(m.group(1), name);
             return;
         }
         show(Order.receive(this, t));
@@ -103,6 +111,63 @@ public class QuickActivity extends Activity {
         cl.leftMargin = Math.max(gap, cardX);
         cl.topMargin = top;
         root.addView(card, cl);
+    }
+
+    /** Our own «تم إضافة طلبك… #رقم» message was copied: one 📦 choice — «تم التنفيذ» in Salla, then the label to the customer. */
+    private void showWaybill(String no, String name) {
+        Order o = Bubble.orderBySallaNo(this, no);
+        int[] off = new int[2];
+        root.getLocationOnScreen(off);
+        int bw = getIntent().getIntExtra("bw", dp(this, 56)), bh = getIntent().getIntExtra("bh", dp(this, 56));
+        int bx = getIntent().getIntExtra("bx", dp(this, 10)) - off[0];
+        int by = getIntent().getIntExtra("by", dp(this, 220)) - off[1];
+        int size = dp(this, 50), gap = dp(this, 8);
+        int colX = bx + (bw - size) / 2;
+        int top = by + bh + gap;
+        if (top + size > root.getHeight() - gap) top = Math.max(gap, by - gap - size);
+        View go = circle("📦", TEAL, v -> {
+            if (startWaybill(this, no, o == null ? name : o.name)) finish();
+        });
+        root.addView(go, at(colX, top, size, size));
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        card.setBackground(round(this, WHITE, 14));
+        card.setElevation(dp(this, 6));
+        int pad = dp(this, 10);
+        card.setPadding(pad, pad / 2 + 2, pad, pad / 2 + 2);
+        card.setClickable(true);
+        card.addView(tv(this, "📦 الطلب #" + no, 15, TEAL, true));
+        card.addView(tv(this, o != null ? o.title() + " • 📱 " + o.phoneShown() : (name.isEmpty() ? "" : name + " • ") + "⚠️ مو محفوظ عندي: تختار المحادثة بنفسك", 13, o != null ? INK : RED, false));
+        card.addView(tv(this, "📦 تم التنفيذ في سلة + إرسال البوليصة PDF للعميل", 12, MUTED, false));
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        boolean rightSide = colX + size / 2 < dm.widthPixels / 2;
+        int cardW = rightSide ? root.getWidth() - (colX + size + gap) - gap : colX - gap * 2;
+        cardW = Math.max(dp(this, 150), Math.min(cardW, dp(this, 290)));
+        int cardX = rightSide ? colX + size + gap : colX - gap - cardW;
+        FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(cardW, -2);
+        cl.gravity = Gravity.TOP | Gravity.LEFT;
+        cl.leftMargin = Math.max(gap, cardX);
+        cl.topMargin = top;
+        root.addView(card, cl);
+    }
+
+    static boolean startWaybill(Activity a, String no, String name) {
+        if (!Bubble.on()) {
+            Toast.makeText(a, "شغّل الفقاعة أول من الإعدادات", Toast.LENGTH_LONG).show();
+            a.startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            return false;
+        }
+        String pkg = sallaApp(a);
+        Intent i = pkg == null ? null : a.getPackageManager().getLaunchIntentForPackage(pkg);
+        if (i == null) { Toast.makeText(a, "ما لقيت تطبيق سلة في الجوال", Toast.LENGTH_LONG).show(); return false; }
+        Bubble.waybillName = name == null ? "" : name;
+        Bubble.waybillNo = no;
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        a.startActivity(i);
+        Toast.makeText(a, "🤖 أفتح سلة وأنفّذ الطلب #" + no + "… لا تلمس الشاشة", Toast.LENGTH_LONG).show();
+        return true;
     }
 
     private FrameLayout.LayoutParams at(int x, int y, int w, int h) {
