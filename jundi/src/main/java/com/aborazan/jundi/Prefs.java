@@ -44,13 +44,16 @@ final class Prefs {
     static String group(Context c) { return p(c).getString("group", DEF_GROUP); }
     static String message(Context c) { return p(c).getString("msg", DEF_MSG); }
 
-    // ---- the digger watch
+    // ---- the alert watch (digger + broken plane), both sent to one English-named group
     static final String DEF_DIG_MSG = "حفار ياشباب الحقو SquadAi";
+    static final String DEF_PLANE_MSG = "عطل طياره الحقواااااا SquadAi";
     static String digMessage(Context c) { return p(c).getString("dig_msg", DEF_DIG_MSG); }
+    static String planeMessage(Context c) { return p(c).getString("plane_msg", DEF_PLANE_MSG); }
+    static String alertGroup(Context c) { return p(c).getString("alert_group", DEF_GROUP); }
     static boolean watch(Context c) { return p(c).getBoolean("dig_watch", false); }
     static void setWatch(Context c, boolean on) { p(c).edit().putBoolean("dig_watch", on).apply(); }
-    /** Minutes to wait after a digger message before sending another. */
-    static final long DIG_GAP_MS = 10 * 60_000L;
+    /** At least this long between two messages of the same kind (an icon that blinks). */
+    static final long ALERT_GAP_MS = 60_000L;
 
     static String placeName(String k) {
         for (int i = 0; i < PLACES.length; i++) if (PLACES[i].equals(k)) return PLACE_NAMES[i];

@@ -451,9 +451,22 @@ final class Runner {
     /** Chat → Private → the group (by its English name) → writes the message and sends it. Its own button. */
     void groupMessage() {
         String group = Prefs.group(svc), msg = Prefs.message(svc);
-        if (group.isEmpty() || msg.isEmpty()) { status.say("اكتب اسم القروب والرسالة في التطبيق"); return; }
         log("===== رسالة القروب: " + group + " =====");
         status.say("رسالة القروب");
+        sendToGroup(group, msg);
+    }
+
+    /** An alert came up (dig / plane): its message to the alert group. */
+    void alertMessage(String kind) {
+        boolean dig = kind.equals("dig");
+        String group = Prefs.alertGroup(svc), msg = dig ? Prefs.digMessage(svc) : Prefs.planeMessage(svc);
+        log("===== " + (dig ? "🚜 رسالة الحفار" : "✈️ رسالة الطيارة") + " ← " + group + " =====");
+        status.say(dig ? "🚜 جا حفار، أرسل للقروب" : "✈️ طيارة معطلة، أرسل للقروب");
+        sendToGroup(group, msg);
+    }
+
+    private void sendToGroup(String group, String msg) {
+        if (group.isEmpty() || msg.isEmpty()) { status.say("اكتب اسم القروب والرسالة في التطبيق"); return; }
         if (!openPrivate()) return;
         String want = group.toLowerCase().replaceAll("[^a-z0-9]", "");
         Rect g = null;
@@ -464,34 +477,8 @@ final class Runner {
                 if (w.low.replaceAll("[^a-z0-9]", "").contains(want)) { g = w.r; break; }
             if (g == null) { swipe(l.w / 2, (int) (l.h * 0.70f), l.w / 2, (int) (l.h * 0.35f)); sleep(700, 1000); }
         }
-        if (g == null) { log("ما لقيت القروب " + group); status.say("ما لقيت القروب"); return; }
+        if (g == null) { log("ما لقيت القروب " + group); status.say("ما لقيت القروب"); goHome(); return; }
         tapMid(g, group);
-        writeAndSend(msg);
-    }
-
-    /** The digger came: Chat → Private → the digger group (found by its picture) → the digger message. */
-    void diggerMessage() {
-        String msg = Prefs.digMessage(svc);
-        if (msg.isEmpty()) return;
-        log("===== 🚜 رسالة الحفار =====");
-        status.say("🚜 جا حفار، أرسل للقروب");
-        if (!Shape.taught(svc, "diggroup")) { log("ما علمتني صورة قروب الحفار"); status.say("علّمني صورة قروب الحفار"); return; }
-        if (!openPrivate()) return;
-        Shape.Hit g = null;
-        for (int i = 0; i < 6; i++) {
-            sleep(500, 800);
-            Bitmap b = shot();
-            if (b == null) continue;
-            int w = b.getWidth(), h = b.getHeight();
-            try { g = Shape.find(svc, "diggroup", b, 0.18f, 0.95f, 0f, 0.5f); } finally { b.recycle(); }
-            if (g != null) log("🎯 صورة قروب الحفار: تطابق " + Math.round(g.score * 100) + "%");
-            if (g != null && g.score >= Shape.GOOD) break;
-            g = null;
-            swipe(w / 2, (int) (h * 0.70f), w / 2, (int) (h * 0.35f));
-            sleep(700, 1000);
-        }
-        if (g == null) { log("ما لقيت قروب الحفار"); status.say("ما لقيت قروب الحفار"); goHome(); return; }
-        tapAt(g.x, g.y, "قروب الحفار");
         writeAndSend(msg);
     }
 

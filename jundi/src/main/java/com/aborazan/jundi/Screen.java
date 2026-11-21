@@ -60,6 +60,12 @@ final class Screen {
         return best;
     }
 
+    /** Reads a piece of the screen as it is (no turning, nothing remembered): for the chat bar strip. */
+    static synchronized Screen readAsIs(Bitmap piece) throws Exception {
+        if (rec == null) rec = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+        return readTurned(piece, turn > 0 ? turn : 0);
+    }
+
     static synchronized void close() {
         if (rec != null) try { rec.close(); } catch (Exception ignored) {}
         rec = null;

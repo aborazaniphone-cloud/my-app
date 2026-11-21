@@ -200,7 +200,8 @@ public class Bot extends AccessibilityService {
             try {
                 if (job == null) r.runAll();
                 else if (job.equals("groupmsg")) r.groupMessage();
-                else if (job.equals("digmsg")) r.diggerMessage();
+                else if (job.equals("digmsg")) r.alertMessage("dig");
+                else if (job.equals("planemsg")) r.alertMessage("plane");
                 else {
                     Journal.add(this, "===== تشغيل مهمة وحدة: " + job + " =====");
                     runOne(r, job);
@@ -241,34 +242,71 @@ public class Bot extends AccessibilityService {
 
     private void toggleWatch() {
         boolean on = !Prefs.watch(this);
-        if (on && !Shape.taught(this, "digger")) {
-            Toast.makeText(this, "علّمني أيقونة الحفار أول", Toast.LENGTH_SHORT).show();
-            return;
-        }
         Prefs.setWatch(this, on);
-        Journal.add(this, on ? "👁 شغّلت مراقبة الحفار" : "👁 طفيت مراقبة الحفار");
-        say(on ? "👁 أراقب الحفار" : "👁 طفيت المراقبة");
+        Journal.add(this, on ? "👁 شغّلت المراقبة (الحفار والطيارة)" : "👁 طفيت المراقبة");
+        say(on ? "👁 أراقب الحفار والطيارة" : "👁 طفيت المراقبة");
         h.postDelayed(() -> { if (!running()) removeNote(); }, 2500);
         if (on) startWatch(); else stopWatch();
     }
 
-    /** Every 5 s, while in the game and no job is running: is the digger icon in its spot? */
+    /** Was each alert showing at the last check? A message goes out only when one newly appears. */
+    private boolean digShown, planeShown;
+
+    /**
+     * Every 5 s, while in the game and no job is running: the icon spot above the chat bar,
+     * and the two lines of the chat bar itself ("Dig Up Treasure", "Test Flight Failure").
+     */
     private void startWatch() {
-        if (watcher != null || !Prefs.watch(this) || !Shape.taught(this, "digger")) return;
+        if (watcher != null || !Prefs.watch(this)) return;
         watcher = new Thread(() -> {
             while (watcher == Thread.currentThread() && Prefs.watch(this)) {
                 try { Thread.sleep(5000); } catch (InterruptedException e) { break; }
                 if (!inGame || running() || menu != null || teachLayer != null) continue;
-                long last = Prefs.p(this).getLong("dig_last", 0);
-                if (System.currentTimeMillis() - last < Prefs.DIG_GAP_MS) continue;
                 Bitmap b = grab();
                 if (b == null) continue;
-                Shape.Hit hit;
-                try { hit = Shape.findNear(this, "digger", b, 0.12f, 0.08f); } finally { b.recycle(); }
-                if (hit == null || hit.score < 0.85) continue; // the NEW! bubble looks alike around the edge
-                Journal.add(this, "🚜 شفت أيقونة الحفار (تطابق " + Math.round(hit.score * 100) + "%)");
-                Prefs.p(this).edit().putLong("dig_last", System.currentTimeMillis()).apply();
-                h.post(() -> startRun("digmsg"));
+                boolean dig = false, plane = false;
+                String why = "";
+                try {
+                    if (Shape.taught(this, "digger")) {
+                        Shape.Hit hit = Shape.findNear(this, "digger", b, 0.12f, 0.08f);
+                        if (hit != null && hit.score >= 0.85) { dig = true; why = "أيقونة " + Math.round(hit.score * 100) + "%"; }
+                    }
+                    if (Shape.taught(this, "plane")) {
+                        Shape.Hit hit = Shape.findNear(this, "plane", b, 0.12f, 0.08f);
+                        if (hit != null && hit.score >= 0.85) { plane = true; why = "أيقونة " + Math.round(hit.score * 100) + "%"; }
+                    }
+                    // the chat bar lines: read only the bottom strip, it's quick
+                    int top = (int) (b.getHeight() * 0.88f);
+                    Bitmap strip = Bitmap.createBitmap(b, 0, top, b.getWidth(), b.getHeight() - top);
+                    try {
+                        Screen s = Screen.readAsIs(strip);
+                        for (Screen.Word l : s.lines) {
+                            String t = l.low.replaceAll("[^a-z]", "");
+                            if (t.contains("digup") || t.contains("uptreasure")) { dig = true; why = "كلام: " + l.text; }
+                            if (t.contains("testflight") || t.contains("flightfail")) { plane = true; why = "كلام: " + l.text; }
+                        }
+                    } catch (Exception ignored) {
+                    } finally { strip.recycle(); }
+                } finally { b.recycle(); }
+
+                long now = System.currentTimeMillis();
+                android.content.SharedPreferences p = Prefs.p(this);
+                String job = null;
+                if (dig && !digShown && now - p.getLong("dig_last", 0) >= Prefs.ALERT_GAP_MS) {
+                    job = "digmsg";
+                    p.edit().putLong("dig_last", now).apply();
+                    Journal.add(this, "🚜 حفار جديد (" + why + ")");
+                    digShown = true;
+                } else if (plane && !planeShown && now - p.getLong("plane_last", 0) >= Prefs.ALERT_GAP_MS) {
+                    job = "planemsg";
+                    p.edit().putLong("plane_last", now).apply();
+                    Journal.add(this, "✈️ طيارة معطلة جديدة (" + why + ")");
+                    planeShown = true;
+                }
+                // gone from the screen → the next one counts as new
+                if (!dig) digShown = false;
+                if (!plane) planeShown = false;
+                if (job != null) { String j = job; h.post(() -> startRun(j)); }
             }
         }, "jundi-watch");
         watcher.start();
@@ -311,13 +349,13 @@ public class Bot extends AccessibilityService {
         }
         box.addView(tv(this, "\nرسالة نصية", 13, INK, true));
         box.addView(button(this, "💬 رسالة القروب", GOLD, INK, v -> { closeMenu(); startRun("groupmsg"); }), full(this, 40, 6));
-        box.addView(tv(this, "\n🚜 الحفار", 13, INK, true));
+        box.addView(tv(this, "\n🚜 الحفار ✈️ الطيارة", 13, INK, true));
         box.addView(button(this, (Shape.taught(this, "digger") ? "✅ " : "🎯 ") + "علّمني أيقونة الحفار", WHITE, INK,
                 v -> { closeMenu(); teach("one:digger"); }), full(this, 40, 6));
-        box.addView(button(this, (Shape.taught(this, "diggroup") ? "✅ " : "🎯 ") + "علّمني صورة قروب الحفار", WHITE, INK,
-                v -> { closeMenu(); teach("one:diggroup"); }), full(this, 40, 6));
+        box.addView(button(this, (Shape.taught(this, "plane") ? "✅ " : "🎯 ") + "علّمني أيقونة الطيارة", WHITE, INK,
+                v -> { closeMenu(); teach("one:plane"); }), full(this, 40, 6));
         boolean w = Prefs.watch(this);
-        box.addView(button(this, w ? "👁 مراقبة الحفار: شغالة (اضغط للإيقاف)" : "👁 مراقبة الحفار: طافية (اضغط للتشغيل)",
+        box.addView(button(this, w ? "👁 المراقبة: شغالة (اضغط للإيقاف)" : "👁 المراقبة: طافية (اضغط للتشغيل)",
                 w ? GREEN : PALE, w ? WHITE : INK, v -> { closeMenu(); toggleWatch(); }), full(this, 40, 6));
         box.addView(button(this, "إغلاق", PALE, INK, v -> closeMenu()), full(this, 40, 10));
 
@@ -343,7 +381,7 @@ public class Bot extends AccessibilityService {
         boolean one = k.startsWith("one:");
         String name = shape ? "نص مبنى الحلبة (1 من 2)" : vsPic ? "صورة VS اللي فوق المبنى (2 من 2)"
                 : k.equals("one:digger") ? "أيقونة الحفار (فوق شريط الشات)"
-                : k.equals("one:diggroup") ? "صورة قروب «حفار و عطل» في قائمة Private" : Prefs.placeName(k);
+                : k.equals("one:plane") ? "أيقونة الطيارة المعطلة (فوق شريط الشات)" : Prefs.placeName(k);
         TextView t = tv(this, "اضغط على " + name + " في اللعبة\n(اضغط هنا بالنص للإلغاء ✕)", 16, WHITE, true);
         t.setGravity(Gravity.CENTER);
         t.setBackground(round(this, 0xCC1B1B1B, 14));
@@ -365,8 +403,7 @@ public class Bot extends AccessibilityService {
                 int x = (int) ev.getRawX(), y = (int) ev.getRawY();
                 closeTeach();
                 String key = k.substring(4);
-                learnShape(key, x, y, key.equals("digger") ? 0.09f : 0.13f,
-                        key.equals("digger") ? "أيقونة الحفار" : "صورة قروب الحفار", null);
+                learnShape(key, x, y, 0.09f, key.equals("digger") ? "أيقونة الحفار" : "أيقونة الطيارة", null);
                 return true;
             }
             if (vsPic) {

@@ -123,19 +123,27 @@ public class MainActivity extends Activity {
         }), full(this, 44, 8));
         list.addView(gm);
 
-        // ---- digger
+        // ---- digger + plane alerts
         LinearLayout dg = card(this);
-        dg.addView(tv(this, "🚜 الحفار", 17, INK, true));
-        dg.addView(tv(this, "إذا شغّلت المراقبة من الفقاعة، يشيك كل 5 ثواني على مكان فقاعة NEW فوق شريط الشات. إذا طلعت أيقونة الحفار، يروح Private ← قروب «حفار و عطل» ويرسل الرسالة. وما يعيد قبل 10 دقايق.", 13, MUTED, false));
-        boolean d1 = Shape.taught(this, "digger"), d2 = Shape.taught(this, "diggroup"), dw = Prefs.watch(this);
-        dg.addView(tv(this, (d1 ? "✅ " : "▫️ ") + "أيقونة الحفار" + (d1 ? "" : " (ما تعلّمتها)"), 14, d1 ? OK : MUTED, false));
-        dg.addView(tv(this, (d2 ? "✅ " : "▫️ ") + "صورة القروب" + (d2 ? "" : " (ما تعلّمتها)"), 14, d2 ? OK : MUTED, false));
+        dg.addView(tv(this, "🚜 الحفار ✈️ الطيارة", 17, INK, true));
+        dg.addView(tv(this, "إذا شغّلت المراقبة من الفقاعة، يشيك كل 5 ثواني على الأيقونة فوق شريط الشات وعلى كلام الشريط (Dig Up Treasure / Test Flight Failure). أول ما يطلع واحد، يروح Private ← القروب ويرسل رسالته. ما يعيد على نفس التنبيه إلا إذا اختفى وطلع من جديد.", 13, MUTED, false));
+        boolean d1 = Shape.taught(this, "digger"), d2 = Shape.taught(this, "plane"), dw = Prefs.watch(this);
+        dg.addView(tv(this, (d1 ? "✅ " : "▫️ ") + "أيقونة الحفار" + (d1 ? "" : " (اختياري، الكلام يكفي)"), 14, d1 ? OK : MUTED, false));
+        dg.addView(tv(this, (d2 ? "✅ " : "▫️ ") + "أيقونة الطيارة" + (d2 ? "" : " (اختياري، الكلام يكفي)"), 14, d2 ? OK : MUTED, false));
         dg.addView(tv(this, dw ? "👁 المراقبة شغالة" : "👁 المراقبة طافية", 14, dw ? OK : MUTED, false));
+        dg.addView(tv(this, "\nقروب التنبيهات (اسمه بالإنجليزي)", 13, INK, true));
+        android.widget.EditText aGroup = input(this, Prefs.alertGroup(this), "Operation Squad", false);
+        dg.addView(aGroup);
         dg.addView(tv(this, "\nرسالة الحفار", 13, INK, true));
         android.widget.EditText dMsg = input(this, Prefs.digMessage(this), "", true);
         dg.addView(dMsg);
+        dg.addView(tv(this, "\nرسالة الطيارة", 13, INK, true));
+        android.widget.EditText pMsg = input(this, Prefs.planeMessage(this), "", true);
+        dg.addView(pMsg);
         dg.addView(button(this, "حفظ", GREEN, WHITE, v -> {
-            Prefs.p(this).edit().putString("dig_msg", dMsg.getText().toString().trim()).apply();
+            Prefs.p(this).edit().putString("alert_group", aGroup.getText().toString().trim())
+                    .putString("dig_msg", dMsg.getText().toString().trim())
+                    .putString("plane_msg", pMsg.getText().toString().trim()).apply();
             toast("حفظت");
         }), full(this, 44, 8));
         list.addView(dg);
