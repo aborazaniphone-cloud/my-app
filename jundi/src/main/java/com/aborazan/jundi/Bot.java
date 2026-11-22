@@ -426,63 +426,92 @@ public class Bot extends AccessibilityService {
     // ------------------------------------------------------------------ long-press menu
 
     private void showMenu() {
-        closeMenu();
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        box.setBackground(round(this, CREAM, 16));
-        box.setPadding(px(12), px(10), px(12), px(12));
-        box.setElevation(px(10));
-        box.addView(tv(this, "علّمني المكان (اضغط عليه في اللعبة بعدها)", 13, INK, true));
-        for (int i = 0; i < Prefs.PLACES.length; i++) {
-            String k = Prefs.PLACES[i];
-            String label = (Prefs.taught(this, k) ? "✅ " : "📍 ") + Prefs.PLACE_NAMES[i];
-            box.addView(button(this, label, WHITE, INK, v -> { closeMenu(); teach(k); }), full(this, 40, 6));
-        }
-        String shapeLabel = (Shape.taught(this, "arena") ? "✅ " : "🎯 ") + "علّمني شكل الحلبة";
-        box.addView(button(this, shapeLabel, WHITE, INK, v -> { closeMenu(); teach("shape:arena"); }), full(this, 40, 6));
-        box.addView(tv(this, "\nشغّل مهمة وحدة", 13, INK, true));
+        LinearLayout box = menuBox();
+        box.addView(tv(this, "شغّل مهمة وحدة", 13, INK, true));
         for (int i = 0; i < Prefs.JOBS.length; i++) {
             String k = Prefs.JOBS[i];
             box.addView(button(this, "▶ " + Prefs.JOB_NAMES[i], GREEN2, WHITE, v -> { closeMenu(); startRun(k); }), full(this, 40, 6));
         }
         box.addView(tv(this, "\nرسالة نصية", 13, INK, true));
         box.addView(button(this, "💬 رسالة القروب", GOLD, INK, v -> { closeMenu(); startRun("groupmsg"); }), full(this, 40, 6));
-        box.addView(tv(this, "\n🚜 الحفار ✈️ الطيارة", 13, INK, true));
-        box.addView(button(this, (Shape.taught(this, "digger") ? "✅ " : "🎯 ") + "علّمني أيقونة الحفار", WHITE, INK,
-                v -> { closeMenu(); teach("one:digger"); }), full(this, 40, 6));
-        box.addView(button(this, (Shape.taught(this, "plane") ? "✅ " : "🎯 ") + "علّمني أيقونة الطيارة", WHITE, INK,
-                v -> { closeMenu(); teach("one:plane"); }), full(this, 40, 6));
-        boolean helpLive = Prefs.p(this).getBoolean("help_live", false);
-        box.addView(button(this, (helpLive ? "✅ " : "🎯 ") + "علّمني قبضة المساعدة", WHITE, INK,
-                v -> { closeMenu(); teach("one:help"); }), full(this, 40, 6));
-        box.addView(button(this, (Shape.taught(this, "lucky") ? "✅ " : "🎯 ") + "علّمني Lucky Gift", WHITE, INK,
-                v -> { closeMenu(); teach("one:lucky"); }), full(this, 40, 6));
-        box.addView(button(this, (Shape.taught(this, "swords") ? "✅ " : "🎯 ") + "علّمني زر السيفين (الوحش)", WHITE, INK,
-                v -> { closeMenu(); teach("one:swords"); }), full(this, 40, 6));
-        box.addView(button(this, (Shape.taught(this, "digbtn") ? "✅ " : "🎯 ") + "علّمني زر الحفر (الفاس)", WHITE, INK,
-                v -> { closeMenu(); teach("one:digbtn"); }), full(this, 40, 6));
-        box.addView(button(this, (Shape.taught(this, "planebtn") ? "✅ " : "🎯 ") + "علّمني زر الطيارة (الترس)", WHITE, INK,
-                v -> { closeMenu(); teach("one:planebtn"); }), full(this, 40, 6));
-        box.addView(button(this, (Shape.taught(this, "rdig") ? "✅ " : "🎯 ") + "علّمني مهمة الحفار (الرادار)", WHITE, INK,
-                v -> { closeMenu(); teach("one:rdig"); }), full(this, 40, 6));
-        box.addView(button(this, (Shape.taught(this, "rplane") ? "✅ " : "🎯 ") + "علّمني مهمة الطيارة (الرادار)", WHITE, INK,
-                v -> { closeMenu(); teach("one:rplane"); }), full(this, 40, 6));
-        box.addView(button(this, (Shape.taught(this, "sharebtn") ? "✅ " : "🎯 ") + "علّمني زر المشاركة (نافذة الفاس)", WHITE, INK,
-                v -> { closeMenu(); teach("one:sharebtn"); }), full(this, 40, 6));
-        box.addView(button(this, (Shape.taught(this, "raxe") ? "✅ " : "🎯 ") + "علّمني دبوس الفاس (الرادار)", WHITE, INK,
-                v -> { closeMenu(); teach("one:raxe"); }), full(this, 40, 6));
-        box.addView(button(this, (Shape.taught(this, "axebtn") ? "✅ " : "🎯 ") + "علّمني زر الفاس (مهام الرادار)", WHITE, INK,
-                v -> { closeMenu(); teach("one:axebtn"); }), full(this, 40, 6));
+        box.addView(tv(this, "\nالمراقبة والتعليم", 13, INK, true));
         boolean w = Prefs.watch(this);
         box.addView(button(this, w ? "👁 المراقبة: شغالة (اضغط للإيقاف)" : "👁 المراقبة: طافية (اضغط للتشغيل)",
                 w ? GREEN : PALE, w ? WHITE : INK, v -> { closeMenu(); toggleWatch(); }), full(this, 40, 6));
+        box.addView(button(this, "🎯 التعليم", WHITE, INK, v -> showTeachMenu()), full(this, 40, 6));
         box.addView(button(this, "إغلاق", PALE, INK, v -> closeMenu()), full(this, 40, 10));
+        putMenu(box);
+    }
 
-        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(px(260), -2, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+    /** The teaching page: every "teach me" button, by group, with a way back. */
+    private void showTeachMenu() {
+        LinearLayout box = menuBox();
+        box.addView(button(this, "⬅ رجوع", PALE, INK, v -> showMenu()), full(this, 40, 6));
+
+        box.addView(tv(this, "\n📍 الأماكن (اضغط عليها في اللعبة بعدها)", 13, INK, true));
+        for (int i = 0; i < Prefs.PLACES.length; i++) {
+            String k = Prefs.PLACES[i];
+            String label = (Prefs.taught(this, k) ? "✅ " : "📍 ") + Prefs.PLACE_NAMES[i];
+            box.addView(button(this, label, WHITE, INK, v -> { closeMenu(); teach(k); }), full(this, 40, 6));
+        }
+
+        box.addView(tv(this, "\n⚔ الحلبة والوحش", 13, INK, true));
+        box.addView(button(this, (Shape.taught(this, "arena") ? "✅ " : "🎯 ") + "علّمني شكل الحلبة", WHITE, INK,
+                v -> { closeMenu(); teach("shape:arena"); }), full(this, 40, 6));
+        teachBtn(box, "swords", "علّمني زر السيفين (الوحش)");
+
+        box.addView(tv(this, "\n🚜 الحفار ✈️ الطيارة", 13, INK, true));
+        teachBtn(box, "digger", "علّمني أيقونة الحفار");
+        teachBtn(box, "plane", "علّمني أيقونة الطيارة");
+        teachBtn(box, "digbtn", "علّمني زر الحفر (الفاس)");
+        teachBtn(box, "planebtn", "علّمني زر الطيارة (الترس)");
+        teachBtn(box, "sharebtn", "علّمني زر المشاركة (نافذة الفاس)");
+
+        box.addView(tv(this, "\n📡 الرادار", 13, INK, true));
+        teachBtn(box, "rdig", "علّمني مهمة الحفار (الرادار)");
+        teachBtn(box, "rplane", "علّمني مهمة الطيارة (الرادار)");
+        teachBtn(box, "raxe", "علّمني دبوس الفاس (الرادار)");
+        teachBtn(box, "axebtn", "علّمني زر الفاس (مهام الرادار)");
+
+        box.addView(tv(this, "\n🔔 التنبيهات", 13, INK, true));
+        boolean helpLive = Prefs.p(this).getBoolean("help_live", false);
+        box.addView(button(this, (helpLive ? "✅ " : "🎯 ") + "علّمني قبضة المساعدة", WHITE, INK,
+                v -> { closeMenu(); teach("one:help"); }), full(this, 40, 6));
+        teachBtn(box, "lucky", "علّمني Lucky Gift");
+
+        box.addView(button(this, "⬅ رجوع", PALE, INK, v -> showMenu()), full(this, 40, 10));
+        putMenu(box);
+    }
+
+    private void teachBtn(LinearLayout box, String key, String label) {
+        box.addView(button(this, (Shape.taught(this, key) ? "✅ " : "🎯 ") + label, WHITE, INK,
+                v -> { closeMenu(); teach("one:" + key); }), full(this, 40, 6));
+    }
+
+    private LinearLayout menuBox() {
+        closeMenu();
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        box.setPadding(px(12), px(10), px(12), px(12));
+        return box;
+    }
+
+    /** Shows the menu inside a scroller no taller than most of the screen. */
+    private void putMenu(LinearLayout box) {
+        android.widget.ScrollView sc = new android.widget.ScrollView(this);
+        sc.setBackground(round(this, CREAM, 16));
+        sc.setElevation(px(10));
+        sc.setVerticalScrollBarEnabled(true);
+        sc.addView(box);
+        android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
+        wm.getDefaultDisplay().getRealMetrics(dm);
+        box.measure(View.MeasureSpec.makeMeasureSpec(px(260), View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
+        int h = Math.min(box.getMeasuredHeight(), (int) (dm.heightPixels * 0.8f));
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(px(260), h, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.CENTER;
-        menu = box;
+        menu = sc;
         try { wm.addView(menu, lp); } catch (Exception e) { menu = null; }
     }
 
