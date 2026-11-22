@@ -451,7 +451,7 @@ final class Runner {
     private Screen squadScreen() {
         for (int i = 0; i < 4; i++) {
             Screen q = look("اختيار الفيلق");
-            if (q != null && (q.has("March") || busy(q))) return q;
+            if (q != null && (sendBtn(q) != null || busy(q))) return q;
             sleep(500, 800);
         }
         return null;
@@ -470,12 +470,12 @@ final class Runner {
             for (Screen.Word l : q.lines)
                 if (l.text.trim().equals(String.valueOf(want)) && l.r.centerY() > q.h * 0.86f && l.r.centerY() < q.h * 0.95f) { tab = l; break; }
             if (tab == null) {
-                if (k == 0 && !busy(q) && q.has("March")) { log("ما لقيت رقم الفيلق " + want + " تحت، أرسل اللي مختار"); return q; }
+                if (k == 0 && !busy(q) && sendBtn(q) != null) { log("ما لقيت رقم الفيلق " + want + " تحت، أرسل اللي مختار"); return q; }
                 continue;
             }
             tapMid(tab.r, "الفيلق " + want);
             Screen r = look("بعد اختيار الفيلق " + want);
-            if (r != null && r.has("March") && !busy(r)) return r;
+            if (r != null && sendBtn(r) != null && !busy(r)) return r;
             q = r == null ? q : r;
         }
         return null;
@@ -746,16 +746,32 @@ final class Runner {
                 q = freeSquad(q, 1);
                 if (q == null) { log("ما فيه فيلق فاضي"); back(); sleep(700, 1000); return 3; }
             }
-            Screen.Word send = q.exact("March");
-            if (send == null) send = q.anyLine("March", "Confirm", "Deploy");
+            Screen.Word send = sendBtn(q);
             if (send == null) { log("ما لقيت زر الإرسال"); back(); sleep(700, 1000); return 0; }
             tapMid(send.r, "إرسال (" + send.text + ")");
             Screen after = look("بعد الإرسال");
             if (after != null && tired(after)) return 3;
-            if (after != null && busy(after)) return zombie ? 2 : 3;
+            if (after != null && busy(after)) { back(); sleep(700, 1000); return zombie ? 2 : 3; }
+            if (after != null && after.anyLine("Unit Count", "Rally Time") != null) {
+                log("شاشة الفيالق للحين مفتوحة، ما انرسل");
+                back(); sleep(700, 1000);
+                return 0;
+            }
             return 1;
         }
         return 0;
+    }
+
+    /** The send button of the squad screen: March or Rally, never the "Quickstride - Quick March" tactics card. */
+    private Screen.Word sendBtn(Screen q) {
+        Screen.Word loose = null;
+        for (Screen.Word l : q.lines) {
+            String t = l.low.replaceAll("[^a-z]", "");
+            if (t.contains("quickstride") || t.contains("tactic") || t.contains("quickmarch")) continue;
+            if (t.equals("march") || t.equals("rally")) return l;
+            if (loose == null && (t.equals("confirm") || t.equals("deploy"))) loose = l;
+        }
+        return loose;
     }
 
     /** Squad 1 only: its tab in the bottom bar, and March without the busy note. Null if it's out. */
@@ -763,10 +779,10 @@ final class Runner {
         Screen.Word tab = null;
         for (Screen.Word l : q.lines)
             if (l.text.trim().equals("1") && l.r.centerY() > q.h * 0.86f && l.r.centerY() < q.h * 0.95f) { tab = l; break; }
-        if (tab == null) return !busy(q) && q.has("March") ? q : null;
+        if (tab == null) return !busy(q) && sendBtn(q) != null ? q : null;
         tapMid(tab.r, "الفيلق 1");
         Screen r = look("بعد اختيار الفيلق 1");
-        return r != null && r.has("March") && !busy(r) ? r : null;
+        return r != null && sendBtn(r) != null && !busy(r) ? r : null;
     }
 
     private int staminaUses;
