@@ -1039,6 +1039,7 @@ final class Runner {
             } finally { b.recycle(); }
             if (left < 0) {
                 lost++;
+                if (lost == 1 || lost % 10 == 0) log("👁 عند " + (dig ? "الحفار" : "الطيارة") + " (ما لقيت الوقت):" + s.dump());
                 if (lost % 3 == 0) reshowDig(s, dig);
                 continue;
             }
@@ -1087,7 +1088,10 @@ final class Runner {
     /** The dig / repair time in the window around the middle of the map (hh:mm:ss or mm:ss only), or -1. */
     private int digTime(Screen s) {
         int best = -1;
-        if (!(s.has("Digging") || s.has("Repair") || s.has("Rate") || s.has("Dig Up") || s.has("Test Flight"))) return -1;
+        boolean near = s.has("Digging") || s.has("Repair") || s.has("Rate") || s.has("Dig Up") || s.has("Test Flight");
+        // on the map itself the time floats over "…'s Dig Site" / the drone
+        if (!near) for (Screen.Word x : s.lines) { String l = x.low.replaceAll("[^a-z]", ""); if (l.contains("digsite") || l.contains("drone")) { near = true; break; } }
+        if (!near) return -1;
         java.util.regex.Pattern t = java.util.regex.Pattern.compile("(?<![0-9])(\\d{1,2}):(\\d{2})(?::(\\d{2}))?(?![0-9])");
         for (Screen.Word x : s.lines) {
             float cx = x.r.centerX(), cy = x.r.centerY();
@@ -1428,10 +1432,13 @@ final class Runner {
             Screen c = look("القروب (أنتظر الرد)");
             if (c == null) continue;
             // my last line (the newest of mine), then what others wrote under it
+            // nothing under the message box counts: the keyboard and its suggestions (no, not, nice…) sit there
+            Screen.Word box = c.line("Send a message");
+            float bottom = box != null ? box.r.top : c.h * 0.9f;
             float mine = -1;
             for (Screen.Word l : c.lines) {
                 String t = l.low.replaceAll("[^a-z0-9]", "");
-                if ((t.contains("quad07") || t.contains("squadai")) && l.r.centerY() < c.h * 0.9f) mine = Math.max(mine, l.r.centerY());
+                if ((t.contains("quad07") || t.contains("squadai")) && l.r.centerY() < bottom) mine = Math.max(mine, l.r.centerY());
             }
             if (mine < 0) continue;
             String header = "";
@@ -1441,7 +1448,7 @@ final class Runner {
             java.util.Collections.sort(rows, (a, b) -> Float.compare(a.r.centerY(), b.r.centerY()));
             for (Screen.Word l : rows) {
                 float cy = l.r.centerY();
-                if (cy <= mine + c.h * 0.01f || cy > c.h * 0.9f) continue;
+                if (cy <= mine + c.h * 0.01f || cy >= bottom) continue;
                 String raw = l.text.trim(), t = l.low.replaceAll("[^a-z0-9 ]", " ").trim();
                 String letters = t.replaceAll("[^a-z]", "");
                 if (letters.contains("lv") && (raw.contains("[") || raw.contains("(") || letters.contains("vip"))) { header = raw; other = true; continue; }

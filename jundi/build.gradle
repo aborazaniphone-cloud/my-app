@@ -11,8 +11,8 @@ android {
         // the screenshot and tap tools of the accessibility service need Android 11+
         minSdk 30
         targetSdk 34
-        versionCode 34
-        versionName '4.3'
+        versionCode 35
+        versionName '4.4'
     }
 
     signingConfigs {
