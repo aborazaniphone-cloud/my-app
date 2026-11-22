@@ -109,8 +109,9 @@ final class Waybill {
             File f;
             try { f = file(u); } catch (Exception e) { return null; }
             String no = f.getName().replace(".pdf", "");
+            boolean inv = no.startsWith("inv-");
             MatrixCursor c = new MatrixCursor(new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE});
-            c.addRow(new Object[]{"بوليصة شحن طلب " + no + ".pdf", f.length()});
+            c.addRow(new Object[]{inv ? "فاتورة طلب " + no.substring(4) + ".pdf" : "بوليصة شحن طلب " + no + ".pdf", f.length()});
             return c;
         }
 

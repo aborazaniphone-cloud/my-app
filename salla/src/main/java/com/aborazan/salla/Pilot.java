@@ -64,6 +64,17 @@ final class Pilot {
         return p;
     }
 
+    /** The order's invoice («طباعة فاتورة الطلب») as a PDF — no status change, no wallet. Same steps as the label. */
+    private boolean wbInvoice;
+    static Pilot invoice(AccessibilityService svc, Host host, Order order, String no) {
+        Pilot p = waybill(svc, host, order, no);
+        p.wbInvoice = true;
+        return p;
+    }
+    /** What this job prints: «طباعة بوليصة الشحن» or «طباعة فاتورة الطلب». */
+    private String wbTarget() { return wbInvoice ? "طباعة فاتورة الطلب" : "طباعة بوليصة الشحن"; }
+    private String wbWhat() { return wbInvoice ? "الفاتورة" : "البوليصة"; }
+
     /** The downloaded label once the job is done (null otherwise). */
     java.io.File waybillFile() { return wbFile; }
 
@@ -75,9 +86,9 @@ final class Pilot {
     void start() {
         running = true;
         if (waybill) {
-            LOG.setLength(0);
-            log("=== WAYBILL " + new java.util.Date() + " | #" + wbNo + " | " + order.name + " | " + order.phone);
-            host.say("🤖 أنفّذ الطلب #" + wbNo + " وأطلع البوليصة… لا تلمس الشاشة");
+            if (wbInvoice) log("=== INVOICE " + new java.util.Date() + " | #" + wbNo + " | " + order.name);
+            else { LOG.setLength(0); log("=== WAYBILL " + new java.util.Date() + " | #" + wbNo + " | " + order.name + " | " + order.phone); }
+            host.say(wbInvoice ? "🧾 أطلع فاتورة الطلب #" + wbNo + "… لا تلمس الشاشة" : "🤖 أنفّذ الطلب #" + wbNo + " وأطلع البوليصة… لا تلمس الشاشة");
             step = 40;
             h.postDelayed(tick, 1200);
             return;
@@ -1124,14 +1135,14 @@ final class Pilot {
                 hideKeyboard();
                 wbBefore.clear();
                 for (N x : ns) wbBefore.add(x.norm + "@" + x.r.left);
-                wbWant = 0;
+                wbWant = wbInvoice ? 1 : 0;
                 go(42);
                 return;
             }
 
             case 42: { // open «إجراءات الطلب» (for the status first, then for the label)
                 wait++;
-                if (button(ns, "تغيير حالة الطلب") != null || button(ns, "طباعة بوليصة الشحن") != null) {
+                if (button(ns, "تغيير حالة الطلب") != null || button(ns, "طباعة بوليصة الشحن") != null || button(ns, "طباعة فاتورة الطلب") != null) {
                     StringBuilder items = new StringBuilder();
                     for (N x : ns) if (!x.edit && !x.norm.isEmpty() && !wbBefore.contains(x.norm + "@" + x.r.left)) items.append('«').append(x.label).append("» ");
                     log("order actions: " + items.toString().trim());
@@ -1297,16 +1308,17 @@ final class Pilot {
 
             case 47: { // «طباعة بوليصة الشحن» (Salla may need a moment to issue the label)
                 wait++;
-                N pr = button(ns, "طباعة بوليصة الشحن");
-                if (pr == null) pr = button(ns, "طباعة البوليصة");
+                N pr = button(ns, wbTarget());
+                if (pr == null && !wbInvoice) pr = button(ns, "طباعة البوليصة");
+                if (pr == null && wbInvoice) pr = button(ns, "طباعة الفاتورة");
                 if (pr == null) {
                     if (wait - wbAt >= 3) { N act = wbActions(ns); if (act != null && wbActTaps < 6) { wbActTaps++; wbAt = wait; tap(act, "إجراءات الطلب"); } }
-                    if (wait > 25) stop("ما لقيت «طباعة بوليصة الشحن». أرسل السجل 📄");
+                    if (wait > 25) stop("ما لقيت «" + wbTarget() + "». أرسل السجل 📄");
                     return;
                 }
                 if (!pr.enabled) {
                     if (wait % 6 == 0) {
-                        if (++wbRetries > 8) { stop("البوليصة ما جهزت للحين. جرّب بعد دقيقة"); return; }
+                        if (++wbRetries > 8) { stop(wbWhat() + " ما جهزت للحين. جرّب بعد دقيقة"); return; }
                         log("label not ready yet — closing the sheet and trying again (" + wbRetries + ")");
                         svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
                         acted();
@@ -1315,7 +1327,7 @@ final class Pilot {
                     }
                     return;
                 }
-                tap(pr, "طباعة بوليصة الشحن");
+                tap(pr, wbTarget());
                 wbBrowserAt = System.currentTimeMillis();
                 wbUrlTapped = false;
                 go(48);
@@ -1327,9 +1339,9 @@ final class Pilot {
     /** Steps 48–49: the label opened in the browser — read its address, download it as a PDF. */
     private void browserStep() {
         if (step == 49) {
-            if (wbFile != null) { stop("📦✅ بوليصة الطلب #" + wbNo + " جاهزة"); return; }
-            if (wbErr != null) { stop("⛔ ما قدرت أنزّل البوليصة (" + wbErr + "). هي مفتوحة قدامك: احفظها PDF وأرسلها بيدك"); return; }
-            if (++wait > 60) stop("⛔ تنزيل البوليصة طوّل. هي مفتوحة قدامك: احفظها PDF وأرسلها بيدك");
+            if (wbFile != null) { stop(wbInvoice ? "🧾✅ فاتورة الطلب #" + wbNo + " جاهزة" : "📦✅ بوليصة الطلب #" + wbNo + " جاهزة"); return; }
+            if (wbErr != null) { stop("⛔ ما قدرت أنزّل " + wbWhat() + " (" + wbErr + ")"); return; }
+            if (++wait > 60) stop("⛔ تنزيل " + wbWhat() + " طوّل");
             return;
         }
         wait++;
@@ -1375,13 +1387,13 @@ final class Pilot {
                 if (pm.find()) url = pm.group(); // Chrome's bar also says e.g. ". Connection is not secure"
                 else url = url.split("\\s+")[0].replaceAll("[.,،]+$", "");
                 if (!url.matches("(?i)^https?://.*")) url = "https://" + url;
-                log("label address (" + pkg + "): " + url);
+                log((wbInvoice ? "invoice" : "label") + " address (" + pkg + "): " + url);
                 if (wbUrlTapped) svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); // leave the address bar
                 final String u = url;
                 go(49);
                 new Thread(() -> {
                     for (int t = 1; t <= 3; t++) {
-                        try { wbFile = Waybill.fetch(svc, u, wbNo); return; }
+                        try { wbFile = Waybill.fetch(svc, u, (wbInvoice ? "inv-" : "") + wbNo); return; }
                         catch (Exception e) {
                             log("📦 download failed (" + t + "/3): " + e);
                             if (t == 3) { wbErr = e.getMessage() == null ? e.toString() : e.getMessage(); return; }
@@ -1395,7 +1407,7 @@ final class Pilot {
         if (wait % 5 == 0) log("waiting for the label page… (on screen: " + (pkg.isEmpty() ? "?" : pkg) + ")");
         if (wait > 20) {
             if (sallaOnTop() && wbRetries++ < 3) { log("the label didn't open — trying again"); wbActTaps = 0; wbDotTaps = 0; wbWant = 1; go(42); return; }
-            stop("⛔ ما قدرت أقرأ رابط البوليصة. إذا هي مفتوحة قدامك احفظها PDF وأرسلها بيدك");
+            stop("⛔ ما قدرت أقرأ رابط " + wbWhat());
         }
     }
 

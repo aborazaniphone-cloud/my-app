@@ -282,7 +282,7 @@ public class Bubble extends AccessibilityService {
                 Order done0 = Order.get(Bubble.this, o.id);
                 final Order done = done0 != null ? done0 : o;
                 Runnable label = thenLabel ? () -> labelAfterCreate(done) : null;
-                if (Order.prefs(Bubble.this).getBoolean("msgOn", true)) h.postDelayed(() -> sendConfirm(done, label), 2500);
+                if (Order.prefs(Bubble.this).getBoolean("msgOn", true)) h.postDelayed(() -> invoiceThenConfirm(done, label), 2000);
                 else if (label != null) h.postDelayed(() -> { if (!done.sallaNo.isEmpty()) { waybillName = done.name; startWaybill(done.sallaNo); } }, 2500);
             }
             @Override public void passThrough() { letTouchesThrough(); }
@@ -299,6 +299,25 @@ public class Bubble extends AccessibilityService {
         return null;
     }
 
+    /** Right after the order is created (Salla still open): its invoice as a PDF, then «تم إضافة طلبك…» + the invoice to the customer, then «then». */
+    private void invoiceThenConfirm(Order d, Runnable then) {
+        boolean hasPhone = d.phone9().length() >= (d.dial.isEmpty() ? 9 : 7);
+        if (d.sallaNo.isEmpty() || !hasPhone || piloting()) { sendConfirm(d, then); return; }
+        pilot = Pilot.invoice(this, new Pilot.Host() {
+            @Override public void say(String s) { toast(s); paint(); }
+            @Override public void stopped(String why) {
+                paint();
+                java.io.File f = pilot == null ? null : pilot.waybillFile();
+                if (f == null) Toast.makeText(Bubble.this, "🧾 ما قدرت أطلع الفاتورة — أرسل التأكيد بس", Toast.LENGTH_LONG).show();
+                Runnable afterConfirm = f == null ? then : () -> h.postDelayed(() -> sendPdf(d, f, "🧾", then), 2500);
+                h.postDelayed(() -> sendConfirm(d, afterConfirm), 1500);
+            }
+            @Override public void passThrough() { letTouchesThrough(); }
+        }, d, d.sallaNo);
+        pilot.start();
+        paint();
+    }
+
     /** After «إنشاء + بوليصة»: back to Salla and run the label job on the new order. */
     private void labelAfterCreate(Order d) {
         if (d.sallaNo.isEmpty()) { toast("ما عرفت رقم الطلب في سلة — انسخ رسالة التأكيد واضغط 📦"); return; }
@@ -306,7 +325,7 @@ public class Bubble extends AccessibilityService {
         int need = Order.labelCost(d);
         if (w >= 0 && w < need) {
             Pilot.note("📦 no label for #" + d.sallaNo + ": wallet " + Order.money(w) + " < " + need);
-            Toast.makeText(this, "⛔ رصيد المحفظة " + Order.money(w) + " ريال ما يكفي للبوليصة (" + need + "). الطلب انضاف وباقي «بإنتظار المراجعة»", Toast.LENGTH_LONG).show();
+            NoticeActivity.show(this, "⛔ رصيد المحفظة ما يكفي", "رصيد المحفظة " + Order.money(w) + " ريال، والبوليصة تحتاج " + need + ".\n\nالطلب #" + d.sallaNo + " انضاف ورسالة التأكيد انرسلت، وباقي «بإنتظار المراجعة».\n\nاشحن المحفظة وعدّل الرصيد في التطبيق، وبعدها انسخ رسالة التأكيد واضغط 📦.");
             return;
         }
         String pkg = QuickActivity.sallaApp(this);
@@ -332,6 +351,7 @@ public class Bubble extends AccessibilityService {
                 paint();
                 Toast.makeText(Bubble.this, why, Toast.LENGTH_LONG).show();
                 java.io.File f = pilot == null ? null : pilot.waybillFile();
+                if (why.contains("رصيد المحفظة")) NoticeActivity.show(Bubble.this, "⛔ رصيد المحفظة ما يكفي", why.replace("⛔ ", ""));
                 if (f != null) h.postDelayed(() -> sendWaybill(o, no, f), 1500);
             }
             @Override public void passThrough() { letTouchesThrough(); }
@@ -344,27 +364,35 @@ public class Bubble extends AccessibilityService {
 
     /** The PDF to the customer's chat (WhatsApp asks «إرسال؟» — pressed for him), then a short line about it. */
     private void sendWaybill(Order o, String no, java.io.File f) {
+        sendPdf(o, f, "📦", () -> {
+            o.labelAt = System.currentTimeMillis();
+            if (o.id != 0) o.save(this);
+            String t = Order.prefs(this).getString("wbMsg", DEFAULT_WB_MSG)
+                    .replace("{رقم_الطلب}", "#" + no).replace("{الاسم}", o.name.trim()).trim();
+            h.postDelayed(() -> sendText(o, t, "📦"), 2500);
+        });
+    }
+
+    /** A PDF (📦 label / 🧾 invoice) to the customer's chat — WhatsApp asks «إرسال؟», pressed for him — then «after». */
+    private void sendPdf(Order o, java.io.File f, String tag, Runnable after) {
         boolean hasPhone = o.phone9().length() >= (o.dial.isEmpty() ? 9 : 7);
+        boolean invoice = tag.equals("🧾");
         String pkg = Order.prefs(this).getString("waPkg", WA);
         android.net.Uri u = Waybill.uri(f);
         Intent i = new Intent(Intent.ACTION_SEND).setType("application/pdf")
                 .putExtra(Intent.EXTRA_STREAM, u)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        i.setClipData(ClipData.newRawUri("بوليصة", u));
+        i.setClipData(ClipData.newRawUri(invoice ? "فاتورة" : "بوليصة", u));
         if (hasPhone) i.putExtra("jid", o.dialCode() + o.phone9() + "@s.whatsapp.net");
         i.setPackage(pkg);
-        Pilot.note("📦 sending the label to " + (hasPhone ? o.phone : "(chat picked by hand)") + " via " + pkg);
+        Pilot.note(tag + " sending " + f.getName() + " to " + (hasPhone ? o.phone : "(chat picked by hand)") + " via " + pkg);
         try { startActivity(i); }
         catch (Exception e) {
             try { i.setPackage(pkg.equals(WA) ? WAB : WA); startActivity(i); }
-            catch (Exception e2) { Pilot.note("📦 FAILED: WhatsApp would not open (" + e2 + ")"); toast("ما قدرت أفتح الواتساب للبوليصة"); return; }
+            catch (Exception e2) { Pilot.note(tag + " FAILED: WhatsApp would not open (" + e2 + ")"); toast("ما قدرت أفتح الواتساب"); if (invoice && after != null) h.postDelayed(after, 1500); return; }
         }
-        if (!hasPhone) { toast("📦 الطلب مو محفوظ عندي: اختر محادثة العميل وأرسل"); return; }
-        pressSend("📦", "📦 أرسلت البوليصة للعميل", () -> {
-            String t = Order.prefs(this).getString("wbMsg", DEFAULT_WB_MSG)
-                    .replace("{رقم_الطلب}", "#" + no).replace("{الاسم}", o.name.trim()).trim();
-            h.postDelayed(() -> sendText(o, t, "📦"), 2500);
-        });
+        if (!hasPhone) { toast(tag + " الطلب مو محفوظ عندي: اختر محادثة العميل وأرسل"); return; }
+        pressSend(tag, invoice ? "🧾 أرسلت الفاتورة للعميل" : "📦 أرسلت البوليصة للعميل", after, invoice);
     }
 
     // ------------------------------------------------------------------ "your order is in" message to the customer

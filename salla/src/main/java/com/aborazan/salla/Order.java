@@ -30,6 +30,8 @@ final class Order {
     String raw = "", name = "", phone = "", city = "", district = "", shortAddr = "", location = "", notes = "";
     /** Outside Saudi Arabia (Gulf): the country's name and dialling code; "" for a Saudi order. */
     String country = "", dial = "";
+    /** When the shipping label was sent to the customer (0 = never). */
+    long labelAt;
     boolean intl() { return !country.isEmpty() || !dial.isEmpty(); }
     String dialCode() { return dial.isEmpty() ? "966" : dial; }
     boolean done;
@@ -381,6 +383,19 @@ final class Order {
 
     // ------------------------------------------------------------------ storage
 
+    /** An order already created in Salla that looks like this one: same message, or same phone and amount within 7 days. */
+    static Order sameAs(Context c, Order n) {
+        String raw = n.raw.trim();
+        for (Order o : all(c)) {
+            if (o.id == n.id || !o.done || o.sallaNo.isEmpty()) continue;
+            if (!raw.isEmpty() && raw.equals(o.raw.trim())) return o;
+            boolean recent = Math.abs(n.at - o.at) < 7L * 24 * 3600_000L || Math.abs(System.currentTimeMillis() - o.at) < 7L * 24 * 3600_000L;
+            if (recent && !n.phone9().isEmpty() && n.phone9().equals(o.phone9()) && !n.amount.isEmpty()
+                    && latinDigits(n.amount).replaceAll("[^0-9.]", "").equals(latinDigits(o.amount).replaceAll("[^0-9.]", ""))) return o;
+        }
+        return null;
+    }
+
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("salla", Context.MODE_PRIVATE); }
 
     /** The Salla wallet balance the merchant typed in the app (-1 = never set: no check). */
@@ -397,7 +412,7 @@ final class Order {
         JSONObject j = new JSONObject();
         try {
             j.put("id", id).put("at", at).put("raw", raw).put("name", name).put("phone", phone).put("city", city)
-                    .put("district", district).put("short", shortAddr).put("loc", location).put("notes", notes).put("done", done).put("sno", sallaNo).put("plink", payLink).put("total", total).put("amt", amount).put("ship", ship).put("pay", pay).put("cty", country).put("dial", dial);
+                    .put("district", district).put("short", shortAddr).put("loc", location).put("notes", notes).put("done", done).put("sno", sallaNo).put("plink", payLink).put("total", total).put("amt", amount).put("ship", ship).put("pay", pay).put("cty", country).put("dial", dial).put("lblAt", labelAt);
         } catch (Exception ignored) {}
         return j;
     }
@@ -411,6 +426,7 @@ final class Order {
         o.location = j.optString("loc"); o.notes = j.optString("notes"); o.done = j.optBoolean("done"); o.sallaNo = j.optString("sno"); o.payLink = j.optString("plink", ""); o.total = j.optString("total", "");
         o.amount = j.optString("amt"); o.ship = j.optString("ship", "auto"); o.pay = j.optString("pay", "auto");
         o.country = j.optString("cty", ""); o.dial = j.optString("dial", "");
+        o.labelAt = j.optLong("lblAt", 0);
         return o;
     }
 

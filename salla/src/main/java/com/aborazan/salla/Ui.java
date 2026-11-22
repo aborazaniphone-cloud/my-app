@@ -17,7 +17,7 @@ final class Ui {
 
     static final int GREEN = 0xFF1F3B2D, GREEN2 = 0xFF2F5543, GOLD = 0xFFC9A24A, CREAM = 0xFFF7F2E7,
             WHITE = 0xFFFFFFFF, INK = 0xFF1B1B1B, MUTED = 0xFF6E6A60, PALE = 0xFFEDE4CF, RED = 0xFFB3412E, OK = 0xFF2F8F5B,
-            TEAL = 0xFF004D5A, TEAL2 = 0xFF0B6B78, MINT = 0xFFBAF3E6;
+            TEAL = 0xFF004D5A, TEAL2 = 0xFF0B6B78, MINT = 0xFFBAF3E6, ORANGE = 0xFFE07B24;
 
     static int dp(Context c, float v) { return (int) (v * c.getResources().getDisplayMetrics().density); }
 

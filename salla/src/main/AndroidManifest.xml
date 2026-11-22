@@ -67,6 +67,12 @@
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity
+            android:name=".NoticeActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Material.Light.Dialog.Alert" />
+
         <!-- the order's shipping label (PDF), handed to WhatsApp -->
         <provider
             android:name=".Waybill$Files"

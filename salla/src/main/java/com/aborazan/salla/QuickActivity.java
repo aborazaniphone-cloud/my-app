@@ -81,8 +81,11 @@ public class QuickActivity extends Activity {
         if (top + colH > root.getHeight() - gap) top = Math.max(gap, by - gap - colH); // no room under it: above
         boolean ok = o.missing().isEmpty();
 
-        View go = circle(ok ? "🤖" : "🚫", ok ? TEAL : 0xFFB9B4A8, v -> {
+        Order dup = ok ? Order.sameAs(this, o) : null;
+        final boolean[] armed = {dup == null};
+        View go = circle(ok ? "🤖" : "🚫", ok ? (dup != null ? ORANGE : TEAL) : 0xFFB9B4A8, v -> {
             if (!ok) { Toast.makeText(this, "⛔ ناقص " + String.join(" و", o.missing()), Toast.LENGTH_LONG).show(); return; }
+            if (!armed[0]) { armed[0] = true; Toast.makeText(this, "⚠️ هذا الطلب انضاف من قبل #" + dup.sallaNo + " — اضغط مرة ثانية لو تبيه مرة ثانية", Toast.LENGTH_LONG).show(); return; }
             if (startInSalla(this, o)) finish();
         });
         View open = circle("📋", GOLD, v -> {
@@ -92,7 +95,10 @@ public class QuickActivity extends Activity {
         root.addView(go, at(colX, top, size, size));
         int next = top + size + gap;
         if (labelChoice) {
-            View label = circle("📦", 0xFF2E7D5B, v -> { if (startInSalla(this, o, true)) finish(); });
+            View label = circle("📦", dup != null ? ORANGE : 0xFF2E7D5B, v -> {
+                if (!armed[0]) { armed[0] = true; Toast.makeText(this, "⚠️ هذا الطلب انضاف من قبل #" + dup.sallaNo + " — اضغط مرة ثانية لو تبيه مرة ثانية", Toast.LENGTH_LONG).show(); return; }
+                if (startInSalla(this, o, true)) finish();
+            });
             root.addView(label, at(colX, next, size, size));
             next += size + gap;
         }
@@ -109,6 +115,7 @@ public class QuickActivity extends Activity {
         card.setClickable(true);
         card.addView(tv(this, o.title(), 15, TEAL, true));
         card.addView(tv(this, line(o), 13, INK, false));
+        if (dup != null) card.addView(tv(this, "⚠️ هذا الطلب انضاف من قبل #" + dup.sallaNo + " يوم " + new java.text.SimpleDateFormat("d/M h:mm a", new java.util.Locale("ar")).format(new java.util.Date(dup.at)), 13, RED, true));
         card.addView(tv(this, !ok ? "⛔ ناقص " + String.join(" و", o.missing())
                 : labelChoice ? "🤖 إنشاء بس   📦 إنشاء + بوليصة   📋 افتح" : "🤖 تنفيذ مباشر   📋 افتح في التطبيق", 12, ok ? MUTED : RED, !ok));
         if (labelChoice) {
@@ -139,7 +146,10 @@ public class QuickActivity extends Activity {
         int colX = bx + (bw - size) / 2;
         int top = by + bh + gap;
         if (top + size > root.getHeight() - gap) top = Math.max(gap, by - gap - size);
-        View go = circle("📦", TEAL, v -> {
+        boolean sent = o != null && o.labelAt > 0;
+        final boolean[] armed = {!sent};
+        View go = circle("📦", sent ? ORANGE : TEAL, v -> {
+            if (!armed[0]) { armed[0] = true; Toast.makeText(this, "⚠️ البوليصة انرسلت من قبل — اضغط مرة ثانية لو تبي ترسلها مرة ثانية", Toast.LENGTH_LONG).show(); return; }
             if (startWaybill(this, no, o == null ? name : o.name)) finish();
         });
         root.addView(go, at(colX, top, size, size));
@@ -155,6 +165,7 @@ public class QuickActivity extends Activity {
         card.addView(tv(this, "📦 الطلب #" + no, 15, TEAL, true));
         card.addView(tv(this, o != null ? o.title() + " • 📱 " + o.phoneShown() : (name.isEmpty() ? "" : name + " • ") + "⚠️ مو محفوظ عندي: تختار المحادثة بنفسك", 13, o != null ? INK : RED, false));
         card.addView(tv(this, "📦 تم التنفيذ في سلة + إرسال البوليصة PDF للعميل", 12, MUTED, false));
+        if (sent) card.addView(tv(this, "⚠️ البوليصة انرسلت للعميل " + new java.text.SimpleDateFormat("d/M h:mm a", new java.util.Locale("ar")).format(new java.util.Date(o.labelAt)), 13, RED, true));
         float w = Order.wallet(this);
         if (w >= 0) card.addView(tv(this, "💰 المحفظة " + Order.money(w) + " ريال", 12, w < 30 ? RED : MUTED, w < 30));
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
