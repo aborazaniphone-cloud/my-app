@@ -518,10 +518,10 @@ final class Runner {
         if (s == null) return;
         staminaUses = 0;
         radarLoop(s);
-        // the axe tasks: each one gets a squad on the map, then they're claimed
-        int sent = axeTasks();
+        // the pins left (axe, digger, plane, zombie…): each one gets a squad on the map, then they're claimed
+        int sent = pinTasks();
         if (sent > 0) {
-            status.say("⏳ أنتظر مهام الفاس");
+            status.say("⏳ أنتظر المهام");
             sleep(15000, 17000);
             if (!goHome()) return;
             s = open("radar", "Radar", "Claim All", "task rewards", "Quick Execute");
@@ -601,87 +601,154 @@ final class Runner {
     }
 
     /**
-     * The axe tasks on the radar (taught as "raxe"): tap one, Go, on the map tap it, its axe button, a free squad, March.
-     * Back to the radar for the next one, until none are left or no squad is free. Returns how many were sent.
+     * The pins left on the radar after Quick Execute / Claim All (axe, digger, plane, zombie…): tap one, its window
+     * must have Go, Go, on the map tap the task, its button (axe / dig / gear / flag), a squad, March.
+     * A zombie (flag) takes squad 1 only; if that one is out it waits a minute and tries again (3 times at most).
+     * Returns how many squads were sent.
      */
-    private int axeTasks() {
-        if (!Shape.taught(svc, "raxe")) { log("ما علمتني دبوس الفاس في الرادار، تخطيت مهام الفاس"); return 0; }
+    private int pinTasks() {
+        String[] pins = {"rpin", "raxe", "rdig", "rplane"};
+        boolean any = false;
+        for (String k : pins) any |= Shape.taught(svc, k);
+        if (!any) { log("ما علمتني أي دبوس في الرادار، تخطيت مهام الدبابيس"); return 0; }
         java.util.List<int[]> done = new java.util.ArrayList<>();
+        java.util.List<int[]> later = new java.util.ArrayList<>(); // zombies waiting for squad 1
         int sent = 0;
-        for (int round = 0; round < 6 && sent < 4; round++) {
-            check();
-            Screen s = look("الرادار (مهام الفاس)");
-            if (s == null) break;
-            Bitmap b = shot();
-            if (b == null) break;
-            Shape.Hit h;
-            try {
-                Bitmap m = b.copy(Bitmap.Config.ARGB_8888, true);
-                // cover the pins already handled so the next best match is a new one
-                android.graphics.Canvas cv = new android.graphics.Canvas(m);
-                android.graphics.Paint pt = new android.graphics.Paint();
-                pt.setColor(0xFF808080);
-                int r = Math.round(m.getWidth() * 0.06f);
-                for (int[] d : done) cv.drawRect(d[0] - r, d[1] - r, d[0] + r, d[1] + r, pt);
-                try { h = Shape.find(svc, "raxe", m, 0.08f, 0.86f, 0f, 1f); } finally { m.recycle(); }
-            } finally { b.recycle(); }
-            if (h != null) log("⛏ دبوس الفاس: تطابق " + Math.round(h.score * 100) + "% عند (" + h.x + "," + h.y + ")");
-            if (h == null || h.score < 0.80 || h.score > 1.0) { if (sent == 0) log("ما فيه مهام فاس"); break; }
-            done.add(new int[]{h.x, h.y});
-            tapAt(h.x, h.y, "⛏ مهمة الفاس");
-            Screen p = look("نافذة مهمة الفاس");
-            Screen.Word go = null;
-            if (p != null) for (Screen.Word l : p.lines)
-                if (l.r.centerY() > p.h * 0.55f && l.low.replaceAll("[^a-z]", "").equals("go")) go = l;
-            if (go == null) { log("ما فيها Go (يمكن شغالة)"); back(); sleep(700, 1000); continue; }
-            tapMid(go.r, "Go");
-            sleep(2500, 3500); // the map flies to it
-            status.say("⛏ مهمة الفاس " + (sent + 1));
-            if (!axeSend()) { goHome(); break; }
-            sent++;
-            log("⛏ أرسلت فيلق لمهمة الفاس (" + sent + ")");
-            if (!goHome()) break;
-            if (open("radar", "Radar", "Claim All", "task rewards", "Quick Execute") == null) break;
+        for (int pass = 0; pass < 4; pass++) {
+            if (pass > 0) {
+                if (later.isEmpty()) break;
+                status.say("⏳ أنتظر الفيلق الأول للزومبي");
+                log("🧟 أنتظر دقيقة وأرجع للزومبي (" + pass + " من 3)");
+                sleep(60000, 63000);
+                done.removeAll(later);
+                later.clear();
+                if (!goHome()) break;
+                if (open("radar", "Radar", "Claim All", "task rewards", "Quick Execute") == null) break;
+            }
+            for (int round = 0; round < 8 && sent < 6; round++) {
+                check();
+                if (look("الرادار (الدبابيس)") == null) break;
+                Bitmap b = shot();
+                if (b == null) break;
+                Shape.Hit h = null;
+                String hk = null;
+                try {
+                    Bitmap m = b.copy(Bitmap.Config.ARGB_8888, true);
+                    // cover the pins already handled so the next best match is a new one
+                    android.graphics.Canvas cv = new android.graphics.Canvas(m);
+                    android.graphics.Paint pt = new android.graphics.Paint();
+                    pt.setColor(0xFF808080);
+                    int r = Math.round(m.getWidth() * 0.06f);
+                    for (int[] d : done) cv.drawRect(d[0] - r, d[1] - r, d[0] + r, d[1] + r, pt);
+                    try {
+                        for (String k : pins) {
+                            if (!Shape.taught(svc, k)) continue;
+                            Shape.Hit x = Shape.find(svc, k, m, 0.08f, 0.86f, 0f, 1f, k.equals("rpin"));
+                            if (x == null || x.score > 1.0) continue;
+                            double need = k.equals("rpin") ? 0.55 : 0.65;
+                            if (x.score < need) continue;
+                            if (h == null || x.score > h.score) { h = x; hk = k; }
+                        }
+                    } finally { m.recycle(); }
+                } finally { b.recycle(); }
+                if (h == null) { if (sent == 0 && pass == 0) log("ما فيه دبابيس باقية"); break; }
+                log("📍 دبوس (" + hk + "): تطابق " + Math.round(h.score * 100) + "% عند (" + h.x + "," + h.y + ")");
+                int[] spot = {h.x, h.y};
+                done.add(spot);
+                tapAt(h.x, h.y, "📍 الدبوس");
+                Screen p = look("نافذة الدبوس");
+                Screen.Word go = null;
+                if (p != null) for (Screen.Word l : p.lines)
+                    if (l.r.centerY() > p.h * 0.55f && l.low.replaceAll("[^a-z]", "").equals("go")) go = l;
+                if (go == null) { log("ما فيها Go (مو مهمة أو شغالة)"); back(); sleep(700, 1000); continue; }
+                String title = "";
+                for (Screen.Word l : p.lines)
+                    if (l.r.centerY() > p.h * 0.6f && l.r.centerY() < p.h * 0.8f && l.text.length() > title.length()) title = l.text;
+                if (!title.isEmpty()) log("📍 المهمة: " + title);
+                tapMid(go.r, "Go");
+                sleep(2500, 3500); // the map flies to it
+                status.say("📍 مهمة " + (sent + 1));
+                int res = pinSend();
+                if (res == 1) {
+                    sent++;
+                    log("📍 أرسلت فيلق (" + sent + ")");
+                } else if (res == 2) {
+                    later.add(spot);
+                } else if (res == 3) {
+                    goHome();
+                    break; // no squad / no stamina
+                }
+                if (!goHome()) break;
+                if (open("radar", "Radar", "Claim All", "task rewards", "Quick Execute") == null) break;
+            }
         }
+        if (!later.isEmpty()) log("🧟 الفيلق الأول ما فضى للزومبي، تركته");
         return sent;
     }
 
-    /** On the map after Go: tap the task in the middle, its axe button, a free squad, March. */
-    private boolean axeSend() {
-        String key = Shape.taught(svc, "axebtn") ? "axebtn" : "digbtn";
-        if (!Shape.taught(svc, key)) { log("ما علمتني زر الفاس"); status.say("علّمني زر الفاس"); return false; }
+    /**
+     * On the map after Go: tap the task in the middle, its button, a squad, March.
+     * 1 = sent, 2 = zombie waiting for squad 1, 3 = stop (no squad / stamina), 0 = couldn't.
+     */
+    private int pinSend() {
+        String[] keys = {"axebtn", "digbtn", "planebtn", "zombtn", "swords"};
+        boolean any = false;
+        for (String k : keys) any |= Shape.taught(svc, k);
+        if (!any) { log("ما علمتني أزرار المهام"); status.say("علّمني زر المهمة"); return 0; }
         for (int i = 0; i < 3; i++) {
             check();
-            Screen m = look("مهمة الفاس على الخريطة");
+            Screen m = look("المهمة على الخريطة");
             if (m == null) continue;
             if (popup(m)) continue;
             tapAt(m.w / 2 + rnd.nextInt(21) - 10, m.h / 2 + rnd.nextInt(21) - 10, "المهمة");
             sleep(500, 800);
             Bitmap b = shot();
             if (b == null) continue;
-            Shape.Hit h;
-            try { h = Shape.findNear(svc, key, b, 0.25f, 0.15f); } finally { b.recycle(); }
-            if (h != null) log("⛏ زر الفاس: تطابق " + Math.round(h.score * 100) + "% عند (" + h.x + "," + h.y + ")");
-            if (h == null || h.score < 0.70 || h.score > 1.0) {
-                log("ما لقيت زر الفاس" + (key.equals("digbtn") ? " (علّمني زر الفاس لمهام الرادار)" : ""));
-                back(); sleep(700, 1000);
-                continue;
-            }
-            tapAt(h.x, h.y, "⛏ زر الفاس");
+            Shape.Hit h = null;
+            String hk = null;
+            try {
+                for (String k : keys) {
+                    if (!Shape.taught(svc, k)) continue;
+                    Shape.Hit x = Shape.findNear(svc, k, b, 0.25f, 0.15f);
+                    if (x == null || x.score > 1.0) continue;
+                    if (h == null || x.score > h.score) { h = x; hk = k; }
+                }
+            } finally { b.recycle(); }
+            if (h != null) log("🔘 زر المهمة (" + hk + "): تطابق " + Math.round(h.score * 100) + "% عند (" + h.x + "," + h.y + ")");
+            if (h == null || h.score < 0.70) { log("ما لقيت زر المهمة"); back(); sleep(700, 1000); continue; }
+            boolean zombie = hk.equals("zombtn");
+            tapAt(h.x, h.y, zombie ? "🚩 زر العلم" : "🔘 زر المهمة");
             Screen q = squadScreen();
             if (q == null) { back(); sleep(700, 1000); continue; }
-            if (tired(q)) return false;
-            q = freeSquad(q, 1);
-            if (q == null) { log("ما فيه فيلق فاضي"); back(); sleep(700, 1000); return false; }
+            if (tired(q)) return 3;
+            if (zombie) {
+                q = squadOne(q);
+                if (q == null) { log("🧟 الفيلق الأول مو فاضي، أأجل الزومبي دقيقة"); back(); sleep(700, 1000); return 2; }
+            } else {
+                q = freeSquad(q, 1);
+                if (q == null) { log("ما فيه فيلق فاضي"); back(); sleep(700, 1000); return 3; }
+            }
             Screen.Word send = q.exact("March");
             if (send == null) send = q.anyLine("March", "Confirm", "Deploy");
-            if (send == null) { log("ما لقيت زر الإرسال"); back(); sleep(700, 1000); return false; }
+            if (send == null) { log("ما لقيت زر الإرسال"); back(); sleep(700, 1000); return 0; }
             tapMid(send.r, "إرسال (" + send.text + ")");
             Screen after = look("بعد الإرسال");
-            if (after != null && (tired(after) || busy(after))) return false;
-            return true;
+            if (after != null && tired(after)) return 3;
+            if (after != null && busy(after)) return zombie ? 2 : 3;
+            return 1;
         }
-        return false;
+        return 0;
+    }
+
+    /** Squad 1 only: its tab in the bottom bar, and March without the busy note. Null if it's out. */
+    private Screen squadOne(Screen q) {
+        Screen.Word tab = null;
+        for (Screen.Word l : q.lines)
+            if (l.text.trim().equals("1") && l.r.centerY() > q.h * 0.86f && l.r.centerY() < q.h * 0.95f) { tab = l; break; }
+        if (tab == null) return !busy(q) && q.has("March") ? q : null;
+        tapMid(tab.r, "الفيلق 1");
+        Screen r = look("بعد اختيار الفيلق 1");
+        return r != null && r.has("March") && !busy(r) ? r : null;
     }
 
     private int staminaUses;

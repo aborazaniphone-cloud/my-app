@@ -472,6 +472,8 @@ public class Bot extends AccessibilityService {
         teachBtn(box, "rplane", "علّمني مهمة الطيارة (الرادار)");
         teachBtn(box, "raxe", "علّمني دبوس الفاس (الرادار)");
         teachBtn(box, "axebtn", "علّمني زر الفاس (مهام الرادار)");
+        teachBtn(box, "rpin", "علّمني أي دبوس (الرادار)");
+        teachBtn(box, "zombtn", "علّمني زر العلم (الزومبي)");
 
         box.addView(tv(this, "\n🔔 التنبيهات", 13, INK, true));
         boolean helpLive = Prefs.p(this).getBoolean("help_live", false);
@@ -540,7 +542,9 @@ public class Bot extends AccessibilityService {
                 : k.equals("one:rplane") ? "أيقونة مهمة الطيارة في الرادار"
                 : k.equals("one:sharebtn") ? "علامة المشاركة أعلى يمين نافذة الفاس"
                 : k.equals("one:raxe") ? "دبوس الفاس الأزرق في الرادار"
-                : k.equals("one:axebtn") ? "زر الفاس جنب مهمة الرادار على الخريطة" : Prefs.placeName(k);
+                : k.equals("one:axebtn") ? "زر الفاس جنب مهمة الرادار على الخريطة"
+                : k.equals("one:rpin") ? "أي دبوس في الرادار (وسط الدائرة)"
+                : k.equals("one:zombtn") ? "زر العلم جنب الزومبي على الخريطة" : Prefs.placeName(k);
         TextView t = tv(this, "اضغط على " + name + " في اللعبة\n(اضغط هنا بالنص للإلغاء ✕)", 16, WHITE, true);
         t.setGravity(Gravity.CENTER);
         t.setBackground(round(this, 0xCC1B1B1B, 14));
@@ -567,7 +571,8 @@ public class Bot extends AccessibilityService {
                         : key.equals("digbtn") ? "زر الحفر (الفاس)" : key.equals("planebtn") ? "زر الطيارة (الترس)"
                         : key.equals("rdig") ? "مهمة الحفار في الرادار" : key.equals("rplane") ? "مهمة الطيارة في الرادار"
                         : key.equals("sharebtn") ? "زر المشاركة"
-                        : key.equals("raxe") ? "دبوس الفاس (الرادار)" : key.equals("axebtn") ? "زر الفاس (مهام الرادار)" : "أيقونة Lucky Gift";
+                        : key.equals("raxe") ? "دبوس الفاس (الرادار)" : key.equals("axebtn") ? "زر الفاس (مهام الرادار)"
+                        : key.equals("rpin") ? "أي دبوس (الرادار)" : key.equals("zombtn") ? "زر العلم (الزومبي)" : "أيقونة Lucky Gift";
                 if (key.equals("help")) Prefs.p(this).edit().putBoolean("help_live", true).apply();
                 learnShape(key, x, y, key.equals("help") ? 0.087f : 0.09f, what, null);
                 return true;

@@ -68,6 +68,14 @@ final class Shape {
 
     /** Best spot inside the part of the screen y0..y1, x0..x1 (fractions, for the centre of the shape). */
     static Hit find(Context c, String k, Bitmap shot, float fy0, float fy1, float fx0, float fx1) {
+        return find(c, k, shot, fy0, fy1, fx0, fx1, false);
+    }
+
+    /**
+     * Same; with hollow the middle of the picture is left out, so only its frame counts
+     * (radar pins: same drop and ring, different colour and icon inside).
+     */
+    static Hit find(Context c, String k, Bitmap shot, float fy0, float fy1, float fx0, float fx1, boolean hollow) {
         Bitmap tpl = BitmapFactory.decodeFile(file(c, k).getAbsolutePath());
         if (tpl == null) return null;
         int fromW = Prefs.p(c).getInt("shape_w_" + k, shot.getWidth());
@@ -84,6 +92,7 @@ final class Shape {
                 int tsz = (int) Math.round(tpl.getWidth() * tplScale * f * z);
                 if (tsz < 8 || tsz >= sh / 2) continue;
                 float[] t = gray(tpl, tsz, tsz);
+                if (hollow) hollow(t, tsz);
                 int[] at = new int[2];
                 int ry0 = Math.max(0, (int) (sh * fy0) - tsz / 2), ry1 = Math.min(sh, (int) (sh * fy1) - tsz / 2 + 1);
                 int rx0 = Math.max(0, (int) (SW * fx0) - tsz / 2), rx1 = Math.min(SW, (int) (SW * fx1) - tsz / 2 + 1);
@@ -100,6 +109,7 @@ final class Shape {
             int bh = big.length / BW;
             int tsz = (int) Math.round(tpl.getWidth() * tplScale * g * bestScale);
             float[] t = gray(tpl, tsz, tsz);
+            if (hollow) hollow(t, tsz);
             double k2 = g / f;
             int cx = (int) (bx * k2), cy = (int) (by * k2), pad = (int) Math.ceil(k2 * 3);
             int[] at = new int[2];
@@ -111,6 +121,22 @@ final class Shape {
         } finally {
             tpl.recycle();
         }
+    }
+
+    /** Sets the round middle of the n × n picture to its outside average, so it adds nothing to the match. */
+    private static void hollow(float[] t, int n) {
+        double c = (n - 1) / 2.0, r = n * 0.27, sum = 0;
+        int cnt = 0;
+        boolean[] in = new boolean[n * n];
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++) {
+                int i = y * n + x;
+                in[i] = (x - c) * (x - c) + (y - c) * (y - c) < r * r;
+                if (!in[i]) { sum += t[i]; cnt++; }
+            }
+        if (cnt == 0) return;
+        float m = (float) (sum / cnt);
+        for (int i = 0; i < t.length; i++) if (in[i]) t[i] = m;
     }
 
     /** Grey levels of the picture squeezed to w × h. */
