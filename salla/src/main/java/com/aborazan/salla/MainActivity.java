@@ -78,6 +78,8 @@ public class MainActivity extends Activity {
                 v -> startActivity(new Intent(this, OrderActivity.class).putExtra("manual", true))), full(this, 46, 8));
         boolean msgOn = Order.prefs(this).getBoolean("msgOn", true);
         setup.addView(button(this, "📩 رسالة تأكيد للعميل بعد الطلب: " + (msgOn ? "شغّالة ✅" : "موقفة"), PALE, INK, v -> editMessage()), full(this, 44, 8));
+        float wal = Order.wallet(this);
+        setup.addView(button(this, "💰 رصيد محفظة سلة: " + (wal < 0 ? "ما انكتب" : Order.money(wal) + " ريال"), wal >= 0 && wal < 30 ? 0xFFF6D5D0 : PALE, INK, v -> editWallet()), full(this, 44, 8));
         setup.addView(button(this, "📦 المنتج الافتراضي: " + Order.prefs(this).getString("pName", "تيست"), PALE, INK, v -> editProduct()), full(this, 44, 8));
         list.addView(setup);
 
@@ -98,6 +100,26 @@ public class MainActivity extends Activity {
             c.setOnClickListener(v -> startActivity(new Intent(this, OrderActivity.class).putExtra("id", o.id)));
             list.addView(c);
         }
+    }
+
+    private void editWallet() {
+        float w = Order.wallet(this);
+        LinearLayout box = column(this);
+        box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        EditText in = input(this, w < 0 ? "" : Order.money(w), "الرصيد بالريال", false);
+        in.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        box.addView(in, full(this, 48, 2));
+        TextView note = tv(this, "قبل أي بوليصة أشيّك عليه: سمسا داخلي يحتاج 30 ريال، والدولي 60. وبعد كل بوليصة أخصم منه لحالي. عدّله كل ما تشحن المحفظة.", 12, MUTED, false);
+        note.setPadding(0, dp(this, 10), 0, 0);
+        box.addView(note);
+        new AlertDialog.Builder(this).setTitle("💰 رصيد محفظة سلة").setView(box)
+                .setPositiveButton("حفظ", (d, x) -> {
+                    String t = Order.latinDigits(in.getText().toString()).replace(",", "").trim();
+                    if (t.isEmpty()) Order.prefs(this).edit().remove("wallet").apply();
+                    else try { Order.setWallet(this, Float.parseFloat(t)); } catch (Exception e) { android.widget.Toast.makeText(this, "اكتب رقم", android.widget.Toast.LENGTH_SHORT).show(); }
+                    render();
+                })
+                .setNegativeButton("إلغاء", null).show();
     }
 
     private void editProduct() {

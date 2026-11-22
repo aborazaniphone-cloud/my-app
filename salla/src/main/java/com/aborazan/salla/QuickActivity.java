@@ -74,7 +74,9 @@ public class QuickActivity extends Activity {
         int by = getIntent().getIntExtra("by", dp(this, 220)) - off[1];
         int size = dp(this, 50), gap = dp(this, 8);
         int colX = bx + (bw - size) / 2;
-        int colH = size * 2 + gap;
+        boolean ok0 = o.missing().isEmpty();
+        boolean labelChoice = ok0 && o.paid() && o.needsShipping(); // unpaid or no shipping: create only
+        int colH = size * (labelChoice ? 3 : 2) + gap * (labelChoice ? 2 : 1);
         int top = by + bh + gap;
         if (top + colH > root.getHeight() - gap) top = Math.max(gap, by - gap - colH); // no room under it: above
         boolean ok = o.missing().isEmpty();
@@ -88,7 +90,13 @@ public class QuickActivity extends Activity {
             finish();
         });
         root.addView(go, at(colX, top, size, size));
-        root.addView(open, at(colX, top + size + gap, size, size));
+        int next = top + size + gap;
+        if (labelChoice) {
+            View label = circle("📦", 0xFF2E7D5B, v -> { if (startInSalla(this, o, true)) finish(); });
+            root.addView(label, at(colX, next, size, size));
+            next += size + gap;
+        }
+        root.addView(open, at(colX, next, size, size));
 
         // the summary card beside them, on the side with more room
         LinearLayout card = new LinearLayout(this);
@@ -101,7 +109,13 @@ public class QuickActivity extends Activity {
         card.setClickable(true);
         card.addView(tv(this, o.title(), 15, TEAL, true));
         card.addView(tv(this, line(o), 13, INK, false));
-        card.addView(tv(this, ok ? "🤖 تنفيذ مباشر   📋 افتح في التطبيق" : "⛔ ناقص " + String.join(" و", o.missing()), 12, ok ? MUTED : RED, !ok));
+        card.addView(tv(this, !ok ? "⛔ ناقص " + String.join(" و", o.missing())
+                : labelChoice ? "🤖 إنشاء بس   📦 إنشاء + بوليصة   📋 افتح" : "🤖 تنفيذ مباشر   📋 افتح في التطبيق", 12, ok ? MUTED : RED, !ok));
+        if (labelChoice) {
+            float w = Order.wallet(this);
+            int need = Order.labelCost(o);
+            if (w >= 0) card.addView(tv(this, "💰 المحفظة " + Order.money(w) + " ريال" + (w < need ? " — ما تكفي البوليصة (" + need + ")" : ""), 12, w < need ? RED : MUTED, w < need));
+        }
         boolean rightSide = colX + size / 2 < dm.widthPixels / 2;
         int cardW = rightSide ? root.getWidth() - (colX + size + gap) - gap : colX - gap * 2;
         cardW = Math.max(dp(this, 150), Math.min(cardW, dp(this, 290)));
@@ -141,6 +155,8 @@ public class QuickActivity extends Activity {
         card.addView(tv(this, "📦 الطلب #" + no, 15, TEAL, true));
         card.addView(tv(this, o != null ? o.title() + " • 📱 " + o.phoneShown() : (name.isEmpty() ? "" : name + " • ") + "⚠️ مو محفوظ عندي: تختار المحادثة بنفسك", 13, o != null ? INK : RED, false));
         card.addView(tv(this, "📦 تم التنفيذ في سلة + إرسال البوليصة PDF للعميل", 12, MUTED, false));
+        float w = Order.wallet(this);
+        if (w >= 0) card.addView(tv(this, "💰 المحفظة " + Order.money(w) + " ريال", 12, w < 30 ? RED : MUTED, w < 30));
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
         boolean rightSide = colX + size / 2 < dm.widthPixels / 2;
         int cardW = rightSide ? root.getWidth() - (colX + size + gap) - gap : colX - gap * 2;
@@ -210,7 +226,10 @@ public class QuickActivity extends Activity {
     }
 
     /** Open the Salla app and let the bubble's autopilot create the order. False if it couldn't start. */
-    static boolean startInSalla(Activity a, Order o) {
+    static boolean startInSalla(Activity a, Order o) { return startInSalla(a, o, false); }
+
+    /** withLabel: after creating it, «تم التنفيذ» + the shipping label to the customer. */
+    static boolean startInSalla(Activity a, Order o, boolean withLabel) {
         o.save(a);
         Order.setCurrent(a, o.id);
         if (!Bubble.on()) {
@@ -225,9 +244,10 @@ public class QuickActivity extends Activity {
             return false;
         }
         Bubble.autoStart = true;
+        Bubble.waybillAfter = withLabel;
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         a.startActivity(i);
-        Toast.makeText(a, "🤖 أفتح سلة وأسوي الطلب… لا تلمس الشاشة", Toast.LENGTH_LONG).show();
+        Toast.makeText(a, withLabel ? "🤖 أسوي الطلب وبعده البوليصة… لا تلمس الشاشة" : "🤖 أفتح سلة وأسوي الطلب… لا تلمس الشاشة", Toast.LENGTH_LONG).show();
         return true;
     }
 

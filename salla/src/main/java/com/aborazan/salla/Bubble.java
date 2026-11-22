@@ -45,6 +45,8 @@ public class Bubble extends AccessibilityService {
     static boolean autoStart;
     /** Set from the 📦 choice on our own confirmation message: run the waybill job on this Salla order number. */
     static String waybillNo;
+    /** Set from the 📦 «إنشاء + بوليصة» choice: once the order is created and confirmed, run the label job on it. */
+    static boolean waybillAfter;
     static String waybillName = "";
     private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
 
@@ -269,15 +271,19 @@ public class Bubble extends AccessibilityService {
         }
         if (piloting()) return;
         hidePanel();
+        final boolean thenLabel = waybillAfter;
+        waybillAfter = false;
         pilot = new Pilot(this, new Pilot.Host() {
             @Override public void say(String s) { toast(s); paint(); }
             @Override public void stopped(String why) {
                 paint();
                 Toast.makeText(Bubble.this, why, Toast.LENGTH_LONG).show();
-                if (why.startsWith("✅") && Order.prefs(Bubble.this).getBoolean("msgOn", true)) {
-                    Order done = Order.get(Bubble.this, o.id);
-                    h.postDelayed(() -> sendConfirm(done != null ? done : o), 2500);
-                }
+                if (!why.startsWith("✅")) return;
+                Order done0 = Order.get(Bubble.this, o.id);
+                final Order done = done0 != null ? done0 : o;
+                Runnable label = thenLabel ? () -> labelAfterCreate(done) : null;
+                if (Order.prefs(Bubble.this).getBoolean("msgOn", true)) h.postDelayed(() -> sendConfirm(done, label), 2500);
+                else if (label != null) h.postDelayed(() -> { if (!done.sallaNo.isEmpty()) { waybillName = done.name; startWaybill(done.sallaNo); } }, 2500);
             }
             @Override public void passThrough() { letTouchesThrough(); }
         }, o);
@@ -291,6 +297,25 @@ public class Bubble extends AccessibilityService {
     static Order orderBySallaNo(android.content.Context c, String no) {
         for (Order o : Order.all(c)) if (no.equals(o.sallaNo)) return o;
         return null;
+    }
+
+    /** After «إنشاء + بوليصة»: back to Salla and run the label job on the new order. */
+    private void labelAfterCreate(Order d) {
+        if (d.sallaNo.isEmpty()) { toast("ما عرفت رقم الطلب في سلة — انسخ رسالة التأكيد واضغط 📦"); return; }
+        float w = Order.wallet(this);
+        int need = Order.labelCost(d);
+        if (w >= 0 && w < need) {
+            Pilot.note("📦 no label for #" + d.sallaNo + ": wallet " + Order.money(w) + " < " + need);
+            Toast.makeText(this, "⛔ رصيد المحفظة " + Order.money(w) + " ريال ما يكفي للبوليصة (" + need + "). الطلب انضاف وباقي «بإنتظار المراجعة»", Toast.LENGTH_LONG).show();
+            return;
+        }
+        String pkg = QuickActivity.sallaApp(this);
+        Intent i = pkg == null ? null : getPackageManager().getLaunchIntentForPackage(pkg);
+        if (i == null) { toast("ما لقيت تطبيق سلة"); return; }
+        waybillName = d.name;
+        waybillNo = d.sallaNo;
+        Pilot.note("📦 order #" + d.sallaNo + " created — now the label");
+        h.postDelayed(() -> { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i); }, 1500);
     }
 
     private void startWaybill(String no) {
@@ -373,13 +398,20 @@ public class Bubble extends AccessibilityService {
 
     private Runnable confirm;
 
-    private void sendConfirm(Order o) {
-        if (o == null || o.phone9().length() < (o.dial.isEmpty() ? 9 : 7)) { Pilot.note("📩 no message: no phone number"); return; }
-        sendText(o, confirmText(this, o), "📩");
+    /** «تم إضافة طلبك…» to the customer; then (sent or not) the next job, if any. */
+    private void sendConfirm(Order o, Runnable then) {
+        if (o == null || o.phone9().length() < (o.dial.isEmpty() ? 9 : 7)) {
+            Pilot.note("📩 no message: no phone number");
+            if (then != null) h.postDelayed(then, 1000);
+            return;
+        }
+        sendText(o, confirmText(this, o), "📩", then);
     }
 
     /** Opens the customer's chat with the message typed in, then presses WhatsApp's send button. */
-    private void sendText(Order o, String text, String tag) {
+    private void sendText(Order o, String text, String tag) { sendText(o, text, tag, null); }
+
+    private void sendText(Order o, String text, String tag, Runnable then) {
         Pilot.note(tag + " message to " + o.phone + " — opening WhatsApp");
         String pkg = Order.prefs(this).getString("waPkg", WA);
         String url = "https://api.whatsapp.com/send?phone=" + o.dialCode() + o.phone9() + "&text=" + android.net.Uri.encode(text);
@@ -388,19 +420,22 @@ public class Bubble extends AccessibilityService {
         try { startActivity(i); }
         catch (Exception e) {
             try { i.setPackage(pkg.equals(WA) ? WAB : WA); startActivity(i); }
-            catch (Exception e2) { Pilot.note(tag + " FAILED: WhatsApp would not open (" + e2 + ")"); toast("ما قدرت أفتح الواتساب"); return; }
+            catch (Exception e2) { Pilot.note(tag + " FAILED: WhatsApp would not open (" + e2 + ")"); toast("ما قدرت أفتح الواتساب"); if (then != null) h.postDelayed(then, 1000); return; }
         }
-        pressSend(tag, tag.equals("📩") ? "📩 أرسلت للعميل إن طلبه انضاف" : "📦 أرسلت رسالة البوليصة", null);
+        pressSend(tag, tag.equals("📩") ? "📩 أرسلت للعميل إن طلبه انضاف" : "📦 أرسلت رسالة البوليصة", then, then != null);
     }
 
     /** Presses WhatsApp's send button (the chat's arrow, or «إرسال» in its "send this file?" box) within 15 s. */
-    private void pressSend(String tag, String doneToast, Runnable after) {
+    private void pressSend(String tag, String doneToast, Runnable after) { pressSend(tag, doneToast, after, false); }
+
+    /** afterAnyway: the next job runs even if the send button wasn't found. */
+    private void pressSend(String tag, String doneToast, Runnable after, boolean afterAnyway) {
         final long until = System.currentTimeMillis() + 15_000;
         final boolean[] sent = {false};
         final String[] seenPkg = {""};
         confirm = () -> {
             if (sent[0]) return;
-            if (System.currentTimeMillis() > until) { confirm = null; Pilot.note(tag + " FAILED: no send button within 15 s — screen: " + seenPkg[0]); toast("ما قدرت أضغط إرسال في الواتساب. أرسل بيدك"); return; }
+            if (System.currentTimeMillis() > until) { confirm = null; Pilot.note(tag + " FAILED: no send button within 15 s — screen: " + seenPkg[0]); toast("ما قدرت أضغط إرسال في الواتساب. أرسل بيدك"); if (afterAnyway && after != null) h.postDelayed(after, 1500); return; }
             AccessibilityNodeInfo root = getRootInActiveWindow();
             if (root == null || root.getPackageName() == null) return;
             String p = root.getPackageName().toString();

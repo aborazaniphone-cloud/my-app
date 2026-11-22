@@ -1147,6 +1147,16 @@ final class Pilot {
                                 break;
                             }
                     }
+                    if (wbWant == 0) { // a new label: is there money in the wallet?
+                        float w = Order.wallet(svc);
+                        int need = Order.labelCost(order);
+                        log("wallet: " + (w < 0 ? "not set" : Order.money(w)) + " (label needs " + need + ")");
+                        if (w >= 0 && w < need) {
+                            svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+                            stop("⛔ رصيد المحفظة " + Order.money(w) + " ريال ما يكفي (البوليصة تحتاج " + need + "). الطلب باقي «بإنتظار المراجعة». اشحن المحفظة وعدّل الرصيد في التطبيق، وبعدها اضغط 📦");
+                            return;
+                        }
+                    }
                     go(wbWant == 0 ? 43 : 47);
                     return;
                 }
@@ -1273,6 +1283,13 @@ final class Pilot {
                 if (wait < 3) return;
                 log("status changed: تم التنفيذ ✅ (" + hints(ns) + ")");
                 order.done = true;
+                float w = Order.wallet(svc);
+                if (w >= 0) {
+                    float left = Math.max(0, w - Order.labelCost(order));
+                    Order.setWallet(svc, left);
+                    log("wallet: " + Order.money(w) + " → " + Order.money(left));
+                    if (left < 60) host.say("💰 باقي " + Order.money(left) + " ريال في محفظة سلة");
+                }
                 wbWant = 1; wbActTaps = 0; wbDotTaps = 0; wbTickTries = 0;
                 go(42);
                 return;
