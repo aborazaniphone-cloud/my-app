@@ -518,6 +518,7 @@ final class Runner {
         if (s == null) return;
         int quick = 0, claims = 0;
         staminaUses = 0;
+        int left = 0, blind = 0;
         for (int round = 0; round < 15 && s != null; round++) {
             check();
             if (regain(s)) {
@@ -525,16 +526,36 @@ final class Runner {
                 s = look("الرادار بعد الستامينا");
                 continue;
             }
+            // the rewards window ("CONGRATULATIONS") covers the button: close it first
+            if (s.line("CONGRATULATIONS") != null || s.line("Here are all the rewards") != null) {
+                back();
+                sleep(800, 1200);
+                s = look("الرادار بعد المكافآت");
+                continue;
+            }
             Screen.Word info = s.line("You can complete");
             if (info != null && round == 0) log("📡 " + info.text);
+            int canDo = countIn(s, "You can complete"), toClaim = countIn(s, "task rewards");
+            left = Math.max(canDo, toClaim);
             // the real buttons sit at the very bottom (not the bubble's note, not anything else on the map)
             Screen.Word q = null, c = null;
             for (Screen.Word l : s.lines) {
                 if (l.r.centerY() < s.h * 0.85f) continue;
                 String t = l.low.replaceAll("[^a-z]", "");
-                if (q == null && t.startsWith("quickexec")) q = l;
+                if (q == null && t.startsWith("quickexe")) q = l;
                 if (c == null && t.startsWith("claim")) c = l;
             }
+            if (q == null && c == null && left > 0) {
+                // work is left but the button wasn't read: tap its usual place
+                if (++blind > 3) { log("باقي " + left + " وما قدرت أقرأ الزر"); break; }
+                tapAt(s.w / 2 + rnd.nextInt(41) - 20, (int) (s.h * 0.94f), "زر الرادار (مكانه)");
+                sleep(1500, 2200);
+                Screen a2 = look("بعد زر الرادار");
+                if (a2 != null && a2.line("Completing Radar Tasks") != null) confirm("تأكيد الاستلام");
+                s = look("الرادار");
+                continue;
+            }
+            blind = 0;
             if (q != null) {
                 quick++;
                 status.say("⚡ تنفيذ سريع (" + quick + ")");
@@ -556,14 +577,24 @@ final class Runner {
                 s = look("الرادار بعد الاستلام");
                 continue;
             }
+            left = 0;
             break; // nothing left to do
         }
+        if (left > 0) log("📡 وقفت وباقي " + left + " مهام");
         log("📡 الرادار: Quick Execute " + quick + " مرات، Claim All " + claims + " مرات، Use ستامينا " + staminaUses);
         status.say("📡 الرادار خلص: ⚡" + quick + " 🎁" + claims);
         // the digger / plane tasks: paused for now (radarTasks)
     }
 
     private int staminaUses;
+
+    /** The number in a line like "You can complete 3 tasks" / "8 task rewards can be claimed", or 0. */
+    private int countIn(Screen s, String words) {
+        Screen.Word l = s.line(words);
+        if (l == null) return 0;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+)").matcher(l.text);
+        return m.find() ? Integer.parseInt(m.group(1)) : 0;
+    }
 
     /** The "REGAIN STAMINA" window. */
     private boolean regain(Screen s) {
