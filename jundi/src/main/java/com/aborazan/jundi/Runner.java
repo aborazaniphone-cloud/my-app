@@ -656,16 +656,34 @@ final class Runner {
                 int[] spot = {h.x, h.y};
                 done.add(spot);
                 tapAt(h.x, h.y, "📍 الدبوس");
-                Screen p = look("نافذة الدبوس");
+                // the window slides in: read it again until Go shows (3 tries)
+                Screen p = null;
                 Screen.Word go = null;
-                if (p != null) for (Screen.Word l : p.lines)
-                    if (l.r.centerY() > p.h * 0.55f && l.low.replaceAll("[^a-z]", "").equals("go")) go = l;
-                if (go == null) { log("ما فيها Go (مو مهمة أو شغالة)"); back(); sleep(700, 1000); continue; }
                 String title = "";
-                for (Screen.Word l : p.lines)
-                    if (l.r.centerY() > p.h * 0.6f && l.r.centerY() < p.h * 0.8f && l.text.length() > title.length()) title = l.text;
+                for (int t = 0; t < 3 && go == null; t++) {
+                    if (t > 0) sleep(900, 1200);
+                    p = look("نافذة الدبوس");
+                    if (p == null) continue;
+                    for (Screen.Word l : p.lines) {
+                        if (l.r.centerY() > p.h * 0.55f && l.low.replaceAll("[^a-z]", "").equals("go")) go = l;
+                        if (l.r.centerY() > p.h * 0.6f && l.r.centerY() < p.h * 0.8f
+                                && l.low.replaceAll("[^a-z]", "").length() > title.replaceAll("[^A-Za-z]", "").length()) title = l.text;
+                    }
+                }
                 if (!title.isEmpty()) log("📍 المهمة: " + title);
-                tapMid(go.r, "Go");
+                if (go != null) {
+                    tapMid(go.r, "Go");
+                } else if (p != null && title.replaceAll("[^A-Za-z]", "").length() >= 6) {
+                    // a task window, but Go wasn't read: its usual place
+                    tapAt(p.w / 2 + rnd.nextInt(41) - 20, (int) (p.h * 0.94f), "Go (مكانه)");
+                    sleep(1200, 1600);
+                    Screen after = look("بعد Go");
+                    if (after == null || after.anyLine("Radar Task", "Fully restore", title) != null) {
+                        log("ما نزل على الخريطة"); back(); sleep(700, 1000); continue;
+                    }
+                } else {
+                    log("ما فيها Go (مو مهمة أو شغالة)"); back(); sleep(700, 1000); continue;
+                }
                 sleep(2500, 3500); // the map flies to it
                 status.say("📍 مهمة " + (sent + 1));
                 int res = pinSend();
