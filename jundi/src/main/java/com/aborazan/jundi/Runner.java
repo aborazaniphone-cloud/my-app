@@ -647,7 +647,10 @@ final class Runner {
                             if (x == null || x.score > 1.0) continue;
                             double need = k.equals("rpin") ? 0.55 : 0.65;
                             if (x.score < need) continue;
-                            if (h == null || x.score > h.score) { h = x; hk = k; }
+                            // my digger / plane first
+                            double sc = x.score + (k.equals("rdig") || k.equals("rplane") ? 0.1 : 0);
+                            double hs = h == null ? -1 : h.score + (hk.equals("rdig") || hk.equals("rplane") ? 0.1 : 0);
+                            if (h == null || sc > hs) { h = x; hk = k; }
                         }
                     } finally { m.recycle(); }
                 } finally { b.recycle(); }
@@ -655,47 +658,36 @@ final class Runner {
                 log("📍 دبوس (" + hk + "): تطابق " + Math.round(h.score * 100) + "% عند (" + h.x + "," + h.y + ")");
                 int[] spot = {h.x, h.y};
                 done.add(spot);
-                tapAt(h.x, h.y, "📍 الدبوس");
-                // the window slides in: read it again until Go shows (3 tries)
-                Screen p = null;
-                Screen.Word go = null;
-                String title = "";
-                for (int t = 0; t < 3 && go == null; t++) {
-                    if (t > 0) sleep(900, 1200);
-                    p = look("نافذة الدبوس");
-                    if (p == null) continue;
-                    for (Screen.Word l : p.lines) {
-                        if (l.r.centerY() > p.h * 0.55f && l.low.replaceAll("[^a-z]", "").equals("go")) go = l;
-                        if (l.r.centerY() > p.h * 0.6f && l.r.centerY() < p.h * 0.8f
-                                && l.low.replaceAll("[^a-z]", "").length() > title.replaceAll("[^A-Za-z]", "").length()) title = l.text;
+                PinWin w = pinRead(h.x, h.y);
+                String all = (w.name + " " + w.title).toLowerCase().replaceAll("[^a-z]", "");
+                boolean dig = all.contains("digup") || all.contains("treasure");
+                boolean plane = !dig && (all.contains("testflight") || all.contains("flight"));
+                if (dig || plane) {
+                    // my digger / plane: the group message first, then back to the same pin
+                    if (w.go == null && !w.task()) { log("ما فيها Go"); back(); sleep(700, 1000); continue; }
+                    String what = dig ? "🚜 حفاري" : "✈️ طيارتي";
+                    log(what + " في الرادار");
+                    back(); sleep(700, 1000);
+                    status.say(dig ? "🚜 عندي كنز، أرسل للقروب" : "✈️ عندي طيارة، أرسل للقروب");
+                    Prefs.p(svc).edit().putLong("own_until", System.currentTimeMillis() + 15 * 60_000L).apply();
+                    sendToGroup(Prefs.alertGroup(svc), dig ? Prefs.radarDigMessage(svc) : Prefs.radarPlaneMessage(svc));
+                    if (!goHome()) break;
+                    if (open("radar", "Radar", "Claim All", "task rewards", "Quick Execute") == null) break;
+                    w = pinRead(h.x, h.y);
+                    if (!pinGo(w)) continue;
+                    sleep(2500, 3500); // the map flies to it
+                    int[] at = radarSend(dig, true);
+                    if (at != null) {
+                        sent++;
+                        log(what + ": أرسلت فيلق (" + sent + ")");
+                        grab(dig, at[0], at[1]);
                     }
+                    if (!goHome()) break;
+                    if (open("radar", "Radar", "Claim All", "task rewards", "Quick Execute") == null) break;
+                    continue;
                 }
-                // the task's short name (e.g. "Rare Gold Mine"), the line nearest the window's title row
-                String name = "";
-                if (p != null) {
-                    float bestD = 1e9f;
-                    for (Screen.Word l : p.lines) {
-                        float cy = l.r.centerY();
-                        if (cy < p.h * 0.68f || cy > p.h * 0.76f || l.low.replaceAll("[^a-z]", "").length() < 4) continue;
-                        float d = Math.abs(cy - p.h * 0.73f);
-                        if (d < bestD) { bestD = d; name = l.text; }
-                    }
-                }
-                if (!name.isEmpty()) log("📍 المهمة: " + name);
-                else if (!title.isEmpty()) log("📍 المهمة: " + title);
-                if (go != null) {
-                    tapMid(go.r, "Go");
-                } else if (p != null && title.replaceAll("[^A-Za-z]", "").length() >= 6) {
-                    // a task window, but Go wasn't read: its usual place
-                    tapAt(p.w / 2 + rnd.nextInt(41) - 20, (int) (p.h * 0.94f), "Go (مكانه)");
-                    sleep(1200, 1600);
-                    Screen after = look("بعد Go");
-                    if (after == null || after.anyLine("Radar Task", "Fully restore", title) != null) {
-                        log("ما نزل على الخريطة"); back(); sleep(700, 1000); continue;
-                    }
-                } else {
-                    log("ما فيها Go (مو مهمة أو شغالة)"); back(); sleep(700, 1000); continue;
-                }
+                String name = w.name;
+                if (!pinGo(w)) continue;
                 sleep(2500, 3500); // the map flies to it
                 status.say("📍 مهمة " + (sent + 1));
                 int res = pinSend(name);
@@ -714,6 +706,56 @@ final class Runner {
         }
         if (!later.isEmpty()) log("🧟 الفيلق الأول ما فضى للزومبي، تركته");
         return sent;
+    }
+
+    /** A radar pin's window as read: Go (if read), the task's short name and its longest line. */
+    private static class PinWin {
+        Screen p; Screen.Word go; String name = "", title = "";
+        boolean task() { return p != null && title.replaceAll("[^A-Za-z]", "").length() >= 6; }
+    }
+
+    /** Taps the pin and reads its window; it slides in, so it reads again until Go shows (3 tries). */
+    private PinWin pinRead(int x, int y) {
+        tapAt(x, y, "📍 الدبوس");
+        PinWin w = new PinWin();
+        for (int t = 0; t < 3 && w.go == null; t++) {
+            if (t > 0) sleep(900, 1200);
+            w.p = look("نافذة الدبوس");
+            if (w.p == null) continue;
+            for (Screen.Word l : w.p.lines) {
+                if (l.r.centerY() > w.p.h * 0.55f && l.low.replaceAll("[^a-z]", "").equals("go")) w.go = l;
+                if (l.r.centerY() > w.p.h * 0.6f && l.r.centerY() < w.p.h * 0.8f
+                        && l.low.replaceAll("[^a-z]", "").length() > w.title.replaceAll("[^A-Za-z]", "").length()) w.title = l.text;
+            }
+        }
+        // the short name (e.g. "Rare Gold Mine"): the line nearest the window's title row
+        if (w.p != null) {
+            float bestD = 1e9f;
+            for (Screen.Word l : w.p.lines) {
+                float cy = l.r.centerY();
+                if (cy < w.p.h * 0.68f || cy > w.p.h * 0.76f || l.low.replaceAll("[^a-z]", "").length() < 4) continue;
+                float d = Math.abs(cy - w.p.h * 0.73f);
+                if (d < bestD) { bestD = d; w.name = l.text; }
+            }
+        }
+        if (!w.name.isEmpty()) log("📍 المهمة: " + w.name);
+        else if (!w.title.isEmpty()) log("📍 المهمة: " + w.title);
+        return w;
+    }
+
+    /** Go in the pin's window (or its usual place when only the task was read). False: closed it, nothing done. */
+    private boolean pinGo(PinWin w) {
+        if (w.go != null) { tapMid(w.go.r, "Go"); return true; }
+        if (w.task()) {
+            tapAt(w.p.w / 2 + rnd.nextInt(41) - 20, (int) (w.p.h * 0.94f), "Go (مكانه)");
+            sleep(1200, 1600);
+            Screen after = look("بعد Go");
+            if (after != null && after.anyLine("Radar Task", "Fully restore", w.title) == null) return true;
+            log("ما نزل على الخريطة"); back(); sleep(700, 1000);
+            return false;
+        }
+        log("ما فيها Go (مو مهمة أو شغالة)"); back(); sleep(700, 1000);
+        return false;
     }
 
     /**
@@ -909,7 +951,7 @@ final class Runner {
         sleep(2500, 3500); // the map flies to it
 
         // 3) share it, then the squad
-        int[] at = radarSend(dig);
+        int[] at = radarSend(dig, true);
         if (at == null) return;
         log(what + ": أرسلت فيلق");
 
@@ -1041,7 +1083,7 @@ final class Runner {
     }
 
     /** On the map after Go: taps the digger / plane in the middle, its picture button, a free squad, March. */
-    private int[] radarSend(boolean dig) {
+    private int[] radarSend(boolean dig, boolean doShare) {
         String key = dig ? "digbtn" : "planebtn";
         String name = dig ? "زر الحفر (الفاس)" : "زر الطيارة (الترس)";
         if (!Shape.taught(svc, key)) {
@@ -1064,7 +1106,7 @@ final class Runner {
             if (h == null || h.score < 0.70 || h.score > 1.0) { log("ما لقيت " + name); back(); sleep(700, 1000); continue; }
             tapAt(h.x, h.y, name);
             int[] at = {h.x, h.y};
-            if (share()) {
+            if (doShare && share()) {
                 // back to the same window for the squad
                 Screen w = look("بعد المشاركة");
                 if (w == null || !w.has("March")) {
@@ -1078,12 +1120,12 @@ final class Runner {
             if (tired(q)) return null;
             q = freeSquad(q, 1);
             if (q == null) { log("ما فيه فيلق فاضي"); back(); sleep(700, 1000); return null; }
-            Screen.Word send = q.exact("March");
-            if (send == null) send = q.anyLine("March", "Confirm", "Deploy");
+            Screen.Word send = sendBtn(q);
             if (send == null) { log("ما لقيت زر الإرسال"); back(); sleep(700, 1000); return null; }
             tapMid(send.r, "إرسال (" + send.text + ")");
             Screen after = look("بعد الإرسال");
-            if (after != null && (tired(after) || busy(after))) return null;
+            if (after != null && (tired(after) || busy(after))) { back(); sleep(700, 1000); return null; }
+            if (after != null && after.anyLine("Unit Count", "Rally Time") != null) { log("شاشة الفيالق للحين مفتوحة، ما انرسل"); back(); sleep(700, 1000); return null; }
             return at;
         }
         return null;
@@ -1233,6 +1275,58 @@ final class Runner {
         log("===== " + (dig ? "🚜 رسالة الحفار" : "✈️ رسالة الطيارة") + " ← " + group + " =====");
         status.say(dig ? "🚜 جا حفار، أرسل للقروب" : "✈️ طيارة معطلة، أرسل للقروب");
         sendToGroup(group, msg);
+        joinOthers(dig);
+    }
+
+    /**
+     * An ally's digger / plane in the alliance chat: tap its line (the map flies to it), the shovel / gear button,
+     * a free squad, March, then the countdown and fast taps to take a share. Never the same one twice.
+     */
+    private void joinOthers(boolean dig) {
+        String what = dig ? "🚜 حفار التحالف" : "✈️ طيارة التحالف";
+        log("===== " + what + ": أروح أشارك =====");
+        if (!goHome()) return;
+        Screen s = look("القاعدة");
+        if (s == null) return;
+        Screen.Word bar = s.anyLine("Breaking News", "System", "Notice");
+        int x = bar != null ? bar.cx() : (int) (s.w * 0.45f);
+        int y = bar != null ? bar.r.top - (int) (s.h * 0.012f) : (int) (s.h * 0.915f);
+        tapAt(x + rnd.nextInt(21) - 10, y, "مقبض الشات");
+        sleep(1200, 1600);
+        Screen.Word line = null;
+        for (int i = 0; i < 4 && line == null; i++) {
+            Screen c = look("شات التحالف");
+            if (c == null) continue;
+            // the Alliance tab at the top
+            if (i == 0) {
+                Screen.Word tab = null;
+                for (Screen.Word l : c.lines)
+                    if (l.r.centerY() < c.h * 0.15f && l.low.replaceAll("[^a-z]", "").equals("alliance")) { tab = l; break; }
+                if (tab != null) { tapMid(tab.r, "تبويب Alliance"); sleep(900, 1300); continue; }
+            }
+            // the newest (lowest) dig / plane line, not mine
+            for (Screen.Word l : c.lines) {
+                String t = l.low.replaceAll("[^a-z]", "");
+                if (l.r.centerY() < c.h * 0.15f || l.r.centerY() > c.h * 0.9f) continue;
+                boolean hit = dig ? (t.contains("digup") || t.contains("uptreasure")) : (t.contains("testflight") || t.contains("flightfail"));
+                if (hit && (line == null || l.r.centerY() > line.r.centerY())) line = l;
+            }
+            if (line == null) sleep(600, 900);
+        }
+        if (line == null) { log("ما لقيت رسالة " + what + " في الشات"); goHome(); return; }
+        // the coordinates (X:… Y:…) on the line or the one under it: the same dig twice is skipped
+        String key = line.text.replaceAll("[^0-9A-Za-z]", "");
+        if (key.equals(Prefs.p(svc).getString("joined_last", ""))) { log("هذا " + what + " شاركت فيه قبل"); goHome(); return; }
+        tapAt(line.r.left + line.r.width() / 3, line.r.centerY(), what);
+        sleep(3000, 4000); // the map flies to it
+        Screen m = look("بعد ضغط الرسالة");
+        if (m != null && m.line("Send a message") != null) { log("ما انتقلت الخريطة"); goHome(); return; }
+        Prefs.p(svc).edit().putString("joined_last", key).apply();
+        int[] at = radarSend(dig, false);
+        if (at == null) { goHome(); return; }
+        log(what + ": أرسلت فيلق");
+        grab(dig, at[0], at[1]);
+        goHome();
     }
 
     private void sendToGroup(String group, String msg) {
