@@ -1420,6 +1420,7 @@ final class Runner {
         boolean askedEnglish = false;
         int answer = 0; // 1 yes, -1 no
         String who = "";
+        java.util.Set<String> seen = new java.util.HashSet<>();
         while (System.currentTimeMillis() < end && answer == 0) {
             check();
             status.say("⏳ أنتظر رد الشباب");
@@ -1435,14 +1436,20 @@ final class Runner {
             if (mine < 0) continue;
             String header = "";
             boolean other = false, unread = false;
-            for (Screen.Word l : c.lines) {
+            // OCR lines are not in screen order: sort them top → bottom so a name comes before its reply
+            java.util.List<Screen.Word> rows = new java.util.ArrayList<>(c.lines);
+            java.util.Collections.sort(rows, (a, b) -> Float.compare(a.r.centerY(), b.r.centerY()));
+            for (Screen.Word l : rows) {
                 float cy = l.r.centerY();
                 if (cy <= mine + c.h * 0.01f || cy > c.h * 0.9f) continue;
                 String raw = l.text.trim(), t = l.low.replaceAll("[^a-z0-9 ]", " ").trim();
                 String letters = t.replaceAll("[^a-z]", "");
                 if (letters.contains("lv") && (raw.contains("[") || raw.contains("(") || letters.contains("vip"))) { header = raw; other = true; continue; }
                 if (raw.matches("[0-9: ]+")) continue; // the time stamp
-                if (!other) continue;
+                // the others write on the left; my own lines are on the right
+                boolean left = l.r.centerX() < c.w * 0.55f;
+                if (!other && !left) continue;
+                if (raw.length() < 2) continue;
                 boolean hit = false;
                 for (String w : t.split(" +")) {
                     for (String y : yes) if (w.equals(y)) { answer = 1; hit = true; break; }
@@ -1450,8 +1457,9 @@ final class Runner {
                     for (String n : no) if (w.equals(n)) { answer = -1; hit = true; break; }
                     if (hit) break;
                 }
+                if (seen.add(raw)) log("💬 رد: «" + raw + "»" + (header.isEmpty() ? "" : " من " + header) + " ← " + (answer == 1 ? "موافق" : answer == -1 ? "ينتظر" : "ما فهمته"));
                 if (hit) { who = header + ": " + raw; break; }
-                if (raw.length() >= 2) unread = true;
+                unread = true;
             }
             if (answer == 0 && unread && !askedEnglish) {
                 askedEnglish = true;
