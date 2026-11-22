@@ -986,6 +986,7 @@ final class Pilot {
     // ------------------------------------------------------------------ the waybill job (steps 40–49)
 
     private boolean wbOnePicked;
+    private int wbSheetScrolls;
     private N wbListClose;
     private int wbExecScrolls, wbCartonFix, wbTickTries, wbDotTaps, wbWant, wbAt = -10, wbActTaps, wbExecTaps, wbForm, wbRetries, wbChipTaps, wbCartonTaps;
     private boolean wbOpened, wbNewLogged, wbUrlTapped, wbDownloading;
@@ -1100,6 +1101,17 @@ final class Pilot {
 
     private void waybillStep(ArrayList<N> ns) {
         N n;
+        if ((step < 43 || step > 46) && button(ns, "تنفيذ الإجراء") != null) { // a Salla action window we didn't ask for (e.g. «إصدار البوليصة»)
+            N x = null;
+            for (N c : ns) if (c.norm.equals("⬵") && (x == null || c.r.top < x.r.top)) x = c;
+            StringBuilder what = new StringBuilder();
+            for (String t : new String[]{"إصدار البوليصة", "إلغاء بوليصة الشحن", "إنشاء بوليصة الإرجاع", "إلغاء بوليصة الإرجاع", "رفع شكوى", "تغيير حالة الطلب"})
+                if (findText(ns, t) != null) { what.append(t); break; }
+            log("⚠️ an action window opened by mistake (" + what + ") — closing it, nothing pressed in it");
+            if (x != null) wbPress(x, "إغلاق النافذة"); else svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+            stop("⛔ انفتحت نافذة «" + (what.length() == 0 ? "إجراء" : what) + "» بالغلط — سكّرتها بدون ما أضغط فيها شي. أرسل السجل 📄");
+            return;
+        }
         switch (step) {
             case 40: { // the orders list and its search box
                 wait++;
@@ -1311,8 +1323,23 @@ final class Pilot {
                 N pr = button(ns, wbTarget());
                 if (pr == null && !wbInvoice) pr = button(ns, "طباعة البوليصة");
                 if (pr == null && wbInvoice) pr = button(ns, "طباعة الفاتورة");
-                if (pr == null) {
-                    if (wait - wbAt >= 3) { N act = wbActions(ns); if (act != null && wbActTaps < 6) { wbActTaps++; wbAt = wait; tap(act, "إجراءات الطلب"); } }
+                boolean sheetOpen = button(ns, "تغيير حالة الطلب") != null || button(ns, "نسخ رابط الدفع") != null
+                        || button(ns, "طباعة بوليصة الشحن") != null || button(ns, "رفع شكوى") != null || findText(ns, "فاتورة الطلب") != null;
+                if (pr == null && sheetOpen) { // the list is open but the button is lower: move inside it, never tap its title
+                    if (wait - wbAt >= 2) {
+                        if (++wbSheetScrolls > 6) { stop("ما لقيت «" + wbTarget() + "» في قائمة الإجراءات. أرسل السجل 📄"); return; }
+                        wbAt = wait;
+                        swipe(true);
+                        log("«" + wbTarget() + "» is lower in the actions list — moving it up");
+                    }
+                    return;
+                }
+                if (pr == null) { // the list is closed: open it again from the order's row («•••»), else the ⌄ on the order page
+                    if (wait - wbAt >= 3) {
+                        N row = wbRow(ns), act = wbActions(ns);
+                        if (row != null && wbDotTaps < 3) { wbDotTaps++; wbAt = wait; wbDots(row); }
+                        else if (act != null && wbActTaps < 6) { wbActTaps++; wbAt = wait; tap(act, "إجراءات الطلب"); }
+                    }
                     if (wait > 25) stop("ما لقيت «" + wbTarget() + "». أرسل السجل 📄");
                     return;
                 }
