@@ -140,16 +140,25 @@ public class MainActivity extends Activity {
         dg.addView(tv(this, "\nرسالة الطيارة", 13, INK, true));
         android.widget.EditText pMsg = input(this, Prefs.planeMessage(this), "", true);
         dg.addView(pMsg);
-        dg.addView(tv(this, "\nرسالة كنز الرادار (حفاري أنا)", 13, INK, true));
-        android.widget.EditText rdMsg = input(this, Prefs.radarDigMessage(this), "", true);
-        dg.addView(rdMsg);
-        dg.addView(tv(this, "\nرسالة طيارة الرادار (طيارتي أنا)", 13, INK, true));
-        android.widget.EditText rpMsg = input(this, Prefs.radarPlaneMessage(this), "", true);
-        dg.addView(rpMsg);
+        dg.addView(tv(this, "\n— سؤال القروب قبل حفاري / طيارتي (يردون بالإنجليزي) —", 13, INK, true));
+        String[][] asks = {
+                {"ask_dig", Prefs.DEF_ASK_DIG, "السؤال قبل الكنز"},
+                {"ask_plane", Prefs.DEF_ASK_PLANE, "السؤال قبل الطيارة"},
+                {"go_dig", Prefs.DEF_GO_DIG, "إذا وافقوا (الكنز)"},
+                {"go_plane", Prefs.DEF_GO_PLANE, "إذا وافقوا (الطيارة)"},
+                {"ask_cancel", Prefs.DEF_CANCEL, "إذا رفضوا أو ما ردوا"},
+                {"ask_english", Prefs.DEF_ENGLISH, "إذا ردوا بالعربي"}};
+        android.widget.EditText[] askIn = new android.widget.EditText[asks.length];
+        for (int i = 0; i < asks.length; i++) {
+            dg.addView(tv(this, "\n" + asks[i][2], 13, INK, true));
+            askIn[i] = input(this, Prefs.str(this, asks[i][0], asks[i][1]), "", true);
+            dg.addView(askIn[i]);
+        }
         dg.addView(button(this, "حفظ", GREEN, WHITE, v -> {
+            android.content.SharedPreferences.Editor ed = Prefs.p(this).edit();
+            for (int i = 0; i < asks.length; i++) ed.putString(asks[i][0], askIn[i].getText().toString().trim());
+            ed.apply();
             Prefs.p(this).edit().putString("alert_group", aGroup.getText().toString().trim())
-                    .putString("rdig_msg", rdMsg.getText().toString().trim())
-                    .putString("rplane_msg", rpMsg.getText().toString().trim())
                     .putString("dig_msg", dMsg.getText().toString().trim())
                     .putString("plane_msg", pMsg.getText().toString().trim()).apply();
             toast("حفظت");

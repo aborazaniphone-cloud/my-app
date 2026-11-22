@@ -55,6 +55,14 @@ final class Prefs {
     /** Sent when the radar has my own digger / plane task, before sending a squad to it. */
     static String radarDigMessage(Context c) { return p(c).getString("rdig_msg", DEF_RDIG_MSG); }
     static String radarPlaneMessage(Context c) { return p(c).getString("rplane_msg", DEF_RPLANE_MSG); }
+    // ---- asking the group before my own digger / plane goes down; they answer in English
+    static final String DEF_ASK_DIG = "هلا والله يا شباب 👋 فيه أحد موجود؟ عندي كنز وبنزله الحين. ردوا علي بالإنجليزي لو سمحتوا: yes إذا موجودين، أو wait إذا ننتظر 🙏 SquadAi";
+    static final String DEF_ASK_PLANE = "هلا والله يا شباب 👋 فيه أحد موجود؟ عندي طيارة وبنزلها الحين. ردوا علي بالإنجليزي لو سمحتوا: yes إذا موجودين، أو wait إذا ننتظر 🙏 SquadAi";
+    static final String DEF_GO_DIG = "يالله! بنزل الكنز الحين، الحقوا 🚜 SquadAi";
+    static final String DEF_GO_PLANE = "يالله! بنزل الطيارة الحين، الحقوا ✈️ SquadAi";
+    static final String DEF_CANCEL = "ولا يهمكم، بنتظر لوقت ثاني 👍 SquadAi";
+    static final String DEF_ENGLISH = "معليش ما أقدر أقرأ العربي 😅 ردوا بالإنجليزي: yes أو wait SquadAi";
+    static String str(Context c, String k, String def) { String v = p(c).getString(k, def); return v.isEmpty() ? def : v; }
     static String alertGroup(Context c) { return p(c).getString("alert_group", DEF_GROUP); }
     static boolean watch(Context c) { return p(c).getBoolean("dig_watch", false); }
     static void setWatch(Context c, boolean on) { p(c).edit().putBoolean("dig_watch", on).apply(); }

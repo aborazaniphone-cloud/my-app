@@ -670,8 +670,13 @@ final class Runner {
                     back(); sleep(700, 1000);
                     status.say(dig ? "🚜 عندي كنز، أرسل للقروب" : "✈️ عندي طيارة، أرسل للقروب");
                     Prefs.p(svc).edit().putLong("own_until", System.currentTimeMillis() + 15 * 60_000L).apply();
-                    sendToGroup(Prefs.alertGroup(svc), dig ? Prefs.radarDigMessage(svc) : Prefs.radarPlaneMessage(svc));
+                    boolean ok = askGroup(dig);
                     if (!goHome()) break;
+                    if (!ok) {
+                        log(what + ": ما نزلته، أكمل باقي الدبابيس");
+                        if (open("radar", "Radar", "Claim All", "task rewards", "Quick Execute") == null) break;
+                        continue;
+                    }
                     if (open("radar", "Radar", "Claim All", "task rewards", "Quick Execute") == null) break;
                     w = pinRead(h.x, h.y);
                     if (!pinGo(w)) continue;
@@ -1004,33 +1009,53 @@ final class Runner {
         return true;
     }
 
-    /** Reads the countdown on the button; from 3 s down, taps the button fast until it goes (20 s at most). */
+    /**
+     * Stays at the digger / plane until the share is taken: reads the dig (or repair) time in its window,
+     * it drops fast as allies join; from 3 s down, taps the button fast until it goes. 2.5 hours at most.
+     */
     private void grab(boolean dig, int bx, int by) {
         String key = dig ? "digbtn" : "planebtn";
-        long end = System.currentTimeMillis() + 10 * 60_000L; // the march + the countdown: 10 minutes at most
-        int lost = 0;
+        long end = System.currentTimeMillis() + 150 * 60_000L;
+        long lastShot = 0;
+        int lost = 0, lastLeft = -1;
         while (System.currentTimeMillis() < end) {
             check();
-            status.say("⏳ أنتظر العداد");
-            int left = countdown(bx, by);
-            if (left < 0) {
-                // no number on the button: show it again by tapping the digger / plane
-                if (++lost % 3 == 0) {
-                    Screen m = look("على الخريطة (أرجّع الزر)");
-                    if (m != null && popup(m)) continue;
-                    android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
-                    ((android.view.WindowManager) svc.getSystemService(android.content.Context.WINDOW_SERVICE)).getDefaultDisplay().getRealMetrics(dm);
-                    tapAt(dm.widthPixels / 2 + rnd.nextInt(21) - 10, dm.heightPixels / 2 + rnd.nextInt(21) - 10, dig ? "الحفار" : "الطيارة");
+            // one screenshot a second at most: faster ones fail
+            long gap = System.currentTimeMillis() - lastShot;
+            if (gap < 1000) try { Thread.sleep(1000 - gap); } catch (InterruptedException e) { throw new Stop(); }
+            lastShot = System.currentTimeMillis();
+            Bitmap b = svc.grab();
+            if (b == null) continue;
+            int left;
+            Screen s;
+            try { s = Screen.readAsIs(b); } catch (Exception e) { b.recycle(); continue; }
+            try {
+                left = digTime(s);
+                // the button itself: follow it if it moved
+                if (Shape.taught(svc, key)) {
+                    Shape.Hit h = Shape.findNear(svc, key, b, 0.25f, 0.15f);
+                    if (h != null && h.score >= 0.75 && h.score <= 1.0) { bx = h.x; by = h.y; }
                 }
-                if (lost > 60) { log("ما قريت العداد"); return; }
-                sleep(300, 500);
+            } finally { b.recycle(); }
+            if (left < 0) {
+                lost++;
+                if (lost % 3 == 0) reshowDig(s, dig);
                 continue;
             }
             lost = 0;
-            if (left > 3) { sleep(left > 20 ? 4000 : 200, left > 20 ? 6000 : 400); continue; }
-            log("⏱ العداد " + left + "، أضغط متواصل");
+            if (left != lastLeft && (left <= 60 || left % 60 == 0 || lastLeft < 0)) {
+                status.say("⏳ " + fmt(left));
+                if (lastLeft < 0 || left / 300 != lastLeft / 300) log("⏳ وقت " + (dig ? "الحفر" : "الطيارة") + ": " + fmt(left));
+            }
+            lastLeft = left;
+            if (left > 3) {
+                if (left > 120) sleep(4000, 6000);
+                else if (left > 15) sleep(1500, 2500);
+                continue;
+            }
+            log("⏱ باقي " + left + " ثانية، أضغط بسرعة");
             status.say("🔥 أضغط!");
-            long stopAt = System.currentTimeMillis() + 20_000L, nextCheck = System.currentTimeMillis() + 4000L;
+            long stopAt = System.currentTimeMillis() + 25_000L, nextCheck = System.currentTimeMillis() + 5000L;
             int taps = 0;
             while (System.currentTimeMillis() < stopAt) {
                 check();
@@ -1041,45 +1066,61 @@ final class Runner {
                 try { Thread.sleep(90 + rnd.nextInt(60)); } catch (InterruptedException e) { throw new Stop(); }
                 if (System.currentTimeMillis() > nextCheck) {
                     nextCheck = System.currentTimeMillis() + 3000L;
-                    Bitmap b = svc.grab();
-                    if (b == null) continue;
+                    Bitmap c = svc.grab();
+                    if (c == null) continue;
                     Shape.Hit h;
-                    try { h = Shape.findNear(svc, key, b, 0.06f, 0.04f); } finally { b.recycle(); }
+                    try { h = Shape.findNear(svc, key, c, 0.06f, 0.04f); } finally { c.recycle(); }
                     if (h == null || h.score < 0.5) { log("الزر اختفى"); break; }
                 }
             }
             log("🎁 ضغطت " + taps + " مرة على " + (dig ? "الكنز" : "الطيارة"));
             return;
         }
-        log("طال الانتظار، رجعت");
+        log("مرّت ساعتين ونص وما خلص، رجعت");
     }
 
-    /** The seconds left written on the button (mm:ss, h:mm:ss or a plain number), or -1. */
-    private int countdown(int bx, int by) {
-        Bitmap b = svc.grab();
-        if (b == null) return -1;
-        try {
-            int r = Math.round(b.getWidth() * 0.09f);
-            int l = Math.max(0, bx - r), t = Math.max(0, by - r);
-            int w = Math.min(b.getWidth() - l, 2 * r), h = Math.min(b.getHeight() - t, 2 * r);
-            Bitmap piece = Bitmap.createBitmap(b, l, t, w, h);
-            Screen s;
-            try { s = Screen.readAsIs(piece); } finally { piece.recycle(); }
-            int best = -1;
-            for (Screen.Word x : s.lines) {
-                String c = x.text.replaceAll("[^0-9:]", "");
-                if (c.isEmpty()) continue;
-                int secs = 0;
-                try { for (String part : c.split(":")) if (!part.isEmpty()) secs = secs * 60 + Integer.parseInt(part); }
-                catch (NumberFormatException e) { continue; }
-                if (best < 0 || secs < best) best = secs;
-            }
-            return best;
-        } catch (Exception e) {
-            return -1;
-        } finally {
-            b.recycle();
+    private static String fmt(int secs) {
+        return secs >= 3600 ? String.format(java.util.Locale.US, "%d:%02d:%02d", secs / 3600, secs / 60 % 60, secs % 60)
+                : String.format(java.util.Locale.US, "%02d:%02d", secs / 60, secs % 60);
+    }
+
+    /** The dig / repair time in the window around the middle of the map (hh:mm:ss or mm:ss only), or -1. */
+    private int digTime(Screen s) {
+        int best = -1;
+        if (!(s.has("Digging") || s.has("Repair") || s.has("Rate") || s.has("Dig Up") || s.has("Test Flight"))) return -1;
+        java.util.regex.Pattern t = java.util.regex.Pattern.compile("(?<![0-9])(\\d{1,2}):(\\d{2})(?::(\\d{2}))?(?![0-9])");
+        for (Screen.Word x : s.lines) {
+            float cx = x.r.centerX(), cy = x.r.centerY();
+            if (cx < s.w * 0.25f || cx > s.w * 0.75f || cy < s.h * 0.30f || cy > s.h * 0.60f) continue;
+            String c = x.text.replace('O', '0').replace('o', '0').replace('B', '8').replace(' ', '');
+            java.util.regex.Matcher m = t.matcher(c);
+            if (!m.find()) continue;
+            int a = Integer.parseInt(m.group(1)), b2 = Integer.parseInt(m.group(2));
+            if (b2 > 59) continue;
+            int secs;
+            if (m.group(3) != null) { int c3 = Integer.parseInt(m.group(3)); if (c3 > 59) continue; secs = a * 3600 + b2 * 60 + c3; }
+            else secs = a * 60 + b2;
+            if (best < 0 || secs < best) best = secs;
         }
+        return best;
+    }
+
+    /** The dig window went away: close a wrong window (a player's card), then tap the "…'s Dig Site" name. */
+    private void reshowDig(Screen s, boolean dig) {
+        if (s.has("Kills") && s.has("Power")) { back(); sleep(700, 1000); return; }
+        if (popup(s)) return;
+        Screen.Word site = null;
+        float best = 1e9f;
+        for (Screen.Word l : s.lines) {
+            String t = l.low.replaceAll("[^a-z]", "");
+            boolean hit = dig ? (t.contains("digsite") || t.contains("digs")) : (t.contains("testdrone") || t.contains("drone"));
+            if (!hit) continue;
+            float d = Math.abs(l.r.centerX() - s.w / 2f) + Math.abs(l.r.centerY() - s.h / 2f);
+            if (d < best) { best = d; site = l; }
+        }
+        if (site != null) tapAt(site.cx(), site.r.top - (int) (s.h * 0.03f), dig ? "الحفار (من اسمه)" : "الطيارة (من اسمها)");
+        else tapAt(s.w / 2 + rnd.nextInt(21) - 10, s.h / 2 + rnd.nextInt(21) - 10, dig ? "الحفار" : "الطيارة");
+        sleep(800, 1200);
     }
 
     /** On the map after Go: taps the digger / plane in the middle, its picture button, a free squad, March. */
@@ -1329,9 +1370,12 @@ final class Runner {
         goHome();
     }
 
-    private void sendToGroup(String group, String msg) {
-        if (group.isEmpty() || msg.isEmpty()) { status.say("اكتب اسم القروب والرسالة في التطبيق"); return; }
-        if (!openPrivate()) return;
+    private void sendToGroup(String group, String msg) { sendToGroup(group, msg, false); }
+
+    /** Opens the group in Private and writes the message; with stay it remains there. False if the group wasn't reached. */
+    private boolean sendToGroup(String group, String msg, boolean stay) {
+        if (group.isEmpty() || msg.isEmpty()) { status.say("اكتب اسم القروب والرسالة في التطبيق"); return false; }
+        if (!openPrivate()) return false;
         String want = group.toLowerCase().replaceAll("[^a-z0-9]", "");
         Rect g = null;
         for (int i = 0; i < 6 && g == null; i++) {
@@ -1341,9 +1385,89 @@ final class Runner {
                 if (w.low.replaceAll("[^a-z0-9]", "").contains(want)) { g = w.r; break; }
             if (g == null) { swipe(l.w / 2, (int) (l.h * 0.70f), l.w / 2, (int) (l.h * 0.35f)); sleep(700, 1000); }
         }
-        if (g == null) { log("ما لقيت القروب " + group); status.say("ما لقيت القروب"); goHome(); return; }
+        if (g == null) { log("ما لقيت القروب " + group); status.say("ما لقيت القروب"); goHome(); return false; }
         tapMid(g, group);
-        writeAndSend(msg);
+        writeAndSend(msg, stay);
+        return true;
+    }
+
+    /**
+     * Before my own digger / plane: ask the group (in Arabic, answers in English) and wait up to 3 minutes.
+     * Anyone's yes → "let's go" and true; a no, or nobody → "another time", no asking again for 30 minutes, false.
+     */
+    /** The menu's test: the whole ask-and-wait with the group, no treasure, no 30-minute hold. */
+    void askTest() {
+        log("===== 🧪 تجربة سؤال الشباب =====");
+        boolean ok = askGroup(true, true);
+        log("🧪 نتيجة التجربة: " + (ok ? "وافقوا، كان بنزل الكنز" : "ما وافقوا، كان بيلغي"));
+        status.say(ok ? "🧪 وافقوا ✅" : "🧪 ما وافقوا ❌");
+        goHome();
+    }
+
+    private boolean askGroup(boolean dig) { return askGroup(dig, false); }
+
+    private boolean askGroup(boolean dig, boolean test) {
+        long now = System.currentTimeMillis();
+        long block = Prefs.p(svc).getLong("ask_block_until", 0);
+        if (!test && now < block) { log("سألت القروب قبل شوي وما وافقوا، أأجل " + (dig ? "الكنز" : "الطيارة") + " (" + (block - now) / 60000 + " دقيقة)"); return false; }
+        String group = Prefs.alertGroup(svc);
+        status.say(dig ? "🚜 أسأل الشباب عن الكنز" : "✈️ أسأل الشباب عن الطيارة");
+        log("===== 💬 أسأل " + group + " قبل " + (dig ? "الكنز" : "الطيارة") + " =====");
+        if (!sendToGroup(group, Prefs.str(svc, dig ? "ask_dig" : "ask_plane", dig ? Prefs.DEF_ASK_DIG : Prefs.DEF_ASK_PLANE), true)) return false;
+        String[] yes = {"yes", "yess", "yep", "yeah", "ok", "okay", "okey", "yalla", "yala", "ready", "here", "go", "tm", "tamam", "done", "sure"};
+        String[] no = {"no", "nope", "wait", "later", "notnow", "stop", "dont", "nah"};
+        long end = now + 3 * 60_000L;
+        boolean askedEnglish = false;
+        int answer = 0; // 1 yes, -1 no
+        String who = "";
+        while (System.currentTimeMillis() < end && answer == 0) {
+            check();
+            status.say("⏳ أنتظر رد الشباب");
+            sleep(4000, 5000);
+            Screen c = look("القروب (أنتظر الرد)");
+            if (c == null) continue;
+            // my last line (the newest of mine), then what others wrote under it
+            float mine = -1;
+            for (Screen.Word l : c.lines) {
+                String t = l.low.replaceAll("[^a-z0-9]", "");
+                if ((t.contains("quad07") || t.contains("squadai")) && l.r.centerY() < c.h * 0.9f) mine = Math.max(mine, l.r.centerY());
+            }
+            if (mine < 0) continue;
+            String header = "";
+            boolean other = false, unread = false;
+            for (Screen.Word l : c.lines) {
+                float cy = l.r.centerY();
+                if (cy <= mine + c.h * 0.01f || cy > c.h * 0.9f) continue;
+                String raw = l.text.trim(), t = l.low.replaceAll("[^a-z0-9 ]", " ").trim();
+                String letters = t.replaceAll("[^a-z]", "");
+                if (letters.contains("lv") && (raw.contains("[") || raw.contains("(") || letters.contains("vip"))) { header = raw; other = true; continue; }
+                if (raw.matches("[0-9: ]+")) continue; // the time stamp
+                if (!other) continue;
+                boolean hit = false;
+                for (String w : t.split(" +")) {
+                    for (String y : yes) if (w.equals(y)) { answer = 1; hit = true; break; }
+                    if (hit) break;
+                    for (String n : no) if (w.equals(n)) { answer = -1; hit = true; break; }
+                    if (hit) break;
+                }
+                if (hit) { who = header + ": " + raw; break; }
+                if (raw.length() >= 2) unread = true;
+            }
+            if (answer == 0 && unread && !askedEnglish) {
+                askedEnglish = true;
+                log("💬 أحد رد بكلام ما أفهمه، أطلب منهم الإنجليزي");
+                writeAndSend(Prefs.str(svc, "ask_english", Prefs.DEF_ENGLISH), true);
+            }
+        }
+        if (answer == 1) {
+            log("💬 وافقوا (" + who + ")");
+            writeAndSend(Prefs.str(svc, dig ? "go_dig" : "go_plane", dig ? Prefs.DEF_GO_DIG : Prefs.DEF_GO_PLANE), false);
+            return true;
+        }
+        log(answer == -1 ? "💬 قالوا ننتظر (" + who + ")" : "💬 ما رد أحد خلال 3 دقايق");
+        writeAndSend(Prefs.str(svc, "ask_cancel", Prefs.DEF_CANCEL), false);
+        if (!test) Prefs.p(svc).edit().putLong("ask_block_until", System.currentTimeMillis() + 30 * 60_000L).apply();
+        return false;
     }
 
     /** From the base: the chat bar at the bottom → the Private tab. Tries twice. */
@@ -1374,7 +1498,10 @@ final class Runner {
     }
 
     /** Inside a conversation: types the message in the box and sends it, then back to the base. */
-    private void writeAndSend(String msg) {
+    private void writeAndSend(String msg) { writeAndSend(msg, false); }
+
+    /** Same; with stay it remains in the conversation afterwards (waiting for answers). */
+    private void writeAndSend(String msg, boolean stay) {
         java.util.regex.Matcher lm = java.util.regex.Pattern.compile("[A-Za-z]{4,}").matcher(msg);
         mark = lm.find() ? lm.group().toLowerCase() : null;
         sleep(900, 1300);
@@ -1405,6 +1532,7 @@ final class Runner {
         }
         if (after != null && sentShows(after)) { log("✅ انرسلت الرسالة"); status.say("✅ انرسلت الرسالة"); }
         else { log("ما تأكدت إن الرسالة انرسلت، شوف الشات"); status.say("شيّك على الشات"); }
+        if (stay) return;
         back();
         sleep(700, 1000);
         goHome();
@@ -1497,6 +1625,11 @@ final class Runner {
         for (int i = 0; i < 3; i++) {
             Screen s = look("فتح " + Prefs.placeName(place));
             if (s == null) return null;
+            if (s.has("HERO LIST") || s.has("Recruit Heroes")) { log("انفتحت قائمة الأبطال بالغلط، أسكرها"); back(); sleep(1200, 1600);
+                Screen h = look("القاعدة");
+                if (i > 0 || h == null || !isHomeScreen(h)) return null;
+                tapAt((int) (p[0] * h.w), (int) (p[1] * h.h), Prefs.placeName(place));
+                continue; }
             for (String w : words) if (s.has(w) && !isHomeScreen(s)) return s;
             // a building pops a small menu of round buttons with words under them
             for (String w : words) {

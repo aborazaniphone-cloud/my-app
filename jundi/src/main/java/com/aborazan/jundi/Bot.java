@@ -214,6 +214,7 @@ public class Bot extends AccessibilityService {
                 if (job == null) r.runAll();
                 else if (job.equals("groupmsg")) r.groupMessage();
                 else if (job.equals("digmsg")) r.alertMessage("dig");
+                else if (job.equals("asktest")) r.askTest();
                 else if (job.equals("planemsg")) r.alertMessage("plane");
                 else if (job.startsWith("help:")) {
                     String[] xy = job.substring(5).split(",");
@@ -434,6 +435,7 @@ public class Bot extends AccessibilityService {
         }
         box.addView(tv(this, "\nرسالة نصية", 13, INK, true));
         box.addView(button(this, "💬 رسالة القروب", GOLD, INK, v -> { closeMenu(); startRun("groupmsg"); }), full(this, 40, 6));
+        box.addView(button(this, "🧪 تجربة سؤال الشباب (بدون كنز)", GOLD, INK, v -> { closeMenu(); startRun("asktest"); }), full(this, 40, 6));
         box.addView(tv(this, "\nالمراقبة والتعليم", 13, INK, true));
         boolean w = Prefs.watch(this);
         box.addView(button(this, w ? "👁 المراقبة: شغالة (اضغط للإيقاف)" : "👁 المراقبة: طافية (اضغط للتشغيل)",
