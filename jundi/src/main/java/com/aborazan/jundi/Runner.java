@@ -512,7 +512,19 @@ final class Runner {
     }
 
     /** Radar: Claim All. Doing each radar task needs its windows in the log first. */
+    /** Claim days: Monday, Wednesday, Friday, Saturday — a game day runs 5 am to 5 am (the phone's clock). */
+    private static boolean claimDay() {
+        java.util.Calendar k = java.util.Calendar.getInstance();
+        k.add(java.util.Calendar.HOUR_OF_DAY, -5);
+        int d = k.get(java.util.Calendar.DAY_OF_WEEK);
+        return d == java.util.Calendar.MONDAY || d == java.util.Calendar.WEDNESDAY || d == java.util.Calendar.FRIDAY || d == java.util.Calendar.SATURDAY;
+    }
+
+    private boolean claimToday = true;
+
     private void radar() {
+        claimToday = claimDay();
+        if (!claimToday) { log("📅 اليوم مو يوم استلام: أسوي المهام كلها بدون Claim"); status.say("📅 بدون استلام اليوم"); }
         if (!goHome()) return;
         Screen s = open("radar", "Radar", "Claim All", "task rewards", "Quick Execute");
         if (s == null) return;
@@ -528,6 +540,8 @@ final class Runner {
             if (s != null) radarLoop(s);
         }
     }
+
+    private int toClaimLeft(Screen s) { return s == null ? 0 : countIn(s, "task rewards"); }
 
     /** Quick Execute / Claim All until nothing is left. */
     private void radarLoop(Screen s) {
@@ -551,7 +565,7 @@ final class Runner {
             Screen.Word info = s.line("You can complete");
             if (info != null && round == 0) log("📡 " + info.text);
             int canDo = countIn(s, "You can complete"), toClaim = countIn(s, "task rewards");
-            left = Math.max(canDo, toClaim);
+            left = claimToday ? Math.max(canDo, toClaim) : canDo;
             // the real buttons sit at the very bottom (not the bubble's note, not anything else on the map)
             Screen.Word q = null, c = null;
             for (Screen.Word l : s.lines) {
@@ -560,7 +574,10 @@ final class Runner {
                 if (q == null && t.startsWith("quickexe")) q = l;
                 if (c == null && t.startsWith("claim")) c = l;
             }
+            if (!claimToday) c = null; // not a claim day: leave the rewards (red dots) for later
             if (q == null && c == null && left > 0) {
+                // not a claim day: the usual place may be Claim All, so don't tap blind
+                if (!claimToday) { log("باقي " + left + " وما قرأت زر Quick Execute، تركته (اليوم بدون استلام)"); break; }
                 // work is left but the button wasn't read: tap its usual place
                 if (++blind > 3) { log("باقي " + left + " وما قدرت أقرأ الزر"); break; }
                 tapAt(s.w / 2 + rnd.nextInt(41) - 20, (int) (s.h * 0.94f), "زر الرادار (مكانه)");
@@ -597,6 +614,7 @@ final class Runner {
         }
         if (left > 0) log("📡 وقفت وباقي " + left + " مهام");
         log("📡 الرادار: Quick Execute " + quick + " مرات، Claim All " + claims + " مرات، Use ستامينا " + staminaUses);
+        if (!claimToday && toClaimLeft(s) > 0) log("📅 خليت " + toClaimLeft(s) + " مكافأة بنقطة حمراء ليوم الاستلام");
         status.say("📡 الرادار خلص: ⚡" + quick + " 🎁" + claims);
     }
 
@@ -625,7 +643,7 @@ final class Runner {
                 if (!goHome()) break;
                 if (open("radar", "Radar", "Claim All", "task rewards", "Quick Execute") == null) break;
             }
-            for (int round = 0; round < 8 && sent < 6; round++) {
+            for (int round = 0; round < (claimToday ? 8 : 16) && sent < 6; round++) {
                 check();
                 if (look("الرادار (الدبابيس)") == null) break;
                 Bitmap b = shot();
@@ -659,6 +677,11 @@ final class Runner {
                 int[] spot = {h.x, h.y};
                 done.add(spot);
                 PinWin w = pinRead(h.x, h.y);
+                if (w.finished()) {
+                    log("✅ " + (w.name.isEmpty() ? "المهمة" : w.name) + " خلصت وتنتظر " + (claimToday ? "الاستلام" : "يوم الاستلام") + "، تركتها");
+                    back(); sleep(700, 1000);
+                    continue;
+                }
                 String all = (w.name + " " + w.title).toLowerCase().replaceAll("[^a-z]", "");
                 boolean dig = all.contains("digup") || all.contains("treasure");
                 boolean plane = !dig && (all.contains("testflight") || all.contains("flight"));
@@ -717,6 +740,16 @@ final class Runner {
     private static class PinWin {
         Screen p; Screen.Word go; String name = "", title = "";
         boolean task() { return p != null && title.replaceAll("[^A-Za-z]", "").length() >= 6; }
+        /** Done, its reward waiting (red dot): Claim / Completed in the window and no Go. */
+        boolean finished() {
+            if (p == null || go != null) return false;
+            for (Screen.Word l : p.lines) {
+                if (l.r.centerY() < p.h * 0.55f) continue;
+                String t = l.low.replaceAll("[^a-z]", "");
+                if (t.startsWith("claim") || t.startsWith("completed") || t.equals("collect")) return true;
+            }
+            return false;
+        }
     }
 
     /** Taps the pin and reads its window; it slides in, so it reads again until Go shows (3 tries). */
@@ -751,6 +784,7 @@ final class Runner {
     /** Go in the pin's window (or its usual place when only the task was read). False: closed it, nothing done. */
     private boolean pinGo(PinWin w) {
         if (w.go != null) { tapMid(w.go.r, "Go"); return true; }
+        if (w.finished()) { log("المهمة خلصت (فيها Claim)، ما ضغطت"); back(); sleep(700, 1000); return false; }
         if (w.task()) {
             tapAt(w.p.w / 2 + rnd.nextInt(41) - 20, (int) (w.p.h * 0.94f), "Go (مكانه)");
             sleep(1200, 1600);
