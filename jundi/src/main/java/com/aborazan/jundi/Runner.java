@@ -706,7 +706,7 @@ final class Runner {
 
     /**
      * On the map after Go: tap the task in the middle, its button, a squad, March.
-     * 1 = sent, 2 = zombie waiting for squad 1, 3 = stop (no squad / stamina), 0 = couldn't.
+     * 1 = sent, 2 = zombie waiting for squad 1, 3 = stop (no squad / stamina), 4 = zombie rallied lately, 0 = couldn't.
      */
     private int pinSend() {
         String[] keys = {"axebtn", "digbtn", "planebtn", "zombtn", "swords"};
@@ -735,6 +735,11 @@ final class Runner {
             if (h != null) log("🔘 زر المهمة (" + hk + "): تطابق " + Math.round(h.score * 100) + "% عند (" + h.x + "," + h.y + ")");
             if (h == null || h.score < 0.70) { log("ما لقيت زر المهمة"); back(); sleep(700, 1000); continue; }
             boolean zombie = hk.equals("zombtn");
+            if (zombie && System.currentTimeMillis() < Prefs.p(svc).getLong("zombie_until", 0)) {
+                log("🧟 فيه تجمّع على زومبي من قريب، أتركه");
+                back(); sleep(700, 1000);
+                return 4;
+            }
             tapAt(h.x, h.y, zombie ? "🚩 زر العلم" : "🔘 زر المهمة");
             Screen q = squadScreen();
             if (q == null) { back(); sleep(700, 1000); continue; }
@@ -757,6 +762,7 @@ final class Runner {
                 back(); sleep(700, 1000);
                 return 0;
             }
+            if (zombie) Prefs.p(svc).edit().putLong("zombie_until", System.currentTimeMillis() + 10 * 60_000L).apply();
             return 1;
         }
         return 0;
@@ -777,9 +783,13 @@ final class Runner {
     /** Squad 1 only: its tab in the bottom bar, and March without the busy note. Null if it's out. */
     private Screen squadOne(Screen q) {
         Screen.Word tab = null;
-        for (Screen.Word l : q.lines)
-            if (l.text.trim().equals("1") && l.r.centerY() > q.h * 0.86f && l.r.centerY() < q.h * 0.95f) { tab = l; break; }
-        if (tab == null) return !busy(q) && sendBtn(q) != null ? q : null;
+        for (Screen.Word l : q.lines) {
+            String t = l.text.trim();
+            if (t.startsWith("1") && (t.length() == 1 || !Character.isDigit(t.charAt(1)))
+                    && l.r.centerY() > q.h * 0.86f && l.r.centerY() < q.h * 0.95f) { tab = l; break; }
+        }
+        if (tab == null) { log("ما قريت رقم الفيلق 1، ما أرسلت"); return null; }
+        if (!tab.text.trim().equals("1")) { log("الفيلق 1 طالع (" + tab.text.trim() + ")"); return null; }
         tapMid(tab.r, "الفيلق 1");
         Screen r = look("بعد اختيار الفيلق 1");
         return r != null && sendBtn(r) != null && !busy(r) ? r : null;
