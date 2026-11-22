@@ -527,16 +527,17 @@ final class Runner {
             }
             Screen.Word info = s.line("You can complete");
             if (info != null && round == 0) log("📡 " + info.text);
-            Screen.Word q = s.line("Quick Execute");
-            if (q == null) q = s.line("QuickExecute");
-            Screen.Word c = null;
+            // the real buttons sit at the very bottom (not the bubble's note, not anything else on the map)
+            Screen.Word q = null, c = null;
             for (Screen.Word l : s.lines) {
+                if (l.r.centerY() < s.h * 0.85f) continue;
                 String t = l.low.replaceAll("[^a-z]", "");
-                if (t.startsWith("claim") && l.r.centerY() > s.h * 0.8f) { c = l; break; }
+                if (q == null && t.startsWith("quickexec")) q = l;
+                if (c == null && t.startsWith("claim")) c = l;
             }
             if (q != null) {
                 quick++;
-                status.say("⚡ Quick Execute (" + quick + ")");
+                status.say("⚡ تنفيذ سريع (" + quick + ")");
                 tapMid(q.r, "⚡ Quick Execute");
                 sleep(1500, 2200);
                 Screen a = look("بعد Quick Execute");
@@ -549,7 +550,7 @@ final class Runner {
             }
             if (c != null) {
                 claims++;
-                status.say("🎁 Claim All (" + claims + ")");
+                status.say("🎁 استلام الكل (" + claims + ")");
                 tapMid(c.r, "🎁 " + c.text);
                 confirm("بعد Claim All");
                 s = look("الرادار بعد الاستلام");
@@ -990,7 +991,7 @@ final class Runner {
             log("ما انفتح الشات، أرجع وأعيد");
         }
         log("ما لقيت Private");
-        status.say("ما لقيت Private");
+        status.say("ما لقيت الخاص");
         return false;
     }
 
