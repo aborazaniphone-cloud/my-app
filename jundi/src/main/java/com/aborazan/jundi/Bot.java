@@ -470,6 +470,10 @@ public class Bot extends AccessibilityService {
                 v -> { closeMenu(); teach("one:rplane"); }), full(this, 40, 6));
         box.addView(button(this, (Shape.taught(this, "sharebtn") ? "✅ " : "🎯 ") + "علّمني زر المشاركة (نافذة الفاس)", WHITE, INK,
                 v -> { closeMenu(); teach("one:sharebtn"); }), full(this, 40, 6));
+        box.addView(button(this, (Shape.taught(this, "raxe") ? "✅ " : "🎯 ") + "علّمني دبوس الفاس (الرادار)", WHITE, INK,
+                v -> { closeMenu(); teach("one:raxe"); }), full(this, 40, 6));
+        box.addView(button(this, (Shape.taught(this, "axebtn") ? "✅ " : "🎯 ") + "علّمني زر الفاس (مهام الرادار)", WHITE, INK,
+                v -> { closeMenu(); teach("one:axebtn"); }), full(this, 40, 6));
         boolean w = Prefs.watch(this);
         box.addView(button(this, w ? "👁 المراقبة: شغالة (اضغط للإيقاف)" : "👁 المراقبة: طافية (اضغط للتشغيل)",
                 w ? GREEN : PALE, w ? WHITE : INK, v -> { closeMenu(); toggleWatch(); }), full(this, 40, 6));
@@ -505,7 +509,9 @@ public class Bot extends AccessibilityService {
                 : k.equals("one:planebtn") ? "زر الترس جنب الطيارة"
                 : k.equals("one:rdig") ? "أيقونة مهمة الحفار في الرادار"
                 : k.equals("one:rplane") ? "أيقونة مهمة الطيارة في الرادار"
-                : k.equals("one:sharebtn") ? "علامة المشاركة أعلى يمين نافذة الفاس" : Prefs.placeName(k);
+                : k.equals("one:sharebtn") ? "علامة المشاركة أعلى يمين نافذة الفاس"
+                : k.equals("one:raxe") ? "دبوس الفاس الأزرق في الرادار"
+                : k.equals("one:axebtn") ? "زر الفاس جنب مهمة الرادار على الخريطة" : Prefs.placeName(k);
         TextView t = tv(this, "اضغط على " + name + " في اللعبة\n(اضغط هنا بالنص للإلغاء ✕)", 16, WHITE, true);
         t.setGravity(Gravity.CENTER);
         t.setBackground(round(this, 0xCC1B1B1B, 14));
@@ -531,7 +537,8 @@ public class Bot extends AccessibilityService {
                         : key.equals("help") ? "قبضة المساعدة" : key.equals("swords") ? "زر السيفين"
                         : key.equals("digbtn") ? "زر الحفر (الفاس)" : key.equals("planebtn") ? "زر الطيارة (الترس)"
                         : key.equals("rdig") ? "مهمة الحفار في الرادار" : key.equals("rplane") ? "مهمة الطيارة في الرادار"
-                        : key.equals("sharebtn") ? "زر المشاركة" : "أيقونة Lucky Gift";
+                        : key.equals("sharebtn") ? "زر المشاركة"
+                        : key.equals("raxe") ? "دبوس الفاس (الرادار)" : key.equals("axebtn") ? "زر الفاس (مهام الرادار)" : "أيقونة Lucky Gift";
                 if (key.equals("help")) Prefs.p(this).edit().putBoolean("help_live", true).apply();
                 learnShape(key, x, y, key.equals("help") ? 0.087f : 0.09f, what, null);
                 return true;

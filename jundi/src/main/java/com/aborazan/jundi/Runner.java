@@ -516,6 +516,21 @@ final class Runner {
         if (!goHome()) return;
         Screen s = open("radar", "Radar", "Claim All", "task rewards", "Quick Execute");
         if (s == null) return;
+        staminaUses = 0;
+        radarLoop(s);
+        // the axe tasks: each one gets a squad on the map, then they're claimed
+        int sent = axeTasks();
+        if (sent > 0) {
+            status.say("⏳ أنتظر مهام الفاس");
+            sleep(15000, 17000);
+            if (!goHome()) return;
+            s = open("radar", "Radar", "Claim All", "task rewards", "Quick Execute");
+            if (s != null) radarLoop(s);
+        }
+    }
+
+    /** Quick Execute / Claim All until nothing is left. */
+    private void radarLoop(Screen s) {
         int quick = 0, claims = 0;
         staminaUses = 0;
         int left = 0, blind = 0;
@@ -583,7 +598,90 @@ final class Runner {
         if (left > 0) log("📡 وقفت وباقي " + left + " مهام");
         log("📡 الرادار: Quick Execute " + quick + " مرات، Claim All " + claims + " مرات، Use ستامينا " + staminaUses);
         status.say("📡 الرادار خلص: ⚡" + quick + " 🎁" + claims);
-        // the digger / plane tasks: paused for now (radarTasks)
+    }
+
+    /**
+     * The axe tasks on the radar (taught as "raxe"): tap one, Go, on the map tap it, its axe button, a free squad, March.
+     * Back to the radar for the next one, until none are left or no squad is free. Returns how many were sent.
+     */
+    private int axeTasks() {
+        if (!Shape.taught(svc, "raxe")) { log("ما علمتني دبوس الفاس في الرادار، تخطيت مهام الفاس"); return 0; }
+        java.util.List<int[]> done = new java.util.ArrayList<>();
+        int sent = 0;
+        for (int round = 0; round < 6 && sent < 4; round++) {
+            check();
+            Screen s = look("الرادار (مهام الفاس)");
+            if (s == null) break;
+            Bitmap b = shot();
+            if (b == null) break;
+            Shape.Hit h;
+            try {
+                Bitmap m = b.copy(Bitmap.Config.ARGB_8888, true);
+                // cover the pins already handled so the next best match is a new one
+                android.graphics.Canvas cv = new android.graphics.Canvas(m);
+                android.graphics.Paint pt = new android.graphics.Paint();
+                pt.setColor(0xFF808080);
+                int r = Math.round(m.getWidth() * 0.06f);
+                for (int[] d : done) cv.drawRect(d[0] - r, d[1] - r, d[0] + r, d[1] + r, pt);
+                try { h = Shape.find(svc, "raxe", m, 0.08f, 0.86f, 0f, 1f); } finally { m.recycle(); }
+            } finally { b.recycle(); }
+            if (h != null) log("⛏ دبوس الفاس: تطابق " + Math.round(h.score * 100) + "% عند (" + h.x + "," + h.y + ")");
+            if (h == null || h.score < 0.80 || h.score > 1.0) { if (sent == 0) log("ما فيه مهام فاس"); break; }
+            done.add(new int[]{h.x, h.y});
+            tapAt(h.x, h.y, "⛏ مهمة الفاس");
+            Screen p = look("نافذة مهمة الفاس");
+            Screen.Word go = null;
+            if (p != null) for (Screen.Word l : p.lines)
+                if (l.r.centerY() > p.h * 0.55f && l.low.replaceAll("[^a-z]", "").equals("go")) go = l;
+            if (go == null) { log("ما فيها Go (يمكن شغالة)"); back(); sleep(700, 1000); continue; }
+            tapMid(go.r, "Go");
+            sleep(2500, 3500); // the map flies to it
+            status.say("⛏ مهمة الفاس " + (sent + 1));
+            if (!axeSend()) { goHome(); break; }
+            sent++;
+            log("⛏ أرسلت فيلق لمهمة الفاس (" + sent + ")");
+            if (!goHome()) break;
+            if (open("radar", "Radar", "Claim All", "task rewards", "Quick Execute") == null) break;
+        }
+        return sent;
+    }
+
+    /** On the map after Go: tap the task in the middle, its axe button, a free squad, March. */
+    private boolean axeSend() {
+        String key = Shape.taught(svc, "axebtn") ? "axebtn" : "digbtn";
+        if (!Shape.taught(svc, key)) { log("ما علمتني زر الفاس"); status.say("علّمني زر الفاس"); return false; }
+        for (int i = 0; i < 3; i++) {
+            check();
+            Screen m = look("مهمة الفاس على الخريطة");
+            if (m == null) continue;
+            if (popup(m)) continue;
+            tapAt(m.w / 2 + rnd.nextInt(21) - 10, m.h / 2 + rnd.nextInt(21) - 10, "المهمة");
+            sleep(500, 800);
+            Bitmap b = shot();
+            if (b == null) continue;
+            Shape.Hit h;
+            try { h = Shape.findNear(svc, key, b, 0.25f, 0.15f); } finally { b.recycle(); }
+            if (h != null) log("⛏ زر الفاس: تطابق " + Math.round(h.score * 100) + "% عند (" + h.x + "," + h.y + ")");
+            if (h == null || h.score < 0.70 || h.score > 1.0) {
+                log("ما لقيت زر الفاس" + (key.equals("digbtn") ? " (علّمني زر الفاس لمهام الرادار)" : ""));
+                back(); sleep(700, 1000);
+                continue;
+            }
+            tapAt(h.x, h.y, "⛏ زر الفاس");
+            Screen q = squadScreen();
+            if (q == null) { back(); sleep(700, 1000); continue; }
+            if (tired(q)) return false;
+            q = freeSquad(q, 1);
+            if (q == null) { log("ما فيه فيلق فاضي"); back(); sleep(700, 1000); return false; }
+            Screen.Word send = q.exact("March");
+            if (send == null) send = q.anyLine("March", "Confirm", "Deploy");
+            if (send == null) { log("ما لقيت زر الإرسال"); back(); sleep(700, 1000); return false; }
+            tapMid(send.r, "إرسال (" + send.text + ")");
+            Screen after = look("بعد الإرسال");
+            if (after != null && (tired(after) || busy(after))) return false;
+            return true;
+        }
+        return false;
     }
 
     private int staminaUses;
