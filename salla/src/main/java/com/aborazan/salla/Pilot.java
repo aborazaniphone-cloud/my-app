@@ -1135,6 +1135,18 @@ final class Pilot {
                     StringBuilder items = new StringBuilder();
                     for (N x : ns) if (!x.edit && !x.norm.isEmpty() && !wbBefore.contains(x.norm + "@" + x.r.left)) items.append('«').append(x.label).append("» ");
                     log("order actions: " + items.toString().trim());
+                    if (wbWant == 0) {
+                        N r0 = wbRow(ns);
+                        String st = r0 == null ? "" : r0.norm;
+                        for (String done : new String[]{"تم التنفيذ", "جاري التوصيل", "تم الشحن", "تم التوصيل"})
+                            if (st.contains(nz(done))) {
+                                log("order is already «" + done + "» — the label is ready: no status change");
+                                host.say("📦 الطلب #" + wbNo + " منفّذ من قبل — أطلع البوليصة بس");
+                                order.done = true;
+                                wbWant = 1;
+                                break;
+                            }
+                    }
                     go(wbWant == 0 ? 43 : 47);
                     return;
                 }
@@ -1342,14 +1354,23 @@ final class Pilot {
                 return;
             }
             if (!cut) {
+                java.util.regex.Matcher pm = java.util.regex.Pattern.compile("(?i)(https?://)?[^\\s]+?\\.pdf(\\?[^\\s]*)?").matcher(url);
+                if (pm.find()) url = pm.group(); // Chrome's bar also says e.g. ". Connection is not secure"
+                else url = url.split("\\s+")[0].replaceAll("[.,،]+$", "");
                 if (!url.matches("(?i)^https?://.*")) url = "https://" + url;
                 log("label address (" + pkg + "): " + url);
                 if (wbUrlTapped) svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); // leave the address bar
                 final String u = url;
                 go(49);
                 new Thread(() -> {
-                    try { wbFile = Waybill.fetch(svc, u, wbNo); }
-                    catch (Exception e) { log("📦 download failed: " + e); wbErr = e.getMessage() == null ? e.toString() : e.getMessage(); }
+                    for (int t = 1; t <= 3; t++) {
+                        try { wbFile = Waybill.fetch(svc, u, wbNo); return; }
+                        catch (Exception e) {
+                            log("📦 download failed (" + t + "/3): " + e);
+                            if (t == 3) { wbErr = e.getMessage() == null ? e.toString() : e.getMessage(); return; }
+                            try { Thread.sleep(2500L * t); } catch (InterruptedException ignored) {}
+                        }
+                    }
                 }).start();
                 return;
             }
