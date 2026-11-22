@@ -1092,7 +1092,7 @@ final class Runner {
         for (Screen.Word x : s.lines) {
             float cx = x.r.centerX(), cy = x.r.centerY();
             if (cx < s.w * 0.25f || cx > s.w * 0.75f || cy < s.h * 0.30f || cy > s.h * 0.60f) continue;
-            String c = x.text.replace('O', '0').replace('o', '0').replace('B', '8').replace(' ', '');
+            String c = x.text.replace('O', '0').replace('o', '0').replace('B', '8').replace(" ", "");
             java.util.regex.Matcher m = t.matcher(c);
             if (!m.find()) continue;
             int a = Integer.parseInt(m.group(1)), b2 = Integer.parseInt(m.group(2));
