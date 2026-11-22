@@ -514,14 +514,80 @@ final class Runner {
     /** Radar: Claim All. Doing each radar task needs its windows in the log first. */
     private void radar() {
         if (!goHome()) return;
-        Screen s = open("radar", "Radar", "Claim All", "task rewards");
+        Screen s = open("radar", "Radar", "Claim All", "task rewards", "Quick Execute");
         if (s == null) return;
-        Screen.Word all = s.line("Claim All");
-        if (all != null) {
-            tap(all.r, "Claim All");
-            confirm("بعد Claim All");
-        } else log("ما فيه Claim All (ما فيه مكافآت جاهزة)");
-        radarTasks(look("الرادار بعد الاستلام"));
+        int quick = 0, claims = 0;
+        staminaUses = 0;
+        for (int round = 0; round < 15 && s != null; round++) {
+            check();
+            if (regain(s)) {
+                if (!refill(s)) break;
+                s = look("الرادار بعد الستامينا");
+                continue;
+            }
+            Screen.Word info = s.line("You can complete");
+            if (info != null && round == 0) log("📡 " + info.text);
+            Screen.Word q = s.line("Quick Execute");
+            if (q == null) q = s.line("QuickExecute");
+            Screen.Word c = null;
+            for (Screen.Word l : s.lines) {
+                String t = l.low.replaceAll("[^a-z]", "");
+                if (t.startsWith("claim") && l.r.centerY() > s.h * 0.8f) { c = l; break; }
+            }
+            if (q != null) {
+                quick++;
+                status.say("⚡ Quick Execute (" + quick + ")");
+                tapMid(q.r, "⚡ Quick Execute");
+                sleep(1500, 2200);
+                Screen a = look("بعد Quick Execute");
+                if (a != null && !regain(a)) {
+                    Screen.Word ok = a.exact("Confirm", "OK", "Execute", "Tap to close", "Tap anywhere to close");
+                    if (ok != null) { tapMid(ok.r, ok.text); sleep(1200, 1800); a = look("بعد التأكيد"); }
+                }
+                s = a;
+                continue;
+            }
+            if (c != null) {
+                claims++;
+                status.say("🎁 Claim All (" + claims + ")");
+                tapMid(c.r, "🎁 " + c.text);
+                confirm("بعد Claim All");
+                s = look("الرادار بعد الاستلام");
+                continue;
+            }
+            break; // nothing left to do
+        }
+        log("📡 الرادار: Quick Execute " + quick + " مرات، Claim All " + claims + " مرات، Use ستامينا " + staminaUses);
+        status.say("📡 الرادار خلص: ⚡" + quick + " 🎁" + claims);
+        // the digger / plane tasks: paused for now (radarTasks)
+    }
+
+    private int staminaUses;
+
+    /** The "REGAIN STAMINA" window. */
+    private boolean regain(Screen s) {
+        return s != null && (s.line("REGAIN STAMINA") != null || s.line("Stamina point recovers") != null);
+    }
+
+    /** Uses stamina items: a "Use" button (first the upper one, then the lower), never "Buy". Then closes the window. */
+    private boolean refill(Screen s) {
+        if (staminaUses >= 6) { log("خلصت محاولات الستامينا (6)، وقفت"); status.say("خلصت أغراض الستامينا"); back(); sleep(700, 1000); return false; }
+        java.util.List<Screen.Word> uses = new java.util.ArrayList<>();
+        for (Screen.Word l : s.lines) if (l.low.replaceAll("[^a-z]", "").equals("use")) uses.add(l);
+        if (uses.isEmpty()) { log("شاشة الستامينا بدون زر Use، وقفت"); back(); sleep(700, 1000); return false; }
+        uses.sort((a, b) -> Integer.compare(a.r.centerY(), b.r.centerY()));
+        Screen.Word u = uses.get(Math.min(staminaUses, uses.size() - 1));
+        staminaUses++;
+        tapMid(u.r, "⚡ Use ستامينا (" + staminaUses + ")");
+        sleep(1000, 1500);
+        Screen a = look("بعد Use");
+        // a quantity / confirm window on top
+        if (a != null && !regain(a)) {
+            Screen.Word ok = a.exact("Use", "Confirm", "OK");
+            if (ok != null) { tapMid(ok.r, ok.text); sleep(1000, 1500); a = look("بعد تأكيد Use"); }
+        }
+        if (a != null && regain(a)) { back(); sleep(800, 1200); } // close it, back to the radar
+        return true;
     }
 
     /**
