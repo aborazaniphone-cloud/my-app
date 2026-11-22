@@ -670,7 +670,19 @@ final class Runner {
                                 && l.low.replaceAll("[^a-z]", "").length() > title.replaceAll("[^A-Za-z]", "").length()) title = l.text;
                     }
                 }
-                if (!title.isEmpty()) log("📍 المهمة: " + title);
+                // the task's short name (e.g. "Rare Gold Mine"), the line nearest the window's title row
+                String name = "";
+                if (p != null) {
+                    float bestD = 1e9f;
+                    for (Screen.Word l : p.lines) {
+                        float cy = l.r.centerY();
+                        if (cy < p.h * 0.68f || cy > p.h * 0.76f || l.low.replaceAll("[^a-z]", "").length() < 4) continue;
+                        float d = Math.abs(cy - p.h * 0.73f);
+                        if (d < bestD) { bestD = d; name = l.text; }
+                    }
+                }
+                if (!name.isEmpty()) log("📍 المهمة: " + name);
+                else if (!title.isEmpty()) log("📍 المهمة: " + title);
                 if (go != null) {
                     tapMid(go.r, "Go");
                 } else if (p != null && title.replaceAll("[^A-Za-z]", "").length() >= 6) {
@@ -686,7 +698,7 @@ final class Runner {
                 }
                 sleep(2500, 3500); // the map flies to it
                 status.say("📍 مهمة " + (sent + 1));
-                int res = pinSend();
+                int res = pinSend(name);
                 if (res == 1) {
                     sent++;
                     log("📍 أرسلت فيلق (" + sent + ")");
@@ -708,7 +720,7 @@ final class Runner {
      * On the map after Go: tap the task in the middle, its button, a squad, March.
      * 1 = sent, 2 = zombie waiting for squad 1, 3 = stop (no squad / stamina), 4 = zombie rallied lately, 0 = couldn't.
      */
-    private int pinSend() {
+    private int pinSend(String name) {
         String[] keys = {"axebtn", "digbtn", "planebtn", "zombtn", "swords"};
         boolean any = false;
         for (String k : keys) any |= Shape.taught(svc, k);
@@ -720,6 +732,7 @@ final class Runner {
             if (popup(m)) continue;
             tapAt(m.w / 2 + rnd.nextInt(21) - 10, m.h / 2 + rnd.nextInt(21) - 10, "المهمة");
             sleep(500, 800);
+            chooseTarget(name);
             Bitmap b = shot();
             if (b == null) continue;
             Shape.Hit h = null;
@@ -766,6 +779,37 @@ final class Runner {
             return 1;
         }
         return 0;
+    }
+
+    /**
+     * "Choose a target": two things on the same spot (a player's base on the mine…). Tap the task's own line,
+     * or else the first one that isn't a player ("#1133 [TAG] name").
+     */
+    private void chooseTarget(String name) {
+        Screen c = look("بعد ضغط المهمة");
+        if (c == null) return;
+        Screen.Word head = c.line("Choose a target");
+        if (head == null) head = c.line("Choose atarget");
+        if (head == null) return;
+        String want = name.toLowerCase().replaceAll("[^a-z]", "");
+        if (want.length() > 8) want = want.substring(0, 8);
+        Screen.Word pick = null, other = null;
+        for (Screen.Word l : c.lines) {
+            float cy = l.r.centerY();
+            if (cy <= head.r.centerY() || cy > head.r.centerY() + c.h * 0.18f) continue;
+            String t = l.low.replaceAll("[^a-z]", "");
+            if (t.length() < 3) continue;
+            if (!want.isEmpty() && t.contains(want)) { pick = l; break; }
+            String raw = l.text.trim();
+            if (other == null && !raw.startsWith("#") && !raw.startsWith("[") && !raw.startsWith("(") && !t.startsWith("h1133"))
+                other = l;
+        }
+        if (pick == null) pick = other;
+        if (pick == null) { log("نافذة Choose a target وما عرفت أختار"); return; }
+        if (pick.low.contains("onfirm")) // the row and its Confirm button were read as one line: tap the button end
+            tapAt(pick.r.right - pick.r.width() / 10, pick.r.centerY(), "🎯 الهدف (" + pick.text + ")");
+        else tapMid(pick.r, "🎯 الهدف (" + pick.text + ")");
+        sleep(700, 1000);
     }
 
     /** The send button of the squad screen: March or Rally, never the "Quickstride - Quick March" tactics card. */
