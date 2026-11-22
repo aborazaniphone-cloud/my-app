@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- a white bubble with a gold key inside -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M54,28 A24,24 0 1,1 53.99,28 Z" />
+    <path android:fillColor="#C9A24A"
+        android:pathData="M44,44 A8,8 0 1,1 43.99,44 Z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M44,49 A3,3 0 1,1 43.99,49 Z" />
+    <path android:fillColor="#C9A24A"
+        android:pathData="M50,49 L68,49 L68,53 L66,53 L66,58 L62,58 L62,53 L58,53 L58,56 L54,56 L54,53 L50,53 Z" />
+</vector>

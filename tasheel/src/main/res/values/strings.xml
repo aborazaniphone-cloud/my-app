@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">تسهيل فقاعة</string>
+    <string name="bubble_name">تسهيل فقاعة</string>
+    <string name="bubble_summary">تنسخ رمز التحقق من رسالة البنك وتلصقه في خانة الدفع بدالك</string>
+    <string name="bubble_desc">لما توصلك رسالة رمز تحقق (مثل الراجحي)، تاخذ الرقم من الإشعار وتنسخه، وإذا عرفت صفحة إدخال الرمز تلصقه في الخانة بنفسها. ما تضغط زر الدفع، وما فيها إنترنت، وما تحفظ أي رمز.</string>
+    <string name="catcher_name">تسهيل فقاعة – رموز البنك</string>
+</resources>
