@@ -148,7 +148,7 @@ final class Pilot {
     void stop(String why) {
         if (!running) return;
         saveLog(why);
-        if (confirmTaps > 0 && !order.done && !why.startsWith("✅")) { // stopped right after confirming: did it go through?
+        if (confirmTaps > 0 && !order.done && !verifyFailed && !why.startsWith("✅")) { // stopped right after confirming: did it go through?
             String no = orderNumber(lastNs);
             if (no != null || findText(lastNs, "تم انشاء الطلب بنجاح") != null || findText(lastNs, "تم تحويل المبلغ") != null) {
                 order.done = true;
@@ -233,7 +233,7 @@ final class Pilot {
 
         // "تأكيد الانتقال": never leave the order page half done
         // before a new order starts (or once it's saved) nothing can be lost: leave; in the middle of one: stay
-        boolean mayLeave = step <= 1 || step == 30 || step == 31 || step >= 40;
+        boolean mayLeave = step <= 1 || step == 30 || step == 31 || (step >= 40 && step < 60); // 60–81 = the order sheet: never throw edits away
         N stay = findText(ns, "البقاء في هذه الصفحة");
         if (stay != null) {
             N leave = findText(ns, "مغادرة هذه الصفحة");
@@ -480,7 +480,9 @@ final class Pilot {
                 if (uploadRetries > 0 && wait < 3) return; // let the removed picture go first
                 N up = null;
                 for (N x : ns) if (!x.edit && (x.norm.equals("رفع") || x.norm.contains("لم يتم اختيار اي ملف"))) { if (up == null || x.norm.equals("رفع")) up = x; }
+                if (findText(ns, "Error during upload") != null) { uploadFailed(); return; }
                 if (up == null) {
+                    if (wait > 8 && uploadRetries > 0) { uploadFailed(); return; } // the failed picture is still there: never save the payment without it
                     if (wait > 8) { log("no upload button — going on"); go(80); return; }
                     seek("رفع");
                     return;
@@ -553,12 +555,24 @@ final class Pilot {
             case 29: { // back in Salla: wait for the upload to finish
                 wait++;
                 if (findText(ns, "Error during upload") != null || findText(ns, "tap to retry") != null) {
-                    // Salla failed to upload: never «retry» — remove the picture and upload the same receipt again
+                    // Salla failed to upload: its own «tap to retry» first (twice, waiting longer each time), then remove and pick again
                     if (wait < 3 + uploadRetries * 2) return; // a little longer each time; no rush
-                    if (uploadRetries >= 4) { stop("سلة رفضت رفع الإيصال ٤ مرات. ارفعه بيدك وكمّل"); return; }
+                    if (uploadRetries >= 4) { uploadFailed(); return; }
+                    if (retryTaps < 2) {
+                        N rt = null;
+                        for (N x : ns) if (!x.edit && (x.label.contains("tap to retry") || x.label.contains("Error during upload"))) { rt = x; break; }
+                        if (rt != null) {
+                            retryTaps++; uploadRetries++;
+                            log("upload failed (" + uploadRetries + ") — pressing Salla's «tap to retry»");
+                            clickNode(rt, "tap to retry");
+                            wait = -4 - retryTaps * 3; // give the new upload a longer while
+                            return;
+                        }
+                    }
                     N rm = null;
                     for (N x : ns) if (!x.edit && (x.norm.equalsIgnoreCase("remove") || x.label.toLowerCase(Locale.ROOT).contains("remove") || x.norm.equals("حذف") || x.norm.equals("ازاله"))) { rm = x; break; }
                     if (rm == null && wait < 10 + uploadRetries * 2) return; // the ✕ shows a moment later
+                    if (rm == null) { uploadFailed(); return; } // nothing to remove it with: picking again only stacks a 2nd failure
                     uploadRetries++;
                     log("upload failed (" + uploadRetries + ") — removing the picture and uploading it again");
                     if (rm != null) clickNode(rm, "حذف الصورة الفاشلة");
@@ -632,8 +646,11 @@ final class Pilot {
 
             case 30: { // the order is in: close its sheet, then the «الطلبات» tab, so Salla is ready for the next order
                 wait++;
-                if (byId(ns, "add-new") != null || button(ns, "طلب جديد") != null) { log("orders list ready"); stop(doneMsg); return; }
-                if (wait > 12) { stop(doneMsg); return; }
+                if (byId(ns, "add-new") != null || button(ns, "طلب جديد") != null) {
+                    if (verifyTicks == 0) log("orders list ready — checking the order");
+                    if (findText(ns, "تغيير حالة الطلب") == null) { verifyOrder(ns); return; }
+                }
+                if (wait > 24) { notVerified("⚠️ ما قدرت أرجع لقائمة الطلبات وأتأكد من الطلب — ما أرسلت شي للعميل. شيّك عليه في سلة"); return; }
                 if (wait - backAt < 2) return;
                 if (findText(ns, "تغيير حالة الطلب") != null && backs < 3) { // the order sheet covers everything, tabs included
                     backs++; backAt = wait;
@@ -1065,6 +1082,10 @@ final class Pilot {
                 }
                 N e = problem(ns);
                 if (e != null) { stop("⛔ سلة رفضت: " + e.label); return; }
+                if (byId(ns, "mobile-edit-tab-products") != null) { // Salla opened «تعديل على الطلب» instead of creating: something is missing
+                    if (wait >= 4) stop("⛔ بعد «إنشاء الطلب» فتحت سلة نافذة التعديل (" + (sheetPanel("payment") ? "الدفع" : "قسم ناقص") + ") بدل ما تنشئ الطلب — ما أرسلت شي للعميل. كمّل القسم بيدك واضغط «إنشاء الطلب»");
+                    return;
+                }
                 String no = orderNumber(ns);
                 boolean stillDraft = button(ns, "مسح المسودة") != null || button(ns, "انشاء الطلب") != null;
                 if (no == null) no = draftNo;
@@ -1345,6 +1366,7 @@ final class Pilot {
     /** The open tab's «حفظ تعديلات …», then the «حفظ التعديلات» confirm; on once the tab closes or Salla says saved. */
     private void saveTab(ArrayList<N> ns, String label, String panel, int next) {
         wait++;
+        if (panel.equals("payment") && order.paid() && findText(ns, "Error during upload") != null && wait > 2) { uploadFailed(); return; }
         N confirm = null;
         for (N x : ns) if (!x.edit && x.norm.equals(nz("حفظ التعديلات"))) confirm = x;
         boolean saved = findText(ns, "تم الحفظ بنجاح") != null;
@@ -1357,6 +1379,8 @@ final class Pilot {
             return;
         }
         boolean open = sheetPanel(panel);
+        closedTicks = open ? 0 : closedTicks + 1;
+        if (!open && closedTicks < 2) return; // Salla hides the panel for a moment while saving: closed means closed twice in a row
         if (saveStage >= 2 && !open && wait - saveAt >= 2) { log("saved (tab closed): " + panel); tabTries = 0; go(next); return; }
         if (saveStage >= 3 && wait - saveAt >= 4) { log("saved (confirm gone): " + panel); tabTries = 0; go(next); return; }
         N save = button(ns, label);
@@ -1962,6 +1986,46 @@ final class Pilot {
         go(30);
     }
     private String doneMsg = "";
+    private int retryTaps, closedTicks, verifyTicks;
+    private boolean verifyFailed, refreshed;
+
+    /** The receipt never uploaded: stop BEFORE «إنشاء الطلب» — nothing is created and nothing goes to the customer. */
+    private void uploadFailed() {
+        log("receipt upload failed — stopping before «إنشاء الطلب»");
+        stop("⛔ سلة ما قبلت صورة الإيصال (" + uploadRetries + " محاولات) — ما أنشأت الطلب ولا أرسلت شي للعميل. ارفع الإيصال بيدك، احفظ الدفع، واضغط «إنشاء الطلب»");
+    }
+
+    /** Back on the orders list: the new order's row must be a real order (not «مسودة»), and paid if it should be. ✅ (and the WhatsApp) only then. */
+    private void verifyOrder(ArrayList<N> ns) {
+        String no = order.sallaNo == null ? "" : order.sallaNo;
+        if (no.isEmpty() || !doneMsg.startsWith("✅")) { stop(doneMsg); return; }
+        N row = null;
+        for (N x : ns) if (!x.edit && x.norm.contains("#" + no)) { row = x; break; }
+        if (row == null) {
+            if (++verifyTicks == 4 && !refreshed) { N r = button(ns, "تحديث"); if (r == null) r = findText(ns, "تحديث"); if (r != null) { refreshed = true; tap(r, "تحديث القائمة"); } }
+            if (verifyTicks < 10) return;
+            notVerified("⚠️ ما لقيت الطلب #" + no + " في قائمة الطلبات عشان أتأكد منه — ما أرسلت شي للعميل. شيّك عليه في سلة");
+            return;
+        }
+        log("order row: " + row.label);
+        if (row.norm.contains(nz("مسودة"))) {
+            notVerified("❌ الطلب #" + no + " باقي «مسودة» في سلة — ما انحفظ، وما أرسلت شي للعميل. افتحه واضغط «إنشاء الطلب» بيدك");
+            return;
+        }
+        if (order.paid() && (row.norm.contains(nz("بإنتظار الدفع")) || row.norm.contains(nz("بانتظار الدفع")) || row.norm.contains(nz("ارسال رابط الدفع")))) {
+            notVerified("⚠️ الطلب #" + no + " انضاف بس «غير مدفوع» وبدون إيصال — ما أرسلت شي للعميل. عدّل الدفع وارفع الإيصال بيدك");
+            return;
+        }
+        log("verified in the orders list ✓");
+        stop(doneMsg);
+    }
+
+    private void notVerified(String why) {
+        verifyFailed = true;
+        order.done = false;
+        order.save(svc);
+        stop(why);
+    }
     private long confirmAt, lastActionAt;
     private boolean earlyArmed;
 
