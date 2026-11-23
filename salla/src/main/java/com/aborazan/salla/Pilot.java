@@ -111,7 +111,7 @@ final class Pilot {
     java.io.File waybillFile() { return wbFile; }
 
     /** We opened the browser ourselves (the label): Salla being gone is expected. */
-    boolean away() { return running && (step == 48 || step == 49); }
+    boolean away() { return running && (step == 48 || step == 49 || step == 86); } // the invoice/label in the browser, and backing out of it
 
     boolean running() { return running; }
 
@@ -239,7 +239,7 @@ final class Pilot {
 
         // "تأكيد الانتقال": never leave the order page half done
         // before a new order starts (or once it's saved) nothing can be lost: leave; in the middle of one: stay
-        boolean mayLeave = step <= 1 || step == 30 || step == 31 || (step >= 40 && step < 60); // 60–85 = the order sheet: never throw edits away
+        boolean mayLeave = step <= 1 || staleSheet || step == 30 || step == 31 || (step >= 40 && step < 60); // 60–85 = the order sheet: never throw edits away
         N stay = findText(ns, "البقاء في هذه الصفحة");
         if (stay != null) {
             N leave = findText(ns, "مغادرة هذه الصفحة");
@@ -295,6 +295,19 @@ final class Pilot {
         if (step >= 40 && step < 60) { waybillStep(ns); return; }
 
         N n;
+        // an edit sheet left open by an earlier run (before this order touched anything): close it, leave its changes, then clear the draft
+        if (step <= 2 && !staleDone && anywhere("mobile-edit-tab-products") != null) {
+            if (!staleSheet) { staleSheet = true; log("an old edit sheet is open — closing it"); }
+            if (++staleTries > 12) { staleDone = true; staleSheet = false; return; }
+            if (staleTries % 2 == 1) {
+                N x = null;
+                for (N y : ns) if (!y.edit && (y.label.equals("إغلاق") || y.norm.equals("اغلاق"))) x = y;
+                if (x != null) press(x, "إغلاق نافذة التعديل القديمة");
+                else { svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); log("back (old edit sheet)"); }
+            }
+            return;
+        }
+        if (staleSheet) { staleSheet = false; staleDone = true; log("old edit sheet closed"); if (step == 2) { go(0); return; } }
         switch (step) {
             case 0: // home → orders tab (the one in the bar at the bottom)
                 if (isNewDraft(ns)) { // Salla is still on a draft (left open last time): clear it, then start clean
@@ -2023,7 +2036,8 @@ final class Pilot {
         }
     }
 
-    private int printBacks, printBackAt = -10;
+    private int printBacks, printBackAt = -10, staleTries;
+    private boolean staleSheet, staleDone;
 
     /** Step 86: after the invoice — «back» till Salla is on top again (print screen, Chrome), then the orders list (step 30). */
     private void leavePrint() {
