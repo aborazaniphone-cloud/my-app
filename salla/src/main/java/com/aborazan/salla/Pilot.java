@@ -246,7 +246,12 @@ final class Pilot {
             N leave = button(ns, "مغادرة");
             if (mayLeave && leave != null) { tap(leave, "مغادرة"); return; }
             N keep = findText(ns, "متابعة التعديل");
-            if (keep != null) { tap(keep, "متابعة التعديل"); return; }
+            int back = step == 65 ? 64 : step == 70 ? 69 : step == 77 ? 76 : step == 81 ? 80 : -1;
+            if (keep != null) {
+                tap(keep, "متابعة التعديل");
+                if (back > 0) { log("the last tab wasn't saved — saving it again"); saveStage = 0; saveRetries = 0; closedTicks = 0; go(back); }
+                return;
+            }
         }
 
         // a Salla error message on screen?
@@ -1162,13 +1167,15 @@ final class Pilot {
                 wait++;
                 if (!sheetPanel("products")) { if (wait > 8) stop("انقفلت نافذة تعديل المنتجات. أرسل السجل 📄"); return; }
                 if (line >= lines.size()) {
+                    if (wait < 2) return; // a breath before saving
                     if (!productsChanged) { log("products as they are — nothing to save"); go(65); return; } // Salla greys «حفظ» out when nothing changed
                     saveStage = 0; go(64); return;
                 }
                 product = lines.get(line)[0];
                 N name = productRow(ns, product);
                 if (name == null) {
-                    if (line > 0 && !lineAdded[line]) { // not in the order yet: «اضافة منتج للطلب»
+                    if (line > 0 && !lineAdded[line]) { // not in the order yet: «اضافة منتج للطلب» — after a short pause
+                        if (wait < 3) return;
                         N add = findText(ns, "اضافة منتج للطلب");
                         if (add == null) { seek("اضافة منتج للطلب"); return; }
                         lineAdded[line] = true; productsChanged = true;
@@ -1180,6 +1187,7 @@ final class Pilot {
                     if (wait > 16) stop("ما لقيت «" + product + "» في نافذة المنتجات. أرسل السجل 📄");
                     return;
                 }
+                if (line > 0 && wait < 3) return; // a product just added: give its row a moment
                 N price = null, qty = null, plus = null;
                 N nextName = null;
                 for (int i = line + 1; i < lines.size(); i++) { N o = productRow(ns, lines.get(i)[0]); if (o != null && o.r.top > name.r.top && (nextName == null || o.r.top < nextName.r.top)) nextName = o; }
@@ -1402,10 +1410,15 @@ final class Pilot {
     private void press(N n, String why) {
         DisplayMetrics m = svc.getResources().getDisplayMetrics();
         try { n.node.refresh(); Rect r = new Rect(); n.node.getBoundsInScreen(r); if (!r.isEmpty()) n.r.set(r); } catch (Exception ignored) {}
-        boolean on = n.r.centerY() > 0 && n.r.centerY() < m.heightPixels && n.r.centerX() > 0 && n.r.centerX() < m.widthPixels;
-        boolean f = on && gesture(n.r.exactCenterX(), n.r.exactCenterY());
+        DisplayMetrics real = new DisplayMetrics();
+        try { ((android.view.WindowManager) svc.getSystemService(android.content.Context.WINDOW_SERVICE)).getDefaultDisplay().getRealMetrics(real); } catch (Exception e) { real = m; }
+        int h = Math.max(m.heightPixels, real.heightPixels), w = Math.max(m.widthPixels, real.widthPixels);
+        float y = n.r.exactCenterY();
+        if (y >= h - 4 && n.r.top < h - 10) y = (n.r.top + Math.min(h - 4, n.r.bottom)) / 2f; // only part of it on screen: the middle of that part
+        boolean on = y > 0 && y < h && n.r.centerX() > 0 && n.r.centerX() < w;
+        boolean f = on && gesture(n.r.exactCenterX(), y);
         if (!f) { log("no finger for «" + why + "» (" + n.r.toShortString() + ")"); clickNode(n, why); }
-        else log("tap " + why + " → \"" + n.label + "\" at " + n.r.centerX() + "," + n.r.centerY() + " (finger)");
+        else log("tap " + why + " → \"" + n.label + "\" at " + n.r.centerX() + "," + (int) y + " (finger)");
     }
 
     /** The open tab's «حفظ تعديلات …», then the «حفظ التعديلات» confirm; on once the tab closes or Salla says saved. */
@@ -1425,9 +1438,8 @@ final class Pilot {
         }
         boolean open = sheetPanel(panel);
         closedTicks = open ? 0 : closedTicks + 1;
-        if (!open && closedTicks < 2) return; // Salla hides the panel for a moment while saving: closed means closed twice in a row
+        if (!open && closedTicks < 3) return; // Salla hides the panel for a moment while saving: closed means closed 3 checks in a row
         if (saveStage >= 2 && !open && wait - saveAt >= 2) { log("saved (tab closed): " + panel); tabTries = 0; go(next); return; }
-        if (saveStage >= 3 && wait - saveAt >= 4) { log("saved (confirm gone): " + panel); tabTries = 0; go(next); return; }
         N save = button(ns, label);
         if (save == null) {
             if (!open && wait >= 3) { log("tab closed: " + panel); tabTries = 0; go(next); return; }
