@@ -306,6 +306,12 @@ final class Pilot {
 
             case 1: // orders list → + طلب جديد
                 if (isNewDraft(ns) && draftClears < 2) { log("a draft is open — clearing it first"); go(21); return; }
+                if (byId(ns, "add-new") == null && (findText(ns, "حياك الله") != null || findText(ns, "ملخص") != null)) { // still on the home page
+                    N tabO = lowest(ns, "الطلبات");
+                    if (tabO != null && ++wait % 3 == 1 && homeTabTaps++ < 3) { tap(tabO, "الطلبات (من الرئيسية)"); return; }
+                    if (homeTabTaps >= 3 && wait > 10) stop("ما قدرت أنتقل من الرئيسية لـ«الطلبات». افتحها بيدك وأعد المحاولة");
+                    return;
+                }
                 n = byId(ns, "add-new");
                 if (n == null) n = button(ns, "طلب جديد");
                 if (n != null) { tap(n, "طلب جديد"); go(2); return; }
@@ -1385,6 +1391,7 @@ final class Pilot {
     private int saveStage, saveAt = -10, saveRetries, pickAt = -10, qtyAt = -10, tabTries;
     private boolean[] lineAdded = new boolean[64];
     private boolean productsChanged, inlineInvoice;
+    private int homeTabTaps;
     private int invTaps;
 
     /** The draft sheet itself (number, «تعديل المنتجات», «مسح المسودة»), not the products list. */
@@ -1952,7 +1959,8 @@ final class Pilot {
     /** Steps 48–49: the label opened in the browser — read its address, download it as a PDF. */
     private void browserStep() {
         if (step == 49) {
-            if (inlineInvoice && (wbFile != null || wbErr != null || wait > 60)) { // the order is created either way: its ✅ goes on
+            if (inlineInvoice) wait++;
+            if (inlineInvoice && (wbFile != null || wbErr != null || wait > 40)) { // the order is created either way: its ✅ goes on
                 log(wbFile != null ? "invoice ready ✓" : "invoice not downloaded — the confirmation goes without it");
                 if (!sallaOnTop()) svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); // back to Salla
                 stop(doneMsg);
@@ -3165,14 +3173,24 @@ final class Pilot {
         }
         holdUntil = 0;
         Rect r = n.r;
-        boolean onScreen = safe(n) && !r.isEmpty() && r.centerX() > 0 && r.centerY() > 0 && r.centerX() < m.widthPixels && r.centerY() < m.heightPixels;
-        boolean finger = onScreen && gesture(r.exactCenterX(), r.exactCenterY());
+        int realH = realHeight();
+        float ty = r.exactCenterY();
+        if (ty >= realH - 4 && r.top < realH - 10) ty = (r.top + Math.min(realH - 4, r.bottom)) / 2f;
+        boolean onScreen = safe(n) && !r.isEmpty() && r.centerX() > 0 && ty > 0 && r.centerX() < m.widthPixels && ty < realH;
+        boolean finger = onScreen && gesture(r.exactCenterX(), ty);
         if (!finger) {
             AccessibilityNodeInfo c = n.node;
             for (int i = 0; i < 5 && c != null && !c.isClickable(); i++) c = c.getParent();
             if (c != null) c.performAction(AccessibilityNodeInfo.ACTION_CLICK);
         }
         log("tap " + why + " → \"" + n.label + "\" at " + r.centerX() + "," + r.centerY() + (finger ? " (finger)" : " (click)"));
+    }
+
+    /** The whole screen's height, the system bar at the bottom included (taps there are fine). */
+    private int realHeight() {
+        DisplayMetrics m = svc.getResources().getDisplayMetrics(), real = new DisplayMetrics();
+        try { ((android.view.WindowManager) svc.getSystemService(android.content.Context.WINDOW_SERVICE)).getDefaultDisplay().getRealMetrics(real); } catch (Exception e) { return m.heightPixels; }
+        return Math.max(m.heightPixels, real.heightPixels);
     }
 
     /** Bottom of Salla's fixed green top bar («الطلبات»). */
