@@ -1098,6 +1098,11 @@ final class Pilot {
                     if (no != null) order.sallaNo = no;
                     order.save(svc);
                     doneMsg = "✅ تم إنشاء الطلب" + (no != null ? " #" + no : "") + ": " + order.title();
+                    if (Store.invoiceOn(svc) && no != null && Order.prefs(svc).getBoolean("msgOn", true)) { // the invoice from this very page
+                        wbInvoice = true; wbNo = no; inlineInvoice = true; log("invoice from the order page");
+                        go(85);
+                        return;
+                    }
                     log("order saved — back to the orders list for the next one");
                     go(order.paid() ? 30 : 31);
                     return;
@@ -1113,6 +1118,22 @@ final class Pilot {
                     String h = hints(ns);
                     stop("ضغطت «إنشاء الطلب» بس ما تأكدت إنه انحفظ" + (h.isEmpty() ? "" : " — سلة تقول: " + h) + ". شيّك على الطلبات");
                 }
+                return;
+            }
+
+
+            case 85: { // the new order's page: «فاتورة الطلب» (then «طباعة الفاتورة» if Salla asks), and on to the browser
+                wait++;
+                if (!sallaOnTop() && wait >= 2) { log("the invoice opened outside Salla"); go(48); return; }
+                if (wait - wbAt < 2) return;
+                N pr = button(ns, "طباعة فاتورة الطلب");
+                if (pr == null) pr = button(ns, "طباعة الفاتورة");
+                if (pr != null && invTaps > 0) { wbAt = wait; press(pr, "«" + pr.label + "»"); invTaps++; go(48); return; }
+                N inv = null;
+                for (N x : ns) if (!x.edit && x.norm.equals(nz("فاتورة الطلب")) && (inv == null || x.r.top > inv.r.top)) inv = x;
+                if (inv != null && invTaps < 2) { wbAt = wait; invTaps++; press(inv, "فاتورة الطلب"); return; }
+                if (invTaps > 0 && wait >= 6) { go(48); return; } // maybe it opened in Salla's own viewer: read the address there
+                if (wait > 8) { log("no «فاتورة الطلب» on the order page — the usual way"); inlineInvoice = false; wbInvoice = false; go(order.paid() ? 30 : 31); }
                 return;
             }
 
@@ -1336,7 +1357,8 @@ final class Pilot {
     private String draftNo;
     private int saveStage, saveAt = -10, saveRetries, pickAt = -10, qtyAt = -10, tabTries;
     private boolean[] lineAdded = new boolean[64];
-    private boolean productsChanged;
+    private boolean productsChanged, inlineInvoice;
+    private int invTaps;
 
     /** The draft sheet itself (number, «تعديل المنتجات», «مسح المسودة»), not the products list. */
     private boolean isNewDraft(ArrayList<N> ns) {
@@ -1655,7 +1677,8 @@ final class Pilot {
                     log("a sheet is open — back");
                     return;
                 }
-                N box = byId(ns, "resource-search");
+                N box = null; // the EditText — its wrapper View has the same id and takes no text
+                for (N x : ns) if (x.edit && x.id.equals("resource-search")) { box = x; break; }
                 if (box == null) for (N x : ns) if (x.edit && nz(x.label).contains("بحث")) { box = x; break; }
                 if (box != null) { type(box, wbNo, "رقم الطلب"); go(41); return; }
                 N tab = lowest(ns, "الطلبات");
@@ -1898,6 +1921,12 @@ final class Pilot {
     /** Steps 48–49: the label opened in the browser — read its address, download it as a PDF. */
     private void browserStep() {
         if (step == 49) {
+            if (inlineInvoice && (wbFile != null || wbErr != null || wait > 60)) { // the order is created either way: its ✅ goes on
+                log(wbFile != null ? "invoice ready ✓" : "invoice not downloaded — the confirmation goes without it");
+                if (!sallaOnTop()) svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); // back to Salla
+                stop(doneMsg);
+                return;
+            }
             if (wbFile != null) { stop(wbInvoice ? "🧾✅ فاتورة الطلب #" + wbNo + " جاهزة" : "📦✅ بوليصة الطلب #" + wbNo + " جاهزة"); return; }
             if (wbErr != null) { stop("⛔ ما قدرت أنزّل " + wbWhat() + " (" + wbErr + ")"); return; }
             if (++wait > 60) stop("⛔ تنزيل " + wbWhat() + " طوّل");
@@ -1964,6 +1993,7 @@ final class Pilot {
             }
         }
         if (wait % 5 == 0) log("waiting for the label page… (on screen: " + (pkg.isEmpty() ? "?" : pkg) + ")");
+        if (wait > 20 && inlineInvoice) { log("the invoice page didn't open — the confirmation goes without it"); if (!sallaOnTop()) svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); stop(doneMsg); return; }
         if (wait > 20) {
             if (sallaOnTop() && wbRetries++ < 3) { log("the label didn't open — trying again"); wbActTaps = 0; wbDotTaps = 0; wbWant = 1; go(42); return; }
             stop("⛔ ما قدرت أقرأ رابط " + wbWhat());

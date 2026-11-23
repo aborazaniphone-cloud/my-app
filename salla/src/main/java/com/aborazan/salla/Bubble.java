@@ -288,7 +288,11 @@ public class Bubble extends AccessibilityService {
                 Order done0 = Order.get(Bubble.this, o.id);
                 final Order done = done0 != null ? done0 : o;
                 Runnable label = thenLabel ? () -> labelAfterCreate(done) : null;
-                if (Order.prefs(Bubble.this).getBoolean("msgOn", true))
+                java.io.File inv = pilot == null ? null : pilot.waybillFile(); // the invoice taken right on the order page
+                if (Order.prefs(Bubble.this).getBoolean("msgOn", true) && inv != null) {
+                    final Runnable afterConfirm = () -> h.postDelayed(() -> sendPdf(done, inv, "🧾", label), 2500);
+                    h.postDelayed(() -> sendConfirm(done, afterConfirm), 2000);
+                } else if (Order.prefs(Bubble.this).getBoolean("msgOn", true))
                     h.postDelayed(() -> { if (Store.invoiceOn(Bubble.this)) invoiceThenConfirm(done, label); else sendConfirm(done, label); }, 2000);
                 else if (label != null) h.postDelayed(() -> { if (!done.sallaNo.isEmpty()) { waybillName = done.name; startWaybill(done.sallaNo); } }, 2500);
             }
