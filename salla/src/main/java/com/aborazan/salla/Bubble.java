@@ -282,7 +282,8 @@ public class Bubble extends AccessibilityService {
                 Order done0 = Order.get(Bubble.this, o.id);
                 final Order done = done0 != null ? done0 : o;
                 Runnable label = thenLabel ? () -> labelAfterCreate(done) : null;
-                if (Order.prefs(Bubble.this).getBoolean("msgOn", true)) h.postDelayed(() -> invoiceThenConfirm(done, label), 2000);
+                if (Order.prefs(Bubble.this).getBoolean("msgOn", true))
+                    h.postDelayed(() -> { if (Store.invoiceOn(Bubble.this)) invoiceThenConfirm(done, label); else sendConfirm(done, label); }, 2000);
                 else if (label != null) h.postDelayed(() -> { if (!done.sallaNo.isEmpty()) { waybillName = done.name; startWaybill(done.sallaNo); } }, 2500);
             }
             @Override public void passThrough() { letTouchesThrough(); }
@@ -322,7 +323,7 @@ public class Bubble extends AccessibilityService {
     private void labelAfterCreate(Order d) {
         if (d.sallaNo.isEmpty()) { toast("ما عرفت رقم الطلب في سلة — انسخ رسالة التأكيد واضغط 📦"); return; }
         float w = Order.wallet(this);
-        int need = Order.labelCost(d);
+        int need = Order.labelCost(this, d);
         if (w >= 0 && w < need) {
             Pilot.note("📦 no label for #" + d.sallaNo + ": wallet " + Order.money(w) + " < " + need);
             NoticeActivity.show(this, "⛔ رصيد المحفظة ما يكفي", "رصيد المحفظة " + Order.money(w) + " ريال، والبوليصة تحتاج " + need + ".\n\nالطلب #" + d.sallaNo + " انضاف ورسالة التأكيد انرسلت، وباقي «بإنتظار المراجعة».\n\nاشحن المحفظة وعدّل الرصيد في التطبيق، وبعدها انسخ رسالة التأكيد واضغط 📦.");
@@ -653,6 +654,23 @@ public class Bubble extends AccessibilityService {
     // ------------------------------------------------------------------ screen copy (to automate Salla later)
 
     /** Writes what's on the Salla screen as text and shares it, so the full auto-fill can be built from it. */
+    /** The log straight to the developer's WhatsApp (Store.DEV_PHONE); any app to share with if WhatsApp won't take it. */
+    static void sendToDeveloper(android.content.Context c, String s) {
+        String pkg = Order.prefs(c).getString("waPkg", WA);
+        for (String p : new String[]{pkg, pkg.equals(WA) ? WAB : WA}) {
+            try {
+                Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, s)
+                        .putExtra("jid", Store.DEV_PHONE + "@s.whatsapp.net").setPackage(p).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                c.startActivity(i);
+                Toast.makeText(c, "📤 السجل للمطوّر — اضغط إرسال", Toast.LENGTH_LONG).show();
+                return;
+            } catch (Exception ignored) {}
+        }
+        Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, s);
+        try { c.startActivity(Intent.createChooser(send, "أرسل السجل").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+        catch (Exception e) { Toast.makeText(c, "نسخت السجل، الصقه في المحادثة", Toast.LENGTH_LONG).show(); }
+    }
+
     private void dump() {
         AccessibilityNodeInfo r = sallaRoot();
         if (r == null) { toast("ما قدرت أقرأ الشاشة"); return; }
@@ -663,9 +681,7 @@ public class Bubble extends AccessibilityService {
         String s = b.toString();
         copy(s);
         hidePanel();
-        Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, s);
-        Intent ch = Intent.createChooser(send, "أرسل نسخة الشاشة").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        try { startActivity(ch); } catch (Exception e) { toast("نسخت الشاشة، الصقها في المحادثة"); }
+        sendToDeveloper(this, s);
     }
 
     private void walk(AccessibilityNodeInfo n, int depth, StringBuilder b, int[] count) {

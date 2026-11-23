@@ -76,7 +76,7 @@ final class Order {
         add(l, "العنوان كامل", fullAddress());
         add(l, "ملاحظات", notes);
         SharedPreferences p = prefs(c);
-        add(l, "المنتج", p.getString("pName", "تيست"));
+        add(l, "المنتج", intl() ? Store.intlProduct(c) : Store.product(c));
         add(l, "السعر", amount.isEmpty() ? p.getString("pPrice", "0") : amount);
         add(l, "الوزن", p.getString("pWeight", "1"));
         add(l, "التكلفة", p.getString("pCost", "0"));
@@ -406,7 +406,7 @@ final class Order {
     static void setWallet(Context c, float v) { prefs(c).edit().putString("wallet", String.format(Locale.US, "%.2f", v)).apply(); }
     static String money(float v) { return v == Math.rint(v) ? String.valueOf((int) v) : String.format(Locale.US, "%.2f", v); }
     /** What one shipping label takes from the wallet: SMSA inside the Kingdom 30, international 60. */
-    static int labelCost(Order o) { return o.intl() ? 60 : 30; }
+    static int labelCost(Context c, Order o) { return o.intl() ? Store.costIntl(c) : Store.costLocal(c); }
 
     JSONObject json() {
         JSONObject j = new JSONObject();

@@ -36,6 +36,7 @@ jobs:
           cp radar/build/outputs/apk/debug/radar-debug.apk Radar.apk
           cp shop/build/outputs/apk/debug/shop-debug.apk Shop.apk
           cp salla/build/outputs/apk/debug/salla-debug.apk Salla.apk
+          grep -oE "versionCode [0-9]+" salla/build.gradle | grep -oE "[0-9]+" > salla-version.txt
           cp tarjem/build/outputs/apk/full/debug/tarjem-full-debug.apk Tarjem.apk
           cp tarjem/build/outputs/apk/lite/debug/tarjem-lite-debug.apk TarjemLite.apk
           cp jundi/build/outputs/apk/debug/jundi-debug.apk Jundi.apk
@@ -65,6 +66,7 @@ jobs:
           tag_name: build-${{ github.run_number }}
           name: نسخة رقم ${{ github.run_number }}
           files: |
+            salla-version.txt
             Laqta.apk
             Asmaai.apk
             Radar.apk

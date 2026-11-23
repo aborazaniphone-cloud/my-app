@@ -58,6 +58,7 @@ public class QuickActivity extends Activity {
             String name = "";
             java.util.regex.Matcher g = java.util.regex.Pattern.compile("السلام عليكم\\s+([^\\n🌹]+)").matcher(t);
             if (g.find()) name = g.group(1).trim();
+            if (!Store.labelOn(this)) { Toast.makeText(this, "📦 البوليصة موقفة من «إعدادات متجري»", Toast.LENGTH_LONG).show(); finish(); return; }
             showWaybill(m.group(1), name);
             return;
         }
@@ -75,7 +76,7 @@ public class QuickActivity extends Activity {
         int size = dp(this, 50), gap = dp(this, 8);
         int colX = bx + (bw - size) / 2;
         boolean ok0 = o.missing().isEmpty();
-        boolean labelChoice = ok0 && o.paid() && o.needsShipping(); // unpaid or no shipping: create only
+        boolean labelChoice = ok0 && o.paid() && o.needsShipping() && Store.labelOn(this); // unpaid or no shipping: create only
         int colH = size * (labelChoice ? 3 : 2) + gap * (labelChoice ? 2 : 1);
         int top = by + bh + gap;
         if (top + colH > root.getHeight() - gap) top = Math.max(gap, by - gap - colH); // no room under it: above
@@ -120,7 +121,7 @@ public class QuickActivity extends Activity {
                 : labelChoice ? "🤖 إنشاء بس   📦 إنشاء + بوليصة   📋 افتح" : "🤖 تنفيذ مباشر   📋 افتح في التطبيق", 12, ok ? MUTED : RED, !ok));
         if (labelChoice) {
             float w = Order.wallet(this);
-            int need = Order.labelCost(o);
+            int need = Order.labelCost(this, o);
             if (w >= 0) card.addView(tv(this, "💰 المحفظة " + Order.money(w) + " ريال" + (w < need ? " — ما تكفي البوليصة (" + need + ")" : ""), 12, w < need ? RED : MUTED, w < need));
         }
         boolean rightSide = colX + size / 2 < dm.widthPixels / 2;
@@ -241,6 +242,11 @@ public class QuickActivity extends Activity {
 
     /** withLabel: after creating it, «تم التنفيذ» + the shipping label to the customer. */
     static boolean startInSalla(Activity a, Order o, boolean withLabel) {
+        if (!Store.ready(a)) {
+            Toast.makeText(a, "⚙️ كمّل «إعدادات متجري» أول (المنتج الافتراضي على الأقل)", Toast.LENGTH_LONG).show();
+            a.startActivity(new Intent(a, StoreActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return false;
+        }
         o.save(a);
         Order.setCurrent(a, o.id);
         if (!Bubble.on()) {

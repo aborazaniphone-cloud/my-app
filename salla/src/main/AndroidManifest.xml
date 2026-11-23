@@ -68,6 +68,11 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:name=".StoreActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".NoticeActivity"
             android:exported="false"
             android:excludeFromRecents="true"

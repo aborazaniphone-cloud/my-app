@@ -36,7 +36,7 @@ public class MainActivity extends Activity {
         header.setOrientation(LinearLayout.VERTICAL);
         header.setBackgroundColor(TEAL);
         header.setPadding(dp(this, 18), dp(this, 14), dp(this, 18), dp(this, 14));
-        header.addView(tv(this, "🧾 طلبات سلة", 26, WHITE, true));
+        header.addView(tv(this, "🧾 مساعد الطلبات", 26, WHITE, true));
         header.addView(tv(this, "من رسالة الواتساب إلى طلب في سلة", 13, 0xFFBAF3E6, false));
         root.addView(header);
 
@@ -48,17 +48,77 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onResume() { super.onResume(); render(); }
+    protected void onResume() { super.onResume(); Store.migrate(this); render(); checkUpdate(); }
+
+    private int latest; // the newest build on GitHub (0 = not known)
+
+    /** Is there a newer build? (one small text file next to the APK) */
+    private void checkUpdate() {
+        new Thread(() -> {
+            try {
+                java.net.HttpURLConnection k = (java.net.HttpURLConnection) new java.net.URL(Store.VERSION_URL).openConnection();
+                k.setConnectTimeout(8000);
+                k.setReadTimeout(8000);
+                java.io.InputStream in = k.getInputStream();
+                byte[] buf = new byte[64];
+                int n = in.read(buf);
+                k.disconnect();
+                int v = Integer.parseInt(new String(buf, 0, Math.max(0, n)).trim());
+                if (v > myVersion()) runOnUiThread(() -> { latest = v; render(); });
+            } catch (Exception ignored) {}
+        }).start();
+    }
+
+    private int myVersion() {
+        try { return (int) getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode(); } catch (Exception e) { return 0; }
+    }
+
+    /** First run: what's needed before the first order, with a ✓ for each. */
+    private void onboarding() {
+        boolean acc = Bubble.on();
+        boolean salla = QuickActivity.sallaApp(this) != null;
+        boolean wa = installed(Bubble.WA) || installed(Bubble.WAB);
+        boolean store = Store.ready(this);
+        if (acc && salla && wa && store) return;
+        LinearLayout c = card(this);
+        c.addView(tv(this, "👋 أهلًا في مساعد الطلبات", 18, TEAL, true));
+        c.addView(tv(this, "يشتغل على جوالات أندرويد، ويحتاج تطبيق سلة والواتساب على نفس الجوال. كمّل الخطوات:", 13, MUTED, false));
+        step(c, salla, "١. تطبيق سلة منزّل", null, null);
+        step(c, wa, "٢. الواتساب (العادي أو الأعمال) منزّل", null, null);
+        step(c, acc, "٣. تشغيل الفقاعة (إمكانية الوصول)", "شغّل", v -> {
+            try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Exception e) { toast("افتح إعدادات تسهيل الاستخدام"); }
+        });
+        step(c, store, "٤. إعدادات متجري (المنتج، الشحن، الدفع)", "افتح", v -> startActivity(new Intent(this, StoreActivity.class)));
+        list.addView(c);
+    }
+
+    private void step(LinearLayout c, boolean done, String text, String btn, View.OnClickListener go) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(this, 6), 0, 0);
+        TextView t = tv(this, (done ? "✅ " : "⬜ ") + text, 15, done ? OK : INK, !done);
+        row.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+        if (!done && btn != null) row.addView(button(this, btn, TEAL, WHITE, go), new LinearLayout.LayoutParams(dp(this, 80), dp(this, 40)));
+        c.addView(row);
+    }
+
+    private boolean installed(String pkg) {
+        try { getPackageManager().getPackageInfo(pkg, 0); return true; } catch (Exception e) { return false; }
+    }
 
     private void render() {
         list.removeAllViews();
+        if (latest > 0) list.addView(button(this, "⬆️ فيه تحديث جديد — اضغط للتنزيل", 0xFF2E7D5B, WHITE, v -> {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Store.APK_URL))); } catch (Exception e) { toast("ما قدرت أفتح الرابط"); }
+        }), full(this, 50, 8));
+        onboarding();
 
         // ---- setup
         LinearLayout setup = card(this);
         setup.addView(tv(this, "⚙️ التشغيل", 17, INK, true));
         boolean on = Bubble.on();
         setup.addView(tv(this, on ? "✅ الفقاعة شغالة: تطلع في الواتساب وفي تطبيق سلة."
-                : "الفقاعة مطفية. شغّلها من إعدادات تسهيل الاستخدام ← التطبيقات المثبتة ← فقاعة طلبات سلة.", 14, on ? OK : MUTED, false));
+                : "الفقاعة مطفية. شغّلها من إعدادات تسهيل الاستخدام ← التطبيقات المثبتة ← فقاعة مساعد الطلبات.", 14, on ? OK : MUTED, false));
         if (!on) setup.addView(button(this, "شغّل الفقاعة", TEAL, WHITE, v -> {
             try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Exception e) { toast("افتح إعدادات تسهيل الاستخدام"); }
         }), full(this, 46, 8));
@@ -80,7 +140,12 @@ public class MainActivity extends Activity {
         setup.addView(button(this, "📩 رسالة تأكيد للعميل بعد الطلب: " + (msgOn ? "شغّالة ✅" : "موقفة"), PALE, INK, v -> editMessage()), full(this, 44, 8));
         float wal = Order.wallet(this);
         setup.addView(button(this, "💰 رصيد محفظة سلة: " + (wal < 0 ? "ما انكتب" : Order.money(wal) + " ريال"), wal >= 0 && wal < 30 ? 0xFFF6D5D0 : PALE, INK, v -> editWallet()), full(this, 44, 8));
-        setup.addView(button(this, "📦 المنتج الافتراضي: " + Order.prefs(this).getString("pName", "تيست"), PALE, INK, v -> editProduct()), full(this, 44, 8));
+        setup.addView(button(this, "⚙️ إعدادات متجري" + (Store.ready(this) ? " — المنتج: " + Store.product(this) : " (ما اكتملت)"), Store.ready(this) ? PALE : 0xFFF6D5D0, INK,
+                v -> startActivity(new Intent(this, StoreActivity.class))), full(this, 44, 8));
+        setup.addView(button(this, "📤 أرسل السجل للمطوّر", PALE, INK, v -> {
+            String s = Pilot.LOG.length() > 0 ? Pilot.LOG.toString() : "(ما فيه سجل — صار شي غلط؟ اكتب وش صار)";
+            Bubble.sendToDeveloper(this, "مساعد الطلبات " + versionName() + " — Android " + android.os.Build.VERSION.RELEASE + "\n" + s);
+        }), full(this, 44, 8));
         list.addView(setup);
 
         // ---- orders
@@ -109,7 +174,7 @@ public class MainActivity extends Activity {
         EditText in = input(this, w < 0 ? "" : Order.money(w), "الرصيد بالريال", false);
         in.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
         box.addView(in, full(this, 48, 2));
-        TextView note = tv(this, "قبل أي بوليصة أشيّك عليه: سمسا داخلي يحتاج 30 ريال، والدولي 60. وبعد كل بوليصة أخصم منه لحالي. عدّله كل ما تشحن المحفظة.", 12, MUTED, false);
+        TextView note = tv(this, "قبل أي بوليصة أشيّك عليه: الداخلي يحتاج " + Store.costLocal(this) + " ريال، والدولي " + Store.costIntl(this) + ". وبعد كل بوليصة أخصم منه لحالي. عدّله كل ما تشحن المحفظة.", 12, MUTED, false);
         note.setPadding(0, dp(this, 10), 0, 0);
         box.addView(note);
         new AlertDialog.Builder(this).setTitle("💰 رصيد محفظة سلة").setView(box)
@@ -180,4 +245,8 @@ public class MainActivity extends Activity {
     }
 
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
+
+    private String versionName() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return ""; }
+    }
 }

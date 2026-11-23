@@ -125,7 +125,7 @@ public class OrderActivity extends Activity {
 
         LinearLayout prod = card(this);
         android.content.SharedPreferences p = Order.prefs(this);
-        prod.addView(tv(this, "📦 المنتج: " + p.getString("pName", "تيست") + "   •  السعر " + p.getString("pPrice", "0")
+        prod.addView(tv(this, "📦 المنتج: " + (order != null && order.intl() ? Store.intlProduct(this) : Store.product(this)) + "   •  السعر " + p.getString("pPrice", "0")
                 + "  •  الوزن " + p.getString("pWeight", "1") + "  •  التكلفة " + p.getString("pCost", "0"), 14, INK, false));
         col.addView(prod);
 

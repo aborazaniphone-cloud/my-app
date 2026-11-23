@@ -46,7 +46,7 @@ final class Pilot {
         this.svc = svc;
         this.host = host;
         this.order = order;
-        this.product = order.intl() ? "Oud sample" : Order.prefs(svc).getString("pName", "تيست"); // Gulf orders: the international product
+        this.product = order.intl() ? Store.intlProduct(svc) : Store.product(svc); // Gulf orders: the international product (إعدادات متجري)
         this.code = order.shortAddr.trim().toUpperCase(Locale.ROOT);
         this.mobile = order.phone9();
     }
@@ -372,9 +372,15 @@ final class Pilot {
                 return;
             }
 
-            case 26: { // pick the first account that showed up
+            case 26: { // pick the merchant's account (إعدادات متجري), else the first one that showed up
                 if (++wait < 2) return;
                 N pick = null;
+                String want = nz(Store.bank(svc));
+                if (!want.isEmpty()) for (N x : ns)
+                    if (!x.edit && x.norm.contains(want) && !beforeList.contains(x.norm + "@" + x.r.left) && !inBar(x) && !inHeader(x) && (pick == null || x.r.top < pick.r.top)) pick = x;
+                if (pick != null) { pressFixed(pick, "الحساب البنكي «" + pick.label + "»"); go(27); return; }
+                if (!want.isEmpty() && wait < 4) return; // give the list a moment to show the named account
+                if (!want.isEmpty()) log("bank «" + want + "» not in the list — taking the first account");
                 for (N x : ns) {
                     if (x.edit || x.norm.isEmpty() || !meaningful(x.norm) || beforeList.contains(x.norm + "@" + x.r.left)) continue;
                     if (inBar(x) || inHeader(x)) continue;
@@ -741,10 +747,10 @@ final class Pilot {
 
             case 7: // سمسا (Salla shows the couriers once the address is known)
                 n = smsa(ns);
-                if (n != null) { if (choose(ns, n, "سمسا")) go(8); return; }
+                if (n != null) { if (choose(ns, n, Store.carrier(svc))) go(8); return; }
                 if (++wait < 3) return;
                 if (order.intl() && wait > 15) { log("no SMSA for this address — by hand"); go(32); return; }
-                seek("سمسا");
+                seek(Store.carrier(svc));
                 return;
 
             case 8: // شحن مدفوع — Salla picks "شحن مجاني" by itself, so this comes after the courier
@@ -757,7 +763,7 @@ final class Pilot {
             case 17: // سمسا again, in case choosing paid shipping cleared it
                 if (++wait < 2) return;
                 n = smsa(ns);
-                if (n != null && !choose(ns, n, "سمسا مرة ثانية")) return;
+                if (n != null && !choose(ns, n, Store.carrier(svc) + " مرة ثانية")) return;
                 go(9);
                 return;
 
@@ -1172,7 +1178,7 @@ final class Pilot {
                     }
                     if (wbWant == 0) { // a new label: is there money in the wallet?
                         float w = Order.wallet(svc);
-                        int need = Order.labelCost(order);
+                        int need = Order.labelCost(svc, order);
                         log("wallet: " + (w < 0 ? "not set" : Order.money(w)) + " (label needs " + need + ")");
                         if (w >= 0 && w < need) {
                             svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
@@ -1308,7 +1314,7 @@ final class Pilot {
                 order.done = true;
                 float w = Order.wallet(svc);
                 if (w >= 0) {
-                    float left = Math.max(0, w - Order.labelCost(order));
+                    float left = Math.max(0, w - Order.labelCost(svc, order));
                     Order.setWallet(svc, left);
                     log("wallet: " + Order.money(w) + " → " + Order.money(left));
                     if (left < 60) host.say("💰 باقي " + Order.money(left) + " ريال في محفظة سلة");
@@ -1772,8 +1778,18 @@ final class Pilot {
     }
 
     // ---- not paid: tick the methods the customer may pay with (card, mada, Apple Pay, bank transfer), and only those
-    private static final String[] PAY_YES = {"البطاقة الائتمانية", "مدى", "أبل باي", "تحويل بنكي"};
-    private static final String[] PAY_NO = {"الدفع عند الاستلام", "أس تي سي باي", "محفظة العميل محلي", "محفظة العميل"};
+    /** The methods the merchant takes for unpaid orders (إعدادات متجري); every other one stays unticked. */
+    private String[] payYesCache, payNoCache;
+    private String[] payYes() { if (payYesCache == null) payYesCache = Store.payMethods(svc); return payYesCache; }
+    private String[] payNo() {
+        if (payNoCache == null) {
+            java.util.ArrayList<String> no = new java.util.ArrayList<>(java.util.Arrays.asList("الدفع عند الاستلام", "محفظة العميل محلي", "محفظة العميل"));
+            for (String m : Store.PAY_ALL) no.add(m);
+            no.removeAll(java.util.Arrays.asList(payYes()));
+            payNoCache = no.toArray(new String[0]);
+        }
+        return payNoCache;
+    }
     private final java.util.HashMap<String, Integer> methodTries = new java.util.HashMap<>();
     private int methodAt = -10;
 
@@ -1799,7 +1815,7 @@ final class Pilot {
         if (wait - methodAt < 2) return; // let the last tick show
         // first anything that must NOT be ticked, then the ones that must
         for (int pass = 0; pass < 2; pass++) {
-            for (String w : pass == 0 ? PAY_NO : PAY_YES) {
+            for (String w : pass == 0 ? payNo() : payYes()) {
                 N t = methodRow(ns, w);
                 if (t == null) continue;
                 boolean on = ticked(ns, t);
@@ -1815,7 +1831,7 @@ final class Pilot {
             }
         }
         StringBuilder sum = new StringBuilder();
-        for (String w : PAY_YES) { N t = methodRow(ns, w); sum.append(w).append(t == null ? ":—" : ticked(ns, t) ? ":✓" : ":✗").append(' '); }
+        for (String w : payYes()) { N t = methodRow(ns, w); sum.append(w).append(t == null ? ":—" : ticked(ns, t) ? ":✓" : ":✗").append(' '); }
         log("payment methods: " + sum.toString().trim());
         if (bank != null) paymentTop = bank.r.bottom;
         go(19);
@@ -2070,8 +2086,15 @@ final class Pilot {
         return false;
     }
 
+    /** The merchant's courier among Salla's shipping options (إعدادات متجري: شركة الشحن). */
     private N smsa(ArrayList<N> ns) {
-        for (N n : ns) if (!n.edit && (n.norm.contains("سمسا") || n.norm.contains("smsa"))) return n;
+        String c = nz(Store.carrier(svc)).toLowerCase();
+        boolean isSmsa = c.contains("سمسا") || c.contains("smsa");
+        for (N n : ns) {
+            if (n.edit) continue;
+            String t = n.norm.toLowerCase();
+            if (t.contains(c) || (isSmsa && (t.contains("سمسا") || t.contains("smsa")))) return n;
+        }
         return null;
     }
 

@@ -254,7 +254,7 @@ public class SallaActivity extends Activity {
             v.put("first", order.firstName()).put("last", order.lastName()).put("name", order.name)
                     .put("mobile", order.phone9()).put("city", order.city).put("district", order.district)
                     .put("short", order.shortAddr).put("street", order.district).put("notes", order.notes)
-                    .put("product", p.getString("pName", "تيست")).put("price", p.getString("pPrice", "0"))
+                    .put("product", Store.product(this)).put("price", p.getString("pPrice", "0"))
                     .put("weight", p.getString("pWeight", "1")).put("cost", p.getString("pCost", "0")).put("qty", "1");
         } catch (Exception ignored) {}
         String js = "(function(V){" + JS_SET
