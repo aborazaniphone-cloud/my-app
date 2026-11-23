@@ -1225,17 +1225,28 @@ final class Pilot {
                 return;
             }
 
-            case 62: // the product list (on top of the sheet): its search box
+            case 62: { // the product list on top of the sheet: tap the product if it's in sight, else type it in the list's search box
                 if (++wait < 2) return; // the list is opening
-                n = null;
-                for (N x : ns) if (x.edit && !x.id.startsWith("editable-input") && nz(x.label).contains("منتج")) n = x;
-                if (n == null) n = productSearch(ns);
-                if (n != null) { type(n, product, "منتج"); go(63); return; }
-                if (wait > 12) stop("ضغطت «اضافة منتج للطلب» وما انفتحت قائمة المنتجات");
+                int title = -1; // the list comes after its title «اضافة منتج للطلب» (the sheet under it comes before)
+                for (int i = 0; i < ns.size(); i++) { N x = ns.get(i); if (!x.edit && x.norm.equals(nz("اضافة منتج للطلب"))) title = i; }
+                if (title < 0) { if (wait > 12) stop("ضغطت «اضافة منتج للطلب» وما انفتحت قائمة المنتجات"); return; }
+                String k = nz(product);
+                for (int i = title + 1; i < ns.size(); i++) {
+                    N x = ns.get(i);
+                    if (!x.edit && x.norm.equals(k) && x.r.top > headerBottom()) { press(x, "المنتج " + product); go(61); return; }
+                }
+                N box = null;
+                for (int i = title + 1; i < ns.size(); i++) { N x = ns.get(i); if (x.edit && !x.id.startsWith("editable-input")) { box = x; break; } }
+                if (box != null) { type(box, product, "منتج"); go(63); return; }
+                if (wait > 12) stop("انفتحت قائمة المنتجات وما لقيت «" + product + "» ولا خانة البحث. أرسل السجل 📄");
                 return;
+            }
 
             case 63: // tap the product card; the list closes and the product is a new row
-                n = valueBelow(ns, product, typedTop());
+                n = null;
+                { int title = -1; for (int i = 0; i < ns.size(); i++) { N x = ns.get(i); if (!x.edit && x.norm.equals(nz("اضافة منتج للطلب"))) title = i; }
+                  String k = nz(product);
+                  for (int i = Math.max(0, title + 1); i < ns.size(); i++) { N x = ns.get(i); if (!x.edit && x.r.top > typedTop() + 20 && (x.norm.equals(k) || (x.norm.startsWith(k) && x.norm.length() < k.length() + 30))) { n = x; break; } } }
                 if (n != null && wait >= 1) { press(n, "المنتج " + product); go(61); return; }
                 if (++wait > 8) stop("ما لقيت المنتج «" + product + "». تأكد إنه موجود وفيه كمية");
                 return;
