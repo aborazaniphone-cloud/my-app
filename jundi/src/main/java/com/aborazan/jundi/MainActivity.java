@@ -131,6 +131,12 @@ public class MainActivity extends Activity {
         dg.addView(tv(this, (d1 ? "✅ " : "▫️ ") + "أيقونة الحفار" + (d1 ? "" : " (اختياري، الكلام يكفي)"), 14, d1 ? OK : MUTED, false));
         dg.addView(tv(this, (d2 ? "✅ " : "▫️ ") + "أيقونة الطيارة" + (d2 ? "" : " (اختياري، الكلام يكفي)"), 14, d2 ? OK : MUTED, false));
         dg.addView(tv(this, dw ? "👁 المراقبة شغالة" : "👁 المراقبة طافية", 14, dw ? OK : MUTED, false));
+        CheckBox msgOn = new CheckBox(this);
+        msgOn.setText("📣 أرسل رسالة في القروب قبل المشاركة في حفار وطيارة التحالف");
+        msgOn.setTextSize(14);
+        msgOn.setChecked(Prefs.p(this).getBoolean("alert_msg_on", true));
+        msgOn.setOnCheckedChangeListener((v, ch) -> Prefs.p(this).edit().putBoolean("alert_msg_on", ch).apply());
+        dg.addView(msgOn);
         dg.addView(tv(this, "\nقروب التنبيهات (اسمه بالإنجليزي)", 13, INK, true));
         android.widget.EditText aGroup = input(this, Prefs.alertGroup(this), "Operation Squad", false);
         dg.addView(aGroup);

@@ -1525,9 +1525,11 @@ final class Runner {
     void alertMessage(String kind) {
         boolean dig = kind.equals("dig");
         String group = Prefs.alertGroup(svc), msg = dig ? Prefs.digMessage(svc) : Prefs.planeMessage(svc);
-        log("===== " + (dig ? "🚜 رسالة الحفار" : "✈️ رسالة الطيارة") + " ← " + group + " =====");
-        status.say(dig ? "🚜 جا حفار، أرسل للقروب" : "✈️ طيارة معطلة، أرسل للقروب");
-        sendToGroup(group, msg);
+        if (Prefs.p(svc).getBoolean("alert_msg_on", true)) {
+            log("===== " + (dig ? "🚜 رسالة الحفار" : "✈️ رسالة الطيارة") + " ← " + group + " =====");
+            status.say(dig ? "🚜 جا حفار، أرسل للقروب" : "✈️ طيارة معطلة، أرسل للقروب");
+            sendToGroup(group, msg);
+        } else log((dig ? "🚜 حفار" : "✈️ طيارة") + " تحالف: الرسالة طافية، أروح أشارك على طول");
         joinOthers(dig);
     }
 
