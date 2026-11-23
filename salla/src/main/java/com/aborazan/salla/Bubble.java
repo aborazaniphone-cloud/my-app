@@ -701,7 +701,8 @@ public class Bubble extends AccessibilityService {
         AccessibilityNodeInfo r = sallaRoot();
         if (r == null) { toast("ما قدرت أقرأ الشاشة"); return; }
         StringBuilder b = new StringBuilder();
-        if (Pilot.LOG.length() > 0) b.append(Pilot.LOG).append("\n\n=== NOW\n");
+        String last = Pilot.lastLog(this);
+        if (!last.isEmpty()) b.append(last).append("\n\n=== NOW\n");
         b.append("SALLA SCREEN — ").append(r.getPackageName()).append(" — Android ").append(Build.VERSION.RELEASE).append('\n');
         walk(r, 0, b, new int[]{0});
         String s = b.toString();

@@ -139,6 +139,7 @@ final class Pilot {
 
     void stop(String why) {
         if (!running) return;
+        saveLog(why);
         if (confirmTaps > 0 && !order.done && !why.startsWith("✅")) { // stopped right after confirming: did it go through?
             String no = orderNumber(lastNs);
             if (no != null || findText(lastNs, "تم انشاء الطلب بنجاح") != null || findText(lastNs, "تم تحويل المبلغ") != null) {
@@ -1606,8 +1607,8 @@ final class Pilot {
             return;
         }
         // step 51: the names on screen (the search box scrolls away with the list), then move the list up
-        if (wait - syncAt < 2 || syncShotsPending > 0) return;
-        if (syncSwipeDue) { syncSwipeDue = false; syncScrolls++; syncAt = wait; swipe(true); return; } // after the screenshot: never mid-move
+        if (wait - syncAt < 3 || syncShotsPending > 0) return;
+        if (syncSwipeDue) { syncSwipeDue = false; syncScrolls++; syncAt = wait; slowSwipe(); return; } // after the screenshot: never mid-move
         int bar = barTop(m);
         int listTop = box != null ? box.r.bottom : headerBottom();
         if (box == null && wait < 3 && synced.isEmpty()) return;
@@ -1648,9 +1649,29 @@ final class Pilot {
         if (!shots.isEmpty() && android.os.Build.VERSION.SDK_INT >= 30) { shoot(shots); syncSwipeDue = true; syncAt = wait; return; }
         syncScrolls++;
         syncAt = wait;
-        swipe(true);
+        slowSwipe();
     }
     private boolean syncSwipeDue;
+
+    /** The product list moves a third of the screen, slowly, and the finger rests before lifting: no fling, no row skipped. */
+    private void slowSwipe() {
+        DisplayMetrics m = svc.getResources().getDisplayMetrics();
+        float x = m.widthPixels / 2f, a = m.heightPixels * 0.68f, b = m.heightPixels * 0.36f;
+        host.passThrough();
+        if (android.os.Build.VERSION.SDK_INT < 26) { drag(x, a, b, 1500); return; }
+        try {
+            Path p1 = new Path(); p1.moveTo(x, a); p1.lineTo(x, b);
+            final GestureDescription.StrokeDescription s1 = new GestureDescription.StrokeDescription(p1, 0, 1400, true);
+            svc.dispatchGesture(new GestureDescription.Builder().addStroke(s1).build(), new AccessibilityService.GestureResultCallback() {
+                @Override public void onCompleted(GestureDescription g) {
+                    try {
+                        Path p2 = new Path(); p2.moveTo(x, b); p2.lineTo(x, b + 1);
+                        svc.dispatchGesture(new GestureDescription.Builder().addStroke(s1.continueStroke(p2, 0, 500, false)).build(), null, null);
+                    } catch (Exception e) { log("swipe hold: " + e); }
+                }
+            }, null);
+        } catch (Exception e) { log("slow swipe: " + e); drag(x, a, b, 1500); }
+    }
     private int syncAt = -10;
 
     /** One screenshot, cut into each new product's picture (Android 11+). */
@@ -2739,6 +2760,19 @@ final class Pilot {
 
     /** Lines from the bubble (the WhatsApp message after the order) go in the same log. */
     static void note(String s) { log(s); }
+
+    /** The log survives Android closing the app: 📄 reads it back from a file. */
+    private void saveLog(String why) {
+        try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(svc.getFilesDir(), "last-log.txt"))) {
+            o.write((LOG + "=== STOP: " + why + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (Exception ignored) {}
+    }
+
+    static String lastLog(android.content.Context c) {
+        if (LOG.length() > 0) return LOG.toString();
+        try { return new String(java.nio.file.Files.readAllBytes(new java.io.File(c.getFilesDir(), "last-log.txt").toPath()), java.nio.charset.StandardCharsets.UTF_8); }
+        catch (Exception e) { return ""; }
+    }
 
     private static void log(String s) {
         if (LOG.length() > 80000) return;
