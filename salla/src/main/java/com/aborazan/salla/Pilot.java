@@ -1313,11 +1313,11 @@ final class Pilot {
             case 67: // the customer with this number, or «عميل جديد»
                 n = customerRow(ns);
                 if (n != null && wait >= 1) { press(n, "العميل الموجود"); saveStage = 0; go(69); return; }
-                if (++wait >= 5) {
+                if (++wait >= 12) { // Salla's search can take a while: an existing customer is never made twice
                     N b = button(ns, "عميل جديد");
-                    if (b != null) { press(b, "عميل جديد"); go(68); return; }
+                    if (b != null) { log("no customer with this number after " + wait + " s — a new one"); press(b, "عميل جديد"); go(68); return; }
                 }
-                if (wait > 12) stop("ما لقيت العميل ولا زر «عميل جديد»");
+                if (wait > 20) stop("ما لقيت العميل ولا زر «عميل جديد»");
                 return;
 
             case 68: // new customer: first name (Salla puts the searched number in it), last name, mobile
@@ -2554,7 +2554,8 @@ final class Pilot {
      * country; if that can't be done, ask for it by hand and wait till the picker shows the right code.
      */
     private boolean pickDial(ArrayList<N> ns, N mobileBox) {
-        String want = "+" + order.dial;
+        String dial = order.intl() ? order.dial : "966", country = order.intl() ? order.country : "السعودية";
+        String want = "+" + dial;
         dialWait++;
         N pk = null; // the picker: a short "+966 ⥥" next to the mobile box
         for (N x : ns) {
@@ -2562,13 +2563,14 @@ final class Pilot {
             String t = x.norm.replaceAll("[^+0-9]", "");
             // the picker itself shows the arrow («+966 ⥥»); the rows of its open list («قطر +974») don't
             if (t.matches("\\+\\d{1,4}") && x.norm.contains("⥥") && x.norm.length() <= 12 && Math.abs(x.r.centerY() - mobileBox.r.centerY()) < 150) pk = x;
+            else if (pk == null && t.isEmpty() && x.norm.trim().equals("⥥") && Math.abs(x.r.centerY() - mobileBox.r.centerY()) < 150) pk = x; // an empty picker: only its arrow
         }
         if (pk != null && pk.norm.replaceAll("[^+0-9]", "").equals(want)) {
             dialSet = true; dialManual = false; log("country code " + want + " chosen");
             return true;
         }
         if (dialManual) {
-            if (dialWait % 25 == 0) host.say("📱 اختر مفتاح الدولة " + want + " (" + order.country + ") جنب رقم الجوال بيدك، وأنا أكمل");
+            if (dialWait % 25 == 0) host.say("📱 اختر مفتاح الدولة " + want + " (" + country + ") جنب رقم الجوال بيدك، وأنا أكمل");
             if (dialWait > 600) stop("ما تغيّر مفتاح الجوال لـ " + want + ". غيّره وكمّل بيدك");
             return true;
         }
@@ -2579,27 +2581,38 @@ final class Pilot {
             for (N x : ns) {
                 if (x.edit || x == pk || x.norm.length() > 60) continue;
                 String t = x.norm.replaceAll("\\s", "");
-                if (t.contains(want) || t.contains(order.dial + "+") || x.norm.contains(Order.norm(order.country)) || x.norm.contains(english(order.dial)))
+                if (t.contains(want) || t.contains(dial + "+") || x.norm.contains(Order.norm(country)) || x.norm.contains(english(dial)))
                     if (pk == null || Math.abs(x.r.centerY() - pk.r.centerY()) > 20) { row = x; break; }
             }
             if (row != null) { tap(row, "الدولة " + row.label); dialAt = dialWait; return true; }
             if (!dialTyped) for (N x : ns) {
                 if (!x.edit || x == mobileBox) continue;
                 String l = nz(x.label);
-                if (l.contains("بحث") || l.contains("search") || l.contains("country") || l.contains("الدوله")) { type(x, order.dial, "بحث الدولة"); dialTyped = true; dialAt = dialWait; return true; }
+                if (l.contains("بحث") || l.contains("search") || l.contains("country") || l.contains("الدوله")) { type(x, dial, "بحث الدولة"); dialTyped = true; dialAt = dialWait; return true; }
             }
         }
         if (pk != null && dialTaps < 3 && (dialTaps == 0 || dialWait - dialAt > 5)) { dialTaps++; tap(pk, "مفتاح الدولة " + pk.label); dialAt = dialWait; return true; }
         if (dialWait > 14) {
             dialManual = true; dialWait = 0;
             log("country picker: couldn't do it — asking for it by hand");
-            host.say("📱 اختر مفتاح الدولة " + want + " (" + order.country + ") جنب رقم الجوال بيدك، وأنا أكمل");
+            host.say("📱 اختر مفتاح الدولة " + want + " (" + country + ") جنب رقم الجوال بيدك، وأنا أكمل");
         }
         return true;
     }
 
+    /** The «+966 ⥥» picker next to the mobile box shows no code (Salla sometimes leaves it empty). */
+    private boolean dialEmpty(ArrayList<N> ns, N box) {
+        boolean code = false, arrow = false;
+        for (N x : ns) {
+            if (x.edit || Math.abs(x.r.centerY() - box.r.centerY()) > 150) continue;
+            if (x.norm.contains("⥥")) arrow = true;
+            if (x.norm.replaceAll("[^+0-9]", "").matches("\\+\\d{1,4}")) code = true;
+        }
+        return arrow && !code;
+    }
+
     private static String english(String dial) {
-        switch (dial) { case "974": return "qatar"; case "965": return "kuwait"; case "971": return "emirates"; case "973": return "bahrain"; case "968": return "oman"; }
+        switch (dial) { case "974": return "qatar"; case "965": return "kuwait"; case "971": return "emirates"; case "973": return "bahrain"; case "968": return "oman"; case "966": return "saudi"; }
         return "\u0000";
     }
 
@@ -2614,6 +2627,7 @@ final class Pilot {
             }
             if (!filledMobile && (l.contains("جوال") || l.contains("000-000") || l.contains("966"))) {
                 if (order.intl() && !dialSet) return pickDial(ns, n);
+                if (!order.intl() && !dialSet && dialEmpty(ns, n)) { log("country code empty — choosing +966"); return pickDial(ns, n); }
                 type(n, mobile, "رقم الجوال"); filledMobile = true; return true;
             }
         }
