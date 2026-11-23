@@ -64,7 +64,11 @@ final class Pilot {
         if (lines.isEmpty() || badItem != null) {
             lines.clear(); // the default (or international) product, priced at the order's amount
             lines.add(new String[]{order.intl() ? Store.intlProduct(svc) : Store.product(svc), "1", order.amount});
+        } else if (Catalog.parse(order.amount) >= 0) { // the message's amount rules: the last product without a price takes what's left
+            for (int i = 0; i < lines.size(); i++) if (lines.get(i)[2].isEmpty()) flexLine = i;
         }
+        sallaUnit = new float[lines.size()];
+        java.util.Arrays.fill(sallaUnit, -1);
         this.product = lines.get(0)[0];
         this.code = order.shortAddr.trim().toUpperCase(Locale.ROOT);
         this.mobile = order.phone9();
@@ -353,6 +357,37 @@ final class Pilot {
                     return;
                 }
                 priceMissing = 0;
+                if (want.isEmpty() && line == flexLine) { // what's left of the message's amount, after the other products
+                    float amt = Catalog.parse(order.amount), others = 0;
+                    boolean known = true;
+                    for (int i = 0; i < lines.size(); i++) {
+                        if (i == line) continue;
+                        int q = 1;
+                        try { q = Integer.parseInt(lines.get(i)[1]); } catch (Exception ignored) {}
+                        float u = lines.get(i)[2].isEmpty() ? sallaUnit[i] : Catalog.parse(lines.get(i)[2]);
+                        if (u < 0) { known = false; break; }
+                        others += u * q;
+                    }
+                    int q = 1;
+                    try { q = Integer.parseInt(lines.get(line)[1]); } catch (Exception ignored) {}
+                    if (known) {
+                        float rest = amt - others;
+                        log("price for «" + product + "»: " + order.amount + " − " + Order.money(others) + " = " + Order.money(rest) + " (×" + q + ")");
+                        if (rest <= 0) {
+                            stop("⚠️ المبلغ " + Order.money(amt) + " أقل من سعر المنتجات الثانية في سلة (" + Order.money(others) + ") — ما يبقى شي لـ«" + product + "». صحّح المبلغ أو اكتب سعر كل منتج في الرسالة");
+                            return;
+                        }
+                        float u = rest / Math.max(1, q);
+                        u = Math.round(u * 100) / 100f;
+                        want = u == Math.rint(u) ? String.valueOf((int) u) : String.format(Locale.US, "%.2f", u);
+                        lines.get(line)[2] = want;
+                    } else log("a product's Salla price wasn't read — «" + product + "» keeps Salla's price");
+                    flexLine = -1;
+                }
+                if (want.isEmpty() && line < sallaUnit.length && sallaUnit[line] < 0) {
+                    float u = Catalog.parse(mathDigits(price.text).replaceAll("[^0-9.]", ""));
+                    if (u >= 0) { sallaUnit[line] = u; log("Salla price of «" + product + "»: " + u); }
+                }
                 boolean same = want.isEmpty() || sameAmount(digits(price.text), want);
                 float d = svc.getResources().getDisplayMetrics().density;
                 N save = buttonBelow(ns, "حفظ", price.r.top);
@@ -990,7 +1025,7 @@ final class Pilot {
                     float amt = Catalog.parse(order.amount);
                     log("cart total " + (val == null ? "?" : mathDigits(val.text)) + " vs message " + order.amount);
                     if (cart >= 0 && Math.abs(cart - amt) > 0.5f) {
-                        stop("⚠️ إجمالي المنتجات في سلة " + Order.money(cart) + " والمبلغ في الرسالة " + Order.money(amt) + " — ما أنشأت الطلب. راجع الأسعار وأنشئه بيدك، أو اكتب السعر في سطر المنتج بالرسالة");
+                        stop("⚠️ إجمالي السلة " + Order.money(cart) + " والمبلغ في الرسالة " + Order.money(amt) + " — ما أنشأت الطلب. عدّل السعر في سلة بيدك وكمّل");
                         return;
                     }
                     wait = 0;
@@ -1778,6 +1813,9 @@ final class Pilot {
     }
 
     private int emptyTicks, productRetries;
+    /** the line whose price makes the total equal the message's amount (-1: none); Salla's unit price of each line as read */
+    private int flexLine = -1;
+    private float[] sallaUnit;
 
     /** The price is in: make the quantity right (+ / − on the same row), then the next product or on to shipping. */
     private void lineDone(ArrayList<N> ns, N price) {
