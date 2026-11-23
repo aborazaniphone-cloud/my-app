@@ -90,6 +90,13 @@ final class Catalog {
         } catch (Exception ignored) {}
     }
 
+    /** «صفّر منتجاتي»: the list, short names and pictures all gone. */
+    static void clear(Context c) {
+        file(c).delete();
+        File[] fs = imgDir(c).listFiles();
+        if (fs != null) for (File f : fs) f.delete();
+    }
+
     /** After a sync: the products read from Salla, keeping the short names (and pictures) given before. */
     static void replace(Context c, List<Product> read) {
         List<Product> old = all(c);

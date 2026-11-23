@@ -1552,6 +1552,8 @@ final class Pilot {
 
     private boolean syncing;
     private final java.util.LinkedHashMap<String, Catalog.Product> synced = new java.util.LinkedHashMap<>();
+    /** names seen whose picture was never wholly on screen — kept (without a picture) only if the list ends first */
+    private final java.util.LinkedHashMap<String, Catalog.Product> noPic = new java.util.LinkedHashMap<>();
     private int syncIdle, syncScrolls, syncShotsPending;
     private String syncLastSig = "";
 
@@ -1627,11 +1629,18 @@ final class Pilot {
             int left = rightCol ? half + pad / 2 : pad, right = rightCol ? m.widthPixels - pad : half - pad / 2;
             int top = x.r.bottom + pad / 2, bottom = top + (right - left);
             for (N y : names) if (y != x && y.r.top > x.r.bottom && (y.r.centerX() > half) == rightCol) bottom = Math.min(bottom, y.r.top - pad);
+            boolean whole = bottom <= bar && bottom - top > 40 * m.density;
+            boolean canShoot = android.os.Build.VERSION.SDK_INT >= 30;
+            if (canShoot && !whole) { // picture cut off at the bottom: take it after the next move
+                if (!noPic.containsKey(k)) { Catalog.Product q = new Catalog.Product(); q.name = nm; noPic.put(k, q); }
+                continue;
+            }
             Catalog.Product p = new Catalog.Product();
             p.name = nm;
             synced.put(k, p);
+            noPic.remove(k);
             found++;
-            if (bottom <= bar && bottom - top > 40 * m.density) shots.add(new Object[]{p, new Rect(left, top, right, bottom)});
+            if (canShoot) shots.add(new Object[]{p, new Rect(left, top, right, bottom)});
         }
         log("products: +" + found + " (" + synced.size() + " so far), pictures " + shots.size());
         if (found == 0) syncIdle++; else syncIdle = 0;
@@ -1674,9 +1683,13 @@ final class Pilot {
 
     private void finishSync() {
         svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); // out of the picker, nothing added
+        for (java.util.Map.Entry<String, Catalog.Product> e : noPic.entrySet()) if (!synced.containsKey(e.getKey())) synced.put(e.getKey(), e.getValue());
         if (synced.isEmpty()) { stop("ما قدرت أقرأ أي منتج من القائمة. أرسل السجل 📄"); return; }
         Catalog.replace(svc, new ArrayList<>(synced.values()));
-        stop("✅ جبت " + synced.size() + " منتج من سلة");
+        int pics = 0;
+        for (Catalog.Product p : synced.values()) if (!p.img.isEmpty()) pics++;
+        log("sync done: " + synced.size() + " products, " + pics + " pictures");
+        stop("✅ جبت " + synced.size() + " منتج من سلة، منها " + pics + " بصورة");
     }
 
     private int emptyTicks, productRetries;

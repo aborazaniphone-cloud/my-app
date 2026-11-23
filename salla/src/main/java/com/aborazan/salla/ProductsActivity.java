@@ -46,6 +46,20 @@ public class ProductsActivity extends Activity {
 
         LinearLayout top = column(this);
         top.addView(button(this, "🔄 جيب منتجاتي من سلة", TEAL, WHITE, v -> sync()), full(this, 48, 4));
+        TextView reset = tv(this, "🗑 صفّر منتجاتي", 14, RED, true);
+        reset.setGravity(Gravity.CENTER);
+        reset.setPadding(0, dp(this, 4), 0, dp(this, 4));
+        reset.setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setTitle("🗑 صفّر منتجاتي")
+                .setMessage("أكيد تمسح كل المنتجات وصورها وأسماءها المختصرة؟ بعدها تجيبها من سلة من جديد.\n(⭐ و🌍 يبقون، ويرجعون لمنتجاتهم بعد الجلب)")
+                .setPositiveButton("امسح", (d, w) -> {
+                    Catalog.clear(this);
+                    all = Catalog.all(this);
+                    render();
+                    Toast.makeText(this, "انمسحت المنتجات — اضغط «🔄 جيب منتجاتي من سلة»", Toast.LENGTH_LONG).show();
+                })
+                .setNegativeButton("لا", null).show());
+        top.addView(reset);
         search = input(this, "", "🔎 ابحث في منتجاتك", false);
         top.addView(search, full(this, 46, 6));
         root.addView(top);

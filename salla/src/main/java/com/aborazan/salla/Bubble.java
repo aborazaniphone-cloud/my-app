@@ -347,9 +347,11 @@ public class Bubble extends AccessibilityService {
     private void startSync() {
         if (piloting()) return;
         hidePanel();
+        if (bubble != null) bubble.setVisibility(View.INVISIBLE); // out of the product pictures
         pilot = Pilot.sync(this, new Pilot.Host() {
             @Override public void say(String s) { toast(s); paint(); }
             @Override public void stopped(String why) {
+                if (bubble != null) bubble.setVisibility(View.VISIBLE);
                 paint();
                 Toast.makeText(Bubble.this, why, Toast.LENGTH_LONG).show();
                 if (why.startsWith("✅")) h.postDelayed(() -> {
@@ -575,7 +577,7 @@ public class Bubble extends AccessibilityService {
         top.addView(small("✕", v -> hidePanel()));
         box.addView(top);
 
-        TextView hint = tv(this, "🤖 يسوي الطلب كامل لحاله. أو اضغط الخانة في سلة ثم القيمة هنا. 📄 يرسل السجل.", 12, MUTED, false);
+        TextView hint = tv(this, "🤖 يسوي الطلب كامل لحاله. أو اضغط الخانة في سلة ثم القيمة هنا. 📄 ينسخ السجل.", 12, MUTED, false);
         hint.setPadding(0, px(2), 0, px(6));
         box.addView(hint);
 
@@ -705,7 +707,7 @@ public class Bubble extends AccessibilityService {
         String s = b.toString();
         copy(s);
         hidePanel();
-        sendToDeveloper(this, s);
+        Toast.makeText(this, "✅ نسخت السجل", Toast.LENGTH_SHORT).show();
     }
 
     private void walk(AccessibilityNodeInfo n, int depth, StringBuilder b, int[] count) {
