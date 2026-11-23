@@ -1107,14 +1107,17 @@ final class Pilot {
             case 61: { // one product at a time: its row (name, price, quantity); add the missing ones; then «حفظ تعديلات المنتجات»
                 wait++;
                 if (!sheetPanel("products")) { if (wait > 8) stop("انقفلت نافذة تعديل المنتجات. أرسل السجل 📄"); return; }
-                if (line >= lines.size()) { saveStage = 0; go(64); return; }
+                if (line >= lines.size()) {
+                    if (!productsChanged) { log("products as they are — nothing to save"); go(65); return; } // Salla greys «حفظ» out when nothing changed
+                    saveStage = 0; go(64); return;
+                }
                 product = lines.get(line)[0];
                 N name = productRow(ns, product);
                 if (name == null) {
                     if (line > 0 && !lineAdded[line]) { // not in the order yet: «اضافة منتج للطلب»
                         N add = findText(ns, "اضافة منتج للطلب");
                         if (add == null) { seek("اضافة منتج للطلب"); return; }
-                        lineAdded[line] = true;
+                        lineAdded[line] = true; productsChanged = true;
                         press(add, "اضافة منتج للطلب (" + product + ")");
                         go(62);
                         return;
@@ -1144,7 +1147,7 @@ final class Pilot {
                 if (!want.isEmpty() && !sameAmount(digits(price.text), want)) {
                     if (wait - priceSaveAt < 2) return;
                     if (priceTries > 3) { stop("ما قدرت أكتب السعر " + want + " لـ«" + product + "». اكتبه بيدك وكمّل"); return; }
-                    priceTries++; priceSaveAt = wait;
+                    priceTries++; priceSaveAt = wait; productsChanged = true;
                     type(price, want, "سعر " + product);
                     return;
                 }
@@ -1156,13 +1159,13 @@ final class Pilot {
                 if (have < wantQty) {
                     if (wait - qtyAt < 2) return;
                     if (qtyFixes > wantQty + 4) { stop("ما قدرت أخلي كمية «" + product + "» " + wantQty + ". عدّلها بيدك وكمّل"); return; }
-                    qtyFixes++; qtyAt = wait;
+                    qtyFixes++; qtyAt = wait; productsChanged = true;
                     if (plus != null) press(plus, "زيادة الكمية (" + have + "→" + wantQty + ")");
                     else if (qty != null) type(qty, String.valueOf(wantQty), "الكمية");
                     else { stop("ما لقيت كمية «" + product + "». عدّلها بيدك وكمّل"); }
                     return;
                 }
-                if (have > wantQty && qty != null && qtyFixes < 3) { qtyFixes++; qtyAt = wait; type(qty, String.valueOf(wantQty), "الكمية"); return; }
+                if (have > wantQty && qty != null && qtyFixes < 3) { qtyFixes++; qtyAt = wait; productsChanged = true; type(qty, String.valueOf(wantQty), "الكمية"); return; }
                 log("line done: " + product + " ×" + have + (want.isEmpty() ? " (Salla's price)" : " @" + want));
                 line++; priceTries = 0; qtyFixes = 0; priceSaveAt = -10; qtyAt = -10; wait = 0;
                 return;
@@ -1305,6 +1308,7 @@ final class Pilot {
     private String draftNo;
     private int saveStage, saveAt = -10, saveRetries, pickAt = -10, qtyAt = -10, tabTries;
     private boolean[] lineAdded = new boolean[64];
+    private boolean productsChanged;
 
     /** The draft sheet itself (number, «تعديل المنتجات», «مسح المسودة»), not the products list. */
     private boolean isNewDraft(ArrayList<N> ns) {
@@ -1328,9 +1332,10 @@ final class Pilot {
     /** A plain finger tap where it is (the sheet's own buttons sit at the bottom, under where Salla's bar used to be). */
     private void press(N n, String why) {
         DisplayMetrics m = svc.getResources().getDisplayMetrics();
+        try { n.node.refresh(); Rect r = new Rect(); n.node.getBoundsInScreen(r); if (!r.isEmpty()) n.r.set(r); } catch (Exception ignored) {}
         boolean on = n.r.centerY() > 0 && n.r.centerY() < m.heightPixels && n.r.centerX() > 0 && n.r.centerX() < m.widthPixels;
         boolean f = on && gesture(n.r.exactCenterX(), n.r.exactCenterY());
-        if (!f) clickNode(n, why);
+        if (!f) { log("no finger for «" + why + "» (" + n.r.toShortString() + ")"); clickNode(n, why); }
         else log("tap " + why + " → \"" + n.label + "\" at " + n.r.centerX() + "," + n.r.centerY() + " (finger)");
     }
 
@@ -1358,6 +1363,9 @@ final class Pilot {
             return;
         }
         if (wait - saveAt < 3) return;
+        boolean off = !save.enabled;
+        if (!off) { AccessibilityNodeInfo c = save.node; for (int i = 0; i < 3 && c != null; i++, c = c.getParent()) if (!c.isEnabled()) { off = true; break; } }
+        if (off && saveStage == 0 && wait >= 3) { log("«" + label + "» is greyed out — nothing to save, going on"); tabTries = 0; go(next); return; }
         N e = problem(ns);
         if (saveStage == 1 && e != null) { stop("⛔ سلة رفضت الحفظ: " + e.label); return; }
         if (saveStage >= 1 && ++saveRetries > 3) { String h = hints(ns); stop("ضغطت «" + label + "» وما انحفظ" + (h.isEmpty() ? "" : " — سلة تقول: " + h)); return; }
