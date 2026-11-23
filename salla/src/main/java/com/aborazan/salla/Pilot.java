@@ -1603,47 +1603,45 @@ final class Pilot {
             if (wait > 30) stop("ما قدرت أفتح قائمة المنتجات («طلب جديد»). أرسل السجل 📄");
             return;
         }
-        // step 51: the names under the search box, then move the list up
+        // step 51: the names on screen (the search box scrolls away with the list), then move the list up
         if (wait - syncAt < 2 || syncShotsPending > 0) return;
-        if (box == null) { if (wait > 12) finishSync(); return; }
+        if (syncSwipeDue) { syncSwipeDue = false; syncScrolls++; syncAt = wait; swipe(true); return; } // after the screenshot: never mid-move
         int bar = barTop(m);
+        int listTop = box != null ? box.r.bottom : headerBottom();
+        if (box == null && wait < 3 && synced.isEmpty()) return;
         ArrayList<N> names = new ArrayList<>();
         for (N x : ns) {
-            if (x.edit || x.r.top <= box.r.bottom || x.r.bottom >= bar || inBar(x) || inHeader(x)) continue;
+            if (x.edit || x.r.top < listTop || x.r.bottom >= bar || inBar(x) || inHeader(x)) continue;
             if (x.text.replaceAll("[^\\p{L}]", "").length() < 2 || !meaningful(x.norm)) continue;
             names.add(x);
         }
-        ArrayList<V> vs = new ArrayList<>();
-        walkAll(root, vs, 0);
         int found = 0;
         ArrayList<Object[]> shots = new ArrayList<>();
+        int half = m.widthPixels / 2, pad = (int) (12 * m.density);
         for (N x : names) {
             String nm = x.text.replaceAll("\\s+", " ").trim();
             String k = Catalog.key(nm);
             if (k.isEmpty() || synced.containsKey(k)) continue;
-            // the card's picture: an image node in the same column right under (or above) the name
-            V img = null;
-            for (V v : vs) {
-                if (!v.cls.contains("Image") || v.r.width() < 30 * m.density) continue;
-                boolean sameCol = v.r.left < x.r.right && v.r.right > x.r.left;
-                boolean near = Math.abs(v.r.top - x.r.bottom) < 500 * m.density / 2.75f || Math.abs(x.r.top - v.r.bottom) < 40 * m.density;
-                if (sameCol && near && (img == null || Math.abs(v.r.centerY() - x.r.centerY()) < Math.abs(img.r.centerY() - x.r.centerY()))) img = v;
-            }
-            if (img != null && (img.r.top < box.r.bottom || img.r.bottom > bar)) continue; // picture cut off: take this card after the next move
+            // the picture: the card's square right under its name (two cards a row)
+            boolean rightCol = x.r.centerX() > half;
+            int left = rightCol ? half + pad / 2 : pad, right = rightCol ? m.widthPixels - pad : half - pad / 2;
+            int top = x.r.bottom + pad / 2, bottom = top + (right - left);
+            for (N y : names) if (y != x && y.r.top > x.r.bottom && (y.r.centerX() > half) == rightCol) bottom = Math.min(bottom, y.r.top - pad);
             Catalog.Product p = new Catalog.Product();
             p.name = nm;
             synced.put(k, p);
             found++;
-            if (img != null) shots.add(new Object[]{p, new Rect(img.r)});
+            if (bottom <= bar && bottom - top > 40 * m.density) shots.add(new Object[]{p, new Rect(left, top, right, bottom)});
         }
-        log("products: +" + found + " (" + synced.size() + " so far)" + (found > 0 && shots.isEmpty() ? " — no pictures found" : ""));
-        if (!shots.isEmpty() && android.os.Build.VERSION.SDK_INT >= 30) shoot(shots);
+        log("products: +" + found + " (" + synced.size() + " so far), pictures " + shots.size());
         if (found == 0) syncIdle++; else syncIdle = 0;
         if (syncIdle >= 3 || synced.size() >= 800 || syncScrolls > 300) { finishSync(); return; }
+        if (!shots.isEmpty() && android.os.Build.VERSION.SDK_INT >= 30) { shoot(shots); syncSwipeDue = true; syncAt = wait; return; }
         syncScrolls++;
         syncAt = wait;
         swipe(true);
     }
+    private boolean syncSwipeDue;
     private int syncAt = -10;
 
     /** One screenshot, cut into each new product's picture (Android 11+). */
