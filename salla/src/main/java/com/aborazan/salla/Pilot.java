@@ -34,8 +34,8 @@ final class Pilot {
             "المنتجات: فتح القائمة", "المنتجات: القراءة", "", "", "", "", "", "", "", "",
             "مسودة: تعديل المنتجات", "المنتجات: السعر والكمية", "المنتجات: البحث عن منتج آخر", "المنتجات: اختيار المنتج", "المنتجات: حفظ",
             "العميل: فتح", "العميل: البحث بالجوال", "العميل: اختيار العميل", "العميل: عميل جديد", "العميل: حفظ",
-            "العنوان: فتح", "العنوان: طريقة التوصيل", "", "", "", "", "العنوان: حفظ", "الدفع: فتح", "الدفع: الحالة",
-            "العنوان الدولي (يدوي)", "الدفع: حفظ", "إغلاق التعديل"};
+            "العنوان: فتح", "العنوان: طريقة التوصيل", "العنوان: سعر الشحن", "", "", "", "العنوان: حفظ", "الدفع: فتح", "الدفع: الحالة",
+            "العنوان الدولي (يدوي)", "الدفع: حفظ", "إغلاق التعديل", "المنتجات: بعد الشحن"};
 
     private final AccessibilityService svc;
     private final Host host;
@@ -67,7 +67,9 @@ final class Pilot {
         }
         if (lines.isEmpty() || badItem != null) {
             lines.clear(); // the default (or international) product, priced at the order's amount
-            lines.add(new String[]{order.intl() ? Store.intlProduct(svc) : Store.product(svc), "1", order.amount});
+            boolean amt = Catalog.parse(order.amount) >= 0;
+            lines.add(new String[]{order.intl() ? Store.intlProduct(svc) : Store.product(svc), "1", amt && order.needsShipping() ? "" : order.amount});
+            if (amt && order.needsShipping()) flexLine = 0; // the amount includes the shipping: the product gets what's left
         } else if (Catalog.parse(order.amount) >= 0) { // the message's amount rules: the last product without a price takes what's left
             for (int i = 0; i < lines.size(); i++) if (lines.get(i)[2].isEmpty()) flexLine = i;
         }
@@ -222,7 +224,7 @@ final class Pilot {
         if (step != 32 && step != 33 && step != 34 && step != 35 && step != 79 && (step < 50 || step >= 60) && !dialManual && ++ticks > 420) { stop("طوّلت كثير ووقفت. أرسل السجل 📄"); return; }
         if (step == 28 && pickedReceipt && sallaOnTop()) { log("back in Salla"); pickerPkg = ""; go(29); }
         AccessibilityNodeInfo root = root();
-        if (root == null) { if (++wait > 8) stop("ما أشوف تطبيق سلة"); return; }
+        if (root == null) { if (++wait > (step >= 60 && step <= 85 ? 25 : 8)) stop("ما أشوف تطبيق سلة"); return; } // a system box (battery…) on top: wait it out
         ArrayList<N> ns = new ArrayList<>();
         collect(root, ns, new String[]{""}, 0);
         lastNs = ns;
@@ -233,7 +235,7 @@ final class Pilot {
 
         // "تأكيد الانتقال": never leave the order page half done
         // before a new order starts (or once it's saved) nothing can be lost: leave; in the middle of one: stay
-        boolean mayLeave = step <= 1 || step == 30 || step == 31 || (step >= 40 && step < 60); // 60–81 = the order sheet: never throw edits away
+        boolean mayLeave = step <= 1 || step == 30 || step == 31 || (step >= 40 && step < 60); // 60–85 = the order sheet: never throw edits away
         N stay = findText(ns, "البقاء في هذه الصفحة");
         if (stay != null) {
             N leave = findText(ns, "مغادرة هذه الصفحة");
@@ -246,7 +248,7 @@ final class Pilot {
             N leave = button(ns, "مغادرة");
             if (mayLeave && leave != null) { tap(leave, "مغادرة"); return; }
             N keep = findText(ns, "متابعة التعديل");
-            int back = step == 65 ? 64 : step == 70 ? 69 : step == 77 ? 76 : step == 81 ? 80 : -1;
+            int back = step == 65 ? (shipFirst() ? -1 : 64) : step == 70 ? 69 : step == 77 ? (shipFirst() ? 64 : 76) : step == 82 ? 76 : step == 81 ? 80 : -1;
             if (keep != null) {
                 tap(keep, "متابعة التعديل");
                 if (back > 0) { log("the last tab wasn't saved — saving it again"); saveStage = 0; saveRetries = 0; closedTicks = 0; go(back); }
@@ -863,7 +865,7 @@ final class Pilot {
 
             case 7: // سمسا (Salla shows the couriers once the address is known)
                 n = smsa(ns);
-                if (n != null) { if (choose(ns, n, Store.carrier(svc))) { saveStage = 0; go(76); } return; }
+                if (n != null) { if (choose(ns, n, Store.carrier(svc))) { saveStage = 0; if (step >= 60 || sheetAddress) go(72); else go(76); } return; }
                 if (++wait < 3) return;
                 if (order.intl() && wait > 15) { log("no SMSA for this address — by hand"); go(32); return; }
                 seek(Store.carrier(svc));
@@ -1065,11 +1067,12 @@ final class Pilot {
                 if (false && !noShipping && openSaves < 3 && anywhere("form-address_form-submit-button") != null) { // the shipping form is still open somewhere on the page
                     openSaves++; saveTries = 0; afterAddress = 15; log("shipping address still open (not saved) — saving it before «إنشاء الطلب»"); go(9); return;
                 }
-                if (!cartChecked && !order.items.isEmpty() && !order.intl() && Catalog.parse(order.amount) >= 0) { // several products at Salla's prices: does the cart match the message?
-                    N lbl = findText(ns, "إجمالي السلة");
+                if (!cartChecked && (!order.items.isEmpty() || shipFirst()) && !order.intl() && Catalog.parse(order.amount) >= 0) { // several products at Salla's prices: does the cart match the message?
+                    N lbl = findText(ns, "إجمالي الطلب"); // the new sheet (with the shipping)
+                    if (lbl == null) lbl = findText(ns, "إجمالي السلة");
                     if (lbl == null) {
                         if (++cartSeeks > 8) { cartChecked = true; log("cart total not found — not compared"); return; }
-                        seek("إجمالي السلة");
+                        seek(cartSeeks % 2 == 0 ? "إجمالي الطلب" : "إجمالي السلة");
                         return;
                     }
                     N val = null;
@@ -1078,7 +1081,8 @@ final class Pilot {
                     float cart = val == null ? -1 : Catalog.parse(mathDigits(val.text));
                     float amt = Catalog.parse(order.amount);
                     log("cart total " + (val == null ? "?" : mathDigits(val.text)) + " vs message " + order.amount);
-                    if (cart >= 0 && Math.abs(cart - amt) > 0.5f) {
+                    if (cart >= 0 && Math.abs(cart - amt) > 0.5f && amountBent) { log("total differs (the amount couldn't be split) — going on"); host.say("⚠️ إجمالي الطلب " + Order.money(cart) + " والمبلغ " + Order.money(amt)); }
+                    else if (cart >= 0 && Math.abs(cart - amt) > 0.5f) {
                         stop("⚠️ إجمالي السلة " + Order.money(cart) + " والمبلغ في الرسالة " + Order.money(amt) + " — ما أنشأت الطلب. عدّل السعر في سلة بيدك وكمّل");
                         return;
                     }
@@ -1166,6 +1170,7 @@ final class Pilot {
                 if (draftNo == null) { String no = orderNumber(ns); if (no != null) { draftNo = no; log("draft #" + no); } }
                 if (sheetPanel("products")) { line = 0; product = lines.get(0)[0]; go(61); return; }
                 n = findText(ns, "تعديل المنتجات");
+                if (n != null && shipFirst() && !shipDone) { log("shipping order: customer and address first, then the prices (the amount includes the shipping)"); go(65); return; }
                 if (n != null && wait >= 2) { press(n, "تعديل المنتجات"); return; }
                 // the products part shows a few seconds late, at the TOP of the page: wait, never scroll down;
                 // only if the page sits lower (no «تفاصيل الطلب» in sight) move it up
@@ -1179,7 +1184,7 @@ final class Pilot {
                 if (!sheetPanel("products")) { if (wait > 8) stop("انقفلت نافذة تعديل المنتجات. أرسل السجل 📄"); return; }
                 if (line >= lines.size()) {
                     if (wait < 2) return; // a breath before saving
-                    if (!productsChanged) { log("products as they are — nothing to save"); go(65); return; } // Salla greys «حفظ» out when nothing changed
+                    if (!productsChanged) { log("products as they are — nothing to save"); go(afterProducts()); return; } // Salla greys «حفظ» out when nothing changed
                     saveStage = 0; go(64); return;
                 }
                 product = lines.get(line)[0];
@@ -1212,6 +1217,7 @@ final class Pilot {
                 String want = lines.get(line)[2];
                 float shown = Catalog.parse(mathDigits(price.text).replaceAll("[^0-9.]", ""));
                 if (sallaUnit[line] < 0 && shown >= 0 && priceTries == 0) { sallaUnit[line] = shown; log("Salla price of «" + product + "»: " + shown); }
+                if (oneRiyal) want = "1"; // the amount doesn't cover the shipping: 1 riyal a piece, the shipping took the rest
                 if (want.isEmpty() && line == flexLine) {
                     String w = flexPrice();
                     if (w == null) return; // stopped
@@ -1270,7 +1276,7 @@ final class Pilot {
                 if (++wait > 8) stop("ما لقيت المنتج «" + product + "». تأكد إنه موجود وفيه كمية");
                 return;
 
-            case 64: saveTab(ns, "حفظ تعديلات المنتجات", "products", 65); return;
+            case 64: saveTab(ns, "حفظ تعديلات المنتجات", "products", afterProducts()); return;
 
             case 65: openTab(ns, "customer", "تعديل العميل", 66); return;
 
@@ -1335,7 +1341,46 @@ final class Pilot {
                 return;
             }
 
-            case 76: saveTab(ns, "حفظ تعديلات العنوان", "address", 77); return;
+            case 72: { // the courier's price (the amount in the message includes it): read it; if the amount is under it, products 1 riyal a piece and shipping the rest
+                wait++;
+                if (wait < 2) return;
+                float amt = Catalog.parse(order.amount);
+                N c = smsa(ns);
+                N box = null;
+                if (c != null) for (N x : ns) if (x.edit && Math.abs(x.r.centerY() - c.r.centerY()) < Math.max(60, c.r.height() * 2) && !digits(x.text).isEmpty() && (box == null || Math.abs(x.r.centerY() - c.r.centerY()) < Math.abs(box.r.centerY() - c.r.centerY()))) box = x;
+                if (box == null && c != null) for (N x : ns) if (x.edit && x.r.top > c.r.top && x.r.top < c.r.bottom + 250 && !digits(x.text).isEmpty() && (box == null || x.r.top < box.r.top)) box = x;
+                if (box == null) { if (wait > 6) { log("courier price box not found — the shipping cost is read after saving"); saveStage = 0; go(76); } return; }
+                float ship = Catalog.parse(mathDigits(box.text).replaceAll("[^0-9.]", ""));
+                if (shipCost < 0) { shipCost = ship; log("shipping " + Order.money(ship)); }
+                if (amt < 0) { saveStage = 0; go(76); return; } // no amount in the message: Salla's prices and shipping
+                int units = totalUnits();
+                if (!oneRiyal && amt - shipCost >= units) { saveStage = 0; go(76); return; }
+                if (!oneRiyal) { oneRiyal = true; log("amount " + Order.money(amt) + " ≤ shipping " + Order.money(shipCost) + " — products 1 riyal a piece, shipping gets the rest"); }
+                String want = money2(Math.max(0, amt - units));
+                if (sameAmount(digits(box.text), want)) { shipCost = Catalog.parse(want); log("shipping set to " + want); saveStage = 0; go(76); return; }
+                if (wait - shipAt < 2) return;
+                if (++shipTypes > 3) { log("couldn't set the shipping price — total may differ"); amountBent = true; saveStage = 0; go(76); return; }
+                shipAt = wait;
+                type(box, want, "سعر الشحن");
+                return;
+            }
+
+            case 82: { // after the address (shipping known): the products tab, prices = amount − shipping
+                if (!shipDone) {
+                    shipDone = true;
+                    if (shipCost < 0) { // not read in the courier row: «تكلفة الشحن» on the page under the sheet
+                        N lbl = findText(ns, "تكلفة الشحن");
+                        if (lbl != null) for (N x : ns) if (x != lbl && !x.edit && Math.abs(x.r.centerY() - lbl.r.centerY()) < lbl.r.height() && !mathDigits(x.text).replaceAll("[^0-9.]", "").isEmpty()) shipCost = Catalog.parse(mathDigits(x.text).replaceAll("[^0-9.]", ""));
+                        log("shipping " + (shipCost < 0 ? "not found — the products take the whole amount" : Order.money(shipCost)));
+                    }
+                    float amt = Catalog.parse(order.amount);
+                    if (amt >= 0 && shipCost >= 0 && !oneRiyal && amt - shipCost < totalUnits()) { oneRiyal = true; amountBent = true; log("amount under the shipping — products 1 riyal a piece"); }
+                }
+                openTab(ns, "products", "تعديل المنتجات", 60);
+                return;
+            }
+
+            case 76: saveTab(ns, "حفظ تعديلات العنوان", "address", shipFirst() ? 82 : 77); return;
 
             case 77: openTab(ns, "payment", "تعديل الدفع", 78); return;
 
@@ -1370,7 +1415,7 @@ final class Pilot {
 
             case 79: // international address by hand: wait till it's saved
                 wait++;
-                if (findText(ns, "تم الحفظ بنجاح") != null || (wait > 4 && !sheetPanel("address") && findText(ns, "حفظ التعديلات") == null)) { log("address saved by hand"); go(77); return; }
+                if (findText(ns, "تم الحفظ بنجاح") != null || (wait > 4 && !sheetPanel("address") && findText(ns, "حفظ التعديلات") == null)) { log("address saved by hand"); go(shipFirst() ? 82 : 77); return; }
                 if (wait > 600) stop("ما انحفظ العنوان الدولي. كمّل بيدك");
                 return;
 
@@ -1401,10 +1446,19 @@ final class Pilot {
     private boolean productsChanged, inlineInvoice, sheetAddress;
     private int homeTabTaps;
     private int invTaps;
+    private float shipCost = -1;
+    private boolean shipDone, oneRiyal, amountBent;
+    private int shipTypes, shipAt = -10;
+
+    /** Orders that ship: customer and address first, so the products get the amount minus the shipping. */
+    private boolean shipFirst() { return order.needsShipping(); }
+    private int afterProducts() { return shipFirst() && shipDone ? 77 : 65; }
+    private int totalUnits() { int u = 0; for (String[] l : lines) { int q = 1; try { q = Integer.parseInt(l[1]); } catch (Exception ignored) {} u += Math.max(1, q); } return Math.max(1, u); }
+    private static String money2(float v) { float u = Math.round(v * 100) / 100f; return u == Math.rint(u) ? String.valueOf((int) u) : String.format(Locale.US, "%.2f", u); }
 
     /** The draft sheet itself (number, «تعديل المنتجات», «مسح المسودة»), not the products list. */
-    private boolean isNewDraft(ArrayList<N> ns) {
-        return button(ns, "مسح المسودة") != null && findText(ns, "تفاصيل الطلب") != null;
+    private boolean isNewDraft(ArrayList<N> ns) { // the bottom buttons stay in sight however far down the page is
+        return button(ns, "مسح المسودة") != null && (button(ns, "انشاء الطلب") != null || button(ns, "إنشاء الطلب") != null || findText(ns, "تفاصيل الطلب") != null);
     }
 
     /** One of the «تعديل على الطلب» tabs is open (products, customer, address, payment). */
@@ -1560,6 +1614,7 @@ final class Pilot {
     /** What's left of the message's amount for the last unpriced product (null when stopped). */
     private String flexPrice() {
         float amt = Catalog.parse(order.amount), others = 0;
+        if (shipFirst() && shipCost >= 0) { amt -= shipCost; log("the amount includes shipping " + Order.money(shipCost) + " → products " + Order.money(amt)); }
         for (int i = 0; i < lines.size(); i++) {
             if (i == line) continue;
             int q = 1;
@@ -1572,9 +1627,9 @@ final class Pilot {
         try { q = Integer.parseInt(lines.get(line)[1]); } catch (Exception ignored) {}
         float rest = amt - others;
         log("price for «" + product + "»: " + order.amount + " − " + Order.money(others) + " = " + Order.money(rest) + " (×" + q + ")");
-        if (rest <= 0) {
-            stop("⚠️ المبلغ " + Order.money(amt) + " أقل من سعر المنتجات الثانية في سلة (" + Order.money(others) + ") — ما يبقى شي لـ«" + product + "». صحّح المبلغ أو اكتب سعر كل منتج في الرسالة");
-            return null;
+        if (rest < q) { // never stop over the amount: 1 riyal a piece, the total won't match
+            log("only " + Order.money(rest) + " left for «" + product + "» — 1 riyal a piece");
+            rest = q; amountBent = true;
         }
         float u = Math.round(rest / Math.max(1, q) * 100) / 100f;
         String w = u == Math.rint(u) ? String.valueOf((int) u) : String.format(Locale.US, "%.2f", u);
