@@ -1256,16 +1256,19 @@ final class Pilot {
                 wait++;
                 if (!sheetPanel("payment")) { if (wait > 8) stop("ما انفتح تبويب الدفع. أرسل السجل 📄"); return; }
                 if (wait < 2 || wait - pickAt < 2) return;
+                // «غير مدفوع» shows the payment-link methods (مدى, أبل باي… tick boxes); «مدفوع كاملًا» shows تحويل بنكي / دفع خارجي
+                boolean unpaidMode = findText(ns, "مدى") != null || findText(ns, "البطاقه الائتمانيه") != null || findText(ns, "ابل باي") != null;
+                boolean paidMode = findText(ns, "دفع خارجي") != null || findText(ns, "اختر البنك") != null;
                 if (!order.paid()) {
+                    if (unpaidMode) { unpaidMethods(ns); return; } // ticks as in إعدادات متجري, then on to «حفظ»
                     n = findText(ns, "غير مدفوع");
                     if (n == null) { seek("غير مدفوع"); return; }
-                    if (payAttempt > 0 && radioChecked(n)) { saveStage = 0; go(80); return; }
                     if (payAttempt > 3) { log("غير مدفوع: no sign either way — saving"); saveStage = 0; go(80); return; }
                     pickAt = wait; radioTry(n, payAttempt++, "غير مدفوع");
                     return;
                 }
                 if (findText(ns, "اختر البنك") != null) { log("bank transfer chosen"); go(25); return; }
-                N bank = findText(ns, "تحويل بنكي");
+                N bank = paidMode ? findText(ns, "تحويل بنكي") : null;
                 if (bank == null) { // «مدفوع كاملًا» first: the methods show under it
                     n = findText(ns, "مدفوع كاملا");
                     if (n == null) { seek("مدفوع كاملا"); return; }
@@ -2521,6 +2524,7 @@ final class Pilot {
         for (String w : payYes()) { N t = methodRow(ns, w); sum.append(w).append(t == null ? ":—" : ticked(ns, t) ? ":✓" : ":✗").append(' '); }
         log("payment methods: " + sum.toString().trim());
         if (bank != null) paymentTop = bank.r.bottom;
+        if (step >= 60) { saveStage = 0; go(80); return; } // the new order sheet: its own «حفظ تعديلات الدفع»
         go(19);
     }
 
