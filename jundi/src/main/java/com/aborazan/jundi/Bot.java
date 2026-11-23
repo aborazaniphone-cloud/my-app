@@ -475,6 +475,8 @@ public class Bot extends AccessibilityService {
         teachBtn(box, "raxe", "علّمني دبوس الفاس (الرادار)");
         teachBtn(box, "axebtn", "علّمني زر الفاس (مهام الرادار)");
         teachBtn(box, "rpin", "علّمني أي دبوس (الرادار)");
+        teachBtn(box, "rpin2", "علّمني دبوس ثاني (الرادار)");
+        teachBtn(box, "rpin3", "علّمني دبوس ثالث (الرادار)");
         teachBtn(box, "zombtn", "علّمني زر العلم (الزومبي)");
 
         box.addView(tv(this, "\n🔔 التنبيهات", 13, INK, true));
@@ -574,7 +576,7 @@ public class Bot extends AccessibilityService {
                         : key.equals("rdig") ? "مهمة الحفار في الرادار" : key.equals("rplane") ? "مهمة الطيارة في الرادار"
                         : key.equals("sharebtn") ? "زر المشاركة"
                         : key.equals("raxe") ? "دبوس الفاس (الرادار)" : key.equals("axebtn") ? "زر الفاس (مهام الرادار)"
-                        : key.equals("rpin") ? "أي دبوس (الرادار)" : key.equals("zombtn") ? "زر العلم (الزومبي)" : "أيقونة Lucky Gift";
+                        : key.equals("rpin") ? "أي دبوس (الرادار)" : key.equals("rpin2") ? "دبوس ثاني (الرادار)" : key.equals("rpin3") ? "دبوس ثالث (الرادار)" : key.equals("zombtn") ? "زر العلم (الزومبي)" : "أيقونة Lucky Gift";
                 if (key.equals("help")) Prefs.p(this).edit().putBoolean("help_live", true).apply();
                 learnShape(key, x, y, key.equals("help") ? 0.087f : 0.09f, what, null);
                 return true;

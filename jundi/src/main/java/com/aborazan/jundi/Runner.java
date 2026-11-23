@@ -663,7 +663,7 @@ final class Runner {
      * Returns how many squads were sent.
      */
     private int pinTasks() {
-        String[] pins = {"rpin", "raxe", "rdig", "rplane"};
+        String[] pins = {"rpin", "rpin2", "rpin3", "raxe", "rdig", "rplane"};
         boolean any = false;
         for (String k : pins) any |= Shape.taught(svc, k);
         if (!any) { log("ما علمتني أي دبوس في الرادار، تخطيت مهام الدبابيس"); return 0; }
@@ -688,6 +688,7 @@ final class Runner {
                 if (b == null) break;
                 Shape.Hit h = null;
                 String hk = null;
+                StringBuilder near = new StringBuilder();
                 try {
                     Bitmap m = b.copy(Bitmap.Config.ARGB_8888, true);
                     // cover the pins already handled so the next best match is a new one
@@ -699,10 +700,11 @@ final class Runner {
                     try {
                         for (String k : pins) {
                             if (!Shape.taught(svc, k)) continue;
-                            Shape.Hit x = Shape.find(svc, k, m, 0.08f, 0.86f, 0f, 1f, k.equals("rpin"));
+                            boolean any = k.startsWith("rpin");
+                            Shape.Hit x = Shape.find(svc, k, m, 0.08f, 0.86f, 0f, 1f, any);
                             if (x == null || x.score > 1.0) continue;
-                            double need = k.equals("rpin") ? 0.55 : 0.65;
-                            if (x.score < need) continue;
+                            double need = any ? 0.55 : 0.65;
+                            if (x.score < need) { near.append(" ").append(k).append(" ").append(Math.round(x.score * 100)).append("%"); continue; }
                             // my digger / plane first
                             double sc = x.score + (k.equals("rdig") || k.equals("rplane") ? 0.1 : 0);
                             double hs = h == null ? -1 : h.score + (hk.equals("rdig") || hk.equals("rplane") ? 0.1 : 0);
@@ -710,7 +712,7 @@ final class Runner {
                         }
                     } finally { m.recycle(); }
                 } finally { b.recycle(); }
-                if (h == null) { if (sent == 0 && pass == 0) log("ما فيه دبابيس باقية"); break; }
+                if (h == null) { if (sent == 0 && pass == 0) log("ما فيه دبابيس باقية" + (near.length() > 0 ? " (أقرب تطابق:" + near + ")" : "")); break; }
                 log("📍 دبوس (" + hk + "): تطابق " + Math.round(h.score * 100) + "% عند (" + h.x + "," + h.y + ")");
                 int[] spot = {h.x, h.y};
                 done.add(spot);
