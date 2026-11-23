@@ -894,10 +894,46 @@ final class Runner {
                 back(); sleep(700, 1000);
                 return 0;
             }
-            if (zombie) Prefs.p(svc).edit().putLong("zombie_until", System.currentTimeMillis() + 10 * 60_000L).apply();
+            if (zombie) {
+                Prefs.p(svc).edit().putLong("zombie_until", System.currentTimeMillis() + 10 * 60_000L).apply();
+                inviteAlliance();
+            }
             return 1;
         }
         return 0;
+    }
+
+    /** After a rally: "Invite" next to the red rally icon → the alliance (GUN1) in the list → send. */
+    private void inviteAlliance() {
+        Screen.Word inv = null;
+        for (int i = 0; i < 3 && inv == null; i++) {
+            sleep(900, 1300);
+            Screen s = look(i == 0 ? "بعد الرالي (Invite)" : null);
+            if (s == null) continue;
+            for (Screen.Word l : s.lines)
+                if (l.low.replaceAll("[^a-z]", "").startsWith("invite") && l.r.centerX() > s.w * 0.5f) { inv = l; break; }
+        }
+        if (inv == null) { log("ما لقيت Invite جنب الرالي"); return; }
+        tapMid(inv.r, "📣 Invite");
+        sleep(1000, 1400);
+        Screen m = look("قائمة الدعوة");
+        if (m == null) return;
+        Screen.Word gun = null;
+        for (Screen.Word l : m.lines) {
+            String t = l.low.replaceAll("[^a-z0-9]", "");
+            if (t.contains("gun1") || t.contains("guni")) { gun = l; break; }
+        }
+        if (gun == null) { log("ما لقيت اسم التحالف (GUN1) في القائمة"); back(); sleep(700, 1000); return; }
+        tapMid(gun.r, "GUN1");
+        sleep(900, 1300);
+        Screen a = look("بعد اختيار التحالف");
+        if (a != null) {
+            Screen.Word ok = a.exact("Send", "Share", "Confirm", "Invite", "OK");
+            if (ok != null && ok.r.centerY() > a.h * 0.3f) { tapMid(ok.r, ok.text); sleep(900, 1300); a = look("بعد التأكيد"); }
+        }
+        log("📣 دعيت التحالف للرالي");
+        // the list still up: close it
+        if (a != null && (a.line("GUN1") != null || a.line("Guild") != null) && a.line("Rallying") == null) { back(); sleep(700, 1000); }
     }
 
     /**
