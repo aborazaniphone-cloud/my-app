@@ -700,10 +700,10 @@ final class Runner {
                     try {
                         for (String k : pins) {
                             if (!Shape.taught(svc, k)) continue;
-                            boolean any = k.startsWith("rpin");
-                            Shape.Hit x = Shape.find(svc, k, m, 0.08f, 0.86f, 0f, 1f, any);
+                            boolean anyPin = k.startsWith("rpin");
+                            Shape.Hit x = Shape.find(svc, k, m, 0.08f, 0.86f, 0f, 1f, anyPin);
                             if (x == null || x.score > 1.0) continue;
-                            double need = any ? 0.55 : 0.65;
+                            double need = anyPin ? 0.55 : 0.65;
                             if (x.score < need) { near.append(" ").append(k).append(" ").append(Math.round(x.score * 100)).append("%"); continue; }
                             // my digger / plane first
                             double sc = x.score + (k.equals("rdig") || k.equals("rplane") ? 0.1 : 0);
