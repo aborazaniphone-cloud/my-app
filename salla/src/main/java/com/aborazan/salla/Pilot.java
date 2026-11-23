@@ -23,6 +23,9 @@ import java.util.Locale;
  * Every screen and every tap goes to a log that can be sent with 📄.
  */
 final class Pilot {
+    /** the bubble needs a frame to let touches through: every finger stroke starts this much later */
+    private static final long THROUGH_MS = 200;
+
     interface Host { void say(String s); void stopped(String why); /** let a finger tap pass through the bubble */ void passThrough(); }
 
     private static final String[] STEP_NAME = {
@@ -1602,7 +1605,7 @@ final class Pilot {
                 acted();
                 host.passThrough();
                 Path p = new Path(); p.moveTo(cx, cy);
-                try { svc.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 450)).build(), null, null); } catch (Exception ignored) {}
+                try { svc.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, THROUGH_MS, 450)).build(), null, null); } catch (Exception ignored) {}
                 log("long press " + why + " circle at " + (int) cx + "," + (int) cy);
                 return;
             }
@@ -2311,7 +2314,7 @@ final class Pilot {
         if (android.os.Build.VERSION.SDK_INT < 26) { drag(x, a, b, 1500); return; }
         try {
             Path p1 = new Path(); p1.moveTo(x, a); p1.lineTo(x, b);
-            final GestureDescription.StrokeDescription s1 = new GestureDescription.StrokeDescription(p1, 0, 1400, true);
+            final GestureDescription.StrokeDescription s1 = new GestureDescription.StrokeDescription(p1, THROUGH_MS, 1400, true);
             svc.dispatchGesture(new GestureDescription.Builder().addStroke(s1).build(), new AccessibilityService.GestureResultCallback() {
                 @Override public void onCompleted(GestureDescription g) {
                     try {
@@ -3397,7 +3400,7 @@ final class Pilot {
         p.lineTo(x, b);
         try {
             svc.dispatchGesture(new GestureDescription.Builder()
-                    .addStroke(new GestureDescription.StrokeDescription(p, 0, ms)).build(), null, null);
+                    .addStroke(new GestureDescription.StrokeDescription(p, THROUGH_MS, ms)).build(), null, null);
         } catch (Exception ignored) {}
     }
 
@@ -3469,7 +3472,7 @@ final class Pilot {
         p.moveTo(x, y);
         try {
             return svc.dispatchGesture(new GestureDescription.Builder()
-                    .addStroke(new GestureDescription.StrokeDescription(p, 0, 80)).build(), null, null);
+                    .addStroke(new GestureDescription.StrokeDescription(p, THROUGH_MS, 80)).build(), null, null);
         } catch (Exception e) { return false; }
     }
 

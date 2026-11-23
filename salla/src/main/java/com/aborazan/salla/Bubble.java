@@ -536,7 +536,7 @@ public class Bubble extends AccessibilityService {
         lp.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         try { wm.updateViewLayout(bubble, lp); } catch (Exception ignored) {}
         h.removeCallbacks(touchBack);
-        h.postDelayed(touchBack, 600);
+        h.postDelayed(touchBack, 2200); // covers the slow 1.9 s swipe too
     }
 
     private final Runnable touchBack = () -> {
