@@ -48,9 +48,29 @@ final class Publish {
     /** Keys of everyone to reach: group names, or "p:" + number for people. */
     static ArrayList<String> targets(Context c) {
         ArrayList<String> out = new ArrayList<>();
-        if (people(c)) for (String[] pp : Data.people(c)) out.add("p:" + pp[0]);
-        else out.addAll(Data.groups(c));
+        if (people(c)) {
+            java.util.Set<String> only = chosen(c);
+            for (Data.Person pp : Data.persons(c))
+                if (only.isEmpty() || !java.util.Collections.disjoint(only, pp.tags)) out.add("p:" + pp.num);
+        } else out.addAll(Data.groups(c));
         return out;
+    }
+
+    /** People groups this offer goes to now (empty = everyone). */
+    static java.util.LinkedHashSet<String> chosen(Context c) {
+        java.util.LinkedHashSet<String> s = new java.util.LinkedHashSet<>();
+        for (String g : p(c).getString("pubPGroups", "").split("\n")) if (!g.trim().isEmpty()) s.add(g.trim());
+        return s;
+    }
+
+    static void choose(Context c, java.util.Collection<String> groups) {
+        p(c).edit().putString("pubPGroups", groups == null ? "" : String.join("\n", groups)).apply();
+    }
+
+    /** "كلمنتان + بنقا" or "الكل". */
+    static String chosenLabel(Context c) {
+        java.util.Set<String> s = chosen(c);
+        return s.isEmpty() ? "الكل" : String.join(" + ", s);
     }
 
     static String nameOf(Context c, String key) {

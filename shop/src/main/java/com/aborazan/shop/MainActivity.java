@@ -106,8 +106,9 @@ public class MainActivity extends Activity {
             ArrayList<String> rest = Publish.remaining(this, cur);
             LinearLayout b = card(this);
             b.setBackground(round(this, 0xFFDDF1E4, 16));
-            b.addView(tv(this, "📣 تنشر الحين: " + cur.title, 16, INK, true));
-            b.addView(tv(this, "باقي " + rest.size() + " جروب  •  الجاي: " + String.join("، ",
+            b.addView(tv(this, "📣 تنشر الحين: " + cur.title
+                    + (Publish.people(this) ? "  ←  👤 " + Publish.chosenLabel(this) : ""), 16, INK, true));
+            b.addView(tv(this, "باقي " + rest.size() + (Publish.people(this) ? " شخص" : " جروب") + "  •  الجاي: " + String.join("، ",
                     names(rest.subList(0, Math.min(Publish.mode(this), rest.size())))), 14, MUTED, false));
             LinearLayout br = new LinearLayout(this);
             br.setPadding(0, dp(this, 8), 0, 0);
@@ -275,16 +276,88 @@ public class MainActivity extends Activity {
         if (g && pp) {
             new AlertDialog.Builder(this).setTitle("📣 تنشر لمين؟")
                     .setItems(new String[]{"👥 الجروبات (" + Data.groups(this).size() + ")",
-                            "👤 الأفراد (" + Data.people(this).size() + ")"}, (x, w) -> publishTo(e, w == 1))
+                            "👤 الأفراد (" + Data.people(this).size() + ")"}, (x, w) -> {
+                        if (w == 1) pickPeopleGroups(e); else publishTo(e, false);
+                    })
                     .show();
-        } else if (pp) publishTo(e, true);
+        } else if (pp) pickPeopleGroups(e);
         else publishTo(e, false);
+    }
+
+    /** Which people groups get this offer: one, several, or everyone. */
+    private void pickPeopleGroups(Data.Entry e) {
+        java.util.LinkedHashMap<String, Integer> groups = Data.peopleGroups(this);
+        if (groups.isEmpty()) { Publish.choose(this, null); publishTo(e, true); return; }
+        String[] keys = groups.keySet().toArray(new String[0]);
+        String[] labels = new String[keys.length];
+        for (int i = 0; i < keys.length; i++) labels[i] = keys[i] + "  (" + groups.get(keys[i]) + ")";
+        java.util.Set<String> pre = suggested(e, keys);
+        boolean[] on = new boolean[keys.length];
+        for (int i = 0; i < keys.length; i++) on[i] = pre.contains(keys[i]);
+        ArrayList<Data.Person> all = Data.persons(this);
+        new AlertDialog.Builder(this)
+                .setTitle(groupsTitle(all, keys, on))
+                .setMultiChoiceItems(labels, on, (d, i, c) -> {
+                    on[i] = c;
+                    ((AlertDialog) d).setTitle(groupsTitle(all, keys, on));
+                })
+                .setPositiveButton("التالي ←", (x, y) -> {
+                    ArrayList<String> sel = new ArrayList<>();
+                    for (int i = 0; i < keys.length; i++) if (on[i]) sel.add(keys[i]);
+                    if (sel.isEmpty()) { Toast.makeText(this, "اختر مجموعة، أو اضغط \"الكل\"", Toast.LENGTH_SHORT).show(); return; }
+                    goPeople(e, sel);
+                })
+                .setNeutralButton("👤 الكل (" + all.size() + ")", (x, y) -> goPeople(e, new ArrayList<>()))
+                .setNegativeButton("إلغاء", null)
+                .show();
+    }
+
+    private void goPeople(Data.Entry e, ArrayList<String> sel) {
+        Data.prefs(this).edit().putString("pg_" + e.id, sel.isEmpty() ? "*" : String.join("\n", sel)).apply();
+        Publish.choose(this, sel);
+        publishTo(e, true);
+    }
+
+    /** "👤 يوصل لـ 23 شخص" — someone in two chosen groups counts once. */
+    private String groupsTitle(ArrayList<Data.Person> all, String[] keys, boolean[] on) {
+        java.util.HashSet<String> sel = new java.util.HashSet<>();
+        for (int i = 0; i < keys.length; i++) if (on[i]) sel.add(keys[i]);
+        if (sel.isEmpty()) return "👤 لمين ترسل العرض؟";
+        int n = 0;
+        for (Data.Person p : all) if (!Collections.disjoint(sel, p.tags)) n++;
+        return "👤 يوصل لـ " + n + " شخص";
+    }
+
+    /** Last choice for this offer; otherwise the groups whose name shows up in the offer (e.g. كلمنتان). */
+    private java.util.Set<String> suggested(Data.Entry e, String[] keys) {
+        java.util.HashSet<String> out = new java.util.HashSet<>();
+        String saved = Data.prefs(this).getString("pg_" + e.id, "");
+        if ("*".equals(saved)) return out;
+        if (!saved.isEmpty()) {
+            for (String s : saved.split("\n")) for (String k : keys) if (k.equals(s)) out.add(k);
+            if (!out.isEmpty()) return out;
+        }
+        String text = " " + ShopBubble.norm(e.title + " " + e.desc) + " ";
+        java.util.List<String> skip = java.util.Arrays.asList("محبين", "محبي", "تجار", "زباين", "زبائن", "عملاء", "عود", "العود", "دهن", "جمله", "الجمله");
+        for (String k : keys) {
+            for (String w : ShopBubble.norm(k).split(" ")) {
+                if (w.length() < 3 || skip.contains(w)) continue;
+                String bare = w.startsWith("ال") && w.length() > 4 ? w.substring(2) : w;
+                if (text.contains(w) || text.contains(" " + bare) || text.contains("ال" + bare)) { out.add(k); break; }
+            }
+        }
+        return out;
     }
 
     private void publishTo(Data.Entry e, boolean people) {
         ArrayList<String> keys = new ArrayList<>();
         ArrayList<String> labels = new ArrayList<>();
-        if (people) for (String[] p : Data.people(this)) { keys.add("p:" + p[0]); labels.add(p[1].isEmpty() ? "+" + p[0] : p[1] + "  (+" + p[0] + ")"); }
+        java.util.Set<String> only = Publish.chosen(this);
+        if (people) for (Data.Person p : Data.persons(this)) {
+            if (!only.isEmpty() && Collections.disjoint(only, p.tags)) continue;
+            keys.add("p:" + p.num);
+            labels.add(p.name.isEmpty() ? "+" + p.num : p.name + "  (+" + p.num + ")");
+        }
         else for (String gname : Data.groups(this)) { keys.add(gname); labels.add(gname); }
         if (keys.isEmpty()) {
             new AlertDialog.Builder(this).setTitle("📣 انشر")
@@ -299,7 +372,7 @@ public class MainActivity extends Activity {
         int left = 0;
         for (int i = 0; i < names.length; i++) { done[i] = e.doneGroups.contains(keys.get(i)); if (!done[i]) left++; }
         final int leftF = left;
-        String unit = people ? " شخص" : " جروب";
+        String unit = people ? " شخص" + (only.isEmpty() ? "" : " — " + Publish.chosenLabel(this)) : " جروب";
         AlertDialog.Builder b = new AlertDialog.Builder(this)
                 .setTitle(left == 0 ? "✅ وصل للكل — اضغط \"ابدأ من جديد\" على العرض عشان تنشره مرة ثانية"
                         : "📣 باقي " + left + " من " + names.length + unit + " (المعلّم = انرسل له)")
@@ -441,13 +514,26 @@ public class MainActivity extends Activity {
         pb.addView(tv(this, "👤 الأفراد (التجار اللي ينتظرون عروضك)", 17, INK, true));
         pb.addView(tv(this, "كل شخص في سطر: الرقم، وبعده الاسم إذا تبي. مثال:\n0551234567، أبو فهد\n+62 812 3456 789، Pak Budi\n"
                 + "اللي له اسم تبدأ رسالته بـ\"هلا أبو فهد 👋\".", 13, MUTED, false));
-        EditText people = input(this, Data.prefs(this).getString("people", ""), "0551234567، أبو فهد", true);
+        pb.addView(tv(this, "\n🏷️ المجموعات: اكتب # واسم المجموعة في سطر، واللي تحته كلهم منها:\n"
+                + "# كلمنتان\n0551234567، أبو فهد\n0509876543، أبو سعد\n# بنقا\n0551234567، أبو فهد\n\n"
+                + "الشخص يقدر يكون في أكثر من مجموعة (تكتب رقمه تحت كل وحدة)، ويوصله العرض مرة وحدة بس. "
+                + "وقت النشر تختار المجموعة أو \"الكل\". وإذا اسم المجموعة مذكور في العرض تنختار لحالها.", 13, MUTED, false));
+        java.util.LinkedHashMap<String, Integer> pg = Data.peopleGroups(this);
+        if (!pg.isEmpty()) {
+            StringBuilder sb = new StringBuilder("\n");
+            for (java.util.Map.Entry<String, Integer> en : pg.entrySet())
+                sb.append("🏷️ ").append(en.getKey()).append(": ").append(en.getValue()).append(" شخص\n");
+            pb.addView(tv(this, sb.toString().trim(), 14, GREEN, true));
+        }
+        EditText people = input(this, Data.prefs(this).getString("people", ""), "# كلمنتان\n0551234567، أبو فهد", true);
         LinearLayout.LayoutParams ppl = new LinearLayout.LayoutParams(-1, -2);
         ppl.topMargin = dp(this, 8);
         pb.addView(people, ppl);
         pb.addView(button(this, "💾 احفظ", GOLD, INK, v -> {
             Data.prefs(this).edit().putString("people", people.getText().toString()).apply();
-            Toast.makeText(this, "انحفظت ✅ (" + Data.people(this).size() + " شخص)", Toast.LENGTH_SHORT).show();
+            int ng = Data.peopleGroups(this).size();
+            Toast.makeText(this, "انحفظت ✅ (" + Data.people(this).size() + " شخص" + (ng > 0 ? "، " + ng + " مجموعة" : "") + ")", Toast.LENGTH_SHORT).show();
+            render();
         }), full(this, 44, 8));
         LinearLayout capP = new LinearLayout(this);
         capP.setPadding(0, dp(this, 10), 0, 0);

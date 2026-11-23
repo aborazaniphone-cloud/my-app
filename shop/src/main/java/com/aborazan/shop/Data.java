@@ -258,16 +258,55 @@ final class Data {
     /** People to send offers to: one per line, "number" or "number، name" (either order). {canonical number, name} */
     static ArrayList<String[]> people(Context c) {
         ArrayList<String[]> out = new ArrayList<>();
-        java.util.HashSet<String> seen = new java.util.HashSet<>();
+        for (Person p : persons(c)) out.add(new String[]{p.num, p.name});
+        return out;
+    }
+
+    /** One person to send offers to, with the groups (# headers) they sit under. */
+    static final class Person {
+        String num, name;
+        final java.util.LinkedHashSet<String> tags = new java.util.LinkedHashSet<>();
+    }
+
+    /**
+     * Reads the people list. A line starting with # starts a group ("# كلمنتان"); everyone under it belongs to it
+     * until the next #. A lone "#" ends the group. The same number under two groups is one person in both.
+     */
+    static ArrayList<Person> persons(Context c) {
+        ArrayList<Person> out = new ArrayList<>();
+        java.util.HashMap<String, Person> byNum = new java.util.HashMap<>();
+        String tag = "";
+        java.util.regex.Pattern numP = java.util.regex.Pattern.compile("(?:\\+|00)?[0-9٠-٩][0-9٠-٩ \\-()]{6,}[0-9٠-٩]");
         for (String line : prefs(c).getString("people", "").split("\n")) {
-            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?:\\+|00)?[0-9٠-٩][0-9٠-٩ \\-()]{6,}[0-9٠-٩]").matcher(line);
+            String t = line.trim();
+            if (t.startsWith("#")) { tag = t.replaceAll("^#+", "").trim(); continue; }
+            java.util.regex.Matcher m = numP.matcher(line);
             if (!m.find()) continue;
             String num = Num.canon(m.group());
-            if (num.length() < 9 || !seen.add(num)) continue;
+            if (num.length() < 9) continue;
             String name = (line.substring(0, m.start()) + " " + line.substring(m.end()))
                     .replaceAll("[،,:\\-|]", " ").replaceAll("\\s+", " ").trim();
-            out.add(new String[]{num, name});
+            Person p = byNum.get(num);
+            if (p == null) {
+                p = new Person();
+                p.num = num;
+                p.name = name;
+                byNum.put(num, p);
+                out.add(p);
+            } else if (p.name.isEmpty()) p.name = name;
+            if (!tag.isEmpty()) p.tags.add(tag);
         }
+        return out;
+    }
+
+    /** The people groups in the order they're written, each with how many people are in it. */
+    static java.util.LinkedHashMap<String, Integer> peopleGroups(Context c) {
+        java.util.LinkedHashMap<String, Integer> out = new java.util.LinkedHashMap<>();
+        for (String line : prefs(c).getString("people", "").split("\n")) {
+            String t = line.trim();
+            if (t.startsWith("#")) { String g = t.replaceAll("^#+", "").trim(); if (!g.isEmpty()) out.put(g, 0); }
+        }
+        for (Person p : persons(c)) for (String g : p.tags) out.put(g, out.getOrDefault(g, 0) + 1);
         return out;
     }
 
