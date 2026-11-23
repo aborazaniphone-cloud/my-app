@@ -2156,16 +2156,6 @@ final class Pilot {
     private boolean cartChecked;
     private int cartSeeks;
 
-    /** Salla writes amounts in math digits (𝟥𝟪.𝟢𝟢) — to 38.00. */
-    static String mathDigits(String t) {
-        StringBuilder b = new StringBuilder();
-        t.codePoints().forEach(cp -> {
-            if (cp >= 0x1D7CE && cp <= 0x1D7FF) b.append((char) ('0' + (cp - 0x1D7CE) % 10));
-            else b.appendCodePoint(cp);
-        });
-        return Order.latinDigits(b.toString()).replace('٫', '.').replace(",", "");
-    }
-
     private static String digits(String t) {
         return Order.latinDigits(t).replace('٫', '.').replaceAll("[^0-9.]", "");
     }
