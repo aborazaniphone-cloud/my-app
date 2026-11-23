@@ -573,6 +573,7 @@ final class Runner {
         int quick = 0, claims = 0;
         staminaUses = 0;
         int left = 0, blind = 0;
+        boolean justClaimed = false;
         for (int round = 0; round < 15 && s != null; round++) {
             check();
             if (regain(s)) {
@@ -630,9 +631,21 @@ final class Runner {
                 claims++;
                 status.say("🎁 استلام الكل (" + claims + ")");
                 tapMid(c.r, "🎁 " + c.text);
+                justClaimed = true;
                 confirm("بعد Claim All");
                 s = look("الرادار بعد الاستلام");
                 continue;
+            }
+            // right after Claim All a notice may cover the button: look once more
+            if (justClaimed) {
+                justClaimed = false;
+                sleep(1200, 1600);
+                Screen again = look("الرادار (مرة ثانية بعد الاستلام)");
+                if (again != null) {
+                    if (again.anyLine("CONGRATULATIONS", "Here are all the rewards") != null) { back(); sleep(800, 1200); again = look("الرادار بعد المكافآت"); }
+                    s = again;
+                    continue;
+                }
             }
             left = 0;
             break; // nothing left to do
@@ -938,7 +951,17 @@ final class Runner {
             if (t.startsWith("1") && (t.length() == 1 || !Character.isDigit(t.charAt(1)))
                     && l.r.centerY() > q.h * 0.86f && l.r.centerY() < q.h * 0.95f) { tab = l; break; }
         }
-        if (tab == null) { log("ما قريت رقم الفيلق 1، ما أرسلت"); return null; }
+        if (tab == null) {
+            // the chosen tab is highlighted and often isn't read: a plain "2" in the row means 1 is the chosen one
+            boolean two = false;
+            for (Screen.Word l : q.lines) {
+                if (l.r.centerY() <= q.h * 0.86f || l.r.centerY() >= q.h * 0.95f) continue;
+                if (l.text.trim().equals("2")) two = true;
+            }
+            if (two && sendBtn(q) != null && !busy(q)) { log("رقم 1 ما انقرى (مختار)، و2 فاضي جنبه: الفيلق 1 هو المختار"); return q; }
+            log("ما قريت رقم الفيلق 1، ما أرسلت");
+            return null;
+        }
         if (!tab.text.trim().equals("1")) { log("الفيلق 1 طالع (" + tab.text.trim() + ")"); return null; }
         tapMid(tab.r, "الفيلق 1");
         Screen r = look("بعد اختيار الفيلق 1");
