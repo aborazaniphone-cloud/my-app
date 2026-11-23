@@ -286,6 +286,11 @@ final class Pilot {
         N n;
         switch (step) {
             case 0: // home → orders tab (the one in the bar at the bottom)
+                if (isNewDraft(ns)) { // Salla is still on a draft (left open last time): clear it, then start clean
+                    if (draftClears < 2) { log("a draft is open — clearing it first"); go(21); return; }
+                    stop("سلة مفتوحة على مسودة وما قدرت أمسحها. امسحها بيدك وأعد المحاولة");
+                    return;
+                }
                 n = byId(ns, "add-new");
                 if (n == null) n = button(ns, "طلب جديد");
                 if (n != null) { tap(n, "طلب جديد"); go(2); return; }
@@ -295,6 +300,7 @@ final class Pilot {
                 return;
 
             case 1: // orders list → + طلب جديد
+                if (isNewDraft(ns) && draftClears < 2) { log("a draft is open — clearing it first"); go(21); return; }
                 n = byId(ns, "add-new");
                 if (n == null) n = button(ns, "طلب جديد");
                 if (n != null) { tap(n, "طلب جديد"); go(2); return; }
