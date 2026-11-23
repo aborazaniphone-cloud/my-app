@@ -1263,8 +1263,8 @@ final class Pilot {
                     if (unpaidMode) { unpaidMethods(ns); return; } // ticks as in إعدادات متجري, then on to «حفظ»
                     n = findText(ns, "غير مدفوع");
                     if (n == null) { seek("غير مدفوع"); return; }
-                    if (payAttempt > 3) { log("غير مدفوع: no sign either way — saving"); saveStage = 0; go(80); return; }
-                    pickAt = wait; radioTry(n, payAttempt++, "غير مدفوع");
+                    if (payAttempt > 5) { log("غير مدفوع: no sign either way — saving"); saveStage = 0; go(80); return; }
+                    pickAt = wait; sheetRadio(n, 1, payAttempt++, "غير مدفوع");
                     return;
                 }
                 if (findText(ns, "اختر البنك") != null) { log("bank transfer chosen"); go(25); return; }
@@ -1272,12 +1272,12 @@ final class Pilot {
                 if (bank == null) { // «مدفوع كاملًا» first: the methods show under it
                     n = findText(ns, "مدفوع كاملا");
                     if (n == null) { seek("مدفوع كاملا"); return; }
-                    if (payAttempt > 4) { stop("ما قدرت أختار «مدفوع كاملًا». اختره بيدك وكمّل"); return; }
-                    pickAt = wait; radioTry(n, payAttempt++, "مدفوع كاملا");
+                    if (payAttempt > 5) { stop("ما قدرت أختار «مدفوع كاملًا». اختره بيدك وكمّل، وأرسل السجل 📄"); return; }
+                    pickAt = wait; sheetRadio(n, 0, payAttempt++, "مدفوع كاملا");
                     return;
                 }
-                if (tickAttempt > 4) { stop("ما قدرت أختار «تحويل بنكي». اختره بيدك وكمّل"); return; }
-                pickAt = wait; radioTry(bank, tickAttempt++, "تحويل بنكي");
+                if (tickAttempt > 5) { stop("ما قدرت أختار «تحويل بنكي». اختره بيدك وكمّل، وأرسل السجل 📄"); return; }
+                pickAt = wait; sheetRadio(bank, 2, tickAttempt++, "تحويل بنكي");
                 return;
             }
 
@@ -1387,6 +1387,78 @@ final class Pilot {
         N p = findText(ns, pencil);
         if (p != null) { pickAt = wait; press(p, pencil); return; }
         seek(pencil);
+    }
+
+
+    /** The real radio inputs of the payment tab — hidden under Salla's drawn circles (so not "visible" to the screen reading). */
+    private ArrayList<AccessibilityNodeInfo> hiddenRadios() {
+        ArrayList<AccessibilityNodeInfo> out = new ArrayList<>();
+        AccessibilityNodeInfo r = root();
+        if (r == null) return out;
+        AccessibilityNodeInfo panel = null;
+        java.util.ArrayDeque<AccessibilityNodeInfo> q = new java.util.ArrayDeque<>();
+        q.add(r);
+        int seen = 0;
+        while (!q.isEmpty() && seen++ < 5000) {
+            AccessibilityNodeInfo a = q.poll();
+            if (a == null) continue;
+            String v = a.getViewIdResourceName();
+            if (v != null && v.endsWith("mobile-edit-panel-payment")) { panel = a; break; }
+            for (int i = 0; i < a.getChildCount(); i++) { AccessibilityNodeInfo c = a.getChild(i); if (c != null) q.add(c); }
+        }
+        if (panel == null) return out;
+        ArrayList<AccessibilityNodeInfo> st = new ArrayList<>();
+        st.add(panel);
+        while (!st.isEmpty() && out.size() < 20) { // depth first, in page order
+            AccessibilityNodeInfo a = st.remove(st.size() - 1);
+            if (a == null) continue;
+            CharSequence cls = a.getClassName();
+            if (cls != null && cls.toString().contains("RadioButton")) out.add(a);
+            for (int i = a.getChildCount() - 1; i >= 0; i--) { AccessibilityNodeInfo c = a.getChild(i); if (c != null) st.add(c); }
+        }
+        return out;
+    }
+
+    /**
+     * A choice in the payment tab, a different way each try: the hidden radio's own click (the one on the same row,
+     * else the index-th), a longer finger press on the drawn circle, a tap on the words.
+     */
+    private void sheetRadio(N text, int index, int attempt, String why) {
+        ArrayList<AccessibilityNodeInfo> rs = hiddenRadios();
+        AccessibilityNodeInfo pick = null;
+        StringBuilder where = new StringBuilder();
+        for (AccessibilityNodeInfo a : rs) {
+            Rect b = new Rect(); a.getBoundsInScreen(b);
+            where.append(b.toShortString()).append(a.isChecked() ? "✓ " : " ");
+            if (!b.isEmpty() && Math.abs(b.centerY() - text.r.centerY()) < Math.max(40, text.r.height())) pick = a;
+        }
+        if (pick == null && index < rs.size()) pick = rs.get(index);
+        log(why + " try " + attempt + ": " + rs.size() + " hidden radios " + where.toString().trim());
+        float d = svc.getResources().getDisplayMetrics().density;
+        int w = svc.getResources().getDisplayMetrics().widthPixels;
+        float cx = Math.min(text.r.right + 22 * d, w - 6), cy = text.r.exactCenterY();
+        switch (attempt % 4) {
+            case 0:
+            case 2:
+                if (pick != null) {
+                    boolean ok = pick.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                    if (!ok && pick.getParent() != null) ok = pick.getParent().performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                    acted();
+                    log("click hidden radio for " + why + (ok ? "" : " (FAILED)"));
+                    if (ok) return;
+                }
+                // no radio: fall through to the long press
+            case 1: { // a slower press: some pages ignore a quick tap
+                acted();
+                host.passThrough();
+                Path p = new Path(); p.moveTo(cx, cy);
+                try { svc.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 450)).build(), null, null); } catch (Exception ignored) {}
+                log("long press " + why + " circle at " + (int) cx + "," + (int) cy);
+                return;
+            }
+            default:
+                press(text, why);
+        }
     }
 
     /** What's left of the message's amount for the last unpriced product (null when stopped). */
