@@ -142,6 +142,7 @@ public class MainActivity extends Activity {
         setup.addView(button(this, "💰 رصيد محفظة سلة: " + (wal < 0 ? "ما انكتب" : Order.money(wal) + " ريال"), wal >= 0 && wal < 30 ? 0xFFF6D5D0 : PALE, INK, v -> editWallet()), full(this, 44, 8));
         setup.addView(button(this, "⚙️ إعدادات متجري" + (Store.ready(this) ? " — المنتج: " + Store.product(this) : " (ما اكتملت)"), Store.ready(this) ? PALE : 0xFFF6D5D0, INK,
                 v -> startActivity(new Intent(this, StoreActivity.class))), full(this, 44, 8));
+        setup.addView(button(this, "📦 منتجاتي (" + Catalog.all(this).size() + ")", PALE, INK, v -> startActivity(new Intent(this, ProductsActivity.class))), full(this, 44, 8));
         setup.addView(button(this, "📤 أرسل السجل للمطوّر", PALE, INK, v -> {
             String s = Pilot.LOG.length() > 0 ? Pilot.LOG.toString() : "(ما فيه سجل — صار شي غلط؟ اكتب وش صار)";
             Bubble.sendToDeveloper(this, "مساعد الطلبات " + versionName() + " — Android " + android.os.Build.VERSION.RELEASE + "\n" + s);

@@ -32,6 +32,8 @@ final class Order {
     String country = "", dial = "";
     /** When the shipping label was sent to the customer (0 = never). */
     long labelAt;
+    /** The lines under «الطلب:» (empty = the default product). */
+    java.util.List<Catalog.Item> items = new ArrayList<>();
     boolean intl() { return !country.isEmpty() || !dial.isEmpty(); }
     String dialCode() { return dial.isEmpty() ? "966" : dial; }
     boolean done;
@@ -166,7 +168,9 @@ final class Order {
         o.id = System.currentTimeMillis();
         o.at = o.id;
         o.raw = text == null ? "" : text.trim();
-        String t = latinDigits(o.raw);
+        Catalog.Split sp = Catalog.split(o.raw); // «الطلب:» product lines are read apart, the rest as before
+        o.items = sp.items;
+        String t = latinDigits(sp.items.isEmpty() ? o.raw : sp.rest);
         ArrayList<String> addr = new ArrayList<>();
         String pending = null;
         for (String line0 : t.split("\\r?\\n")) {
@@ -412,7 +416,7 @@ final class Order {
         JSONObject j = new JSONObject();
         try {
             j.put("id", id).put("at", at).put("raw", raw).put("name", name).put("phone", phone).put("city", city)
-                    .put("district", district).put("short", shortAddr).put("loc", location).put("notes", notes).put("done", done).put("sno", sallaNo).put("plink", payLink).put("total", total).put("amt", amount).put("ship", ship).put("pay", pay).put("cty", country).put("dial", dial).put("lblAt", labelAt);
+                    .put("district", district).put("short", shortAddr).put("loc", location).put("notes", notes).put("done", done).put("sno", sallaNo).put("plink", payLink).put("total", total).put("amt", amount).put("ship", ship).put("pay", pay).put("cty", country).put("dial", dial).put("lblAt", labelAt).put("items", itemsJson());
         } catch (Exception ignored) {}
         return j;
     }
@@ -427,6 +431,8 @@ final class Order {
         o.amount = j.optString("amt"); o.ship = j.optString("ship", "auto"); o.pay = j.optString("pay", "auto");
         o.country = j.optString("cty", ""); o.dial = j.optString("dial", "");
         o.labelAt = j.optLong("lblAt", 0);
+        JSONArray ia = j.optJSONArray("items");
+        if (ia != null) for (int k = 0; k < ia.length(); k++) { JSONObject x = ia.optJSONObject(k); if (x != null) o.items.add(Catalog.Item.of(x)); }
         return o;
     }
 
@@ -517,7 +523,14 @@ final class Order {
         return o;
     }
 
+    private JSONArray itemsJson() {
+        JSONArray a = new JSONArray();
+        try { for (Catalog.Item i : items) a.put(i.json()); } catch (Exception ignored) {}
+        return a;
+    }
+
     void merge(Order n) {
+        if (items.isEmpty() && !n.items.isEmpty()) items = n.items;
         raw = raw.isEmpty() ? n.raw : raw + "\n\n" + n.raw;
         if (!name.isEmpty() && !n.name.isEmpty() && n.nameGuessed) {
             // a second "name" line is really the address

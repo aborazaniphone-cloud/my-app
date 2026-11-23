@@ -30,12 +30,20 @@ final class Pilot {
             "اختيار العنوان", "شحن مدفوع", "سمسا", "حفظ العنوان", "التأكد من العنوان", "حالة الدفع",
             "البحث عن العميل", "اختيار العميل", "عميل جديد", "إنشاء الطلب", "التأكد من الطلب", "سمسا مرة ثانية", "تحويل بنكي", "حفظ الدفع", "التأكد من الدفع", "مسح المسودة القديمة", "تأكيد مسح المسودة", "البدء من جديد", "السعر", "الحساب البنكي", "اختيار الحساب", "رفع الإيصال", "اختيار صورة الإيصال", "انتظار رفع الإيصال", "الرجوع لقائمة الطلبات", "رابط الدفع", "عنوان دولي (يدوي)", "اختيار الدولة", "تعبئة العنوان الدولي", "تحديد المدينة على الخريطة", "", "", "", "",
             "البوليصة: البحث عن الطلب", "البوليصة: تحديد الطلب", "البوليصة: إجراءات الطلب", "البوليصة: تغيير حالة الطلب", "البوليصة: تم التنفيذ",
-            "البوليصة: نموذج التنفيذ", "البوليصة: انتظار التنفيذ", "البوليصة: طباعة بوليصة الشحن", "البوليصة: قراءة الرابط", "البوليصة: التنزيل"};
+            "البوليصة: نموذج التنفيذ", "البوليصة: انتظار التنفيذ", "البوليصة: طباعة بوليصة الشحن", "البوليصة: قراءة الرابط", "البوليصة: التنزيل",
+            "المنتجات: فتح القائمة", "المنتجات: القراءة"};
 
     private final AccessibilityService svc;
     private final Host host;
     private final Order order;
-    private final String product, code, mobile;
+    private final String code, mobile;
+    /** The product being added now (one of «lines»). */
+    private String product;
+    /** The products to add, in order: {name in Salla, quantity, unit price to type ("" = Salla's own price)}. */
+    private final java.util.List<String[]> lines = new java.util.ArrayList<>();
+    private int line;
+    private String badItem; // a «الطلب:» line that isn't one of «منتجاتي»
+    private boolean addNext;
     private final Handler h = new Handler(Looper.getMainLooper());
     private boolean running, triedOrdersTab;
     private int step, ticks, wait, scrollsDown, scrollsUp, lastTypedTop;
@@ -46,7 +54,18 @@ final class Pilot {
         this.svc = svc;
         this.host = host;
         this.order = order;
-        this.product = order.intl() ? Store.intlProduct(svc) : Store.product(svc); // Gulf orders: the international product (إعدادات متجري)
+        if (!order.intl() && !order.items.isEmpty()) { // the message lists its products («الطلب:»)
+            for (Catalog.Match m : Catalog.matchAll(svc, order.items)) {
+                if (m.product == null) { badItem = m.item.query; break; }
+                String up = m.unitPrice();
+                lines.add(new String[]{m.product.name, String.valueOf(m.item.qty), up == null ? "" : up});
+            }
+        }
+        if (lines.isEmpty() || badItem != null) {
+            lines.clear(); // the default (or international) product, priced at the order's amount
+            lines.add(new String[]{order.intl() ? Store.intlProduct(svc) : Store.product(svc), "1", order.amount});
+        }
+        this.product = lines.get(0)[0];
         this.code = order.shortAddr.trim().toUpperCase(Locale.ROOT);
         this.mobile = order.phone9();
     }
@@ -93,6 +112,15 @@ final class Pilot {
             h.postDelayed(tick, 1200);
             return;
         }
+        if (syncing) {
+            LOG.setLength(0);
+            log("=== PRODUCTS " + new java.util.Date());
+            host.say("🔄 أقرأ منتجاتك من سلة… لا تلمس الشاشة");
+            step = 50;
+            h.postDelayed(tick, 1200);
+            return;
+        }
+        if (badItem != null) { running = false; host.stopped("⛔ المنتج «" + badItem + "» مو في «منتجاتي». صحّح الرسالة أو حدّث المنتجات"); return; }
         if (order.paid()) receiptName = Receipt.make(svc, order);
         // keep the bubble's WhatsApp lines (🧾 / 📩) from before this run
         StringBuilder keep = new StringBuilder();
@@ -102,7 +130,9 @@ final class Pilot {
         LOG.setLength(0);
         LOG.append(k);
         if (order.paid()) log("receipt picture: " + receiptName);
-        log("=== START " + new java.util.Date() + " | " + order.title() + " | " + order.phone + " | " + code + " | product=" + product);
+        StringBuilder ps = new StringBuilder();
+        for (String[] l : lines) ps.append(l[0]).append(" ×").append(l[1]).append(l[2].isEmpty() ? "" : " @" + l[2]).append(" | ");
+        log("=== START " + new java.util.Date() + " | " + order.title() + " | " + order.phone + " | " + code + " | products: " + ps);
         host.say("🤖 بدأت… لا تلمس الشاشة");
         h.postDelayed(tick, 1200);
     }
@@ -180,7 +210,7 @@ final class Pilot {
     private void step() {
         if (System.currentTimeMillis() < holdUntil) return;
         if (step == 48 || step == 49) { browserStep(); return; }
-        if (step != 32 && step != 33 && step != 34 && step != 35 && !dialManual && ++ticks > 300) { stop("طوّلت كثير ووقفت. أرسل السجل 📄"); return; }
+        if (step != 32 && step != 33 && step != 34 && step != 35 && step < 50 && !dialManual && ++ticks > 300) { stop("طوّلت كثير ووقفت. أرسل السجل 📄"); return; }
         if (step == 28 && pickedReceipt && sallaOnTop()) { log("back in Salla"); pickerPkg = ""; go(29); }
         AccessibilityNodeInfo root = root();
         if (root == null) { if (++wait > 8) stop("ما أشوف تطبيق سلة"); return; }
@@ -190,6 +220,7 @@ final class Pilot {
         posSig = positions(ns);
         String sig = signature(ns);
         if (!sig.equals(lastSig)) { lastSig = sig; logScreen(ns); }
+        if (step >= 50) { syncStep(root, ns); return; }
 
         // "تأكيد الانتقال": never leave the order page half done
         // before a new order starts (or once it's saved) nothing can be lost: leave; in the middle of one: stay
@@ -284,15 +315,27 @@ final class Pilot {
 
             case 3: // tap the product card
                 n = valueBelow(ns, product, typedTop());
-                if (n != null && wait >= 1) { addingAgain = false; tap(n, "المنتج " + product); go(order.amount.isEmpty() ? 4 : 24); return; }
+                if (n != null && wait >= 1) { addingAgain = false; tap(n, "المنتج " + product); go(24); return; }
                 if (++wait > 8) stop("ما لقيت المنتج «" + product + "». تأكد إنه موجود وفيه كمية");
                 return;
 
-            case 24: { // السعر: type it, tap outside the box (Salla shows «حفظ» only then), press «حفظ», make sure it saved
+            case 24: { // the product's line: unit price (typed, then «حفظ») and quantity (+ / −); then the next product, or on
                 wait++;
+                String want = lines.get(line)[2]; // "" = keep Salla's price
+                if (addNext) { // this line is done: «إضافة منتج» for the next one
+                    N add = findText(ns, "إضافة منتج");
+                    if (add == null) { seek("إضافة منتج"); if (wait > 14) stop("ما لقيت «إضافة منتج» للمنتج «" + product + "»"); return; }
+                    addNext = false; addingAgain = true;
+                    tap(add, "إضافة منتج (" + product + ")");
+                    go(2);
+                    return;
+                }
                 N price = null;
-                for (N x : ns) if (x.edit && x.id.startsWith("editable-input") && (price == null || x.r.top < price.r.top)) price = x;
-                if (price == null && findText(ns, "ابدأ بإضافة أول منتج") != null) { // Salla didn't take the product: add it again
+                String pk = nz(product);
+                for (N x : ns) if (x.edit && x.id.startsWith("editable-input") && nz(x.label).contains(pk) && (price == null || x.r.top < price.r.top)) price = x;
+                if (price == null && lines.size() == 1)
+                    for (N x : ns) if (x.edit && x.id.startsWith("editable-input") && (price == null || x.r.top < price.r.top)) price = x;
+                if (price == null && line == 0 && findText(ns, "ابدأ بإضافة أول منتج") != null) { // Salla didn't take the product: add it again
                     if (++emptyTicks < 4) return;
                     if (productRetries >= 2) { stop("سلة ما ضافت المنتج «" + product + "». أضفه بيدك وكمّل"); return; }
                     N add = findText(ns, "إضافة منتج");
@@ -302,38 +345,27 @@ final class Pilot {
                         tap(add, "إضافة منتج"); go(2); return;
                     }
                 }
-                if (price == null) { // the page may be moving (keyboard closing): only a long absence counts
-                    if (!ns.isEmpty() && ++priceMissing > 8)
-                        stop("ما لقيت خانة سعر المنتج. اكتب المبلغ " + order.amount + " بيدك وكمّل");
+                if (price == null) { // the page may be moving (keyboard closing), or the row is lower: only a long absence counts
+                    if (wait % 4 == 3) seek(product);
+                    if (!ns.isEmpty() && ++priceMissing > 10)
+                        stop("ما لقيت سطر المنتج «" + product + "» في الطلب. كمّله بيدك");
                     return;
                 }
                 priceMissing = 0;
-                boolean same = sameAmount(digits(price.text), order.amount);
+                boolean same = want.isEmpty() || sameAmount(digits(price.text), want);
                 float d = svc.getResources().getDisplayMetrics().density;
                 N save = buttonBelow(ns, "حفظ", price.r.top);
                 if (save != null && save.r.top > price.r.bottom + 120 * d) save = null; // not the row under the price
                 boolean toast = findText(ns, "تم حفظ الطلب بنجاح") != null;
-                if (same && saveTaps > 0 && (toast || (save == null && wait - priceSaveAt >= 2))) {
-                    // the quantity box (right after the price, between − and +) must still be 1
-                    N qty = null;
-                    for (N x : ns) if (x.edit && x != price && Math.abs(x.r.centerY() - price.r.centerY()) < price.r.height() && x.r.right <= price.r.left) qty = x;
-                    String q = qty == null ? "1" : digits(qty.text);
-                    if (!q.isEmpty() && !q.equals("1") && qtyFixes < 5) {
-                        N minus = null;
-                        for (N x : ns) if (!x.edit && (x.norm.equals("−") || x.text.equals("−") || x.text.equals("-")) && Math.abs(x.r.centerY() - price.r.centerY()) < price.r.height()) minus = x;
-                        if (minus != null) { qtyFixes++; tap(minus, "− (الكمية " + q + " ترجع 1)"); priceSaveAt = wait; return; }
-                    }
-                    log("price saved: " + price.text);
-                    go(4);
-                    return;
-                }
-                if (same && save == null && priceTries == 0 && wait >= 2) { log("price already " + price.text); go(4); return; }
+                if (want.isEmpty()) { if (wait >= 2 && save == null) lineDone(ns, price); return; }
+                if (same && saveTaps > 0 && (toast || (save == null && wait - priceSaveAt >= 2))) { lineDone(ns, price); return; }
+                if (same && save == null && priceTries == 0 && wait >= 2) { log("price already " + price.text); lineDone(ns, price); return; }
                 if (wait - priceSaveAt < 2) return; // give the last action time to work
                 if (!same) {
-                    if (priceTries > 2) { stop("ما قدرت أكتب السعر. اكتب " + order.amount + " واضغط حفظ بيدك وكمّل"); return; }
+                    if (priceTries > 2) { stop("ما قدرت أكتب السعر. اكتب " + want + " للمنتج «" + product + "» واضغط حفظ بيدك وكمّل"); return; }
                     priceTries++;
                     priceSaveAt = wait;
-                    type(price, order.amount, "السعر");
+                    type(price, want, "السعر");
                     return;
                 }
                 if (save == null) { // still typing: tap outside the box so «حفظ» shows
@@ -1496,7 +1528,181 @@ final class Pilot {
     private boolean filledFirst, filledLast, filledMobile;
     private boolean mapSet, mapTyped, addingAgain;
     private long customerSavedAt;
+    // ------------------------------------------------------------------ «جيب منتجاتي من سلة» (steps 50–51)
+
+    private boolean syncing;
+    private final java.util.LinkedHashMap<String, Catalog.Product> synced = new java.util.LinkedHashMap<>();
+    private int syncIdle, syncScrolls, syncShotsPending;
+    private String syncLastSig = "";
+
+    static Pilot sync(AccessibilityService svc, Host host) {
+        Order o = new Order();
+        Pilot p = new Pilot(svc, host, o);
+        p.syncing = true;
+        return p;
+    }
+
+    /** One node of the product list, kept with its class (pictures have no text). */
+    private static final class V { String text = "", cls = ""; Rect r = new Rect(); boolean edit; }
+
+    private void walkAll(AccessibilityNodeInfo n, ArrayList<V> out, int depth) {
+        if (n == null || depth > 60 || out.size() > 4000) return;
+        if (n.isVisibleToUser()) {
+            V v = new V();
+            CharSequence t = n.getText(), d = n.getContentDescription();
+            v.text = (t != null ? t.toString() : d != null ? d.toString() : "").trim();
+            v.cls = n.getClassName() == null ? "" : n.getClassName().toString();
+            v.edit = n.isEditable();
+            n.getBoundsInScreen(v.r);
+            if (!v.r.isEmpty()) out.add(v);
+        }
+        for (int i = 0; i < n.getChildCount(); i++) walkAll(n.getChild(i), out, depth + 1);
+    }
+
+    private static boolean isType(String t) {
+        return t.matches("^(?:منتج ملموس|منتج رقمي|منتج رقمى|خدمة حسب الطلب|خدمه حسب الطلب|مجموعة منتجات|مجموعه منتجات|بطاقة رقمية|بطاقه رقميه|اكل|أكل|طعام|حجوزات|اشتراك)$");
+    }
+
+    private static boolean isNumber(String t) { return t.matches("^[\\d٠-٩][\\d٠-٩.,٫٬]*$"); }
+
+    private void syncStep(AccessibilityNodeInfo root, ArrayList<N> ns) {
+        wait++;
+        DisplayMetrics m = svc.getResources().getDisplayMetrics();
+        if (step == 50) { // the «المنتجات» tab
+            ArrayList<V> vs = new ArrayList<>();
+            walkAll(root, vs, 0);
+            for (V v : vs) if (isType(v.text)) { log("products list is open"); go(51); return; }
+            N tab = lowest(ns, "المنتجات");
+            if (tab != null && wait % 3 == 1) tap(tab, "تبويب المنتجات");
+            if (wait > 20) stop("ما انفتحت قائمة المنتجات في سلة. أرسل السجل 📄");
+            return;
+        }
+        // step 51: read every whole card on screen, then move the list up
+        if (wait - syncAt < 2 || syncShotsPending > 0) return;
+        ArrayList<V> vs = new ArrayList<>();
+        walkAll(root, vs, 0);
+        int barTop = barTop(m);
+        ArrayList<V> types = new ArrayList<>();
+        for (V v : vs) if (isType(v.text) && v.r.top > m.heightPixels * 0.12) types.add(v);
+        java.util.Collections.sort(types, (a, b) -> a.r.top - b.r.top);
+        int found = 0;
+        ArrayList<Object[]> shots = new ArrayList<>(); // {product, crop rect}
+        for (int i = 0; i < types.size(); i++) {
+            V a = types.get(i);
+            int bottom = i + 1 < types.size() ? types.get(i + 1).r.top : barTop;
+            // the price row: the first numbers under the card's top; price = the one more to the right (Arabic page)
+            ArrayList<V> nums = new ArrayList<>();
+            for (V v : vs) if (v.r.top > a.r.bottom && v.r.bottom <= bottom && isNumber(Order.latinDigits(v.text).trim())) nums.add(v);
+            if (nums.isEmpty()) continue; // card cut off at the bottom
+            V first = nums.get(0);
+            for (V v : nums) if (v.r.top < first.r.top) first = v;
+            V price = null;
+            for (V v : nums) if (Math.abs(v.r.centerY() - first.r.centerY()) < first.r.height() && (price == null || v.r.centerX() > price.r.centerX())) price = v;
+            // the name: the longest words between the card's top and the price row
+            V name = null;
+            for (V v : vs) {
+                if (v.r.top <= a.r.bottom - 2 || v.r.bottom > price.r.top + 4 || v == a) continue;
+                String letters = v.text.replaceAll("[^\\p{L}]", "");
+                if (letters.length() < 3 || isType(v.text)) continue;
+                if (name == null || v.text.length() > name.text.length()) name = v;
+            }
+            if (name == null) continue;
+            String nm = name.text.replaceAll("\\s+", " ").trim();
+            String k = Catalog.key(nm);
+            if (k.isEmpty() || synced.containsKey(k)) continue;
+            Catalog.Product p = new Catalog.Product();
+            p.name = nm;
+            p.price = Order.latinDigits(price.text).replaceAll("[^0-9.]", "");
+            synced.put(k, p);
+            found++;
+            // the first picture: an image node between the card's top and the name, the most to the right
+            V img = null;
+            for (V v : vs)
+                if (v.cls.contains("Image") && v.r.top >= a.r.top && v.r.bottom <= name.r.top + 4 && v.r.width() > 30 * m.density
+                        && (img == null || v.r.right > img.r.right)) img = v;
+            if (img != null) shots.add(new Object[]{p, new Rect(img.r)});
+        }
+        log("products: +" + found + " on this screen (" + synced.size() + " so far)");
+        if (!shots.isEmpty() && android.os.Build.VERSION.SDK_INT >= 30) shoot(shots);
+
+        String sig = String.valueOf(synced.size()) + "|" + (types.isEmpty() ? "" : types.get(types.size() - 1).r.top);
+        if (found == 0) syncIdle++; else syncIdle = 0;
+        if (syncIdle >= 3 || synced.size() >= 800 || syncScrolls > 300) { finishSync(); return; }
+        syncLastSig = sig;
+        syncScrolls++;
+        syncAt = wait;
+        swipe(true);
+    }
+    private int syncAt = -10;
+
+    /** One screenshot, cut into each new product's picture (Android 11+). */
+    private void shoot(ArrayList<Object[]> shots) {
+        syncShotsPending++;
+        try {
+            svc.takeScreenshot(android.view.Display.DEFAULT_DISPLAY, svc.getMainExecutor(), new AccessibilityService.TakeScreenshotCallback() {
+                @Override public void onSuccess(AccessibilityService.ScreenshotResult r) {
+                    try {
+                        android.graphics.Bitmap hw = android.graphics.Bitmap.wrapHardwareBuffer(r.getHardwareBuffer(), r.getColorSpace());
+                        android.graphics.Bitmap bm = hw == null ? null : hw.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
+                        r.getHardwareBuffer().close();
+                        if (bm != null) for (Object[] s : shots) {
+                            Catalog.Product p = (Catalog.Product) s[0];
+                            Rect c = (Rect) s[1];
+                            c.intersect(0, 0, bm.getWidth(), bm.getHeight());
+                            if (c.width() < 10 || c.height() < 10) continue;
+                            android.graphics.Bitmap cut = android.graphics.Bitmap.createBitmap(bm, c.left, c.top, c.width(), c.height());
+                            java.io.File f = new java.io.File(Catalog.imgDir(svc), Integer.toHexString(Catalog.key(p.name).hashCode()) + ".jpg");
+                            try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { cut.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, o); }
+                            p.img = f.getName();
+                        }
+                    } catch (Exception e) { log("picture: " + e); }
+                    syncShotsPending--;
+                }
+                @Override public void onFailure(int code) { log("screenshot failed (" + code + ")"); syncShotsPending--; }
+            });
+        } catch (Exception e) { log("screenshot: " + e); syncShotsPending--; }
+    }
+
+    private void finishSync() {
+        if (synced.isEmpty()) { stop("ما قدرت أقرأ أي منتج من القائمة. أرسل السجل 📄"); return; }
+        Catalog.replace(svc, new ArrayList<>(synced.values()));
+        stop("✅ جبت " + synced.size() + " منتج من سلة");
+    }
+
     private int emptyTicks, productRetries;
+
+    /** The price is in: make the quantity right (+ / − on the same row), then the next product or on to shipping. */
+    private void lineDone(ArrayList<N> ns, N price) {
+        int wantQty = 1;
+        try { wantQty = Integer.parseInt(lines.get(line)[1]); } catch (Exception ignored) {}
+        N qty = null;
+        for (N x : ns) if (x.edit && x != price && Math.abs(x.r.centerY() - price.r.centerY()) < price.r.height() && x.r.right <= price.r.left) qty = x;
+        int have = wantQty;
+        if (qty != null) try { have = Integer.parseInt(digits(qty.text)); } catch (Exception ignored) {}
+        if (have != wantQty && qtyFixes < wantQty + 6) {
+            boolean up = have < wantQty;
+            N b = null;
+            for (N x : ns) {
+                if (x.edit || Math.abs(x.r.centerY() - price.r.centerY()) >= price.r.height()) continue;
+                boolean isPlus = x.text.equals("+") || x.norm.equals("+");
+                boolean isMinus = x.norm.equals("−") || x.text.equals("−") || x.text.equals("-");
+                if (up ? isPlus : isMinus) b = x;
+            }
+            if (b != null) { qtyFixes++; tap(b, (up ? "+" : "−") + " (الكمية " + have + " ← " + wantQty + ")"); priceSaveAt = wait; return; }
+            log("quantity " + have + " (wanted " + wantQty + "): no +/− found");
+        }
+        log("product " + (line + 1) + "/" + lines.size() + " ✓ " + product + " × " + have + " @ " + price.text);
+        if (line + 1 < lines.size()) {
+            line++;
+            product = lines.get(line)[0];
+            priceTries = 0; saveTaps = 0; blurTaps = 0; qtyFixes = 0; priceMissing = 0; emptyTicks = 0;
+            addNext = true;
+            wait = 0;
+            priceSaveAt = -10;
+            return;
+        }
+        go(4);
+    }
     private int mapTries, mapAt = -10;
 
     private static String englishCity(String dial) {

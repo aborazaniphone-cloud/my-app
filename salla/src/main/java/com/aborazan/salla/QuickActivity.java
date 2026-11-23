@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.widget.TextView;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -82,11 +83,28 @@ public class QuickActivity extends Activity {
         if (top + colH > root.getHeight() - gap) top = Math.max(gap, by - gap - colH); // no room under it: above
         boolean ok = o.missing().isEmpty();
 
+        // «الطلب:» lines → «منتجاتي»
+        java.util.List<Catalog.Match> items = o.intl() || o.items.isEmpty() ? new java.util.ArrayList<>() : Catalog.matchAll(this, o.items);
+        String itemsBad = null; // a line that isn't one product
+        float sum = 0;
+        boolean sumKnown = !items.isEmpty();
+        for (Catalog.Match mm : items) {
+            if (mm.product == null && itemsBad == null) itemsBad = "«" + mm.item.query + "»" + (mm.options.isEmpty() ? " مو في منتجاتي" : " يطابق أكثر من منتج — اكتبه أوضح");
+            float t = mm.total();
+            if (t < 0) sumKnown = false; else sum += t;
+        }
+        float amt = Catalog.parse(o.amount);
+        String sumOff = sumKnown && amt >= 0 && Math.abs(sum - amt) > 0.5f
+                ? "مجموع المنتجات " + Order.money(sum) + " والمبلغ في الرسالة " + Order.money(amt) : null;
+        final String bad = itemsBad;
+
         Order dup = ok ? Order.sameAs(this, o) : null;
-        final boolean[] armed = {dup == null};
-        View go = circle(ok ? "🤖" : "🚫", ok ? (dup != null ? ORANGE : TEAL) : 0xFFB9B4A8, v -> {
+        String warn = dup != null ? "هذا الطلب انضاف من قبل #" + dup.sallaNo : sumOff;
+        final boolean[] armed = {warn == null};
+        View go = circle(ok ? "🤖" : "🚫", ok ? (bad != null ? 0xFFB9B4A8 : warn != null ? ORANGE : TEAL) : 0xFFB9B4A8, v -> {
             if (!ok) { Toast.makeText(this, "⛔ ناقص " + String.join(" و", o.missing()), Toast.LENGTH_LONG).show(); return; }
-            if (!armed[0]) { armed[0] = true; Toast.makeText(this, "⚠️ هذا الطلب انضاف من قبل #" + dup.sallaNo + " — اضغط مرة ثانية لو تبيه مرة ثانية", Toast.LENGTH_LONG).show(); return; }
+            if (bad != null) { Toast.makeText(this, "⛔ " + bad, Toast.LENGTH_LONG).show(); return; }
+            if (!armed[0]) { armed[0] = true; Toast.makeText(this, "⚠️ " + warn + " — اضغط مرة ثانية لو تبي تكمل", Toast.LENGTH_LONG).show(); return; }
             if (startInSalla(this, o)) finish();
         });
         View open = circle("📋", GOLD, v -> {
@@ -96,8 +114,9 @@ public class QuickActivity extends Activity {
         root.addView(go, at(colX, top, size, size));
         int next = top + size + gap;
         if (labelChoice) {
-            View label = circle("📦", dup != null ? ORANGE : 0xFF2E7D5B, v -> {
-                if (!armed[0]) { armed[0] = true; Toast.makeText(this, "⚠️ هذا الطلب انضاف من قبل #" + dup.sallaNo + " — اضغط مرة ثانية لو تبيه مرة ثانية", Toast.LENGTH_LONG).show(); return; }
+            View label = circle("📦", bad != null ? 0xFFB9B4A8 : warn != null ? ORANGE : 0xFF2E7D5B, v -> {
+                if (bad != null) { Toast.makeText(this, "⛔ " + bad, Toast.LENGTH_LONG).show(); return; }
+                if (!armed[0]) { armed[0] = true; Toast.makeText(this, "⚠️ " + warn + " — اضغط مرة ثانية لو تبي تكمل", Toast.LENGTH_LONG).show(); return; }
                 if (startInSalla(this, o, true)) finish();
             });
             root.addView(label, at(colX, next, size, size));
@@ -116,6 +135,10 @@ public class QuickActivity extends Activity {
         card.setClickable(true);
         card.addView(tv(this, o.title(), 15, TEAL, true));
         card.addView(tv(this, line(o), 13, INK, false));
+        for (Catalog.Match mm : items) card.addView(itemRow(mm));
+        if (sumKnown && sumOff == null) card.addView(tv(this, "الإجمالي " + Order.money(sum) + " ريال" + (amt >= 0 ? " ✓" : ""), 13, OK, true));
+        if (bad != null) card.addView(tv(this, "⛔ " + bad, 13, RED, true));
+        if (sumOff != null) card.addView(tv(this, "⚠️ " + sumOff, 13, RED, true));
         if (dup != null) card.addView(tv(this, "⚠️ هذا الطلب انضاف من قبل #" + dup.sallaNo + " يوم " + new java.text.SimpleDateFormat("d/M h:mm a", new java.util.Locale("ar")).format(new java.util.Date(dup.at)), 13, RED, true));
         card.addView(tv(this, !ok ? "⛔ ناقص " + String.join(" و", o.missing())
                 : labelChoice ? "🤖 إنشاء بس   📦 إنشاء + بوليصة   📋 افتح" : "🤖 تنفيذ مباشر   📋 افتح في التطبيق", 12, ok ? MUTED : RED, !ok));
@@ -179,6 +202,31 @@ public class QuickActivity extends Activity {
         cl.leftMargin = Math.max(gap, cardX);
         cl.topMargin = top;
         root.addView(card, cl);
+    }
+
+    /** One «الطلب:» line on the card: the product's picture, name, quantity and price (or what's wrong with it). */
+    private View itemRow(Catalog.Match mm) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(this, 3), 0, dp(this, 3));
+        android.widget.ImageView im = new android.widget.ImageView(this);
+        im.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        android.graphics.Bitmap bm = mm.product == null || mm.product.img.isEmpty() ? null
+                : android.graphics.BitmapFactory.decodeFile(new java.io.File(Catalog.imgDir(this), mm.product.img).getPath());
+        if (bm != null) { im.setImageBitmap(bm); row.addView(im, new LinearLayout.LayoutParams(dp(this, 34), dp(this, 34))); }
+        String t;
+        if (mm.product != null) {
+            float tot = mm.total();
+            t = "✅ " + mm.product.name + " × " + mm.item.qty + (tot >= 0 ? " = " + Order.money(tot) : "");
+        } else if (!mm.options.isEmpty()) {
+            StringBuilder b = new StringBuilder("⚠️ «" + mm.item.query + "»: ");
+            for (int i = 0; i < Math.min(3, mm.options.size()); i++) b.append(i == 0 ? "" : " / ").append(mm.options.get(i).name);
+            t = b.toString();
+        } else t = "⛔ «" + mm.item.query + "» مو في منتجاتي";
+        TextView tx = tv(this, t, 12, mm.product != null ? INK : RED, mm.product == null);
+        tx.setPadding(dp(this, 6), 0, 0, 0);
+        row.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
+        return row;
     }
 
     static boolean startWaybill(Activity a, String no, String name) {

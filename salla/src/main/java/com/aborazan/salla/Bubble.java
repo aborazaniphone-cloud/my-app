@@ -47,6 +47,8 @@ public class Bubble extends AccessibilityService {
     static String waybillNo;
     /** Set from the 📦 «إنشاء + بوليصة» choice: once the order is created and confirmed, run the label job on it. */
     static boolean waybillAfter;
+    /** Set from «منتجاتي»: read the store's products from Salla once it's open. */
+    static boolean syncProducts;
     static String waybillName = "";
     private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
 
@@ -96,6 +98,10 @@ public class Bubble extends AccessibilityService {
             if (isSalla(p) && autoStart && !piloting()) {
                 autoStart = false;
                 h.postDelayed(this::startPilot, 2500);
+            }
+            if (isSalla(p) && syncProducts && !piloting()) {
+                syncProducts = false;
+                h.postDelayed(this::startSync, 2500);
             }
             if (isSalla(p) && waybillNo != null && !piloting()) {
                 String no = waybillNo;
@@ -336,6 +342,24 @@ public class Bubble extends AccessibilityService {
         waybillNo = d.sallaNo;
         Pilot.note("📦 order #" + d.sallaNo + " created — now the label");
         h.postDelayed(() -> { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i); }, 1500);
+    }
+
+    private void startSync() {
+        if (piloting()) return;
+        hidePanel();
+        pilot = Pilot.sync(this, new Pilot.Host() {
+            @Override public void say(String s) { toast(s); paint(); }
+            @Override public void stopped(String why) {
+                paint();
+                Toast.makeText(Bubble.this, why, Toast.LENGTH_LONG).show();
+                if (why.startsWith("✅")) h.postDelayed(() -> {
+                    try { startActivity(new Intent(Bubble.this, ProductsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) {}
+                }, 1500);
+            }
+            @Override public void passThrough() { letTouchesThrough(); }
+        });
+        pilot.start();
+        paint();
     }
 
     private void startWaybill(String no) {
