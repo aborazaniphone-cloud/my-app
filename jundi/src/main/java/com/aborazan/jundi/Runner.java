@@ -522,10 +522,35 @@ final class Runner {
 
     private boolean claimToday = true;
 
+    /** The small number on the radar button at the base (tasks waiting), or -1 if none was read. */
+    private int radarBadge() {
+        float[] p = Prefs.place(svc, "radar");
+        if (p == null) return -1;
+        Screen s = look("القاعدة (رقم الرادار)");
+        if (s == null) return -1;
+        int best = -1;
+        float bestD = 1e9f;
+        for (Screen.Word l : s.lines) {
+            String t = l.text.trim();
+            if (!t.matches("\\d{1,2}")) continue;
+            float dx = Math.abs(l.r.centerX() - p[0] * s.w), dy = Math.abs(l.r.centerY() - p[1] * s.h);
+            if (dx > s.w * 0.06f || dy > s.h * 0.045f) continue;
+            if (dx + dy < bestD) { bestD = dx + dy; best = Integer.parseInt(t); }
+        }
+        return best;
+    }
+
     private void radar() {
         claimToday = claimDay();
         if (!claimToday) { log("📅 اليوم مو يوم استلام: أسوي المهام كلها بدون Claim"); status.say("📅 بدون استلام اليوم"); }
         if (!goHome()) return;
+        int badge = radarBadge();
+        if (badge >= 0) log("🔢 رقم الرادار: " + badge);
+        if (!claimToday && badge >= 12) {
+            log("📅 الرادار فيه " + badge + " وكلها تنتظر يوم الاستلام، ما دخلت");
+            status.say("📅 الرادار ينتظر يوم الاستلام");
+            return;
+        }
         Screen s = open("radar", "Radar", "Claim All", "task rewards", "Quick Execute");
         if (s == null) return;
         staminaUses = 0;
@@ -1050,8 +1075,9 @@ final class Runner {
     private void grab(boolean dig, int bx, int by) {
         String key = dig ? "digbtn" : "planebtn";
         long end = System.currentTimeMillis() + 150 * 60_000L;
-        long lastShot = 0;
+        long lastShot = 0, lostSince = 0;
         int lost = 0, lastLeft = -1;
+        digLast = -1;
         while (System.currentTimeMillis() < end) {
             check();
             // one screenshot a second at most: faster ones fail
@@ -1072,24 +1098,40 @@ final class Runner {
                 }
             } finally { b.recycle(); }
             if (left < 0) {
+                // it was in its last minute and the site is gone: the dig is over
+                if (lastLeft >= 0 && lastLeft <= 60 && siteX < 0) {
+                    log("🎁 " + (dig ? "الحفار" : "الطيارة") + " خلص واختفى");
+                    return;
+                }
+                if (lost == 0) lostSince = System.currentTimeMillis();
+                if (System.currentTimeMillis() - lostSince > 120_000L) {
+                    log("ما لقيت " + (dig ? "الحفار" : "الطيارة") + " دقيقتين، رجعت");
+                    return;
+                }
                 lost++;
                 if (lost == 1 || lost % 10 == 0) log("👁 عند " + (dig ? "الحفار" : "الطيارة") + " (ما لقيت الوقت):" + s.dump());
                 if (lost % 3 == 0) reshowDig(s, dig);
                 continue;
             }
             lost = 0;
+            digLast = left;
+            // tap the digger itself when its window isn't up
+            int tx = bx, ty = by;
+            boolean win = s.has("Digging") || s.has("Repair") || s.has("Rate");
+            if (!win && siteX >= 0) { tx = siteX; ty = siteY - (int) (s.h * 0.03f); }
             if (left != lastLeft && (left <= 60 || left % 60 == 0 || lastLeft < 0)) {
                 status.say("⏳ " + fmt(left));
                 if (lastLeft < 0 || left / 300 != lastLeft / 300) log("⏳ وقت " + (dig ? "الحفر" : "الطيارة") + ": " + fmt(left));
             }
             lastLeft = left;
-            if (left > 3) {
+            if (left > 4) {
                 if (left > 120) sleep(4000, 6000);
                 else if (left > 15) sleep(1500, 2500);
                 continue;
             }
             log("⏱ باقي " + left + " ثانية، أضغط بسرعة");
             status.say("🔥 أضغط!");
+            bx = tx; by = ty;
             long stopAt = System.currentTimeMillis() + 25_000L, nextCheck = System.currentTimeMillis() + 5000L;
             int taps = 0;
             while (System.currentTimeMillis() < stopAt) {
@@ -1104,8 +1146,14 @@ final class Runner {
                     Bitmap c = svc.grab();
                     if (c == null) continue;
                     Shape.Hit h;
-                    try { h = Shape.findNear(svc, key, c, 0.06f, 0.04f); } finally { c.recycle(); }
-                    if (h == null || h.score < 0.5) { log("الزر اختفى"); break; }
+                    Screen cs = null;
+                    try {
+                        h = Shape.findNear(svc, key, c, 0.06f, 0.04f);
+                        try { cs = Screen.readAsIs(c); } catch (Exception e) { cs = null; }
+                    } finally { c.recycle(); }
+                    boolean siteGone = cs != null && digTime(cs) < 0 && siteX < 0;
+                    boolean btnGone = h == null || h.score < 0.5;
+                    if (siteGone && btnGone) { log("الحفار اختفى"); break; }
                 }
             }
             log("🎁 ضغطت " + taps + " مرة على " + (dig ? "الكنز" : "الطيارة"));
@@ -1120,13 +1168,51 @@ final class Runner {
     }
 
     /** The dig / repair time in the window around the middle of the map (hh:mm:ss or mm:ss only), or -1. */
+    /** Where the "…'s Dig Site" / drone name was last seen (screen px), -1 if not on this screen. */
+    private int siteX = -1, siteY = -1;
+    /** The last dig time read (seconds), so a bare "55" over the site is only trusted near the end. */
+    private int digLast = -1;
+
     private int digTime(Screen s) {
+        siteX = -1; siteY = -1;
+        Screen.Word site = null;
+        float sd = 1e9f;
+        for (Screen.Word x : s.lines) {
+            String l = x.low.replaceAll("[^a-z]", "");
+            if (!(l.contains("digsite") || l.contains("drone"))) continue;
+            float d = Math.abs(x.r.centerX() - s.w / 2f) + Math.abs(x.r.centerY() - s.h / 2f);
+            if (d < sd) { sd = d; site = x; }
+        }
+        java.util.regex.Pattern t = java.util.regex.Pattern.compile("(?<![0-9])(\\d{1,2}):(\\d{2})(?::(\\d{2}))?(?![0-9])");
+        if (site != null) {
+            siteX = site.cx(); siteY = site.r.centerY();
+            // the time floats just over the name: "02:06", then only the seconds ("55") under a minute
+            int over = -1;
+            float od = 1e9f;
+            for (Screen.Word x : s.lines) {
+                float cx = x.r.centerX(), cy = x.r.centerY();
+                if (Math.abs(cx - siteX) > s.w * 0.08f || cy >= siteY || cy < siteY - s.h * 0.16f) continue;
+                String c = x.text.replace('O', '0').replace('o', '0').replace('B', '8').replace(" ", "");
+                int secs = -1;
+                java.util.regex.Matcher m = t.matcher(c);
+                if (m.find()) {
+                    int a = Integer.parseInt(m.group(1)), b2 = Integer.parseInt(m.group(2));
+                    if (b2 > 59) continue;
+                    if (m.group(3) != null) { int c3 = Integer.parseInt(m.group(3)); if (c3 > 59) continue; secs = a * 3600 + b2 * 60 + c3; }
+                    else secs = a * 60 + b2;
+                } else if (c.matches("\\d{1,2}") && digLast >= 0 && digLast <= 90) {
+                    secs = Integer.parseInt(c);
+                }
+                if (secs < 0 || secs > 3 * 3600) continue;
+                float d = siteY - cy;
+                if (d < od) { od = d; over = secs; }
+            }
+            if (over >= 0) return over;
+        }
         int best = -1;
         boolean near = s.has("Digging") || s.has("Repair") || s.has("Rate") || s.has("Dig Up") || s.has("Test Flight");
-        // on the map itself the time floats over "…'s Dig Site" / the drone
-        if (!near) for (Screen.Word x : s.lines) { String l = x.low.replaceAll("[^a-z]", ""); if (l.contains("digsite") || l.contains("drone")) { near = true; break; } }
+        // otherwise only inside the dig / repair window
         if (!near) return -1;
-        java.util.regex.Pattern t = java.util.regex.Pattern.compile("(?<![0-9])(\\d{1,2}):(\\d{2})(?::(\\d{2}))?(?![0-9])");
         for (Screen.Word x : s.lines) {
             float cx = x.r.centerX(), cy = x.r.centerY();
             if (cx < s.w * 0.25f || cx > s.w * 0.75f || cy < s.h * 0.30f || cy > s.h * 0.60f) continue;
@@ -1138,6 +1224,7 @@ final class Runner {
             int secs;
             if (m.group(3) != null) { int c3 = Integer.parseInt(m.group(3)); if (c3 > 59) continue; secs = a * 3600 + b2 * 60 + c3; }
             else secs = a * 60 + b2;
+            if (secs > 3 * 3600) continue; // not the dig (an event's countdown)
             if (best < 0 || secs < best) best = secs;
         }
         return best;
@@ -1156,8 +1243,9 @@ final class Runner {
             float d = Math.abs(l.r.centerX() - s.w / 2f) + Math.abs(l.r.centerY() - s.h / 2f);
             if (d < best) { best = d; site = l; }
         }
-        if (site != null) tapAt(site.cx(), site.r.top - (int) (s.h * 0.03f), dig ? "الحفار (من اسمه)" : "الطيارة (من اسمها)");
-        else tapAt(s.w / 2 + rnd.nextInt(21) - 10, s.h / 2 + rnd.nextInt(21) - 10, dig ? "الحفار" : "الطيارة");
+        // no name on the screen: don't tap blind (it opens buildings, skills…)
+        if (site == null) return;
+        tapAt(site.cx(), site.r.top - (int) (s.h * 0.03f), dig ? "الحفار (من اسمه)" : "الطيارة (من اسمها)");
         sleep(800, 1200);
     }
 
@@ -1373,15 +1461,30 @@ final class Runner {
         tapAt(x + rnd.nextInt(21) - 10, y, "مقبض الشات");
         sleep(1200, 1600);
         Screen.Word line = null;
-        for (int i = 0; i < 4 && line == null; i++) {
+        boolean tabbed = false;
+        for (int i = 0; i < 5 && line == null; i++) {
             Screen c = look("شات التحالف");
             if (c == null) continue;
             // the Alliance tab at the top
-            if (i == 0) {
+            if (i == 0 || (i == 2 && !tabbed)) {
                 Screen.Word tab = null;
-                for (Screen.Word l : c.lines)
-                    if (l.r.centerY() < c.h * 0.15f && l.low.replaceAll("[^a-z]", "").equals("alliance")) { tab = l; break; }
-                if (tab != null) { tapMid(tab.r, "تبويب Alliance"); sleep(900, 1300); continue; }
+                for (Screen.Word l : c.lines) {
+                    if (l.r.centerY() > c.h * 0.15f || !l.low.contains("alliance")) continue;
+                    if (l.low.contains("announcement")) continue;
+                    if (tab == null || l.low.replaceAll("[^a-z]", "").equals("alliance")) tab = l;
+                }
+                if (tab != null) {
+                    tabbed = true;
+                    String low = tab.low;
+                    if (low.replaceAll("[^a-z]", "").equals("alliance")) tapMid(tab.r, "تبويب Alliance");
+                    else {
+                        // read stuck to its neighbour ("World Alliance"): tap where the word sits in the line
+                        float at = (low.indexOf("alliance") + 4f) / Math.max(1, low.length());
+                        tapAt(tab.r.left + Math.round(tab.r.width() * at), tab.r.centerY(), "تبويب Alliance (ملصوق)");
+                    }
+                    sleep(900, 1300);
+                    continue;
+                }
             }
             // the newest (lowest) dig / plane line, not mine
             for (Screen.Word l : c.lines) {
