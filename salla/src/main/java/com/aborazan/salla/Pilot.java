@@ -1145,8 +1145,10 @@ final class Pilot {
                 if (sheetPanel("products")) { line = 0; product = lines.get(0)[0]; go(61); return; }
                 n = findText(ns, "تعديل المنتجات");
                 if (n != null && wait >= 2) { press(n, "تعديل المنتجات"); return; }
-                if (wait > 6 && n == null) seek("تعديل المنتجات");
-                if (wait > 20) stop("ما انفتحت صفحة الطلب بعد اختيار المنتج. أرسل السجل 📄");
+                // the products part shows a few seconds late, at the TOP of the page: wait, never scroll down;
+                // only if the page sits lower (no «تفاصيل الطلب» in sight) move it up
+                if (n == null && wait >= 4 && wait % 3 == 1 && findText(ns, "تفاصيل الطلب") == null) { swipe(false); log("page up — the products part is at the top"); }
+                if (wait > 20) stop("ما طلع قسم «المنتجات» بعد اختيار المنتج. أرسل السجل 📄");
                 return;
             }
 
