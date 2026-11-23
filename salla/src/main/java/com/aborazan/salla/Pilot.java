@@ -1546,12 +1546,15 @@ final class Pilot {
     /** The next tab: in the open sheet its tab; otherwise the section's ✏️ on the draft page. */
     private void openTab(ArrayList<N> ns, String which, String pencil, int next) {
         wait++;
-        if (sheetPanel(which)) { tabTries = 0; saveRetries = 0; payAttempt = 0; tickAttempt = 0; pickAt = -10; go(next); return; }
+        if (sheetPanel(which)) { pencilNudges = 0; tabTries = 0; saveRetries = 0; payAttempt = 0; tickAttempt = 0; pickAt = -10; go(next); return; }
         if (wait - pickAt < 2) return;
         if (++tabTries > 8) { stop("ما قدرت أفتح «" + pencil + "». أرسل السجل 📄"); return; }
         N t = byId(ns, "mobile-edit-tab-" + which);
         if (t != null) { pickAt = wait; press(t, "تبويب " + which); return; }
         N p = findText(ns, pencil);
+        if (p != null && p.r.centerY() < sheetTopBar() && pencilNudges++ < 4) { // under the draft's own top bar (arrows, «- من 15»): bring it lower first
+            pickAt = wait; tabTries--; nudge(false); log("move page down — «" + pencil + "» is under the top bar"); return;
+        }
         if (p != null) { pickAt = wait; press(p, pencil); return; }
         seek(pencil);
     }
@@ -3288,6 +3291,11 @@ final class Pilot {
     }
 
     /** Bottom of Salla's fixed green top bar («الطلبات»). */
+    /** The draft sheet's top bar (Salla's header + the sheet's arrows row) ends about here. */
+    private int pencilNudges;
+
+    private int sheetTopBar() { return Math.max(headerBottom() + 120, (int) (realHeight() * 0.17f)); }
+
     private int headerBottom() { return (int) (svc.getResources().getDisplayMetrics().heightPixels * 0.13f) + 20; }
 
     /** Things that live in the top bar themselves (طلب جديد). */
