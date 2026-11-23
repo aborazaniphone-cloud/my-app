@@ -38,7 +38,7 @@ final class Pilot {
             "مسودة: تعديل المنتجات", "المنتجات: السعر والكمية", "المنتجات: البحث عن منتج آخر", "المنتجات: اختيار المنتج", "المنتجات: حفظ",
             "العميل: فتح", "العميل: البحث بالجوال", "العميل: اختيار العميل", "العميل: عميل جديد", "العميل: حفظ",
             "العنوان: فتح", "العنوان: طريقة التوصيل", "العنوان: سعر الشحن", "", "", "", "العنوان: حفظ", "الدفع: فتح", "الدفع: الحالة",
-            "العنوان الدولي (يدوي)", "الدفع: حفظ", "إغلاق التعديل", "المنتجات: بعد الشحن"};
+            "العنوان الدولي (يدوي)", "الدفع: حفظ", "إغلاق التعديل", "المنتجات: بعد الشحن", "", "", "الفاتورة", "الرجوع من الطباعة"};
 
     private final AccessibilityService svc;
     private final Host host;
@@ -224,6 +224,7 @@ final class Pilot {
     private void step() {
         if (System.currentTimeMillis() < holdUntil) return;
         if (step == 48 || step == 49) { browserStep(); return; }
+        if (step == 86) { leavePrint(); return; }
         if (step != 32 && step != 33 && step != 34 && step != 35 && step != 79 && (step < 50 || step >= 60) && !dialManual && ++ticks > 420) { stop("طوّلت كثير ووقفت. أرسل السجل 📄"); return; }
         if (step == 28 && pickedReceipt && sallaOnTop()) { log("back in Salla"); pickerPkg = ""; go(29); }
         AccessibilityNodeInfo root = root();
@@ -2022,14 +2023,27 @@ final class Pilot {
         }
     }
 
+    private int printBacks, printBackAt = -10;
+
+    /** Step 86: after the invoice — «back» till Salla is on top again (print screen, Chrome), then the orders list (step 30). */
+    private void leavePrint() {
+        wait++;
+        if (sallaOnTop()) { log("back in Salla — to the orders list"); backs = 0; backAt = -10; go(30); return; }
+        if (wait > 20 || printBacks >= 6) { log("Salla not back on top — the confirmation goes anyway"); stop(doneMsg); return; }
+        if (wait - printBackAt < 2) return;
+        printBacks++; printBackAt = wait;
+        svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+        acted();
+        log("back (close the print screen / browser) " + printBacks);
+    }
+
     /** Steps 48–49: the label opened in the browser — read its address, download it as a PDF. */
     private void browserStep() {
         if (step == 49) {
             if (inlineInvoice) wait++;
             if (inlineInvoice && (wbFile != null || wbErr != null || wait > 40)) { // the order is created either way: its ✅ goes on
                 log(wbFile != null ? "invoice ready ✓" : "invoice not downloaded — the confirmation goes without it");
-                if (!sallaOnTop()) svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); // back to Salla
-                stop(doneMsg);
+                printBacks = 0; printBackAt = -10; go(86); // close the print screen and Chrome, back to the orders list
                 return;
             }
             if (wbFile != null) { stop(wbInvoice ? "🧾✅ فاتورة الطلب #" + wbNo + " جاهزة" : "📦✅ بوليصة الطلب #" + wbNo + " جاهزة"); return; }
@@ -2098,7 +2112,7 @@ final class Pilot {
             }
         }
         if (wait % 5 == 0) log("waiting for the label page… (on screen: " + (pkg.isEmpty() ? "?" : pkg) + ")");
-        if (wait > 20 && inlineInvoice) { log("the invoice page didn't open — the confirmation goes without it"); if (!sallaOnTop()) svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); stop(doneMsg); return; }
+        if (wait > 20 && inlineInvoice) { log("the invoice page didn't open — the confirmation goes without it"); printBacks = 0; printBackAt = -10; go(86); return; }
         if (wait > 20) {
             if (sallaOnTop() && wbRetries++ < 3) { log("the label didn't open — trying again"); wbActTaps = 0; wbDotTaps = 0; wbWant = 1; go(42); return; }
             stop("⛔ ما قدرت أقرأ رابط " + wbWhat());
