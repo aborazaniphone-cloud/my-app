@@ -217,7 +217,7 @@ public class QuickActivity extends Activity {
         String t;
         if (mm.product != null) {
             float tot = mm.total();
-            t = "✅ " + mm.product.name + " × " + mm.item.qty + (tot >= 0 ? " = " + Order.money(tot) : "");
+            t = "✅ " + mm.product.name + " × " + mm.item.qty + (tot >= 0 ? " = " + Order.money(tot) : "  (سعر سلة)");
         } else if (!mm.options.isEmpty()) {
             StringBuilder b = new StringBuilder("⚠️ «" + mm.item.query + "»: ");
             for (int i = 0; i < Math.min(3, mm.options.size()); i++) b.append(i == 0 ? "" : " / ").append(mm.options.get(i).name);

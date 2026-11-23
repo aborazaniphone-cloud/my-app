@@ -975,6 +975,26 @@ final class Pilot {
                 if (!noShipping && openSaves < 3 && anywhere("form-address_form-submit-button") != null) { // the shipping form is still open somewhere on the page
                     openSaves++; saveTries = 0; afterAddress = 15; log("shipping address still open (not saved) — saving it before «إنشاء الطلب»"); go(9); return;
                 }
+                if (!cartChecked && !order.items.isEmpty() && !order.intl() && Catalog.parse(order.amount) >= 0) { // several products at Salla's prices: does the cart match the message?
+                    N lbl = findText(ns, "إجمالي السلة");
+                    if (lbl == null) {
+                        if (++cartSeeks > 8) { cartChecked = true; log("cart total not found — not compared"); return; }
+                        seek("إجمالي السلة");
+                        return;
+                    }
+                    N val = null;
+                    for (N x : ns) if (x != lbl && !x.edit && Math.abs(x.r.centerY() - lbl.r.centerY()) < lbl.r.height() && !mathDigits(x.text).replaceAll("[^0-9.]", "").isEmpty()) val = x;
+                    cartChecked = true;
+                    float cart = val == null ? -1 : Catalog.parse(mathDigits(val.text));
+                    float amt = Catalog.parse(order.amount);
+                    log("cart total " + (val == null ? "?" : mathDigits(val.text)) + " vs message " + order.amount);
+                    if (cart >= 0 && Math.abs(cart - amt) > 0.5f) {
+                        stop("⚠️ إجمالي المنتجات في سلة " + Order.money(cart) + " والمبلغ في الرسالة " + Order.money(amt) + " — ما أنشأت الطلب. راجع الأسعار وأنشئه بيدك، أو اكتب السعر في سطر المنتج بالرسالة");
+                        return;
+                    }
+                    wait = 0;
+                    return;
+                }
                 n = button(ns, "إنشاء الطلب");
                 if (n == null) n = button(ns, "انشاء الطلب");
                 if (n != null) { tap(n, "إنشاء الطلب"); go(16); return; }
@@ -1565,70 +1585,61 @@ final class Pilot {
 
     private static boolean isNumber(String t) { return t.matches("^[\\d٠-٩][\\d٠-٩.,٫٬]*$"); }
 
+    /** Salla's own product picker (طلب جديد → ابحث عن منتج) shows the names as text — the «المنتجات» page hides them. */
     private void syncStep(AccessibilityNodeInfo root, ArrayList<N> ns) {
         wait++;
         DisplayMetrics m = svc.getResources().getDisplayMetrics();
-        if (step == 50) { // the «المنتجات» tab
-            ArrayList<V> vs = new ArrayList<>();
-            walkAll(root, vs, 0);
-            for (V v : vs) if (isType(v.text)) { log("products list is open"); go(51); return; }
-            N tab = lowest(ns, "المنتجات");
-            if (tab != null && wait % 3 == 1) tap(tab, "تبويب المنتجات");
-            if (wait > 20) stop("ما انفتحت قائمة المنتجات في سلة. أرسل السجل 📄");
+        N box = productSearch(ns);
+        if (step == 50) { // to the picker: الطلبات → طلب جديد (an old draft opens on its order page: «إضافة منتج» there)
+            if (box != null) { log("product picker is open"); hideKeyboard(); go(51); return; }
+            if (wait - syncAt < 3) return;
+            syncAt = wait;
+            N addNew = byId(ns, "add-new");
+            if (addNew != null) { tap(addNew, "طلب جديد"); return; }
+            N add = findText(ns, "إضافة منتج");
+            if (add != null && isOrderPage(ns)) { tap(add, "إضافة منتج"); return; }
+            N tab = lowest(ns, "الطلبات");
+            if (tab != null) { tap(tab, "تبويب الطلبات"); return; }
+            if (wait > 30) stop("ما قدرت أفتح قائمة المنتجات («طلب جديد»). أرسل السجل 📄");
             return;
         }
-        // step 51: read every whole card on screen, then move the list up
+        // step 51: the names under the search box, then move the list up
         if (wait - syncAt < 2 || syncShotsPending > 0) return;
+        if (box == null) { if (wait > 12) finishSync(); return; }
+        int bar = barTop(m);
+        ArrayList<N> names = new ArrayList<>();
+        for (N x : ns) {
+            if (x.edit || x.r.top <= box.r.bottom || x.r.bottom >= bar || inBar(x) || inHeader(x)) continue;
+            if (x.text.replaceAll("[^\\p{L}]", "").length() < 2 || !meaningful(x.norm)) continue;
+            names.add(x);
+        }
         ArrayList<V> vs = new ArrayList<>();
         walkAll(root, vs, 0);
-        int barTop = barTop(m);
-        ArrayList<V> types = new ArrayList<>();
-        for (V v : vs) if (isType(v.text) && v.r.top > m.heightPixels * 0.12) types.add(v);
-        java.util.Collections.sort(types, (a, b) -> a.r.top - b.r.top);
         int found = 0;
-        ArrayList<Object[]> shots = new ArrayList<>(); // {product, crop rect}
-        for (int i = 0; i < types.size(); i++) {
-            V a = types.get(i);
-            int bottom = i + 1 < types.size() ? types.get(i + 1).r.top : barTop;
-            // the price row: the first numbers under the card's top; price = the one more to the right (Arabic page)
-            ArrayList<V> nums = new ArrayList<>();
-            for (V v : vs) if (v.r.top > a.r.bottom && v.r.bottom <= bottom && isNumber(Order.latinDigits(v.text).trim())) nums.add(v);
-            if (nums.isEmpty()) continue; // card cut off at the bottom
-            V first = nums.get(0);
-            for (V v : nums) if (v.r.top < first.r.top) first = v;
-            V price = null;
-            for (V v : nums) if (Math.abs(v.r.centerY() - first.r.centerY()) < first.r.height() && (price == null || v.r.centerX() > price.r.centerX())) price = v;
-            // the name: the longest words between the card's top and the price row
-            V name = null;
-            for (V v : vs) {
-                if (v.r.top <= a.r.bottom - 2 || v.r.bottom > price.r.top + 4 || v == a) continue;
-                String letters = v.text.replaceAll("[^\\p{L}]", "");
-                if (letters.length() < 3 || isType(v.text)) continue;
-                if (name == null || v.text.length() > name.text.length()) name = v;
-            }
-            if (name == null) continue;
-            String nm = name.text.replaceAll("\\s+", " ").trim();
+        ArrayList<Object[]> shots = new ArrayList<>();
+        for (N x : names) {
+            String nm = x.text.replaceAll("\\s+", " ").trim();
             String k = Catalog.key(nm);
             if (k.isEmpty() || synced.containsKey(k)) continue;
+            // the card's picture: an image node in the same column right under (or above) the name
+            V img = null;
+            for (V v : vs) {
+                if (!v.cls.contains("Image") || v.r.width() < 30 * m.density) continue;
+                boolean sameCol = v.r.left < x.r.right && v.r.right > x.r.left;
+                boolean near = Math.abs(v.r.top - x.r.bottom) < 500 * m.density / 2.75f || Math.abs(x.r.top - v.r.bottom) < 40 * m.density;
+                if (sameCol && near && (img == null || Math.abs(v.r.centerY() - x.r.centerY()) < Math.abs(img.r.centerY() - x.r.centerY()))) img = v;
+            }
+            if (img != null && (img.r.top < box.r.bottom || img.r.bottom > bar)) continue; // picture cut off: take this card after the next move
             Catalog.Product p = new Catalog.Product();
             p.name = nm;
-            p.price = Order.latinDigits(price.text).replaceAll("[^0-9.]", "");
             synced.put(k, p);
             found++;
-            // the first picture: an image node between the card's top and the name, the most to the right
-            V img = null;
-            for (V v : vs)
-                if (v.cls.contains("Image") && v.r.top >= a.r.top && v.r.bottom <= name.r.top + 4 && v.r.width() > 30 * m.density
-                        && (img == null || v.r.right > img.r.right)) img = v;
             if (img != null) shots.add(new Object[]{p, new Rect(img.r)});
         }
-        log("products: +" + found + " on this screen (" + synced.size() + " so far)");
+        log("products: +" + found + " (" + synced.size() + " so far)" + (found > 0 && shots.isEmpty() ? " — no pictures found" : ""));
         if (!shots.isEmpty() && android.os.Build.VERSION.SDK_INT >= 30) shoot(shots);
-
-        String sig = String.valueOf(synced.size()) + "|" + (types.isEmpty() ? "" : types.get(types.size() - 1).r.top);
         if (found == 0) syncIdle++; else syncIdle = 0;
         if (syncIdle >= 3 || synced.size() >= 800 || syncScrolls > 300) { finishSync(); return; }
-        syncLastSig = sig;
         syncScrolls++;
         syncAt = wait;
         swipe(true);
@@ -1664,6 +1675,7 @@ final class Pilot {
     }
 
     private void finishSync() {
+        svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); // out of the picker, nothing added
         if (synced.isEmpty()) { stop("ما قدرت أقرأ أي منتج من القائمة. أرسل السجل 📄"); return; }
         Catalog.replace(svc, new ArrayList<>(synced.values()));
         stop("✅ جبت " + synced.size() + " منتج من سلة");
@@ -2139,6 +2151,19 @@ final class Pilot {
             i += Character.charCount(cp);
         }
         return Order.latinDigits(b.toString());
+    }
+
+    private boolean cartChecked;
+    private int cartSeeks;
+
+    /** Salla writes amounts in math digits (𝟥𝟪.𝟢𝟢) — to 38.00. */
+    static String mathDigits(String t) {
+        StringBuilder b = new StringBuilder();
+        t.codePoints().forEach(cp -> {
+            if (cp >= 0x1D7CE && cp <= 0x1D7FF) b.append((char) ('0' + (cp - 0x1D7CE) % 10));
+            else b.appendCodePoint(cp);
+        });
+        return Order.latinDigits(b.toString()).replace('٫', '.').replace(",", "");
     }
 
     private static String digits(String t) {
