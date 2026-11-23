@@ -31,7 +31,11 @@ final class Pilot {
             "البحث عن العميل", "اختيار العميل", "عميل جديد", "إنشاء الطلب", "التأكد من الطلب", "سمسا مرة ثانية", "تحويل بنكي", "حفظ الدفع", "التأكد من الدفع", "مسح المسودة القديمة", "تأكيد مسح المسودة", "البدء من جديد", "السعر", "الحساب البنكي", "اختيار الحساب", "رفع الإيصال", "اختيار صورة الإيصال", "انتظار رفع الإيصال", "الرجوع لقائمة الطلبات", "رابط الدفع", "عنوان دولي (يدوي)", "اختيار الدولة", "تعبئة العنوان الدولي", "تحديد المدينة على الخريطة", "", "", "", "",
             "البوليصة: البحث عن الطلب", "البوليصة: تحديد الطلب", "البوليصة: إجراءات الطلب", "البوليصة: تغيير حالة الطلب", "البوليصة: تم التنفيذ",
             "البوليصة: نموذج التنفيذ", "البوليصة: انتظار التنفيذ", "البوليصة: طباعة بوليصة الشحن", "البوليصة: قراءة الرابط", "البوليصة: التنزيل",
-            "المنتجات: فتح القائمة", "المنتجات: القراءة"};
+            "المنتجات: فتح القائمة", "المنتجات: القراءة", "", "", "", "", "", "", "", "",
+            "مسودة: تعديل المنتجات", "المنتجات: السعر والكمية", "المنتجات: البحث عن منتج آخر", "المنتجات: اختيار المنتج", "المنتجات: حفظ",
+            "العميل: فتح", "العميل: البحث بالجوال", "العميل: اختيار العميل", "العميل: عميل جديد", "العميل: حفظ",
+            "العنوان: فتح", "العنوان: طريقة التوصيل", "", "", "", "", "العنوان: حفظ", "الدفع: فتح", "الدفع: الحالة",
+            "العنوان الدولي (يدوي)", "الدفع: حفظ", "إغلاق التعديل"};
 
     private final AccessibilityService svc;
     private final Host host;
@@ -215,7 +219,7 @@ final class Pilot {
     private void step() {
         if (System.currentTimeMillis() < holdUntil) return;
         if (step == 48 || step == 49) { browserStep(); return; }
-        if (step != 32 && step != 33 && step != 34 && step != 35 && step < 50 && !dialManual && ++ticks > 300) { stop("طوّلت كثير ووقفت. أرسل السجل 📄"); return; }
+        if (step != 32 && step != 33 && step != 34 && step != 35 && step != 79 && (step < 50 || step >= 60) && !dialManual && ++ticks > 420) { stop("طوّلت كثير ووقفت. أرسل السجل 📄"); return; }
         if (step == 28 && pickedReceipt && sallaOnTop()) { log("back in Salla"); pickerPkg = ""; go(29); }
         AccessibilityNodeInfo root = root();
         if (root == null) { if (++wait > 8) stop("ما أشوف تطبيق سلة"); return; }
@@ -225,7 +229,7 @@ final class Pilot {
         posSig = positions(ns);
         String sig = signature(ns);
         if (!sig.equals(lastSig)) { lastSig = sig; logScreen(ns); }
-        if (step >= 50) { syncStep(root, ns); return; }
+        if (step >= 50 && step < 60) { syncStep(root, ns); return; }
 
         // "تأكيد الانتقال": never leave the order page half done
         // before a new order starts (or once it's saved) nothing can be lost: leave; in the middle of one: stay
@@ -277,7 +281,7 @@ final class Pilot {
             }
         }
 
-        if (step >= 40) { waybillStep(ns); return; }
+        if (step >= 40 && step < 60) { waybillStep(ns); return; }
 
         N n;
         switch (step) {
@@ -300,6 +304,11 @@ final class Pilot {
                 return;
 
             case 2: { // ابحث عن منتج — only once the orders page (with its own search box) is gone
+                if (isNewDraft(ns)) { // Salla reopened an unfinished draft (the order sheet) instead of the product list
+                    if (draftClears < 2) { log("old draft opened (new order sheet) — clearing it"); go(21); return; }
+                    stop("سلة تفتح مسودة قديمة كل مرة. امسحها بيدك وأعد المحاولة");
+                    return;
+                }
                 N addNew = byId(ns, "add-new");
                 if (addNew != null) {
                     if (wait == 5 || wait == 10) tap(addNew, "طلب جديد مرة ثانية"); // the page didn't open: press again
@@ -320,7 +329,7 @@ final class Pilot {
 
             case 3: // tap the product card
                 n = valueBelow(ns, product, typedTop());
-                if (n != null && wait >= 1) { addingAgain = false; tap(n, "المنتج " + product); go(24); return; }
+                if (n != null && wait >= 1) { addingAgain = false; tap(n, "المنتج " + product); go(60); return; }
                 if (++wait > 8) stop("ما لقيت المنتج «" + product + "». تأكد إنه موجود وفيه كمية");
                 return;
 
@@ -472,7 +481,7 @@ final class Pilot {
                 N up = null;
                 for (N x : ns) if (!x.edit && (x.norm.equals("رفع") || x.norm.contains("لم يتم اختيار اي ملف"))) { if (up == null || x.norm.equals("رفع")) up = x; }
                 if (up == null) {
-                    if (wait > 8) { log("no upload button — going on"); go(19); return; }
+                    if (wait > 8) { log("no upload button — going on"); go(80); return; }
                     seek("رفع");
                     return;
                 }
@@ -560,8 +569,8 @@ final class Pilot {
                 boolean uploaded = findText(ns, "upload complete") != null || findText(ns, "Upload complete") != null
                         || findText(ns, "اكتمل الرفع") != null || findText(ns, "تم الرفع") != null
                         || findText(ns, "لم يتم اختيار اي ملف") == null;
-                if (uploaded && wait >= 3) { log("receipt uploaded"); go(19); return; }
-                if (wait > 15) { log("upload not confirmed — going on"); go(19); }
+                if (uploaded && wait >= 3) { log("receipt uploaded"); saveStage = 0; go(80); return; }
+                if (wait > 15) { log("upload not confirmed — going on"); saveStage = 0; go(80); }
                 return;
             }
 
@@ -815,7 +824,7 @@ final class Pilot {
 
             case 7: // سمسا (Salla shows the couriers once the address is known)
                 n = smsa(ns);
-                if (n != null) { if (choose(ns, n, Store.carrier(svc))) go(8); return; }
+                if (n != null) { if (choose(ns, n, Store.carrier(svc))) { saveStage = 0; go(76); } return; }
                 if (++wait < 3) return;
                 if (order.intl() && wait > 15) { log("no SMSA for this address — by hand"); go(32); return; }
                 seek(Store.carrier(svc));
@@ -960,7 +969,13 @@ final class Pilot {
                 if (findText(ns, "هل تريد مسح هذه المسوده") != null || findText(ns, "مسح هذه المسوده") != null)
                     for (N x : ns) // the dialog's button sits above the one in the bottom bar
                         if (!x.edit && x.norm.equals(nz("مسح المسودة")) && (confirm == null || x.r.top < confirm.r.top)) confirm = x;
-                if (confirm != null) { tap(confirm, "تأكيد مسح المسودة"); draftCleared = true; draftClears++; go(23); return; }
+                if (confirm == null && wait >= 2) { // the new sheet: a second «مسح المسودة» (the dialog's) above the bottom one
+                    int k = 0; N top = null;
+                    for (N x : ns) if (!x.edit && x.norm.equals(nz("مسح المسودة"))) { k++; if (top == null || x.r.top < top.r.top) top = x; }
+                    if (k >= 2) confirm = top;
+                    if (confirm == null) for (N x : ns) if (!x.edit && (x.norm.equals("مسح") || x.norm.equals("نعم") || x.norm.equals("تاكيد"))) confirm = x;
+                }
+                if (confirm != null) { press(confirm, "تأكيد مسح المسودة"); draftCleared = true; draftClears++; go(23); return; }
                 if (wait > 6) stop("طلعت رسالة مسح المسودة وما قدرت أأكدها");
                 return;
             }
@@ -1003,12 +1018,12 @@ final class Pilot {
 
             case 15: // إنشاء الطلب — but first save any section still open (Salla refuses otherwise)
                 if (++wait < 2) return;
-                if (openSaves < 2 && System.currentTimeMillis() - customerSavedAt > 2500) { // Salla needs a moment to save the customer
+                if (false && openSaves < 2 && System.currentTimeMillis() - customerSavedAt > 2500) { // Salla needs a moment to save the customer
                     N pending = null;
                     for (N x : ns) if (!x.edit && x.norm.equals("حفظ") && x.enabled && !inBar(x)) { pending = x; break; }
                     if (pending != null) { openSaves++; tap(pending, "حفظ قسم مفتوح"); wait = 0; return; }
                 }
-                if (!noShipping && openSaves < 3 && anywhere("form-address_form-submit-button") != null) { // the shipping form is still open somewhere on the page
+                if (false && !noShipping && openSaves < 3 && anywhere("form-address_form-submit-button") != null) { // the shipping form is still open somewhere on the page
                     openSaves++; saveTries = 0; afterAddress = 15; log("shipping address still open (not saved) — saving it before «إنشاء الطلب»"); go(9); return;
                 }
                 if (!cartChecked && !order.items.isEmpty() && !order.intl() && Catalog.parse(order.amount) >= 0) { // several products at Salla's prices: does the cart match the message?
@@ -1051,8 +1066,9 @@ final class Pilot {
                 N e = problem(ns);
                 if (e != null) { stop("⛔ سلة رفضت: " + e.label); return; }
                 String no = orderNumber(ns);
-                if (findText(ns, "تم انشاء الطلب بنجاح") != null || no != null) {
-                    if (no == null && wait < 8) return; // the order page with its number is a second away
+                boolean stillDraft = button(ns, "مسح المسودة") != null || button(ns, "انشاء الطلب") != null;
+                if (no == null) no = draftNo;
+                if (findText(ns, "تم انشاء الطلب بنجاح") != null || (!stillDraft && wait >= 3 && (confirmTaps > 0 || createRetries > 0 || wait >= 6))) {
                     order.done = true;
                     if (no != null) order.sallaNo = no;
                     order.save(svc);
@@ -1074,7 +1090,318 @@ final class Pilot {
                 }
                 return;
             }
+
+            // ============ Salla's new order sheet (Nov 2026): every part is edited in «تعديل على الطلب», tab by tab ============
+
+            case 60: { // the draft sheet with the first product: open ✏️ المنتجات
+                wait++;
+                if (draftNo == null) { String no = orderNumber(ns); if (no != null) { draftNo = no; log("draft #" + no); } }
+                if (sheetPanel("products")) { line = 0; product = lines.get(0)[0]; go(61); return; }
+                n = findText(ns, "تعديل المنتجات");
+                if (n != null && wait >= 2) { press(n, "تعديل المنتجات"); return; }
+                if (wait > 6 && n == null) seek("تعديل المنتجات");
+                if (wait > 20) stop("ما انفتحت صفحة الطلب بعد اختيار المنتج. أرسل السجل 📄");
+                return;
+            }
+
+            case 61: { // one product at a time: its row (name, price, quantity); add the missing ones; then «حفظ تعديلات المنتجات»
+                wait++;
+                if (!sheetPanel("products")) { if (wait > 8) stop("انقفلت نافذة تعديل المنتجات. أرسل السجل 📄"); return; }
+                if (line >= lines.size()) { saveStage = 0; go(64); return; }
+                product = lines.get(line)[0];
+                N name = productRow(ns, product);
+                if (name == null) {
+                    if (line > 0 && !lineAdded[line]) { // not in the order yet: «اضافة منتج للطلب»
+                        N add = findText(ns, "اضافة منتج للطلب");
+                        if (add == null) { seek("اضافة منتج للطلب"); return; }
+                        lineAdded[line] = true;
+                        press(add, "اضافة منتج للطلب (" + product + ")");
+                        go(62);
+                        return;
+                    }
+                    if (wait % 2 == 0) seek(product);
+                    if (wait > 16) stop("ما لقيت «" + product + "» في نافذة المنتجات. أرسل السجل 📄");
+                    return;
+                }
+                N price = null, qty = null, plus = null;
+                N nextName = null;
+                for (int i = line + 1; i < lines.size(); i++) { N o = productRow(ns, lines.get(i)[0]); if (o != null && o.r.top > name.r.top && (nextName == null || o.r.top < nextName.r.top)) nextName = o; }
+                int lim = nextName == null ? Integer.MAX_VALUE : nextName.r.top;
+                for (N x : ns) if (x.edit && x.id.startsWith("editable-input") && x.r.top > name.r.top && x.r.top < lim && (price == null || x.r.top < price.r.top)) price = x;
+                if (price == null) { seek("سعر " + product); if (wait > 14) stop("ما لقيت خانة سعر «" + product + "». أرسل السجل 📄"); return; }
+                for (N x : ns) if (x.edit && !x.id.startsWith("editable-input") && Math.abs(x.r.centerY() - price.r.centerY()) < Math.max(40, price.r.height())) qty = x;
+                for (N x : ns) if (!x.edit && x.norm.contains("زياده الكميه") && Math.abs(x.r.centerY() - price.r.centerY()) < Math.max(40, price.r.height())) plus = x;
+                if (!ensureVisible(price, "سطر " + product)) return;
+                // the price: the message's amount rules (the last unpriced product takes what's left)
+                String want = lines.get(line)[2];
+                float shown = Catalog.parse(mathDigits(price.text).replaceAll("[^0-9.]", ""));
+                if (sallaUnit[line] < 0 && shown >= 0 && priceTries == 0) { sallaUnit[line] = shown; log("Salla price of «" + product + "»: " + shown); }
+                if (want.isEmpty() && line == flexLine) {
+                    String w = flexPrice();
+                    if (w == null) return; // stopped
+                    want = w;
+                }
+                if (!want.isEmpty() && !sameAmount(digits(price.text), want)) {
+                    if (wait - priceSaveAt < 2) return;
+                    if (priceTries > 3) { stop("ما قدرت أكتب السعر " + want + " لـ«" + product + "». اكتبه بيدك وكمّل"); return; }
+                    priceTries++; priceSaveAt = wait;
+                    type(price, want, "سعر " + product);
+                    return;
+                }
+                if (!want.isEmpty() && priceTries > 0 && wait - priceSaveAt < 2) return; // let the box settle
+                // the quantity: «زيادة الكمية» one press at a time
+                int wantQty = 1, have = 1;
+                try { wantQty = Integer.parseInt(lines.get(line)[1]); } catch (Exception ignored) {}
+                if (qty != null) try { have = Integer.parseInt(digits(qty.text)); } catch (Exception ignored) {}
+                if (have < wantQty) {
+                    if (wait - qtyAt < 2) return;
+                    if (qtyFixes > wantQty + 4) { stop("ما قدرت أخلي كمية «" + product + "» " + wantQty + ". عدّلها بيدك وكمّل"); return; }
+                    qtyFixes++; qtyAt = wait;
+                    if (plus != null) press(plus, "زيادة الكمية (" + have + "→" + wantQty + ")");
+                    else if (qty != null) type(qty, String.valueOf(wantQty), "الكمية");
+                    else { stop("ما لقيت كمية «" + product + "». عدّلها بيدك وكمّل"); }
+                    return;
+                }
+                if (have > wantQty && qty != null && qtyFixes < 3) { qtyFixes++; qtyAt = wait; type(qty, String.valueOf(wantQty), "الكمية"); return; }
+                log("line done: " + product + " ×" + have + (want.isEmpty() ? " (Salla's price)" : " @" + want));
+                line++; priceTries = 0; qtyFixes = 0; priceSaveAt = -10; qtyAt = -10; wait = 0;
+                return;
+            }
+
+            case 62: // the product list (on top of the sheet): its search box
+                if (++wait < 2) return; // the list is opening
+                n = null;
+                for (N x : ns) if (x.edit && !x.id.startsWith("editable-input") && nz(x.label).contains("منتج")) n = x;
+                if (n == null) n = productSearch(ns);
+                if (n != null) { type(n, product, "منتج"); go(63); return; }
+                if (wait > 12) stop("ضغطت «اضافة منتج للطلب» وما انفتحت قائمة المنتجات");
+                return;
+
+            case 63: // tap the product card; the list closes and the product is a new row
+                n = valueBelow(ns, product, typedTop());
+                if (n != null && wait >= 1) { press(n, "المنتج " + product); go(61); return; }
+                if (++wait > 8) stop("ما لقيت المنتج «" + product + "». تأكد إنه موجود وفيه كمية");
+                return;
+
+            case 64: saveTab(ns, "حفظ تعديلات المنتجات", "products", 65); return;
+
+            case 65: openTab(ns, "customer", "تعديل العميل", 66); return;
+
+            case 66: { // the search box (the first box in the customer tab)
+                wait++;
+                if (!sheetPanel("customer")) { if (wait > 8) stop("ما انفتح تبويب العميل. أرسل السجل 📄"); return; }
+                if (button(ns, "عميل جديد") != null && customerRow(ns) != null) { go(67); return; } // already searched
+                N tabs = byId(ns, "mobile-edit-tab-customer");
+                int below = tabs == null ? 0 : tabs.r.bottom;
+                n = null;
+                for (N x : ns) if (x.edit && x.r.top > below && !x.id.startsWith("editable-input") && (n == null || x.r.top < n.r.top)) n = x;
+                if (n != null && wait >= 2) { type(n, mobile, "ابحث عن عميل"); go(67); return; }
+                if (wait > 10) stop("ما لقيت خانة البحث عن العميل");
+                return;
+            }
+
+            case 67: // the customer with this number, or «عميل جديد»
+                n = customerRow(ns);
+                if (n != null && wait >= 1) { press(n, "العميل الموجود"); saveStage = 0; go(69); return; }
+                if (++wait >= 5) {
+                    N b = button(ns, "عميل جديد");
+                    if (b != null) { press(b, "عميل جديد"); go(68); return; }
+                }
+                if (wait > 12) stop("ما لقيت العميل ولا زر «عميل جديد»");
+                return;
+
+            case 68: // new customer: first name (Salla puts the searched number in it), last name, mobile
+                if (++wait < 2) return;
+                if (fillCustomer(ns)) return;
+                if (filledFirst && filledLast && filledMobile) { saveStage = 0; go(69); return; }
+                seek("الاسم الأول");
+                return;
+
+            case 69: saveTab(ns, "حفظ تعديلات العميل", "customer", 70); return;
+
+            case 70: openTab(ns, "address", "تعديل عنوان التوصيل", 71); return;
+
+            case 71: { // طريقة التوصيل
+                wait++;
+                if (!sheetPanel("address")) { if (wait > 8) stop("ما انفتح تبويب عنوان التوصيل. أرسل السجل 📄"); return; }
+                if (wait < 2) return;
+                if (!order.needsShipping()) {
+                    n = findText(ns, "لا يتطلب شحن");
+                    if (n != null && wait - pickAt >= 2) { pickAt = wait; if (choose(ns, n, "لا يتطلب شحن")) { noShipping = true; saveStage = 0; go(76); } }
+                    return;
+                }
+                if (order.intl()) {
+                    n = findText(ns, "شحن وتوصيل");
+                    if (n != null && choose(ns, n, "شحن وتوصيل")) {
+                        host.say("🌍 عبّ العنوان الدولي وشركة التوصيل بيدك، واضغط «حفظ تعديلات العنوان» ثم «حفظ التعديلات». وأنا أكمل بعدها");
+                        go(79);
+                    }
+                    return;
+                }
+                if (edit(ns, "ادخل الرمز المختصر", "ابحث عن عنوانك", "الوطني المختصر") != null) { go(5); return; } // the address form is open
+                n = findText(ns, "شحن وتوصيل");
+                if (n != null && wait - pickAt >= 3) { pickAt = wait; choose(ns, n, "شحن وتوصيل"); }
+                if (wait > 14) stop("ما قدرت أختار «شحن وتوصيل». أرسل السجل 📄");
+                return;
+            }
+
+            case 76: saveTab(ns, "حفظ تعديلات العنوان", "address", 77); return;
+
+            case 77: openTab(ns, "payment", "تعديل الدفع", 78); return;
+
+            case 78: { // مدفوع كاملًا → تحويل بنكي → the bank (step 25 on), or غير مدفوع
+                wait++;
+                if (!sheetPanel("payment")) { if (wait > 8) stop("ما انفتح تبويب الدفع. أرسل السجل 📄"); return; }
+                if (wait < 2 || wait - pickAt < 2) return;
+                if (!order.paid()) {
+                    n = findText(ns, "غير مدفوع");
+                    if (n == null) { seek("غير مدفوع"); return; }
+                    if (payAttempt > 0 && radioChecked(n)) { saveStage = 0; go(80); return; }
+                    if (payAttempt > 3) { log("غير مدفوع: no sign either way — saving"); saveStage = 0; go(80); return; }
+                    pickAt = wait; radioTry(n, payAttempt++, "غير مدفوع");
+                    return;
+                }
+                if (findText(ns, "اختر البنك") != null) { log("bank transfer chosen"); go(25); return; }
+                N bank = findText(ns, "تحويل بنكي");
+                if (bank == null) { // «مدفوع كاملًا» first: the methods show under it
+                    n = findText(ns, "مدفوع كاملا");
+                    if (n == null) { seek("مدفوع كاملا"); return; }
+                    if (payAttempt > 4) { stop("ما قدرت أختار «مدفوع كاملًا». اختره بيدك وكمّل"); return; }
+                    pickAt = wait; radioTry(n, payAttempt++, "مدفوع كاملا");
+                    return;
+                }
+                if (tickAttempt > 4) { stop("ما قدرت أختار «تحويل بنكي». اختره بيدك وكمّل"); return; }
+                pickAt = wait; radioTry(bank, tickAttempt++, "تحويل بنكي");
+                return;
+            }
+
+            case 79: // international address by hand: wait till it's saved
+                wait++;
+                if (findText(ns, "تم الحفظ بنجاح") != null || (wait > 4 && !sheetPanel("address") && findText(ns, "حفظ التعديلات") == null)) { log("address saved by hand"); go(77); return; }
+                if (wait > 600) stop("ما انحفظ العنوان الدولي. كمّل بيدك");
+                return;
+
+            case 80: saveTab(ns, "حفظ تعديلات الدفع", "payment", 81); return;
+
+            case 81: { // the sheet's ✕ if it's still open; then the totals and «إنشاء الطلب» (step 15)
+                wait++;
+                if (byId(ns, "mobile-edit-tab-products") != null) {
+                    if (wait - pickAt < 2) return;
+                    N x = null;
+                    for (N y : ns) if (!y.edit && (y.label.equals("إغلاق") || y.norm.equals("اغلاق"))) x = y;
+                    if (x != null) { pickAt = wait; press(x, "إغلاق نافذة التعديل"); return; }
+                    if (wait > 8) { svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); log("back (close the edit sheet)"); pickAt = wait; }
+                    return;
+                }
+                if (wait >= 2) { cartSeeks = 0; go(15); }
+                return;
+            }
         }
+    }
+
+
+    // ------------------------------------------------------------------ the new order sheet: helpers
+
+    private String draftNo;
+    private int saveStage, saveAt = -10, saveRetries, pickAt = -10, qtyAt = -10, tabTries;
+    private boolean[] lineAdded = new boolean[64];
+
+    /** The draft sheet itself (number, «تعديل المنتجات», «مسح المسودة»), not the products list. */
+    private boolean isNewDraft(ArrayList<N> ns) {
+        return button(ns, "مسح المسودة") != null && findText(ns, "تفاصيل الطلب") != null;
+    }
+
+    /** One of the «تعديل على الطلب» tabs is open (products, customer, address, payment). */
+    private boolean sheetPanel(String which) { return anywhere("mobile-edit-panel-" + which) != null; }
+
+    /** A product's name in the products tab. */
+    private N productRow(ArrayList<N> ns, String name) {
+        String k = nz(name);
+        N best = null;
+        for (N x : ns) {
+            if (x.edit || x.r.top < headerBottom()) continue;
+            if (x.norm.equals(k) || (x.norm.startsWith(k) && x.norm.length() < k.length() + 4)) best = x; // the last one: the sheet comes after the page under it
+        }
+        return best;
+    }
+
+    /** A plain finger tap where it is (the sheet's own buttons sit at the bottom, under where Salla's bar used to be). */
+    private void press(N n, String why) {
+        DisplayMetrics m = svc.getResources().getDisplayMetrics();
+        boolean on = n.r.centerY() > 0 && n.r.centerY() < m.heightPixels && n.r.centerX() > 0 && n.r.centerX() < m.widthPixels;
+        boolean f = on && gesture(n.r.exactCenterX(), n.r.exactCenterY());
+        if (!f) clickNode(n, why);
+        else log("tap " + why + " → \"" + n.label + "\" at " + n.r.centerX() + "," + n.r.centerY() + " (finger)");
+    }
+
+    /** The open tab's «حفظ تعديلات …», then the «حفظ التعديلات» confirm; on once the tab closes or Salla says saved. */
+    private void saveTab(ArrayList<N> ns, String label, String panel, int next) {
+        wait++;
+        N confirm = null;
+        for (N x : ns) if (!x.edit && x.norm.equals(nz("حفظ التعديلات"))) confirm = x;
+        boolean saved = findText(ns, "تم الحفظ بنجاح") != null;
+        if (saved && confirm == null) { log("saved: " + panel); tabTries = 0; go(next); return; }
+        if (confirm != null) {
+            if (wait - saveAt < 2) return;
+            if (saveStage >= 4) { stop("طلعت «حفظ التعديلات» وما قدرت أأكدها. اضغطها بيدك وكمّل"); return; }
+            saveStage = Math.max(saveStage, 2) + 1; saveAt = wait;
+            press(confirm, "حفظ التعديلات (" + panel + ")");
+            return;
+        }
+        boolean open = sheetPanel(panel);
+        if (saveStage >= 2 && !open && wait - saveAt >= 2) { log("saved (tab closed): " + panel); tabTries = 0; go(next); return; }
+        if (saveStage >= 3 && wait - saveAt >= 4) { log("saved (confirm gone): " + panel); tabTries = 0; go(next); return; }
+        N save = button(ns, label);
+        if (save == null) {
+            if (!open && wait >= 3) { log("tab closed: " + panel); tabTries = 0; go(next); return; }
+            if (wait > 10) stop("ما لقيت «" + label + "». أرسل السجل 📄");
+            return;
+        }
+        if (wait - saveAt < 3) return;
+        N e = problem(ns);
+        if (saveStage == 1 && e != null) { stop("⛔ سلة رفضت الحفظ: " + e.label); return; }
+        if (saveStage >= 1 && ++saveRetries > 3) { String h = hints(ns); stop("ضغطت «" + label + "» وما انحفظ" + (h.isEmpty() ? "" : " — سلة تقول: " + h)); return; }
+        saveStage = 1; saveAt = wait;
+        press(save, label);
+    }
+
+    /** The next tab: in the open sheet its tab; otherwise the section's ✏️ on the draft page. */
+    private void openTab(ArrayList<N> ns, String which, String pencil, int next) {
+        wait++;
+        if (sheetPanel(which)) { tabTries = 0; saveRetries = 0; payAttempt = 0; tickAttempt = 0; pickAt = -10; go(next); return; }
+        if (wait - pickAt < 2) return;
+        if (++tabTries > 8) { stop("ما قدرت أفتح «" + pencil + "». أرسل السجل 📄"); return; }
+        N t = byId(ns, "mobile-edit-tab-" + which);
+        if (t != null) { pickAt = wait; press(t, "تبويب " + which); return; }
+        N p = findText(ns, pencil);
+        if (p != null) { pickAt = wait; press(p, pencil); return; }
+        seek(pencil);
+    }
+
+    /** What's left of the message's amount for the last unpriced product (null when stopped). */
+    private String flexPrice() {
+        float amt = Catalog.parse(order.amount), others = 0;
+        for (int i = 0; i < lines.size(); i++) {
+            if (i == line) continue;
+            int q = 1;
+            try { q = Integer.parseInt(lines.get(i)[1]); } catch (Exception ignored) {}
+            float u = lines.get(i)[2].isEmpty() ? sallaUnit[i] : Catalog.parse(lines.get(i)[2]);
+            if (u < 0) { log("a product's Salla price wasn't read — «" + product + "» keeps Salla's price"); flexLine = -1; return ""; }
+            others += u * q;
+        }
+        int q = 1;
+        try { q = Integer.parseInt(lines.get(line)[1]); } catch (Exception ignored) {}
+        float rest = amt - others;
+        log("price for «" + product + "»: " + order.amount + " − " + Order.money(others) + " = " + Order.money(rest) + " (×" + q + ")");
+        if (rest <= 0) {
+            stop("⚠️ المبلغ " + Order.money(amt) + " أقل من سعر المنتجات الثانية في سلة (" + Order.money(others) + ") — ما يبقى شي لـ«" + product + "». صحّح المبلغ أو اكتب سعر كل منتج في الرسالة");
+            return null;
+        }
+        float u = Math.round(rest / Math.max(1, q) * 100) / 100f;
+        String w = u == Math.rint(u) ? String.valueOf((int) u) : String.format(Locale.US, "%.2f", u);
+        lines.get(line)[2] = w;
+        flexLine = -1;
+        return w;
     }
 
     // ------------------------------------------------------------------ the waybill job (steps 40–49)
