@@ -1618,21 +1618,26 @@ final class Pilot {
             if (x.text.replaceAll("[^\\p{L}]", "").length() < 2 || !meaningful(x.norm)) continue;
             names.add(x);
         }
-        int found = 0;
+        int found = 0, seen = 0;
         ArrayList<Object[]> shots = new ArrayList<>();
         int half = m.widthPixels / 2, pad = (int) (12 * m.density);
+        boolean canShoot = android.os.Build.VERSION.SDK_INT >= 30;
         for (N x : names) {
             String nm = x.text.replaceAll("\\s+", " ").trim();
             String k = Catalog.key(nm);
             if (k.isEmpty() || synced.containsKey(k)) continue;
-            // the picture: the card's square right under its name (two cards a row)
+            // the card: from this name down to the next name in the same column (two cards a row)
             boolean rightCol = x.r.centerX() > half;
-            int left = rightCol ? half + pad / 2 : pad, right = rightCol ? m.widthPixels - pad : half - pad / 2;
-            int top = x.r.bottom + pad / 2, bottom = top + (right - left);
-            for (N y : names) if (y != x && y.r.top > x.r.bottom && (y.r.centerX() > half) == rightCol) bottom = Math.min(bottom, y.r.top - pad);
-            boolean whole = bottom <= bar && bottom - top > 40 * m.density;
-            boolean canShoot = android.os.Build.VERSION.SDK_INT >= 30;
-            if (canShoot && !whole) { // picture cut off at the bottom: take it after the next move
+            int left = rightCol ? half : 0, right = rightCol ? m.widthPixels : half;
+            int top = x.r.top - pad / 2, bottom = -1;
+            for (N y : names) if (y != x && y.r.top > x.r.top + 20 * m.density && (y.r.centerX() > half) == rightCol)
+                bottom = bottom < 0 ? y.r.top - pad / 2 : Math.min(bottom, y.r.top - pad / 2);
+            boolean known = bottom > 0;
+            if (!known) bottom = top + (int) ((right - left) * 1.6f); // no card under it on screen: a card is about this tall
+            boolean whole = bottom <= bar && top >= listTop - pad;
+            log("  «" + nm + "» name " + x.r.toShortString() + " card " + left + "," + top + "-" + right + "," + bottom + (known ? "" : " (est)") + (whole ? "" : " CUT"));
+            if (!noPic.containsKey(k) && !synced.containsKey(k)) seen++;
+            if (canShoot && !whole) {
                 if (!noPic.containsKey(k)) { Catalog.Product q = new Catalog.Product(); q.name = nm; noPic.put(k, q); }
                 continue;
             }
@@ -1641,10 +1646,10 @@ final class Pilot {
             synced.put(k, p);
             noPic.remove(k);
             found++;
-            if (canShoot) shots.add(new Object[]{p, new Rect(left, top, right, bottom)});
+            if (canShoot) shots.add(new Object[]{p, new Rect(left, top, right, Math.min(bottom, bar)), k});
         }
         log("products: +" + found + " (" + synced.size() + " so far), pictures " + shots.size());
-        if (found == 0) syncIdle++; else syncIdle = 0;
+        if (found == 0 && seen == 0) syncIdle++; else syncIdle = 0;
         if (syncIdle >= 3 || synced.size() >= 800 || syncScrolls > 300) { finishSync(); return; }
         if (!shots.isEmpty() && android.os.Build.VERSION.SDK_INT >= 30) { shoot(shots); syncSwipeDue = true; syncAt = wait; return; }
         syncScrolls++;
@@ -1688,11 +1693,19 @@ final class Pilot {
                             Catalog.Product p = (Catalog.Product) s[0];
                             Rect c = (Rect) s[1];
                             c.intersect(0, 0, bm.getWidth(), bm.getHeight());
-                            if (c.width() < 10 || c.height() < 10) continue;
-                            android.graphics.Bitmap cut = android.graphics.Bitmap.createBitmap(bm, c.left, c.top, c.width(), c.height());
+                            Rect pic = c.width() < 10 || c.height() < 10 ? null : picture(bm, c);
+                            if (pic == null) { // nothing picture-like in the card: look again on the next screen (twice at most)
+                                String k = (String) s[2];
+                                int n = picTries.containsKey(k) ? picTries.get(k) : 0;
+                                log("  no picture in «" + p.name + "» card " + c.toShortString() + (n < 2 ? " — again later" : ""));
+                                if (n < 2) { picTries.put(k, n + 1); synced.remove(k); noPic.put(k, p); }
+                                continue;
+                            }
+                            android.graphics.Bitmap cut = android.graphics.Bitmap.createBitmap(bm, pic.left, pic.top, pic.width(), pic.height());
                             java.io.File f = new java.io.File(Catalog.imgDir(svc), Integer.toHexString(Catalog.key(p.name).hashCode()) + ".jpg");
                             try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { cut.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, o); }
                             p.img = f.getName();
+                            log("  picture «" + p.name + "» " + pic.toShortString());
                         }
                     } catch (Exception e) { log("picture: " + e); }
                     syncShotsPending--;
@@ -1700,6 +1713,57 @@ final class Pilot {
                 @Override public void onFailure(int code) { log("screenshot failed (" + code + ")"); syncShotsPending--; }
             });
         } catch (Exception e) { log("screenshot: " + e); syncShotsPending--; }
+    }
+
+    private final java.util.HashMap<String, Integer> picTries = new java.util.HashMap<>();
+
+    /**
+     * The product photo inside a card: the tallest block of "busy" rows (pixels unlike the card's background),
+     * then trimmed left/right. Text lines are thin, the photo is tall. Null if none, or if it runs off the card's bottom.
+     */
+    private static Rect picture(android.graphics.Bitmap bm, Rect c) {
+        int w = c.width(), h = c.height();
+        int[] px = new int[w * h];
+        bm.getPixels(px, 0, w, c.left, c.top, w, h);
+        // the background: the commonest colour on the card's edges
+        java.util.HashMap<Integer, Integer> tally = new java.util.HashMap<>();
+        for (int i = 0; i < w; i += 3) { tally.merge(px[i] | 0xFF000000, 1, Integer::sum); tally.merge(px[(h - 1) * w + i] | 0xFF000000, 1, Integer::sum); }
+        for (int j = 0; j < h; j += 3) { tally.merge(px[j * w] | 0xFF000000, 1, Integer::sum); tally.merge(px[j * w + w - 1] | 0xFF000000, 1, Integer::sum); }
+        int bg = 0, most = -1;
+        for (java.util.Map.Entry<Integer, Integer> e : tally.entrySet()) if (e.getValue() > most) { most = e.getValue(); bg = e.getKey(); }
+        boolean[] busy = new boolean[h];
+        for (int j = 0; j < h; j++) {
+            int n = 0, all = 0;
+            for (int i = 0; i < w; i += 3) { all++; if (far(px[j * w + i], bg)) n++; }
+            busy[j] = n > all * 0.12f;
+        }
+        // tallest run of busy rows (small gaps allowed)
+        int bestA = -1, bestB = -1, a = -1, lastBusy = -1, gap = (int) Math.max(4, h * 0.01f);
+        for (int j = 0; j <= h; j++) {
+            boolean b = j < h && busy[j];
+            if (b) { if (a < 0) a = j; lastBusy = j; }
+            else if (a >= 0 && j - lastBusy > gap) {
+                if (lastBusy - a > bestB - bestA) { bestA = a; bestB = lastBusy; }
+                a = -1;
+            }
+        }
+        if (a >= 0 && lastBusy - a > bestB - bestA) { bestA = a; bestB = lastBusy; }
+        if (bestA < 0 || bestB - bestA < w * 0.4f) return null;
+        if (bestB >= h - 3) return null; // runs off the bottom: the photo is cut
+        // trim left/right
+        int l = w, r = -1;
+        for (int i = 0; i < w; i++) {
+            int n = 0, all = 0;
+            for (int j = bestA; j <= bestB; j += 3) { all++; if (far(px[j * w + i], bg)) n++; }
+            if (n > all * 0.12f) { if (i < l) l = i; r = i; }
+        }
+        if (r - l < w * 0.3f) return null;
+        return new Rect(c.left + l, c.top + bestA, c.left + r + 1, c.top + bestB + 1);
+    }
+
+    private static boolean far(int p, int q) {
+        int dr = ((p >> 16) & 255) - ((q >> 16) & 255), dg = ((p >> 8) & 255) - ((q >> 8) & 255), db = (p & 255) - (q & 255);
+        return dr * dr + dg * dg + db * db > 30 * 30;
     }
 
     private void finishSync() {
