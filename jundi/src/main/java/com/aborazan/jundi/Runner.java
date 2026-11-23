@@ -896,7 +896,7 @@ final class Runner {
             }
             if (zombie) {
                 Prefs.p(svc).edit().putLong("zombie_until", System.currentTimeMillis() + 10 * 60_000L).apply();
-                inviteAlliance();
+                inviteAlliance(after);
             }
             return 1;
         }
@@ -904,11 +904,11 @@ final class Runner {
     }
 
     /** After a rally: "Invite" next to the red rally icon → the alliance (GUN1) in the list → send. */
-    private void inviteAlliance() {
+    private void inviteAlliance(Screen first) {
         Screen.Word inv = null;
+        // it shows for about two seconds only: the screen right after sending first, then quick looks
         for (int i = 0; i < 3 && inv == null; i++) {
-            sleep(900, 1300);
-            Screen s = look(i == 0 ? "بعد الرالي (Invite)" : null);
+            Screen s = i == 0 && first != null ? first : look(i <= 1 ? "بعد الرالي (Invite)" : null);
             if (s == null) continue;
             for (Screen.Word l : s.lines)
                 if (l.low.replaceAll("[^a-z]", "").startsWith("invite") && l.r.centerX() > s.w * 0.5f) { inv = l; break; }
@@ -1156,6 +1156,12 @@ final class Runner {
                     if (h != null && h.score >= 0.75 && h.score <= 1.0) { bx = h.x; by = h.y; }
                 }
             } finally { b.recycle(); }
+            if (s.anyLine("CONGRATULATIONS", "X2 REWARDS", "REWARDS!") != null || (s.has("Despawns") && (s.has("Dig Site") || s.has("Drone")))) {
+                log("🎁 أخذت نصيبي من " + (dig ? "الحفار" : "الطيارة"));
+                status.say("🎁 أخذت نصيبي");
+                back(); sleep(700, 1000);
+                return;
+            }
             if (left < 0) {
                 // it was in its last minute and the site is gone: the dig is over
                 if (lastLeft >= 0 && lastLeft <= 60 && siteX < 0) {
@@ -1243,6 +1249,25 @@ final class Runner {
             if (d < sd) { sd = d; site = x; }
         }
         java.util.regex.Pattern t = java.util.regex.Pattern.compile("(?<![0-9])(\\d{1,2}):(\\d{2})(?::(\\d{2}))?(?![0-9])");
+        // the dig window: the time left sits next to its title ("Dig Up Treasure  00:00:19")
+        Screen.Word title = s.anyLine("Dig Up Treasure", "Test Flight", "Repair");
+        if (title != null && (s.has("Digging") || s.has("Rate"))) {
+            for (Screen.Word x : s.lines) {
+                if (Math.abs(x.r.centerY() - title.r.centerY()) > s.h * 0.05f || x.r.centerX() > s.w * 0.6f) continue;
+                java.util.regex.Matcher m = t.matcher(x.text.replace('O', '0').replace('o', '0').replace('B', '8').replace(" ", ""));
+                if (!m.find() || m.group(3) == null) continue;
+                int a = Integer.parseInt(m.group(1)), b2 = Integer.parseInt(m.group(2)), c3 = Integer.parseInt(m.group(3));
+                if (b2 > 59 || c3 > 59) continue;
+                int secs = a * 3600 + b2 * 60 + c3;
+                if (secs <= 3 * 3600) {
+                    for (Screen.Word y : s.lines) {
+                        String l = y.low.replaceAll("[^a-z]", "");
+                        if (l.contains("digsite") || l.contains("drone")) { siteX = y.cx(); siteY = y.r.centerY(); break; }
+                    }
+                    return secs;
+                }
+            }
+        }
         if (site != null) {
             siteX = site.cx(); siteY = site.r.centerY();
             // the time floats just over the name: "02:06", then only the seconds ("55") under a minute
@@ -1259,7 +1284,7 @@ final class Runner {
                     if (b2 > 59) continue;
                     if (m.group(3) != null) { int c3 = Integer.parseInt(m.group(3)); if (c3 > 59) continue; secs = a * 3600 + b2 * 60 + c3; }
                     else secs = a * 60 + b2;
-                } else if (c.matches("\\d{1,2}") && digLast >= 0 && digLast <= 90) {
+                } else if (c.matches("\\d{1,2}") && Integer.parseInt(c) <= 59 && (digLast < 0 || digLast <= 90)) {
                     secs = Integer.parseInt(c);
                 }
                 if (secs < 0 || secs > 3 * 3600) continue;
@@ -1697,9 +1722,17 @@ final class Runner {
             for (int i = 0; i < 4 && (c == null || c.line("Private") == null); i++) { sleep(500, 800); c = look("الشات"); }
             Screen.Word priv = c == null ? null : c.line("Private");
             if (priv != null) {
-                tapMid(priv.r, "Private");
-                sleep(700, 1000);
-                return true;
+                for (int k = 0; k < 2; k++) {
+                    tapMid(priv.r, "Private");
+                    sleep(900, 1300);
+                    Screen p = look("بعد Private");
+                    if (p == null || p.anyLine("Groups", "Search by Username", "Multi-Select", "Season7") != null) return true;
+                    log("قائمة الخاص ما انفتحت، أضغط Private مرة ثانية");
+                    Screen.Word again = p.line("Private");
+                    if (again != null) priv = again;
+                }
+                log("ما انفتحت قائمة الخاص، أرجع وأعيد");
+                continue;
             }
             log("ما انفتح الشات، أرجع وأعيد");
         }
