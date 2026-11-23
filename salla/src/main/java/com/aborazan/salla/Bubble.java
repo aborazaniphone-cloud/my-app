@@ -536,7 +536,7 @@ public class Bubble extends AccessibilityService {
         lp.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         try { wm.updateViewLayout(bubble, lp); } catch (Exception ignored) {}
         h.removeCallbacks(touchBack);
-        h.postDelayed(touchBack, 2200); // covers the slow 1.9 s swipe too
+        h.postDelayed(touchBack, 800); // the stroke starts 200 ms in and lasts ≤ 450 ms; you can still stop it between taps
     }
 
     private final Runnable touchBack = () -> {
