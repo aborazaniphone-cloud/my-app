@@ -843,7 +843,12 @@ final class Pilot {
             }
 
             case 5: // العنوان الوطني المختصر
-                n = edit(ns, "ادخل الرمز المختصر", "ابحث عن عنوانك", "الوطني المختصر");
+                n = null;
+                if (sheetAddress) { // the new sheet: the search box at the top (right above «العنوان المختصر يجب…») gives the suggestions
+                    N hint = findText(ns, "العنوان المختصر يجب");
+                    if (hint != null) for (N x : ns) if (x.edit && x.r.bottom <= hint.r.top + 40 && (n == null || x.r.bottom > n.r.bottom)) n = x;
+                }
+                if (n == null) n = edit(ns, "ادخل الرمز المختصر", "ابحث عن عنوانك", "الوطني المختصر");
                 if (n != null && wait >= 1) { type(n, code, "العنوان المختصر"); go(6); return; }
                 if (n != null) { wait++; return; } // let the shipping form open fully
                 seek("العنوان الوطني المختصر");
@@ -1320,7 +1325,10 @@ final class Pilot {
                     }
                     return;
                 }
-                if (edit(ns, "ادخل الرمز المختصر", "ابحث عن عنوانك", "الوطني المختصر") != null) { go(5); return; } // the address form is open
+                if (findText(ns, "العنوان المختصر يجب") != null || findText(ns, "اختر الدولة") != null || anywhere("address_form") != null
+                        || edit(ns, "ادخل الرمز المختصر", "ابحث عن عنوانك", "الوطني المختصر") != null) { // the address form is open
+                    sheetAddress = true; log("address form open"); go(5); return;
+                }
                 n = findText(ns, "شحن وتوصيل");
                 if (n != null && wait - pickAt >= 3) { pickAt = wait; choose(ns, n, "شحن وتوصيل"); }
                 if (wait > 14) stop("ما قدرت أختار «شحن وتوصيل». أرسل السجل 📄");
@@ -1390,7 +1398,7 @@ final class Pilot {
     private String draftNo;
     private int saveStage, saveAt = -10, saveRetries, pickAt = -10, qtyAt = -10, tabTries;
     private boolean[] lineAdded = new boolean[64];
-    private boolean productsChanged, inlineInvoice;
+    private boolean productsChanged, inlineInvoice, sheetAddress;
     private int homeTabTaps;
     private int invTaps;
 
