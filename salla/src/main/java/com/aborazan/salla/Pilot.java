@@ -647,10 +647,10 @@ final class Pilot {
             case 30: { // the order is in: close its sheet, then the «الطلبات» tab, so Salla is ready for the next order
                 wait++;
                 if (byId(ns, "add-new") != null || button(ns, "طلب جديد") != null) {
-                    if (verifyTicks == 0) log("orders list ready — checking the order");
-                    if (findText(ns, "تغيير حالة الطلب") == null) { verifyOrder(ns); return; }
+                    // the order was seen created (step 16): no checking the list — it lags behind
+                    if (findText(ns, "تغيير حالة الطلب") == null) { log("orders list ready"); stop(doneMsg); return; }
                 }
-                if (wait > 24) { notVerified("⚠️ ما قدرت أرجع لقائمة الطلبات وأتأكد من الطلب — ما أرسلت شي للعميل. شيّك عليه في سلة"); return; }
+                if (wait > 24) { log("orders list not reached — the order is created anyway"); stop(doneMsg); return; }
                 if (wait - backAt < 2) return;
                 if (findText(ns, "تغيير حالة الطلب") != null && backs < 3) { // the order sheet covers everything, tabs included
                     backs++; backAt = wait;
@@ -1089,7 +1089,11 @@ final class Pilot {
                 String no = orderNumber(ns);
                 boolean stillDraft = button(ns, "مسح المسودة") != null || button(ns, "انشاء الطلب") != null;
                 if (no == null) no = draftNo;
-                if (findText(ns, "تم انشاء الطلب بنجاح") != null || (!stillDraft && wait >= 3 && (confirmTaps > 0 || createRetries > 0 || wait >= 6))) {
+                // created = Salla's «تم إنشاء الطلب بنجاح», or the draft page turned into the order's page (its actions show)
+                boolean orderPage = findText(ns, "تغيير حالة الطلب") != null || findText(ns, "فاتورة الطلب") != null || findText(ns, "إصدار البوليصة") != null || findText(ns, "طباعة بوليصة الشحن") != null;
+                boolean toastOk = findText(ns, "تم انشاء الطلب بنجاح") != null;
+                if (toastOk || (!stillDraft && orderPage)) {
+                    log("order created ✓ (" + (toastOk ? "«تم إنشاء الطلب بنجاح»" : "the order page with its actions") + ")");
                     order.done = true;
                     if (no != null) order.sallaNo = no;
                     order.save(svc);
