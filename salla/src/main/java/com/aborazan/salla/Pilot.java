@@ -874,14 +874,24 @@ final class Pilot {
                 return;
 
             case 6: // pick the suggestion, then wait for Salla to fill the address and load the couriers
+                if (sheetAddress && formLost()) { redoAddress(); return; }
                 if (addressResolved(ns)) { log("address resolved"); go(7); return; }
                 n = suggestion(ns);
-                if (n != null && wait % 3 == 1) { tap(n, "اقتراح " + code); pickedSuggestion = true; }
+                if (n != null && wait % 3 == 1) {
+                    // with the keyboard up, the sheet's «حفظ / إلغاء تعديلات العنوان» sit over the list: never tap them
+                    int btn = Integer.MAX_VALUE;
+                    for (N b : ns) if (!b.edit && (b.norm.contains("الغاء تعديلات العنوان") || b.norm.contains("حفظ تعديلات العنوان")) && b.r.top > n.r.top - 10) btn = Math.min(btn, b.r.top);
+                    if (btn < n.r.bottom) {
+                        if (btn - n.r.top >= 40) { gesture(n.r.centerX(), n.r.top + (btn - n.r.top) / 2f); log("tap اقتراح " + code + " above the sheet buttons"); pickedSuggestion = true; }
+                        else { svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); log("keyboard down — the buttons cover the suggestion"); }
+                    } else { tap(n, "اقتراح " + code); pickedSuggestion = true; }
+                }
                 if (++wait > 14) stop("⛔ سلة ما لقت العنوان المختصر " + code + ". تأكد منه أو حدد الموقع بيدك");
                 return;
 
             case 7: // سمسا (Salla shows the couriers once the address is known)
                 n = smsa(ns);
+                if (n == null && sheetAddress && formLost()) { redoAddress(); return; }
                 if (n != null) { if (choose(ns, n, Store.carrier(svc))) { saveStage = 0; if (step >= 60 || sheetAddress) go(72); else go(76); } return; }
                 if (++wait < 3) return;
                 if (order.intl() && wait > 15) { log("no SMSA for this address — by hand"); go(32); return; }
@@ -3086,7 +3096,23 @@ final class Pilot {
         log("tap " + why + " (المربع) at " + x + "," + cy);
     }
 
+    private int addressRedos;
+
+    /** The sheet's address form is gone (only the three «طريقة التوصيل» choices left): it was cancelled. */
+    private boolean formLost() {
+        return sheetPanel("address") && !anywhereText("العنوان المختصر يجب") && !anywhereText("اختر الدولة") && !anywhereText("الوطني المختصر")
+                && !anywhereText("سمسا") && anywhereText("لا يتطلب شحن");
+    }
+
+    private void redoAddress() {
+        if (++addressRedos > 2) { stop("انمسح نموذج العنوان أكثر من مرة. أرسل السجل 📄"); return; }
+        log("the address form is gone — choosing «شحن وتوصيل» again (" + addressRedos + ")");
+        pickedSuggestion = false; pickAt = -10;
+        go(71);
+    }
+
     private boolean addressResolved(ArrayList<N> ns) {
+        if (sheetAddress && formLost()) return false;
         String c = code.toLowerCase(Locale.ROOT);
         // the couriers (سمسا) only show once Salla knows the address
         if (smsa(ns) != null) return true;
