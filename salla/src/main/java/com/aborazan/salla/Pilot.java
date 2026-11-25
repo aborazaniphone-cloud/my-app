@@ -868,7 +868,8 @@ final class Pilot {
                     if (hint != null) for (N x : ns) if (x.edit && x.r.bottom <= hint.r.top + 40 && (n == null || x.r.bottom > n.r.bottom)) n = x;
                 }
                 if (n == null) n = edit(ns, "ادخل الرمز المختصر", "ابحث عن عنوانك", "الوطني المختصر");
-                if (n != null && wait >= 1) { type(n, code, "العنوان المختصر"); go(6); return; }
+                if (n != null && retypeCode && !n.text.trim().isEmpty()) { type(n, "", "مسح العنوان المختصر"); retypeCode = false; wait = 0; return; }
+                if (n != null && wait >= 1) { retypeCode = false; type(n, code, "العنوان المختصر"); sugTaps = 0; go(6); return; }
                 if (n != null) { wait++; return; } // let the shipping form open fully
                 seek("العنوان الوطني المختصر");
                 return;
@@ -877,6 +878,12 @@ final class Pilot {
                 if (sheetAddress && formLost()) { redoAddress(); return; }
                 if (addressResolved(ns)) { log("address resolved"); go(7); return; }
                 n = suggestion(ns);
+                if (sheetAddress && n == null && pickedSuggestion && wait >= 6 && anywhereText("لا توجد طرق شحن")) { // the pick didn't take
+                    if (++addressRedos > 3) { stop("سلة ما قبلت العنوان المختصر " + code + ". اختره بيدك وكمّل"); return; }
+                    log("no couriers after the pick — typing the short address again (" + addressRedos + ")");
+                    pickedSuggestion = false; retypeCode = true; go(5); return;
+                }
+                if (n != null && sheetAddress && wait % 3 == 1 && sugTaps++ % 2 == 0) { clickNode(n, "اقتراح " + code); pickedSuggestion = true; wait++; return; } // no finger: buttons/keyboard can't get in the way
                 if (n != null && wait % 3 == 1) {
                     // with the keyboard up, the sheet's «حفظ / إلغاء تعديلات العنوان» sit over the list: never tap them
                     int btn = Integer.MAX_VALUE;
@@ -3096,7 +3103,8 @@ final class Pilot {
         log("tap " + why + " (المربع) at " + x + "," + cy);
     }
 
-    private int addressRedos;
+    private int addressRedos, sugTaps;
+    private boolean retypeCode;
 
     /** The sheet's address form is gone (only the three «طريقة التوصيل» choices left): it was cancelled. */
     private boolean formLost() {
@@ -3116,6 +3124,7 @@ final class Pilot {
         String c = code.toLowerCase(Locale.ROOT);
         // the couriers (سمسا) only show once Salla knows the address
         if (smsa(ns) != null) return true;
+        if (sheetAddress) return !anywhereText("لا توجد طرق شحن") && anywhereText(Store.carrier(svc)); // the sheet: only the couriers count
         // the suggestion was tapped and the list closed
         if (pickedSuggestion && suggestion(ns) == null && wait >= 3) return true;
         for (N n : ns) {
