@@ -35,7 +35,7 @@ import java.util.Locale;
 
 public class MainActivity extends Activity implements PhotoView.Listener {
 
-    private static final int REQ_CAM = 1, REQ_PICK = 2;
+    private static final int REQ_CAM = 1, REQ_PICK = 2, REQ_PERM = 3;
     private static final String[] NAMES = {"", "زين", "أسود", "أبيض", "متلاصق"};
 
     private PhotoView photo;
@@ -62,6 +62,11 @@ public class MainActivity extends Activity implements PhotoView.Listener {
         if (b != null && b.getString("cam") != null) camUri = Uri.parse(b.getString("cam"));
         buildUi();
         handle(getIntent());
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (calibTv != null) showCalib();
     }
 
     @Override protected void onSaveInstanceState(Bundle o) {
@@ -111,6 +116,8 @@ public class MainActivity extends Activity implements PhotoView.Listener {
         col.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 30));
         scroll.addView(col);
 
+        col.addView(Ui.row(this,
+                Ui.button(this, "🎥 فرز مباشر بالكاميرا", Ui.GREEN, Ui.WHITE, v -> startActivity(new Intent(this, LiveActivity.class)))));
         col.addView(Ui.row(this,
                 Ui.button(this, "📷 صوّر", Ui.BROWN, Ui.WHITE, v -> takePhoto()),
                 Ui.button(this, "🖼 من الاستوديو", Ui.BROWN2, Ui.WHITE, v -> pick())));
@@ -252,31 +259,12 @@ public class MainActivity extends Activity implements PhotoView.Listener {
     }
 
     // ---------------- colours the user taught ----------------
-    private float[][] cents() {
-        float[][] c = new float[4][];
-        for (int k = 1; k <= 3; k++) {
-            int n = sp.getInt("n" + k, 0);
-            c[k] = n > 0 ? new float[]{sp.getFloat("L" + k, 0), sp.getFloat("a" + k, 0), sp.getFloat("b" + k, 0)}
-                    : Analyzer.DEFAULT_LAB[k].clone();
-        }
-        return c;
-    }
+    private float[][] cents() { return Calib.cents(sp); }
 
-    private void addSample(int k, float[] s) {
-        int n = sp.getInt("n" + k, 0);
-        float L = sp.getFloat("L" + k, 0), a = sp.getFloat("a" + k, 0), b = sp.getFloat("b" + k, 0);
-        // newer taps count more (lighting changes between photos)
-        float w = n == 0 ? 1f : Math.max(0.35f, 1f / (n + 1));
-        sp.edit().putInt("n" + k, n + 1)
-                .putFloat("L" + k, L + (s[0] - L) * w)
-                .putFloat("a" + k, a + (s[1] - a) * w)
-                .putFloat("b" + k, b + (s[2] - b) * w).apply();
-    }
+    private void addSample(int k, float[] v) { Calib.add(sp, k, v); }
 
     private void resetCalib() {
-        SharedPreferences.Editor e = sp.edit();
-        for (int k = 1; k <= 3; k++) e.remove("n" + k).remove("L" + k).remove("a" + k).remove("b" + k);
-        e.apply();
+        Calib.reset(sp);
         showCalib();
         analyse(false);
     }
@@ -294,6 +282,10 @@ public class MainActivity extends Activity implements PhotoView.Listener {
 
     // ---------------- photo in ----------------
     private void takePhoto() {
+        if (checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.CAMERA}, REQ_PERM);
+            return;
+        }
         try {
             ContentValues v = new ContentValues();
             v.put(MediaStore.Images.Media.DISPLAY_NAME, "farraz_" + System.currentTimeMillis() + ".jpg");
@@ -308,6 +300,14 @@ public class MainActivity extends Activity implements PhotoView.Listener {
             toast("ما لقيت تطبيق كاميرا");
         } catch (Exception e) {
             toast("ما قدرت أفتح الكاميرا: " + e.getMessage());
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(req, perms, res);
+        if (req == REQ_PERM) {
+            if (res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) takePhoto();
+            else toast("لازم تسمح للكاميرا");
         }
     }
 
@@ -384,7 +384,7 @@ public class MainActivity extends Activity implements PhotoView.Listener {
         final Bitmap s = src;
         final Rect a = area == null ? null : new Rect(area);
         final float[][] c = cents();
-        final float strict = (sp.getInt("strict", 50) - 50) / 50f;
+        final float strict = Calib.strict(sp);
         final boolean sg = showGood;
         new Thread(() -> {
             Analyzer.Result r = null;
