@@ -568,7 +568,7 @@
       var sum = (c ? parseFloat(c[1].replace(/,/g, '')) : 0) + (sh ? parseFloat(sh[1].replace(/,/g, '')) : 0);
       if (sum) total = String(Math.round(sum * 100) / 100);
     }
-    return { name: name, phone: clean(phone), total: total, no: orderNo() };
+    return { name: name, phone: clean(phone), total: total, no: orderNo(), paid: hasText('الطلب مدفوع') };
   }
   // test 6: «إنشاء الطلب» → confirm → the invoice as a PDF (if the order is already made: the invoice only)
   async function create() {

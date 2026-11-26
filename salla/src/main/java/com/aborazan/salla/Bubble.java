@@ -391,6 +391,26 @@ public class Bubble extends AccessibilityService {
         paint();
     }
 
+    /**
+     * From the in-app Salla browser: «your order is in» to the customer, then the invoice PDF — both sent by
+     * pressing WhatsApp's send button for him. False when this service is off (nothing sent).
+     */
+    static boolean sendOrderToCustomer(String name, String phoneDigits, String no, String total, boolean paid, java.io.File pdf) {
+        final Bubble b = instance;
+        if (b == null) return false;
+        final Order o = new Order();
+        o.name = name == null ? "" : name;
+        String d = phoneDigits == null ? "" : phoneDigits.replaceAll("\\D", "");
+        if (d.startsWith("966")) { o.dial = "966"; o.phone = d.substring(3); }
+        else if (d.length() > 8) { o.dial = d.substring(0, d.length() - 8); o.phone = d.substring(d.length() - 8); }
+        else o.phone = d;
+        o.sallaNo = no == null ? "" : no;
+        o.total = total == null ? "" : total;
+        o.pay = paid ? "paid" : "unpaid";
+        b.h.post(() -> b.sendConfirm(o, pdf == null ? null : () -> b.h.postDelayed(() -> b.sendPdf(o, pdf, "🧾", null), 2500)));
+        return true;
+    }
+
     static final String DEFAULT_WB_MSG = "هذي بوليصة شحن طلبك رقم {رقم_الطلب} 📦";
 
     /** The PDF to the customer's chat (WhatsApp asks «إرسال؟» — pressed for him), then a short line about it. */

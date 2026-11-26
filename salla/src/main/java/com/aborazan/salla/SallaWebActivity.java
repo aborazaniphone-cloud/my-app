@@ -293,27 +293,29 @@ public class SallaWebActivity extends Activity {
         sendInvoice(f);
     }
 
-    /** The invoice PDF to the customer's WhatsApp chat, with the «your order is in» message as its caption. */
+    /** «تم إضافة طلبك…» then the invoice PDF to the customer, sent on their own (WhatsApp's send pressed by the bubble service). */
     private void sendInvoice(java.io.File f) {
         String name = "", phone = "", total = "", no = "";
+        boolean paid = true;
         try {
             org.json.JSONObject j = new org.json.JSONObject(invInfo == null ? "{}" : invInfo);
-            name = j.optString("name"); phone = j.optString("phone").replaceAll("\\D", ""); total = j.optString("total"); no = j.optString("no");
+            name = j.optString("name"); phone = j.optString("phone").replaceAll("\\D", ""); total = j.optString("total"); no = j.optString("no"); paid = j.optBoolean("paid", true);
         } catch (Exception ignored) {}
-        String text = Order.prefs(this).getString("msgTpl", Bubble.DEFAULT_MSG)
-                .replace("{الاسم}", name).replace("{رقم_الطلب}", no.isEmpty() ? "" : "#" + no)
-                .replace("{المبلغ}", total).replace("{رابط_الدفع}", "")
-                .replaceAll("[ \t]+\n", "\n").replaceAll("\n{3,}", "\n\n").trim();
+        if (phone.length() < 8) { note("⛔ ما لقيت رقم العميل في الطلب — أفتح الفاتورة بس"); viewPdf(f); return; }
+        if (Bubble.sendOrderToCustomer(name, phone, no, total, paid, f)) {
+            note("📤 يرسل للعميل +" + phone + ": رسالة التأكيد ثم الفاتورة (يضغط إرسال بنفسه)");
+            return;
+        }
+        // the bubble service is off: open WhatsApp with the PDF, he presses send
+        note("⚠️ خدمة الفقاعة مطفية، فما أقدر أضغط إرسال — أفتح الواتساب والفاتورة جاهزة، اضغط إرسال بيدك");
         String pkg = Order.prefs(this).getString("waPkg", Bubble.WA);
         android.net.Uri u = Waybill.uri(f);
         Intent i = new Intent(Intent.ACTION_SEND).setType("application/pdf")
                 .putExtra(Intent.EXTRA_STREAM, u)
-                .putExtra(Intent.EXTRA_TEXT, text)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         i.setClipData(ClipData.newRawUri("فاتورة", u));
-        if (phone.length() >= 9) i.putExtra("jid", phone + "@s.whatsapp.net");
+        i.putExtra("jid", phone + "@s.whatsapp.net");
         i.setPackage(pkg);
-        note("📤 يفتح الواتساب على " + (phone.isEmpty() ? "(اختر المحادثة)" : "+" + phone) + " — الفاتورة والرسالة جاهزة، اضغط إرسال");
         try { startActivity(i); }
         catch (Exception e) {
             try { i.setPackage(pkg.equals(Bubble.WA) ? Bubble.WAB : Bubble.WA); startActivity(i); }
