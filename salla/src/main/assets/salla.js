@@ -81,7 +81,9 @@
     await press(db, 'مسح المسودة القديمة');
     var cb = await until(function () { var d = dialogWith('مسح هذه المسودة'); var c = d && d.querySelector('#confirmBtn'); return c && vis(c) ? c : null; }, 6000, null);
     if (cb) {
-      cb.click(); L('أكّد المسح (confirmBtn)');
+      await sleep(600); // the window still sliding in ignores a tap
+      var cin = cb.shadowRoot && cb.shadowRoot.querySelector('button');
+      (cin || cb).click(); L('أكّد المسح');
       var gone = await until(function () { return dialogWith('مسح هذه المسودة') ? null : 1; }, 1500, null);
       if (!gone) { var ib = cb.shadowRoot && cb.shadowRoot.querySelector('button'); if (ib) { ib.click(); L('أكّد المسح (الزر الداخلي)'); } }
       return !!(await until(function () { return !draftOpen() && !dialogWith('مسح هذه المسودة') ? 1 : null; }, 8000, 'اختفاء المسودة'));
@@ -212,7 +214,9 @@
   function dialogClosing() { var d = editDialog(); return d && (d.getAttribute('data-state') == 'closed' || getComputedStyle(d).opacity < 0.9) ? 1 : null; }
   // between steps: the last window closed, Salla not busy, a breath
   async function settle() {
-    await until(function () { return editDialog() ? null : 1; }, 4000, null);
+    await sleep(300);
+    // only a window that is closing is waited for; one left open (nothing to save) is used through its tabs
+    await until(function () { return editDialog() && dialogClosing() ? null : 1; }, 4000, null);
     await until(function () { return sallaBusy() ? null : 1; }, 6000, null);
     await sleep(400);
   }
