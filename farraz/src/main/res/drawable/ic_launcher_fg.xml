@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- oud chips on a white card: brown ones kept, a black one circled in red -->
+    <path android:fillColor="#F7F2E7"
+        android:pathData="M30,32 L78,32 Q80,32 80,34 L80,74 Q80,76 78,76 L30,76 Q28,76 28,74 L28,34 Q28,32 30,32 Z" />
+    <path android:fillColor="#8A6440" android:pathData="M36,44 L48,40 L50,46 L38,50 Z" />
+    <path android:fillColor="#6E4E30" android:pathData="M40,58 L52,54 L54,62 L42,66 Z" />
+    <path android:fillColor="#9C7450" android:pathData="M52,42 L60,40 L62,50 L54,51 Z" />
+    <path android:fillColor="#2A221C" android:pathData="M64,57 A5,5 0 1,1 63.99,57 Z" />
+    <path android:strokeColor="#D63A2A" android:strokeWidth="2.5" android:fillColor="#00000000"
+        android:pathData="M64,52 A10,10 0 1,1 63.99,52 Z" />
+</vector>

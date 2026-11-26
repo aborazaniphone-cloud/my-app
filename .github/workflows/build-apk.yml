@@ -44,6 +44,7 @@ jobs:
           cp orudi/build/outputs/apk/debug/orudi-debug.apk Orudi.apk
           cp isba/build/outputs/apk/debug/isba-debug.apk Isba.apk
           cp tasheel/build/outputs/apk/debug/tasheel-debug.apk Tasheel.apk
+          cp farraz/build/outputs/apk/debug/farraz-debug.apk Farraz.apk
 
       - uses: actions/upload-artifact@v4
         with:
@@ -60,6 +61,7 @@ jobs:
             Orudi.apk
             Isba.apk
             Tasheel.apk
+            Farraz.apk
 
       - name: Publish to Releases (latest)
         uses: softprops/action-gh-release@v2
@@ -79,6 +81,7 @@ jobs:
             Orudi.apk
             Isba.apk
             Tasheel.apk
+            Farraz.apk
           make_latest: true
 
       # in-app updates: Salla's APK and its version also go to a PUBLIC repo that holds nothing else
