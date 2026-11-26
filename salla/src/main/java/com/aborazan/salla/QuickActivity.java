@@ -82,9 +82,9 @@ public class QuickActivity extends Activity {
             finish();
             return;
         }
-        Order dup = Order.sameAs(this, o);
+        Order dup = Order.prefs(this).getBoolean("noDup", false) ? Order.sameAs(this, o) : null; // «منع تكرار الطلب» in the main screen
         if (dup != null) {
-            Toast.makeText(this, "⚠️ هذا الطلب انضاف من قبل #" + dup.sallaNo + " — ما سويت شي", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "⚠️ هذا الطلب انضاف من قبل #" + dup.sallaNo + " — ما سويت شي (منع التكرار شغّال)", Toast.LENGTH_LONG).show();
             finish();
             return;
         }

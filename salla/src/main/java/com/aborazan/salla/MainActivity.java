@@ -195,6 +195,12 @@ public class MainActivity extends Activity {
                 v -> startActivity(new Intent(this, StoreActivity.class))), full(this, 44, 8));
         setup.addView(button(this, "🌐 سلة (متصفح) — تجربة", PALE, INK, v -> startActivity(new Intent(this, SallaWebActivity.class))), full(this, 44, 8));
         setup.addView(button(this, "🎙️ الرسالة الصوتية للعميل", PALE, INK, v -> startActivity(new Intent(this, VoiceActivity.class))), full(this, 44, 8));
+        android.widget.CheckBox noDup = new android.widget.CheckBox(this);
+        noDup.setText("🛡️ منع تكرار الطلب (نفس الرسالة ما تنضاف مرتين)");
+        noDup.setTextSize(14);
+        noDup.setChecked(Order.prefs(this).getBoolean("noDup", false));
+        noDup.setOnCheckedChangeListener((b, on) -> Order.prefs(this).edit().putBoolean("noDup", on).apply());
+        setup.addView(noDup);
         setup.addView(button(this, "📦 منتجاتي (" + Catalog.all(this).size() + ")", PALE, INK, v -> startActivity(new Intent(this, ProductsActivity.class))), full(this, 44, 8));
         setup.addView(button(this, "📤 أرسل السجل للمطوّر", PALE, INK, v -> {
             String s = !Pilot.lastLog(this).isEmpty() ? Pilot.lastLog(this) : "(ما فيه سجل — صار شي غلط؟ اكتب وش صار)";
