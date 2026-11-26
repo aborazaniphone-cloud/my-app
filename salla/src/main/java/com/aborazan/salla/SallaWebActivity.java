@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.view.View;
@@ -60,6 +61,7 @@ public class SallaWebActivity extends Activity {
         row.addView(small("🧪 الدفع", v -> testPayment()));
         row.addView(small("🧪 العميل", v -> testCustomer()));
         row.addView(small("🧪 العنوان", v -> testAddress()));
+        row.addView(small("🧪 إنشاء + فاتورة", v -> testCreate()));
         row.addView(small("📄 انسخ الصفحة", v -> dumpPage()));
         row.addView(small("📋 انسخ السجل", v -> copy("سجل المتصفح", lines.toString())));
         HorizontalScrollView hs = new HorizontalScrollView(this);
@@ -129,6 +131,7 @@ public class SallaWebActivity extends Activity {
     private class Bridge {
         @JavascriptInterface public void log(String s) { runOnUiThread(() -> note(s)); }
         @JavascriptInterface public void page(String s) { runOnUiThread(() -> copy("شكل الصفحة", s)); }
+        @JavascriptInterface public void invoice(String no, String id) { runOnUiThread(() -> makeInvoice(no, id)); }
     }
 
     /** The page's buttons, fields and ids (and whether they are on screen), for building the steps. */
@@ -175,6 +178,66 @@ public class SallaWebActivity extends Activity {
         lines.setLength(0);
         note("🧪 الدفع: مدفوع كاملًا + تحويل بنكي + الحساب الأول + إيصال");
         run("SP.payment(" + org.json.JSONObject.quote(receiptB64()) + ")");
+    }
+
+    /** Test 6: create the open draft as an order (a real one — asks first), then its invoice as a PDF. */
+    private void testCreate() {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("🧪 إنشاء الطلب + الفاتورة")
+                .setMessage("بينشئ طلب حقيقي من المسودة المفتوحة، ويطلع فاتورته PDF.\nلو الطلب منشأ من قبل: يطلع الفاتورة بس.")
+                .setPositiveButton("جرّب", (d, w) -> {
+                    lines.setLength(0);
+                    note("🧪 إنشاء + فاتورة");
+                    run("SP.create()");
+                })
+                .setNegativeButton("إلغاء", null)
+                .show();
+    }
+
+    private WebView invWeb;
+
+    /** Opens the order's invoice page in a hidden browser (same login) and prints it straight to a PDF. */
+    private void makeInvoice(String no, String id) {
+        final long t0 = System.currentTimeMillis();
+        note("📄 يفتح الفاتورة في الخلفية…");
+        if (invWeb != null) invWeb.destroy();
+        invWeb = new WebView(this);
+        invWeb.getSettings().setJavaScriptEnabled(true);
+        invWeb.getSettings().setDomStorageEnabled(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(invWeb, true);
+        final boolean[] done = {false};
+        invWeb.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView v, String url) {
+                if (done[0]) return;
+                if (url.contains("accounts.salla.sa") || url.contains("/login")) { done[0] = true; note("⛔ الفاتورة طلبت تسجيل دخول"); return; }
+                done[0] = true;
+                v.postDelayed(() -> writeInvoice(v, no, t0), 1500);
+            }
+        });
+        invWeb.loadUrl("https://s.salla.sa/orders/print-invoices?lng=ar&order_id=" + id);
+    }
+
+    private void writeInvoice(WebView v, String no, long t0) {
+        java.io.File out = new java.io.File(Waybill.dir(this), "inv-" + no + ".pdf");
+        android.print.PrintAttributes a = new android.print.PrintAttributes.Builder()
+                .setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4)
+                .setResolution(new android.print.PrintAttributes.Resolution("pdf", "pdf", 600, 600))
+                .setMinMargins(android.print.PrintAttributes.Margins.NO_MARGINS)
+                .build();
+        android.print.PdfPrint.write(v.createPrintDocumentAdapter("inv-" + no), a, out, new android.print.PdfPrint.Done() {
+            @Override public void ok(java.io.File f) {
+                runOnUiThread(() -> {
+                    note("✅ الفاتورة PDF جاهزة (" + (f.length() / 1024) + " ك.ب) — " + String.format(java.util.Locale.ROOT, "%.1f", (System.currentTimeMillis() - t0) / 1000.0) + " ثانية");
+                    try {
+                        Intent i = new Intent(Intent.ACTION_VIEW);
+                        i.setDataAndType(Waybill.uri(f), "application/pdf");
+                        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivity(i);
+                    } catch (Exception e) { Toast.makeText(SallaWebActivity.this, "ما فيه تطبيق يفتح PDF", Toast.LENGTH_LONG).show(); }
+                });
+            }
+            @Override public void fail(String why) { runOnUiThread(() -> note("⛔ الفاتورة ما انكتبت: " + why)); }
+        });
     }
 
     /** Test 5 on the open draft: no shipping, or a Saudi short address with SMSA and a shipping price. */

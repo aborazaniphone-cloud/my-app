@@ -472,8 +472,9 @@
   function addrPanel() { var p = document.querySelector('#mobile-edit-panel-address'); return p && vis(p) ? p : null; }
   async function chooseRadioLabel(id, text) {
     var x = byIdDeep(id); if (x && x.checked) return true;
-    var lab = all().filter(function (e) { return e.tagName == 'LABEL' && clean(e.innerText) == text && vis(e); })[0];
+    var lab = await until(function () { return all().filter(function (e) { return e.tagName == 'LABEL' && clean(e.innerText) == text && vis(e); })[0]; }, 6000, null);
     if (!lab) { L('⛔ ما لقيت «' + text + '»'); return false; }
+    x = byIdDeep(id); if (x && x.checked) return true;
     await press(lab, text);
     return !!(await until(function () { var y = byIdDeep(id); return y && y.checked ? 1 : null; }, 4000, 'تأشير ' + text));
   }
@@ -536,6 +537,35 @@
     } catch (e) { L('⛔ ' + e); }
   }
 
+  // ---- create the order, then its invoice ----
+  function orderNo() { var m = clean(document.body.innerText).match(/رقم الطلب\s*#\s*(\d{6,})/); return m ? m[1] : ''; }
+  function orderId() { var m = location.pathname.match(/\/orders\/(\d+)/); return m ? m[1] : ''; }
+  function createBtn() { return buttons('إنشاء الطلب').filter(function (e) { return e.id != 'confirmBtn' && !dialogWith('هل أنت متأكد من إنشاء الطلب'); })[0] || null; }
+  function created() { return hasText('تم إنشاء الطلب بنجاح') || buttons('فاتورة الطلب').length ? 1 : null; }
+  // test 6: «إنشاء الطلب» → confirm → the invoice as a PDF (if the order is already made: the invoice only)
+  async function create() {
+    T0 = Date.now();
+    try {
+      var no = orderNo();
+      if (!created()) {
+        var b = await until(createBtn, 6000, 'زر إنشاء الطلب'); if (!b) return;
+        await press(b, 'إنشاء الطلب' + (no ? ' #' + no : ''));
+        var cb = await until(function () { var d = dialogWith('هل أنت متأكد من إنشاء الطلب'); var c = d && d.querySelector('#confirmBtn'); return c && vis(c) ? c : null; }, 6000, 'نافذة التأكيد');
+        if (!cb) return;
+        cb.click(); L('أكد «إنشاء الطلب»');
+        if (!(await until(function () { return dialogWith('هل أنت متأكد من إنشاء الطلب') ? null : 1; }, 1500, null))) {
+          var ib = cb.shadowRoot && cb.shadowRoot.querySelector('button'); if (ib) { ib.click(); L('أكد مرة ثانية'); }
+        }
+        if (!(await until(created, 15000, 'تم إنشاء الطلب'))) return;
+        L('✅ انشأ الطلب' + (no ? ' #' + no : ''));
+      } else L('الطلب منشأ من قبل' + (no ? ' #' + no : '') + ' — الفاتورة بس');
+      var id = orderId();
+      if (!id) { L('⛔ ما لقيت الرقم الداخلي في الرابط: ' + location.pathname); return; }
+      L('الفاتورة: order_id=' + id);
+      Pilot.invoice(no || id, id);
+    } catch (e) { L('⛔ ' + e); }
+  }
+
   var busy = false;
   function once(f) {
     return async function () {
@@ -544,5 +574,5 @@
       try { await f.apply(null, arguments); } finally { window.__spBusy = false; }
     };
   }
-  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address) };
+  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create) };
 })();
