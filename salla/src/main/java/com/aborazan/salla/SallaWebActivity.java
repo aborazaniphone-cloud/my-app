@@ -133,7 +133,7 @@ public class SallaWebActivity extends Activity {
     private class Bridge {
         @JavascriptInterface public void log(String s) { runOnUiThread(() -> note(s)); }
         @JavascriptInterface public void page(String s) { runOnUiThread(() -> copy("شكل الصفحة", s)); }
-        @JavascriptInterface public void invoice(String no, String id) { runOnUiThread(() -> makeInvoice(no, id)); }
+        @JavascriptInterface public void invoice(String no, String id, String info) { runOnUiThread(() -> { invInfo = info; makeInvoice(no, id); }); }
     }
 
     /** The page's buttons, fields and ids (and whether they are on screen), for building the steps. */
@@ -197,6 +197,7 @@ public class SallaWebActivity extends Activity {
     }
 
     private WebView invWeb;
+    private String invInfo;
     private String invStage;
     private boolean invDone;
 
@@ -289,6 +290,38 @@ public class SallaWebActivity extends Activity {
     private void invoiceReady(java.io.File f, long t0, String how) {
         invDone = true;
         note("✅ الفاتورة PDF جاهزة" + how + " (" + (f.length() / 1024) + " ك.ب) — " + String.format(java.util.Locale.ROOT, "%.1f", (System.currentTimeMillis() - t0) / 1000.0) + " ثانية");
+        sendInvoice(f);
+    }
+
+    /** The invoice PDF to the customer's WhatsApp chat, with the «your order is in» message as its caption. */
+    private void sendInvoice(java.io.File f) {
+        String name = "", phone = "", total = "", no = "";
+        try {
+            org.json.JSONObject j = new org.json.JSONObject(invInfo == null ? "{}" : invInfo);
+            name = j.optString("name"); phone = j.optString("phone").replaceAll("\\D", ""); total = j.optString("total"); no = j.optString("no");
+        } catch (Exception ignored) {}
+        String text = Order.prefs(this).getString("msgTpl", Bubble.DEFAULT_MSG)
+                .replace("{الاسم}", name).replace("{رقم_الطلب}", no.isEmpty() ? "" : "#" + no)
+                .replace("{المبلغ}", total).replace("{رابط_الدفع}", "")
+                .replaceAll("[ \t]+\n", "\n").replaceAll("\n{3,}", "\n\n").trim();
+        String pkg = Order.prefs(this).getString("waPkg", Bubble.WA);
+        android.net.Uri u = Waybill.uri(f);
+        Intent i = new Intent(Intent.ACTION_SEND).setType("application/pdf")
+                .putExtra(Intent.EXTRA_STREAM, u)
+                .putExtra(Intent.EXTRA_TEXT, text)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        i.setClipData(ClipData.newRawUri("فاتورة", u));
+        if (phone.length() >= 9) i.putExtra("jid", phone + "@s.whatsapp.net");
+        i.setPackage(pkg);
+        note("📤 يفتح الواتساب على " + (phone.isEmpty() ? "(اختر المحادثة)" : "+" + phone) + " — الفاتورة والرسالة جاهزة، اضغط إرسال");
+        try { startActivity(i); }
+        catch (Exception e) {
+            try { i.setPackage(pkg.equals(Bubble.WA) ? Bubble.WAB : Bubble.WA); startActivity(i); }
+            catch (Exception e2) { note("⛔ ما قدرت أفتح الواتساب — أفتح الملف بدلها"); viewPdf(f); }
+        }
+    }
+
+    private void viewPdf(java.io.File f) {
         try {
             Intent i = new Intent(Intent.ACTION_VIEW);
             i.setDataAndType(Waybill.uri(f), "application/pdf");

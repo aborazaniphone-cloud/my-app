@@ -193,6 +193,12 @@
     await press(b[0], 'فتح تعديل المنتجات');
     return !!(await until(panel, 8000, 'نافذة المنتجات'));
   }
+  // Salla's red «جاري تعديله بالفعل، يرجى الانتظار قليلاً»: it is still on the last change
+  function sallaBusy() { return deepText('جاري تعديله') || deepText('يرجى الانتظار') ? 1 : null; }
+  async function calm(why) {
+    if (sallaBusy()) { L('سلة قالت انتظر' + (why ? ' (' + why + ')' : '') + ' — ينتظر ثانيتين'); await sleep(2000); }
+    await until(function () { return sallaBusy() ? null : 1; }, 6000, null);
+  }
   async function setQty(name, q) {
     var r = await readyRow(name); if (!r) return false;
     for (var k = 0; k < 20; k++) {
@@ -200,7 +206,10 @@
       if (v == q) { L('الكمية ' + q + ' لـ«' + name + '»'); return true; }
       if (!(v < q)) { L('⛔ الكمية ' + v + ' ما أقدر أنزلها'); return false; }
       var plus = inRow(r, 'زيادة الكمية'); if (!plus) { L('⛔ ما لقيت زر +'); return false; }
-      await press(plus, '+'); await sleep(350);
+      await press(plus, '+');
+      // wait for Salla to show the new quantity before any next tap
+      await until(function () { var rr = row(name); var nv = rr && parseInt(val(inRow(rr, 'الكمية'))); return nv && nv != v ? 1 : null; }, 3000, null);
+      await sleep(300); await calm('الكمية');
       r = (await readyRow(name)) || r;
     }
     return false;
@@ -210,7 +219,7 @@
     var inp = inner(inRow(r, 'editable-input'));
     if (!onScreen(inp)) { inp.scrollIntoView({ block: 'center' }); await sleep(400); }
     setVal(inp, String(price)); inp.blur();
-    await sleep(300);
+    await sleep(600); await calm('السعر');
     var r2 = row(name) || r;
     L('السعر ' + val(inRow(r2, 'editable-input')) + ' لـ«' + name + '»');
     return true;
@@ -240,6 +249,8 @@
   // Salla may keep part of the edits for a second save (a new product first, a changed one after): save till nothing is left
   async function saveProducts() {
     for (var round = 1; round <= 3; round++) {
+      if (round > 1) await sleep(1500);
+      await calm('قبل الحفظ');
       var s = await until(saveBtn, round == 1 ? 6000 : 2500, round == 1 ? 'زر الحفظ مفعّل' : null);
       if (!s) { if (round == 1) return false; break; }
       await press(s, 'حفظ تعديلات المنتجات' + (round > 1 ? ' (مرة ' + round + ')' : ''));
@@ -248,6 +259,7 @@
       await press(ok, 'حفظ التعديلات');
       await until(function () { return !panel() || hasText('تم الحفظ بنجاح') || !buttons('حفظ التعديلات').length ? 1 : null; }, 8000, null);
       await sleep(1500);
+      if (sallaBusy()) { await calm('بعد الحفظ'); continue; }
       if (!panel() || (!pending() && !saveBtn())) return true;
       if (pending()) L('باقي تعديل ما انحفظ — يحفظ مرة ثانية');
     }
@@ -542,6 +554,22 @@
   function orderId() { var m = location.pathname.match(/\/orders\/(\d+)/); return m ? m[1] : ''; }
   function createBtn() { return buttons('إنشاء الطلب').filter(function (e) { return e.id != 'confirmBtn' && !dialogWith('هل أنت متأكد من إنشاء الطلب'); })[0] || null; }
   function created() { return hasText('تم إنشاء الطلب بنجاح') || buttons('فاتورة الطلب').length ? 1 : null; }
+  // the customer and the amount, for the WhatsApp message
+  function orderInfo() {
+    var t = digits(clean(document.body.innerText));
+    var cp = [].slice.call(document.querySelectorAll('s-panel')).filter(function (p) { var h = p.querySelector('s-panel-head'); return h && clean(h.innerText) == 'العميل' && vis(p); })[0];
+    var phone = cp ? ([].slice.call(cp.querySelectorAll('s-button')).filter(function (e) { return /^\+\d{8,}$/.test(clean(e.innerText)); })[0] || {}).innerText || '' : '';
+    var name = cp && cp.querySelector('a') ? clean(cp.querySelector('a').innerText) : '';
+    var total = '';
+    var g = t.match(/(?:الإجمالي|المجموع)(?:\s*الكلي)?\s*([0-9][0-9.,]*)/);
+    if (g && t.indexOf('إجمالي السلة ' + g[1]) < 0) total = g[1];
+    if (!total) {
+      var c = t.match(/إجمالي السلة\s*([0-9.,]+)/), sh = t.match(/تكلفة الشحن\s*([0-9.,]+)/);
+      var sum = (c ? parseFloat(c[1].replace(/,/g, '')) : 0) + (sh ? parseFloat(sh[1].replace(/,/g, '')) : 0);
+      if (sum) total = String(Math.round(sum * 100) / 100);
+    }
+    return { name: name, phone: clean(phone), total: total, no: orderNo() };
+  }
   // test 6: «إنشاء الطلب» → confirm → the invoice as a PDF (if the order is already made: the invoice only)
   async function create() {
     T0 = Date.now();
@@ -563,8 +591,9 @@
       } else L('الطلب منشأ من قبل' + (no ? ' #' + no : '') + ' — الفاتورة بس');
       var id = orderId();
       if (!id) { L('⛔ ما لقيت الرقم الداخلي في الرابط: ' + location.pathname); return; }
-      L('الفاتورة: order_id=' + id);
-      Pilot.invoice(no || id, id);
+      var info = orderInfo();
+      L('الفاتورة: order_id=' + id + ' — ' + info.name + ' ' + info.phone + ' — ' + info.total + ' ريال');
+      Pilot.invoice(no || id, id, JSON.stringify(info));
     } catch (e) { L('⛔ ' + e); }
   }
 
