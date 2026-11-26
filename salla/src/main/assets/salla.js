@@ -76,6 +76,13 @@
     var b = buttons('مسح المسودة');
     if (!b.length) return false;
     await press(b[0], 'مسح المسودة القديمة');
+    var cb = await until(function () { var d = dialogWith('مسح هذه المسودة'); var c = d && d.querySelector('#confirmBtn'); return c && vis(c) ? c : null; }, 6000, null);
+    if (cb) {
+      cb.click(); L('أكّد المسح (confirmBtn)');
+      var gone = await until(function () { return dialogWith('مسح هذه المسودة') ? null : 1; }, 1500, null);
+      if (!gone) { var ib = cb.shadowRoot && cb.shadowRoot.querySelector('button'); if (ib) { ib.click(); L('أكّد المسح (الزر الداخلي)'); } }
+      return !!(await until(function () { return !draftOpen() && !dialogWith('مسح هذه المسودة') ? 1 : null; }, 8000, 'اختفاء المسودة'));
+    }
     var ok = await until(function () {
       var d = dialogWith('مسح هذه المسودة'); if (!d) return null;
       var inside = buttons('مسح المسودة').filter(function (b) { return d.contains(b) || (d.shadowRoot && d.shadowRoot.contains(b)); });
@@ -292,28 +299,30 @@
     if (!r.checked) await press(r, name);
     return !!(await until(function () { return r.checked ? 1 : null; }, 4000, 'تأشير ' + name));
   }
+  // the first bank account, set by script: Salla's own <select> inside s-select, the s-select itself, and the shown label
   async function chooseFirstBank() {
-    var sel = await until(function () { var p = payPanel(); var s = p && p.querySelector('s-select'); return s && vis(s) ? s : null; }, 6000, 'قائمة اختر البنك');
+    var sel = await until(function () { var p = payPanel(); var x = p && p.querySelector('s-select'); return x && vis(x) ? x : null; }, 6000, 'قائمة اختر البنك');
     if (!sel) return false;
     var root = sel.shadowRoot || sel;
-    var opener = root.querySelector('[role=button]') || sel;
-    await press(opener, 'فتح قائمة البنك');
-    var item = await until(function () { var it = all(root).filter(function (e) { return e.getAttribute && e.getAttribute('role') == 'menuitem' && vis(e); })[0]; return it || null; }, 4000, null);
-    var s2 = all(root).filter(function (e) { return e.tagName == 'SELECT'; })[0];
-    if (item) {
-      await press(item, 'اختار «' + clean(item.innerText) + '» (الأول)');
-    } else if (s2 && s2.options.length) {
-      // the list Salla reads from: its first account, as a pick would set it
-      var first = [].slice.call(s2.options).filter(function (o) { return o.value; })[0] || s2.options[0];
-      s2.value = first.value;
-      s2.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-      s2.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
-      L('اختار «' + clean(first.text) + '» (الأول) من القائمة');
-    } else { L('⛔ ما طلع: حسابات البنك'); return false; }
-    await sleep(400);
-    var shown = clean(sel.innerText) + ' ' + clean(root.textContent || '');
-    if (shown.indexOf('الراجحي') < 0 && !(s2 && s2.value)) { L('⛔ البنك ما انختار'); return false; }
-    L('البنك المختار: ' + (s2 && s2.selectedIndex >= 0 ? clean(s2.options[s2.selectedIndex].text) + ' #' + s2.options[s2.selectedIndex].id : '؟'));
+    var s2 = await until(function () { return all(root).filter(function (e) { return e.tagName == 'SELECT'; })[0]; }, 3000, 'قائمة الحسابات');
+    if (!s2 || !s2.options.length) { L('⛔ ما فيه حسابات بنك'); return false; }
+    var first = [].slice.call(s2.options).filter(function (o) { return o.value; })[0] || s2.options[0];
+    var id = first.value, name = clean(first.text);
+    s2.value = id;
+    [].slice.call(s2.options).forEach(function (o) { o.selected = (o === first); });
+    s2.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    s2.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+    try { sel.value = id; } catch (x) {}
+    sel.setAttribute('value', id);
+    ['input', 'change'].forEach(function (t) { sel.dispatchEvent(new CustomEvent(t, { bubbles: true, composed: true, detail: { value: id } })); });
+    // the label the eye sees (only when Salla didn't update it itself)
+    await sleep(300);
+    var lab = all(root).filter(function (e) { return e.getAttribute && e.getAttribute('role') == 'button'; })[0];
+    if (lab && clean(lab.innerText).indexOf(name) < 0) {
+      var leaf = all(lab).filter(function (e) { return e.children.length == 0 && clean(e.textContent) == 'اختر البنك'; })[0];
+      if (leaf) leaf.textContent = name;
+    }
+    L('البنك: «' + name + '» #' + id + ' (بالسكربت)');
     return true;
   }
   async function uploadReceipt(b64) {
@@ -333,7 +342,11 @@
     if (!s) return false;
     await press(s, label);
     var ok = await until(function () { var c = buttons('حفظ التعديلات'); return c.length ? c[c.length - 1] : null; }, 6000, 'تأكيد الحفظ');
-    if (!ok) return false;
+    if (!ok) {
+      var why = all().filter(function (e) { return vis(e) && e.children && e.children.length == 0 && /مطلوب|required|يجب/.test(clean(e.textContent)); }).map(function (e) { return clean(e.textContent); }).slice(0, 3).join(' | ');
+      if (why) L('سلة تقول: ' + why);
+      return false;
+    }
     await press(ok, 'حفظ التعديلات');
     return !!(await until(function () { var p = document.querySelector(panelSel); return !p || !vis(p) || hasText('تم الحفظ بنجاح') ? 1 : null; }, 10000, 'انحفظ'));
   }
