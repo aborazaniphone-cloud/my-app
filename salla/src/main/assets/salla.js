@@ -408,6 +408,7 @@
     var p = custPanel(); if (!p) return null;
     return all(p).filter(function (e) { var n = e.getAttribute && clean(e.getAttribute('aria-label')); return e.getAttribute('role') == 'img' && n && n != 'Avatar' && vis(e); })[0] || null;
   }
+  function custPicked() { var p = custPanel(); return p && buttons('تغيير العميل').some(function (b) { return p.contains(b); }) ? 1 : null; }
   function custName() { var a = custAvatar(); return a ? clean(a.getAttribute('aria-label')) : ''; }
   function custSaveOn() { var b = buttons('حفظ تعديلات العميل')[0]; return b && !b.disabled && !b.hasAttribute('disabled') ? b : null; }
   // test 4: search the customer by phone, take the existing one, save
@@ -424,26 +425,33 @@
       var name = await until(custName, 8000, null);
       if (!name) { L('⛔ ما طلع أي عميل — رقم جديد (عميل جديد ما سويته)'); return; }
       L('طلع العميل «' + name + '»');
-      await sleep(500);
-      if (!custSaveOn()) {
-        var av = custAvatar();
-        if (av) { tapEvents(av); L('ضغط على صورة العميل'); }
-        if (!(await until(custSaveOn, 4000, 'زر حفظ تعديلات العميل'))) return;
+      // the card is only Salla's suggestion: tap it to take the customer («تغيير العميل» shows when taken)
+      var el = custAvatar(), hops = 0;
+      while (el && !custPicked() && hops < 6) {
+        try { el.click(); } catch (e) {}
+        L('ضغط على بطاقة العميل' + (hops ? ' (مستوى ' + (hops + 1) + ')' : ''));
+        if (await until(custPicked, 2000, null)) break;
+        var up = el.parentElement || (el.getRootNode && el.getRootNode().host);
+        if (!up || up == custPanel()) break;
+        el = up; hops++;
       }
+      if (!custPicked()) { L('⛔ العميل ما انختار (ما طلع «تغيير العميل»)'); return; }
+      L('اختار العميل — «تغيير العميل» طلع');
+      await sleep(400);
       var saved = false;
       for (var t = 1; t <= 2 && !saved; t++) {
         var sb = custSaveOn(); if (!sb) break;
         if (!onScreen(sb)) { sb.scrollIntoView({ block: 'center' }); await sleep(400); }
-        tapEvents(sb); L('حفظ تعديلات العميل' + (t > 1 ? ' (مرة ' + t + ')' : ''));
+        sb.click(); L('حفظ تعديلات العميل' + (t > 1 ? ' (مرة ' + t + ')' : ''));
         var sign = await until(function () {
           var c = buttons('حفظ التعديلات'); if (c.length) return c[c.length - 1];
           if (!custPanel()) return 'closed';
           if (!deepText('لم يُضف عميل بعد')) return 'filled';
           return null;
-        }, 3000, null);
+        }, 4000, null);
         if (!sign) continue;
         if (sign !== 'closed' && sign !== 'filled') {
-          tapEvents(sign); L('حفظ التعديلات');
+          sign.click(); L('حفظ التعديلات');
           await until(function () { return !custPanel() || !deepText('لم يُضف عميل بعد') ? 1 : null; }, 8000, 'انحفظ');
         }
         saved = true;
