@@ -70,10 +70,12 @@ public class QuickActivity extends Activity {
 
     /** A message was copied in WhatsApp: an order goes straight to Salla (inside the app); anything else is ignored. */
     private void auto(String t) {
-        if (t.trim().isEmpty() || Order.isOurConfirmation(t)) { finish(); return; }
+        boolean tap = getIntent().getBooleanExtra("tap", false);
+        if (t.trim().isEmpty()) { if (tap) Toast.makeText(this, "انسخ رسالة الطلب أول (اضغط عليها مطوّل ← نسخ)", Toast.LENGTH_LONG).show(); finish(); return; }
+        if (Order.isOurConfirmation(t)) { if (tap) Toast.makeText(this, "📋 هذي رسالة التأكيد حقتنا، مو طلب", Toast.LENGTH_LONG).show(); finish(); return; }
         Order p = Order.parse(t);
         boolean looks = p.phone.replaceAll("\\D", "").length() >= 7 || !p.amount.isEmpty() || !p.items.isEmpty() || !p.shortAddr.isEmpty();
-        if (!looks) { finish(); return; }
+        if (!looks) { if (tap) Toast.makeText(this, "📋 اللي نسخته مو رسالة طلب", Toast.LENGTH_LONG).show(); finish(); return; }
         Order o = Order.receive(this, t);
         if (!o.missing().isEmpty()) {
             Toast.makeText(this, "📝 الطلب ناقص " + String.join(" و", o.missing()) + " — انسخ الباقي", Toast.LENGTH_LONG).show();

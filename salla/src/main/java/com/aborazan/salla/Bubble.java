@@ -74,12 +74,6 @@ public class Bubble extends AccessibilityService {
         if ((ep.equals(WA) || ep.equals(WAB)) && e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             String why = copyTapped(e);
             if (why == null && isCopiedNotice(e)) why = "notice";
-            if (why != null && System.currentTimeMillis() - lastAuto > 4000) { // a message was copied: read it now (an order goes straight to Salla)
-                lastAuto = System.currentTimeMillis();
-                h.postDelayed(() -> {
-                    try { startActivity(new Intent(this, QuickActivity.class).putExtra("auto", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) {}
-                }, 600);
-            }
             if (why != null) { // a message was copied: show the bubble for 30 s
                 Pilot.note("🧾 copy seen in WhatsApp (" + why + ") — bubble for 30 s");
                 copyUntil = System.currentTimeMillis() + 30_000;
@@ -217,6 +211,7 @@ public class Bubble extends AccessibilityService {
                 int[] at = new int[2];
                 bubble.getLocationOnScreen(at);
                 Intent i = new Intent(this, QuickActivity.class)
+                        .putExtra("auto", true).putExtra("tap", true) // one tap: the copied order goes straight to Salla
                         .putExtra("bx", at[0]).putExtra("by", at[1]).putExtra("bw", bubble.getWidth()).putExtra("bh", bubble.getHeight())
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
                 startActivity(i);
@@ -558,6 +553,7 @@ public class Bubble extends AccessibilityService {
             List<AccessibilityNodeInfo> b = root.findAccessibilityNodeInfosByViewId(p + ":id/send");
             AccessibilityNodeInfo send = b == null || b.isEmpty() ? null : b.get(0);
             if (send == null) send = byDesc(root, "Send", "إرسال", "ارسال");
+            if (send == null) send = sendLike(root); // other send screens (an audio file): any «send» button
             if (send == null || !send.isEnabled()) return;
             if (send.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
                 sent[0] = true;
@@ -570,6 +566,26 @@ public class Bubble extends AccessibilityService {
         h.postDelayed(new Runnable() { // also check on a timer, in case the chat opens without screen events
             @Override public void run() { if (confirm != null) { confirm.run(); h.postDelayed(this, 700); } }
         }, 1200);
+    }
+
+    /** A clickable thing whose id, description or text has «send»/«إرسال» in it (or the clickable box around it). */
+    private static AccessibilityNodeInfo sendLike(AccessibilityNodeInfo n) {
+        if (n == null) return null;
+        String id = n.getViewIdResourceName() == null ? "" : n.getViewIdResourceName().toLowerCase(java.util.Locale.ROOT);
+        String d = (n.getContentDescription() == null ? "" : n.getContentDescription().toString()) + " " + (n.getText() == null ? "" : n.getText().toString());
+        String dl = d.toLowerCase(java.util.Locale.ROOT);
+        boolean hit = (id.endsWith("/send") || id.contains("send_btn") || id.contains("send_button") || id.contains("send_media"))
+                || (d.length() < 30 && (dl.contains("send") || d.contains("إرسال") || d.contains("ارسال")));
+        if (hit) {
+            AccessibilityNodeInfo c = n;
+            for (int k = 0; k < 3 && c != null && !c.isClickable(); k++) c = c.getParent();
+            if (c != null && c.isClickable()) return c;
+        }
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo r = sendLike(n.getChild(i));
+            if (r != null) return r;
+        }
+        return null;
     }
 
     private static AccessibilityNodeInfo byDesc(AccessibilityNodeInfo n, String... words) {
