@@ -304,8 +304,10 @@
     var sel = await until(function () { var p = payPanel(); var x = p && p.querySelector('s-select'); return x && vis(x) ? x : null; }, 6000, 'قائمة اختر البنك');
     if (!sel) return false;
     var root = sel.shadowRoot || sel;
-    var s2 = await until(function () { return all(root).filter(function (e) { return e.tagName == 'SELECT'; })[0]; }, 3000, 'قائمة الحسابات');
-    if (!s2 || !s2.options.length) { L('⛔ ما فيه حسابات بنك'); return false; }
+    // Salla brings the accounts a moment after «تحويل بنكي»: wait for them
+    var s2 = await until(function () { var x = all(sel.shadowRoot || sel).filter(function (e) { return e.tagName == 'SELECT'; })[0]; return x && [].slice.call(x.options).some(function (o) { return o.value; }) ? x : null; }, 6000, 'حسابات البنك');
+    if (!s2) return false;
+    root = sel.shadowRoot || sel;
     var first = [].slice.call(s2.options).filter(function (o) { return o.value; })[0] || s2.options[0];
     var id = first.value, name = clean(first.text);
     s2.value = id;
@@ -366,5 +368,13 @@
     } catch (e) { L('⛔ ' + e); }
   }
 
-  window.SP = { test: test, dump: dump, clearDraft: clearDraft, products: products, payment: payment };
+  var busy = false;
+  function once(f) {
+    return async function () {
+      if (window.__spBusy) { Pilot.log('⏳ فيه تجربة شغالة — انتظرها تخلص'); return; }
+      window.__spBusy = true;
+      try { await f.apply(null, arguments); } finally { window.__spBusy = false; }
+    };
+  }
+  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment) };
 })();
