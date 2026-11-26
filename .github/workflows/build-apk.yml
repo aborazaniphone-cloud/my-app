@@ -89,6 +89,16 @@ jobs:
           T: ${{ secrets.RELEASES_TOKEN }}
         run: if [ -n "$T" ]; then echo "has=1" >> "$GITHUB_OUTPUT"; fi
 
+      - name: The public update repo needs one file before its first release
+        if: steps.rel.outputs.has == '1'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if ! gh api repos/aborazaniphone-cloud/salla-releases/contents/README.md >/dev/null 2>&1; then
+            gh api -X PUT repos/aborazaniphone-cloud/salla-releases/contents/README.md \
+              -f message="README" -f content="$(printf '# مساعد الطلبات\n\nملفات التطبيق الجاهزة للتحديث من داخل التطبيق.\n' | base64 -w0)" >/dev/null && echo "README added"
+          fi
+
       - name: Publish Salla to the public update repo
         if: steps.rel.outputs.has == '1'
         uses: softprops/action-gh-release@v2
