@@ -32,6 +32,7 @@ public class SallaWebActivity extends Activity {
     static final String HOME = "https://s.salla.sa/orders";
 
     private WebView web;
+    private LinearLayout root;
     private TextView status, log;
     private final StringBuilder lines = new StringBuilder();
 
@@ -40,7 +41,8 @@ public class SallaWebActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().setStatusBarColor(TEAL);
-        LinearLayout root = new LinearLayout(this);
+        WebView.enableSlowWholeDocumentDraw();
+        root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(CREAM);
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
@@ -195,49 +197,104 @@ public class SallaWebActivity extends Activity {
     }
 
     private WebView invWeb;
+    private String invStage;
+    private boolean invDone;
 
     /** Opens the order's invoice page in a hidden browser (same login) and prints it straight to a PDF. */
     private void makeInvoice(String no, String id) {
         final long t0 = System.currentTimeMillis();
-        note("📄 يفتح الفاتورة في الخلفية…");
-        if (invWeb != null) invWeb.destroy();
+        if (invWeb != null) { root.removeView(invWeb); invWeb.destroy(); }
+        invDone = false;
+        stage("يفتح الفاتورة في الخلفية…", t0);
         invWeb = new WebView(this);
         invWeb.getSettings().setJavaScriptEnabled(true);
         invWeb.getSettings().setDomStorageEnabled(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(invWeb, true);
-        final boolean[] done = {false};
+        root.addView(invWeb, new LinearLayout.LayoutParams(1, 1)); // on screen as one dot: some phones only print a shown page
+        final boolean[] loaded = {false};
         invWeb.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView v, String url) {
-                if (done[0]) return;
-                if (url.contains("accounts.salla.sa") || url.contains("/login")) { done[0] = true; note("⛔ الفاتورة طلبت تسجيل دخول"); return; }
-                done[0] = true;
+                if (loaded[0]) return;
+                loaded[0] = true;
+                if (url.contains("accounts.salla.sa") || url.contains("/login")) { invDone = true; note("⛔ الفاتورة طلبت تسجيل دخول"); return; }
+                stage("الصفحة فتحت", t0);
                 v.postDelayed(() -> writeInvoice(v, no, t0), 1500);
             }
         });
         invWeb.loadUrl("https://s.salla.sa/orders/print-invoices?lng=ar&order_id=" + id);
+        root.postDelayed(() -> {
+            if (invDone) return;
+            note("⛔ علّق 25 ثانية عند: " + invStage + " — يجرب الطريقة الثانية");
+            drawInvoice(invWeb, no, t0);
+        }, 25000);
+    }
+
+    private void stage(String s, long t0) {
+        invStage = s;
+        note(String.format(java.util.Locale.ROOT, "%.1f", (System.currentTimeMillis() - t0) / 1000.0) + "s " + s);
     }
 
     private void writeInvoice(WebView v, String no, long t0) {
+        if (invDone) return;
         java.io.File out = new java.io.File(Waybill.dir(this), "inv-" + no + ".pdf");
         android.print.PrintAttributes a = new android.print.PrintAttributes.Builder()
                 .setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4)
                 .setResolution(new android.print.PrintAttributes.Resolution("pdf", "pdf", 600, 600))
                 .setMinMargins(android.print.PrintAttributes.Margins.NO_MARGINS)
                 .build();
-        android.print.PdfPrint.write(v.createPrintDocumentAdapter("inv-" + no), a, out, new android.print.PdfPrint.Done() {
-            @Override public void ok(java.io.File f) {
-                runOnUiThread(() -> {
-                    note("✅ الفاتورة PDF جاهزة (" + (f.length() / 1024) + " ك.ب) — " + String.format(java.util.Locale.ROOT, "%.1f", (System.currentTimeMillis() - t0) / 1000.0) + " ثانية");
-                    try {
-                        Intent i = new Intent(Intent.ACTION_VIEW);
-                        i.setDataAndType(Waybill.uri(f), "application/pdf");
-                        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                        startActivity(i);
-                    } catch (Exception e) { Toast.makeText(SallaWebActivity.this, "ما فيه تطبيق يفتح PDF", Toast.LENGTH_LONG).show(); }
-                });
+        try {
+            android.print.PdfPrint.write(v.createPrintDocumentAdapter("inv-" + no), a, out, new android.print.PdfPrint.Done() {
+                @Override public void stage(String s) { runOnUiThread(() -> SallaWebActivity.this.stage(s, t0)); }
+                @Override public void ok(java.io.File f) { runOnUiThread(() -> { if (!invDone) invoiceReady(f, t0, ""); }); }
+                @Override public void fail(String why) {
+                    runOnUiThread(() -> { note("⛔ الطباعة فشلت: " + why + " — يجرب الطريقة الثانية"); drawInvoice(v, no, t0); });
+                }
+            });
+        } catch (Throwable e) {
+            note("⛔ الطباعة فشلت: " + e + " — يجرب الطريقة الثانية");
+            drawInvoice(v, no, t0);
+        }
+    }
+
+    /** Way 2: lay the page out at A4 width and draw it, page by page, into a PDF. */
+    private void drawInvoice(WebView v, String no, long t0) {
+        if (invDone || v == null) return;
+        invDone = true;
+        stage("يرسم الفاتورة", t0);
+        try {
+            int w = 1240;
+            float dens = getResources().getDisplayMetrics().density;
+            v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            int h = Math.max(v.getMeasuredHeight(), (int) (v.getContentHeight() * dens));
+            if (h <= 0) h = w * 297 / 210;
+            v.layout(0, 0, w, h);
+            int pageH = w * 297 / 210;
+            android.graphics.pdf.PdfDocument doc = new android.graphics.pdf.PdfDocument();
+            int pages = Math.max(1, (h + pageH - 1) / pageH);
+            for (int i = 0; i < pages; i++) {
+                android.graphics.pdf.PdfDocument.Page pg = doc.startPage(new android.graphics.pdf.PdfDocument.PageInfo.Builder(w, pageH, i + 1).create());
+                android.graphics.Canvas c = pg.getCanvas();
+                c.drawColor(0xFFFFFFFF);
+                c.translate(0, -i * pageH);
+                v.draw(c);
+                doc.finishPage(pg);
             }
-            @Override public void fail(String why) { runOnUiThread(() -> note("⛔ الفاتورة ما انكتبت: " + why)); }
-        });
+            java.io.File out = new java.io.File(Waybill.dir(this), "inv-" + no + ".pdf");
+            try (java.io.FileOutputStream fo = new java.io.FileOutputStream(out)) { doc.writeTo(fo); }
+            doc.close();
+            invoiceReady(out, t0, " (رسم، " + pages + " صفحة)");
+        } catch (Throwable e) { note("⛔ الرسم فشل: " + e); }
+    }
+
+    private void invoiceReady(java.io.File f, long t0, String how) {
+        invDone = true;
+        note("✅ الفاتورة PDF جاهزة" + how + " (" + (f.length() / 1024) + " ك.ب) — " + String.format(java.util.Locale.ROOT, "%.1f", (System.currentTimeMillis() - t0) / 1000.0) + " ثانية");
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(Waybill.uri(f), "application/pdf");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(i);
+        } catch (Exception e) { Toast.makeText(this, "ما فيه تطبيق يفتح PDF", Toast.LENGTH_LONG).show(); }
     }
 
     /** Test 5 on the open draft: no shipping, or a Saudi short address with SMSA and a shipping price. */

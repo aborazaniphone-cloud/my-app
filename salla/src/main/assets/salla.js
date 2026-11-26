@@ -553,8 +553,10 @@
         var cb = await until(function () { var d = dialogWith('هل أنت متأكد من إنشاء الطلب'); var c = d && d.querySelector('#confirmBtn'); return c && vis(c) ? c : null; }, 6000, 'نافذة التأكيد');
         if (!cb) return;
         cb.click(); L('أكد «إنشاء الطلب»');
-        if (!(await until(function () { return dialogWith('هل أنت متأكد من إنشاء الطلب') ? null : 1; }, 1500, null))) {
-          var ib = cb.shadowRoot && cb.shadowRoot.querySelector('button'); if (ib) { ib.click(); L('أكد مرة ثانية'); }
+        // a second tap only if, after 5 s, the dialog is still there and the order is not made (never two orders)
+        await until(function () { return created() || !dialogWith('هل أنت متأكد من إنشاء الطلب') ? 1 : null; }, 5000, null);
+        if (!created() && dialogWith('هل أنت متأكد من إنشاء الطلب')) {
+          var ib = cb.shadowRoot && cb.shadowRoot.querySelector('button'); if (ib) { ib.click(); L('أكد مرة ثانية (بعد 5 ثواني)'); }
         }
         if (!(await until(created, 15000, 'تم إنشاء الطلب'))) return;
         L('✅ انشأ الطلب' + (no ? ' #' + no : ''));
