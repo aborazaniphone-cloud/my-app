@@ -411,6 +411,11 @@ public class Bubble extends AccessibilityService {
     }
 
     static boolean sendOrderToCustomer(String name, String phoneDigits, String no, String total, boolean paid, java.io.File pdf) {
+        return sendOrderToCustomer(name, phoneDigits, no, total, paid, pdf, null);
+    }
+
+    /** label: the shipping label PDF, sent on its own right after the invoice (always, when there is one). */
+    static boolean sendOrderToCustomer(String name, String phoneDigits, String no, String total, boolean paid, java.io.File pdf, java.io.File label) {
         final Bubble b = instance;
         if (b == null) return false;
         final Order o = new Order();
@@ -442,9 +447,11 @@ public class Bubble extends AccessibilityService {
         Runnable sendVoice = () -> b.h.postDelayed(wait[0], 2500);
         // what goes to the customer is his choice (📨 in the main screen)
         boolean conf = Order.prefs(b).getBoolean("sendConfirm", true), inv = Order.prefs(b).getBoolean("sendInvoice", true);
-        Runnable afterConfirm = pdf != null && inv ? () -> b.h.postDelayed(() -> b.sendPdf(o, pdf, "🧾", sendVoice), 2500) : sendVoice;
-        if (conf) b.h.post(() -> b.sendConfirm(o, afterConfirm));
-        else b.h.post(pdf != null && inv ? () -> b.sendPdf(o, pdf, "🧾", sendVoice) : () -> wait[0].run());
+        // 📩 thanks → 🧾 invoice → 📦 label → 🔊 voice (each only if on / there)
+        Runnable labelStep = label != null ? () -> b.sendPdf(o, label, "📦", sendVoice) : () -> wait[0].run();
+        Runnable invStep = pdf != null && inv ? () -> b.sendPdf(o, pdf, "🧾", () -> b.h.postDelayed(labelStep, 2500)) : labelStep;
+        if (conf) b.h.post(() -> b.sendConfirm(o, () -> b.h.postDelayed(invStep, 2500)));
+        else b.h.post(invStep);
         return true;
     }
 
@@ -477,10 +484,10 @@ public class Bubble extends AccessibilityService {
         try { startActivity(i); }
         catch (Exception e) {
             try { i.setPackage(pkg.equals(WA) ? WAB : WA); startActivity(i); }
-            catch (Exception e2) { Pilot.note(tag + " FAILED: WhatsApp would not open (" + e2 + ")"); toast("ما قدرت أفتح الواتساب"); if (invoice && after != null) h.postDelayed(after, 1500); return; }
+            catch (Exception e2) { Pilot.note(tag + " FAILED: WhatsApp would not open (" + e2 + ")"); toast("ما قدرت أفتح الواتساب"); if (after != null) h.postDelayed(after, 1500); return; }
         }
         if (!hasPhone) { toast(tag + " الطلب مو محفوظ عندي: اختر محادثة العميل وأرسل"); return; }
-        pressSend(tag, invoice ? "🧾 أرسلت الفاتورة للعميل" : "📦 أرسلت البوليصة للعميل", after, invoice);
+        pressSend(tag, invoice ? "🧾 أرسلت الفاتورة للعميل" : "📦 أرسلت البوليصة للعميل", after, true);
     }
 
     /** The spoken «your order is in» as an audio file to the customer's chat; send pressed for him. */

@@ -85,10 +85,40 @@ public class SallaWebActivity extends Activity {
         cm.setAcceptCookie(true);
         cm.setAcceptThirdPartyCookies(web, true);
         web.addJavascriptInterface(new Bridge(), "Pilot");
-        web.setWebChromeClient(new WebChromeClient());
+        s.setSupportMultipleWindows(true);
+        s.setJavaScriptCanOpenWindowsAutomatically(true);
+        web.setWebChromeClient(new WebChromeClient() {
+            // a link or window.open to a new window (the shipping label): load it in a throwaway view just to learn its address
+            @Override public boolean onCreateWindow(WebView v, boolean dialog, boolean user, android.os.Message msg) {
+                WebView w = new WebView(SallaWebActivity.this);
+                w.setWebViewClient(new WebViewClient() {
+                    boolean got;
+                    @Override public boolean shouldOverrideUrlLoading(WebView x, android.webkit.WebResourceRequest r) { take(r.getUrl().toString()); return true; }
+                    @Override public void onPageStarted(WebView x, String url, Bitmap f) { take(url); }
+                    void take(String url) {
+                        if (got || url == null || url.equals("about:blank")) return;
+                        got = true;
+                        fileUrl(url);
+                        w.post(w::destroy);
+                    }
+                });
+                w.setDownloadListener((url, ua, cd, mime, len) -> fileUrl(url));
+                ((WebView.WebViewTransport) msg.obj).setWebView(w);
+                msg.sendToTarget();
+                return true;
+            }
+        });
+        web.setDownloadListener((url, ua, cd, mime, len) -> {
+            if (url.startsWith("blob:") || url.startsWith("data:")) web.evaluateJavascript("(function(){var a=document.createElement('a');a.href=" + org.json.JSONObject.quote(url) + ";a.download='x';a.click();})()", null);
+            else fileUrl(url);
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageStarted(WebView v, String url, Bitmap f) { showStatus(url, false); }
-            @Override public void onPageFinished(WebView v, String url) { showStatus(url, true); CookieManager.getInstance().flush(); maybeRunPending(url); }
+            @Override public void onPageFinished(WebView v, String url) {
+                showStatus(url, true); CookieManager.getInstance().flush();
+                if (url != null && url.contains("s.salla.sa")) run("0"); // the window.open / download catcher, also for his own taps
+                maybeRunPending(url);
+            }
         });
         root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
@@ -111,16 +141,32 @@ public class SallaWebActivity extends Activity {
     private String pending;        // its SP.full(...) call, waiting for the page
 
     private void takeOrder(Intent i) {
+        String lno = i == null ? null : i.getStringExtra("labelNo");
+        if (lno != null && !lno.isEmpty()) {
+            i.removeExtra("labelNo");
+            resetLabel(true);
+            orderId = 0;
+            pending = "SP.labelOnly(" + org.json.JSONObject.quote(lno) + ")";
+            lines.setLength(0);
+            note("📦 بوليصة لطلب سابق #" + lno);
+            if (web.getUrl() != null && web.getUrl().contains("s.salla.sa/orders") && web.getProgress() == 100) web.loadUrl(HOME);
+            return;
+        }
         long id = i == null ? 0 : i.getLongExtra("orderId", 0);
         if (id == 0) return;
         i.removeExtra("orderId");
+        boolean withLabel = i.getBooleanExtra("label", false);
+        i.removeExtra("label");
+        resetLabel(withLabel);
         Order o = Order.get(this, id);
         if (o == null) { note("⛔ ما لقيت الطلب"); return; }
         try {
             orderId = id;
-            pending = "SP.full(" + orderJson(this, o, receiptB64(o)).toString() + ")";
+            org.json.JSONObject oj = orderJson(this, o, receiptB64(o));
+            if (withLabel) oj.put("label", true);
+            pending = "SP.full(" + oj.toString() + ")";
             lines.setLength(0);
-            note("🚀 طلب من الواتساب: " + o.title());
+            note("🚀 طلب من الواتساب: " + o.title() + (withLabel ? " + 📦 بوليصة" : ""));
             if (web.getUrl() != null && web.getUrl().contains("s.salla.sa/orders") && web.getProgress() == 100) web.loadUrl(HOME); // a fresh page first
         } catch (Exception e) { note("⛔ " + e); }
     }
@@ -200,6 +246,10 @@ public class SallaWebActivity extends Activity {
         @JavascriptInterface public void log(String s) { runOnUiThread(() -> note(s)); }
         @JavascriptInterface public void page(String s) { runOnUiThread(() -> copy("شكل الصفحة", s)); }
         @JavascriptInterface public void invoice(String no, String id, String info) { runOnUiThread(() -> { invInfo = info; markDone(no); makeInvoice(no, id); }); }
+        @JavascriptInterface public void fileUrl(String url) { runOnUiThread(() -> SallaWebActivity.this.fileUrl(url)); }
+        @JavascriptInterface public void fileData(String b64, String mime) { runOnUiThread(() -> SallaWebActivity.this.fileData(b64, mime)); }
+        @JavascriptInterface public void labelArm(String no) { runOnUiThread(() -> { labelArmedNo = no; labelArmedAt = System.currentTimeMillis(); note("📦 ينتظر ملف البوليصة…"); root.postDelayed(() -> { if (labelArmedNo != null && System.currentTimeMillis() - labelArmedAt >= 29000) labelFailed("ملف البوليصة ما وصل خلال 30 ثانية"); }, 30000); }); }
+        @JavascriptInterface public void labelFailed(String why) { runOnUiThread(() -> SallaWebActivity.this.labelFailed(why)); }
         @JavascriptInterface public void stopped(String where) {
             runOnUiThread(() -> { if (orderId != 0) { NoticeActivity.show(SallaWebActivity.this, "⛔ الطلب وقف", "وقف عند «" + where + "» وما انعمل الطلب. شوف السجل في سلة داخل التطبيق."); orderId = 0; } });
         }
@@ -432,7 +482,128 @@ public class SallaWebActivity extends Activity {
     private void invoiceReady(java.io.File f, long t0, String how) {
         invDone = true;
         note("✅ الفاتورة PDF جاهزة" + how + " (" + (f.length() / 1024) + " ك.ب) — " + String.format(java.util.Locale.ROOT, "%.1f", (System.currentTimeMillis() - t0) / 1000.0) + " ثانية");
+        if (labelWanted && !labelDone) {
+            heldInvoice = f;
+            note("⏳ الفاتورة تنتظر البوليصة عشان يرسلهم مع بعض…");
+            final java.io.File held = f;
+            root.postDelayed(() -> { if (heldInvoice == held && !labelDone) labelFailed("البوليصة تأخرت أكثر من 90 ثانية"); }, 90000);
+            return;
+        }
         sendInvoice(f);
+    }
+
+    // ------------------------------------------------------------------ the shipping label (بوليصة)
+
+    private boolean labelWanted, labelDone;
+    private java.io.File labelFile, heldInvoice;
+    private String labelArmedNo;
+    private long labelArmedAt;
+
+    private void resetLabel(boolean wanted) {
+        labelWanted = wanted; labelDone = false; labelFile = null; heldInvoice = null; labelArmedNo = null;
+    }
+
+    private void labelFailed(String why) {
+        if (labelDone && labelFile != null) return;
+        labelArmedNo = null;
+        if (!labelWanted) { note("⛔ " + why); return; }
+        labelDone = true;
+        note("⛔ البوليصة: " + why);
+        NoticeActivity.show(this, "📦 البوليصة ما انعملت", why + "\n\nالطلب نفسه سليم" + (heldInvoice != null ? "، والفاتورة بترسل للعميل بدون البوليصة." : "."));
+        if (heldInvoice != null) { java.io.File f = heldInvoice; heldInvoice = null; sendInvoice(f); }
+    }
+
+    private void labelReady(java.io.File f) {
+        labelArmedNo = null;
+        note("✅ البوليصة PDF جاهزة (" + (f.length() / 1024) + " ك.ب)");
+        if (!labelWanted) { viewPdf(f); return; } // he pressed «طباعة» himself: just open it
+        labelFile = f;
+        labelDone = true;
+        if (heldInvoice != null) { java.io.File inv = heldInvoice; heldInvoice = null; sendInvoice(inv); }
+    }
+
+    private String fileName() {
+        String no = labelArmedNo != null && !labelArmedNo.isEmpty() ? labelArmedNo : String.valueOf(System.currentTimeMillis() / 1000);
+        return "label-" + no + ".pdf";
+    }
+
+    /** A file Salla opened (new window / download): fetched with his login; a PDF is kept, a page is printed to PDF. */
+    private void fileUrl(String url) {
+        if (url == null || url.isEmpty()) return;
+        note("📥 فتح ملف: " + (url.length() > 90 ? url.substring(0, 90) + "…" : url));
+        if (url.startsWith("blob:") || url.startsWith("data:")) return; // the page's own catcher reads those
+        final java.io.File out = new java.io.File(Waybill.dir(this), fileName());
+        final String cookies = CookieManager.getInstance().getCookie(url);
+        final String ua = web.getSettings().getUserAgentString();
+        new Thread(() -> {
+            try {
+                java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                h.setInstanceFollowRedirects(true);
+                h.setConnectTimeout(20000); h.setReadTimeout(40000);
+                if (cookies != null) h.setRequestProperty("Cookie", cookies);
+                h.setRequestProperty("User-Agent", ua);
+                int code = h.getResponseCode();
+                String type = String.valueOf(h.getContentType());
+                byte[] b;
+                try (java.io.InputStream in = code < 400 ? h.getInputStream() : h.getErrorStream()) {
+                    java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[8192]; int n;
+                    while (in != null && (n = in.read(buf)) > 0) o.write(buf, 0, n);
+                    b = o.toByteArray();
+                }
+                boolean pdf = b.length > 4 && b[0] == '%' && b[1] == 'P' && b[2] == 'D' && b[3] == 'F';
+                if (pdf) {
+                    try (java.io.FileOutputStream fo = new java.io.FileOutputStream(out)) { fo.write(b); }
+                    runOnUiThread(() -> labelReady(out));
+                } else if (code < 400 && type.contains("html")) {
+                    runOnUiThread(() -> pageToPdf(url, out));
+                } else runOnUiThread(() -> labelFailed("الملف ما هو PDF (" + code + " " + type + ")"));
+            } catch (Exception e) { runOnUiThread(() -> labelFailed("ما قدر يحمّل الملف: " + e.getMessage())); }
+        }).start();
+    }
+
+    private void fileData(String b64, String mime) {
+        try {
+            byte[] b = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
+            boolean pdf = b.length > 4 && b[0] == '%' && b[1] == 'P' && b[2] == 'D' && b[3] == 'F';
+            if (!pdf) { labelFailed("الملف ما هو PDF (" + mime + ")"); return; }
+            java.io.File out = new java.io.File(Waybill.dir(this), fileName());
+            try (java.io.FileOutputStream fo = new java.io.FileOutputStream(out)) { fo.write(b); }
+            labelReady(out);
+        } catch (Exception e) { labelFailed("ما قدر يحفظ الملف: " + e.getMessage()); }
+    }
+
+    private WebView labelWeb;
+    /** The label as a web page: printed to a PDF like the invoice. */
+    private void pageToPdf(String url, java.io.File out) {
+        note("📄 البوليصة صفحة — أطبعها PDF…");
+        if (labelWeb != null) { root.removeView(labelWeb); labelWeb.destroy(); }
+        labelWeb = new WebView(this);
+        labelWeb.getSettings().setJavaScriptEnabled(true);
+        labelWeb.getSettings().setDomStorageEnabled(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(labelWeb, true);
+        root.addView(labelWeb, new LinearLayout.LayoutParams(1, 1));
+        final boolean[] once = {false};
+        labelWeb.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView v, String u) {
+                if (once[0]) return;
+                once[0] = true;
+                v.postDelayed(() -> {
+                    android.print.PrintAttributes a = new android.print.PrintAttributes.Builder()
+                            .setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4)
+                            .setResolution(new android.print.PrintAttributes.Resolution("pdf", "pdf", 600, 600))
+                            .setMinMargins(android.print.PrintAttributes.Margins.NO_MARGINS).build();
+                    try {
+                        android.print.PdfPrint.write(v.createPrintDocumentAdapter("label"), a, out, new android.print.PdfPrint.Done() {
+                            @Override public void stage(String st) {}
+                            @Override public void ok(java.io.File f) { runOnUiThread(() -> labelReady(f)); }
+                            @Override public void fail(String why) { runOnUiThread(() -> labelFailed("طباعة البوليصة فشلت: " + why)); }
+                        });
+                    } catch (Throwable e) { labelFailed("طباعة البوليصة فشلت: " + e); }
+                }, 2000);
+            }
+        });
+        labelWeb.loadUrl(url);
     }
 
     /** «تم إضافة طلبك…» then the invoice PDF to the customer, sent on their own (WhatsApp's send pressed by the bubble service). */
@@ -443,11 +614,13 @@ public class SallaWebActivity extends Activity {
             org.json.JSONObject j = new org.json.JSONObject(invInfo == null ? "{}" : invInfo);
             name = j.optString("name"); phone = j.optString("phone").replaceAll("\\D", ""); total = j.optString("total"); no = j.optString("no"); paid = j.optBoolean("paid", true);
         } catch (Exception ignored) {}
-        if (!Bubble.sendsAnything(this)) { note("📨 الإرسال للعميل كله مطفي — الطلب انشأ والفاتورة محفوظة في الجوال"); return; }
+        java.io.File label = labelFile;
+        labelFile = null; labelWanted = false;
+        if (!Bubble.sendsAnything(this) && label == null) { note("📨 الإرسال للعميل كله مطفي — الطلب انشأ والفاتورة محفوظة في الجوال"); return; }
         if (phone.length() < 8) { note("⛔ ما لقيت رقم العميل في الطلب — أفتح الفاتورة بس"); viewPdf(f); return; }
         if (total.isEmpty()) { note("⛔ ما انقرأ المبلغ — ما أرسلت شي للعميل (أفتح الفاتورة بس)"); viewPdf(f); return; }
-        if (Bubble.sendOrderToCustomer(name, phone, no, total, paid, f)) {
-            note("📤 يرسل للعميل +" + phone + ": رسالة التأكيد ثم الفاتورة (يضغط إرسال بنفسه)");
+        if (Bubble.sendOrderToCustomer(name, phone, no, total, paid, f, label)) {
+            note("📤 يرسل للعميل +" + phone + (label != null ? " (مع البوليصة)" : "") + " (يضغط إرسال بنفسه)");
             return;
         }
         if (!Order.prefs(this).getBoolean("sendInvoice", true)) { note("⚠️ خدمة الفقاعة مطفية — ما انرسل شي للعميل"); return; }

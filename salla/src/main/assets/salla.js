@@ -4,6 +4,37 @@
 // else is scrolled into view first.
 (function () {
   var T0 = 0, keepT0 = false;
+  // the shipping label opens in a new window or as a download: catch it and hand it to the app
+  (function hookOpen() {
+    if (window.__openHooked) return;
+    window.__openHooked = true;
+    function give(u) {
+      u = String(u || '');
+      if (!u || u == 'about:blank') return;
+      if (/^(blob:|data:)/.test(u)) {
+        fetch(u).then(function (r) { return r.blob(); }).then(function (b) {
+          var fr = new FileReader();
+          fr.onload = function () { Pilot.fileData(String(fr.result).split(',')[1] || '', b.type || ''); };
+          fr.readAsDataURL(b);
+        }).catch(function (e) { Pilot.log('⛔ ما قدرت أقرأ الملف: ' + e); });
+      } else Pilot.fileUrl(new URL(u, location.href).href);
+    }
+    var real = window.open;
+    window.open = function (u) {
+      if (u) { give(u); }
+      var fake = { closed: false, close: function () {}, focus: function () {}, blur: function () {}, document: { write: function () {}, close: function () {}, open: function () {} } };
+      var loc = { replace: give, assign: give };
+      Object.defineProperty(loc, 'href', { set: give, get: function () { return ''; } });
+      Object.defineProperty(fake, 'location', { set: give, get: function () { return loc; } });
+      return fake;
+    };
+    var click = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () {
+      var h = this.getAttribute('href') || '';
+      if (/^(blob:|data:)/.test(h) || this.hasAttribute('download') || (this.target == '_blank' && /\.pdf|label|waybill|shipment|print/i.test(h))) { give(this.href); return; }
+      return click.apply(this, arguments);
+    };
+  })();
   function L(s) { Pilot.log(((Date.now() - T0) / 1000).toFixed(1) + 's ' + s); }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function clean(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
@@ -681,6 +712,121 @@
     L('✅ المنتجات — إجمالي السلة ' + (await until(cartTotal, 5000, null)));
     return true;
   }
+  // ---- the shipping label (بوليصة) of the order open on screen ----
+  // only inside the open order (the list behind has an «إصدار البوليصة» on every row)
+  function orderView(no) {
+    var d = all().filter(function (e) {
+      return e.getAttribute && e.getAttribute('role') == 'dialog' && vis(e) && clean(e.innerText).indexOf('تفاصيل الطلب') >= 0 && (!no || clean(e.innerText).indexOf('#' + no) >= 0);
+    }).pop();
+    return d || (location.pathname.match(/\/orders\/\d+/) && !no ? document.body : null);
+  }
+  function shipPanel(no) {
+    var v = orderView(no) || document;
+    return [].slice.call(v.querySelectorAll('s-panel')).filter(function (p) { var h = p.querySelector('s-panel-head'); return h && clean(h.innerText).indexOf('شركة التوصيل') == 0 && vis(p); })[0] || null;
+  }
+  function inside(box, w) { return box ? buttons(w).filter(function (b) { return box.contains(b); })[0] || null : null; }
+  function labelIssued(no) { return inside(shipPanel(no), 'طباعة بوليصة الشحن') ? 1 : null; }
+  async function pickBoxes(dlg) {
+    var sel = all(dlg).filter(function (e) { return e.id == 'boxes' && String(e.tagName).toLowerCase() == 's-select'; })[0];
+    if (!sel) { L('⛔ ما لقيت «عدد الكراتين»'); return false; }
+    if (bankLabel(sel) == '1') return true;
+    var root = sel.shadowRoot || sel;
+    for (var tries = 1; tries <= 3; tries++) {
+      var opener = all(root).filter(function (e) { return e.getAttribute && e.getAttribute('role') == 'button' && vis(e); })[0];
+      if (opener) { tapEvents(opener); L('فتح «عدد الكراتين»'); }
+      var item = await until(function () {
+        var li = all(root).filter(function (e) { return e.id == 'o-1'; })[0];
+        var it = li && (all(li).filter(function (e) { return e.getAttribute && e.getAttribute('role') == 'menuitem'; })[0] || li);
+        return it && vis(it) ? it : null;
+      }, 2500, null);
+      if (item) { tapEvents(item); await sleep(700); if (bankLabel(sel) == '1') { L('الكراتين: 1'); return true; } }
+      var ns = all(root).filter(function (e) { return e.tagName == 'SELECT'; })[0];
+      if (ns) { ns.value = '1'; ns.dispatchEvent(new Event('change', { bubbles: true, composed: true })); await sleep(500); if (bankLabel(sel) == '1') { L('الكراتين: 1'); return true; } }
+    }
+    L('⛔ «عدد الكراتين» ما انختار');
+    return false;
+  }
+  async function closeLog() {
+    var lg = await until(function () { return dialogWith('سجل العمليات'); }, 4000, null);
+    if (!lg) return;
+    var x = all(lg).filter(function (e) { return clickable(e) && vis(e) && (!clean(e.innerText) || /close|إغلاق/i.test(e.getAttribute('aria-label') || '')); })[0];
+    if (x) x.click(); else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    if (!(await until(function () { return dialogWith('سجل العمليات') ? null : 1; }, 3000, null)))
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    L('سكّر «سجل العمليات»');
+  }
+  // «إصدار البوليصة» → 1 carton → issue → close the log → «طباعة بوليصة الشحن» (the app catches the file)
+  async function waybill(no) {
+    function fail(why) { L('⛔ البوليصة: ' + why); Pilot.labelFailed(why); return false; }
+    var t = Date.now();
+    if (!(await until(function () { return shipPanel(no); }, 10000, 'قسم «شركة التوصيل»'))) return fail('ما لقيت قسم شركة التوصيل');
+    if (!labelIssued(no)) {
+      var ib = await until(function () { return inside(shipPanel(no), 'إصدار البوليصة'); }, 8000, 'زر إصدار البوليصة');
+      if (!ib) return fail('ما فيه زر «إصدار البوليصة» (الطلب بدون شحن؟)');
+      await press(ib, 'إصدار البوليصة');
+      var dlg = await until(function () { return dialogWith('عدد الكراتين'); }, 10000, 'نافذة إصدار البوليصة');
+      if (!dlg) return fail('نافذة الإصدار ما فتحت');
+      await sleep(700);
+      if (!(await pickBoxes(dlg))) return fail('ما قدر يختار عدد الكراتين');
+      await sleep(600);
+      var dt = digits(clean(dlg.innerText));
+      if (dt.indexOf('متبقي لإصدار البوليصة') >= 0) {
+        var m = dt.match(/متبقي لإصدار البوليصة[^0-9]{0,8}([0-9][0-9.,]*)/);
+        return fail('رصيد المحفظة ما يكفي — ناقص ' + (m ? m[1] : '?') + ' ريال. اشحن المحفظة');
+      }
+      var fee = dt.match(/رسوم إصدار البوليصة[^0-9]{0,8}([0-9][0-9.,]*)/);
+      var go = await until(function () { return inside(dialogWith('عدد الكراتين'), 'إصدار البوليصة'); }, 6000, 'زر الإصدار في النافذة');
+      if (!go) return fail('ما لقيت زر الإصدار في النافذة');
+      await press(go, 'أكد الإصدار' + (fee ? ' (الرسوم ' + fee[1] + ')' : ''));
+      var ok = await until(function () { return labelIssued(no) || deepText('تم إصدار البوليصة') ? 1 : null; }, 40000, null);
+      if (!ok) {
+        var why = all().filter(function (e) { return vis(e) && e.children && e.children.length == 0 && /خطأ|فشل|تعذر|غير|error/i.test(clean(e.textContent)); }).map(function (e) { return clean(e.textContent); }).slice(0, 2).join(' | ');
+        return fail('سلة ما أصدرت البوليصة' + (why ? ': ' + why : ''));
+      }
+      var tr = clean((shipPanel(no) || document.body).innerText).match(/\b(\d{10,})\b/);
+      L('✅ انصدرت البوليصة' + (tr ? ' — التتبع ' + tr[1] : '') + ' (' + ((Date.now() - t) / 1000).toFixed(1) + ' ث)');
+      await closeLog();
+      await until(function () { return labelIssued(no); }, 10000, null);
+    } else L('البوليصة صادرة من قبل — أطبعها بس');
+    var pb = await until(function () { return inside(shipPanel(no), 'طباعة بوليصة الشحن'); }, 8000, 'زر طباعة البوليصة');
+    if (!pb) return fail('ما لقيت زر «طباعة بوليصة الشحن»');
+    Pilot.labelArm(no || orderNo());
+    await press(pb, 'طباعة بوليصة الشحن');
+    return true;
+  }
+  // an order made before: find it by its number, issue its label, then its invoice (and WhatsApp)
+  async function labelOnly(no) {
+    keepT0 = true; T0 = Date.now();
+    try {
+      L('📦 بوليصة للطلب #' + no);
+      var net = await netCheck();
+      if (net < 0) { L('⛔ النت مقطوع'); Pilot.labelFailed('النت مقطوع'); return false; }
+      SLOW = net < 500 ? 1 : net < 2000 ? 1.5 : 2.5;
+      if (!orderView(no)) {
+        var sb = await until(function () { var s = document.querySelector('#resource-search'); var i = inner(s); return i && vis(i) ? i : null; }, 10000, 'خانة البحث في الطلبات');
+        if (!sb) { Pilot.labelFailed('ما لقيت خانة البحث في الطلبات'); return false; }
+        sb.focus(); typeInto(sb, no);
+        sb.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true, composed: true }));
+        sb.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', keyCode: 13, bubbles: true, composed: true }));
+        L('يبحث عن #' + no);
+        var li = await until(function () { return [].slice.call(document.querySelectorAll('li')).filter(function (e) { return vis(e) && clean(e.innerText).indexOf('#' + no) >= 0; })[0]; }, 15000, 'الطلب #' + no + ' في القائمة');
+        if (!li) { Pilot.labelFailed('ما لقيت الطلب #' + no + ' في سلة'); return false; }
+        var h = [].slice.call(li.querySelectorAll('*')).filter(function (e) { return e.children.length == 0 && clean(e.textContent).indexOf('#' + no) >= 0; })[0] || li;
+        await press(h, 'فتح الطلب #' + no);
+        if (!(await until(function () { return orderView(no); }, 15000, 'صفحة الطلب'))) { Pilot.labelFailed('صفحة الطلب ما فتحت'); return false; }
+        await sleep(800);
+      }
+      if (!(await waybill(no))) return false;
+      var id = orderId();
+      var info = orderInfo();
+      if (!info.no) info.no = no;
+      L('الفاتورة: order_id=' + id + ' — ' + info.name + ' ' + info.phone + ' — ' + info.total + ' ريال');
+      if (id) Pilot.invoice(no, id, JSON.stringify(info)); else Pilot.labelFailed('ما لقيت الرقم الداخلي للفاتورة');
+      return true;
+    } catch (e) { L('⛔ ' + e); Pilot.labelFailed(String(e)); return false; }
+    finally { keepT0 = false; SLOW = 1; }
+  }
+
   // one small request to Salla: ms it took, -1 = no answer in 8 s
   async function netCheck() {
     var t = Date.now();
@@ -727,6 +873,7 @@
       if (!(await payment(o.receipt))) return stop('الدفع'); mark('الدفع');
       await sleep(800);
       if (!(await create())) return stop('إنشاء الطلب'); mark('إنشاء');
+      if (o.label) { await settle(); var lb = await waybill(orderNo()); mark(lb ? 'البوليصة' : 'البوليصة ⛔'); }
       L('🏁 ' + marks.join(' | ') + ' — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية (والفاتورة والواتساب بعدها)');
       return true;
     } catch (e) { L('⛔ ' + e); Pilot.stopped(String(e)); return false; }
@@ -740,5 +887,5 @@
       try { await f.apply(null, arguments); } finally { window.__spBusy = false; }
     };
   }
-  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full) };
+  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly) };
 })();

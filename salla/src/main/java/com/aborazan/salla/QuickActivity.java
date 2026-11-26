@@ -60,9 +60,7 @@ public class QuickActivity extends Activity {
             String name = "";
             java.util.regex.Matcher g = java.util.regex.Pattern.compile("السلام عليكم\\s+([^\\n🌹]+)").matcher(t);
             if (g.find()) name = g.group(1).trim();
-            if (!Store.labelOn(this)) { Toast.makeText(this, "📦 البوليصة موقفة من «إعدادات متجري»", Toast.LENGTH_LONG).show(); finish(); return; }
-            Toast.makeText(this, "📦 البوليصة توقفت مؤقتًا — بنسويها في سلة داخل التطبيق قريب", Toast.LENGTH_LONG).show();
-            finish();
+            showWaybill(m.group(1), name);
             return;
         }
         show(Order.receive(this, t));
@@ -72,7 +70,15 @@ public class QuickActivity extends Activity {
     private void auto(String t) {
         boolean tap = getIntent().getBooleanExtra("tap", false);
         if (t.trim().isEmpty()) { if (tap) Toast.makeText(this, "انسخ رسالة الطلب أول (اضغط عليها مطوّل ← نسخ)", Toast.LENGTH_LONG).show(); finish(); return; }
-        if (Order.isOurConfirmation(t)) { if (tap) Toast.makeText(this, "📋 هذي رسالة التأكيد حقتنا، مو طلب", Toast.LENGTH_LONG).show(); finish(); return; }
+        if (Order.isOurConfirmation(t)) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("#\\s*(\\d{6,})").matcher(Order.latinDigits(t));
+            if (!m.find()) { Toast.makeText(this, "⛔ هذي رسالة التأكيد حقتنا وما فيها رقم الطلب", Toast.LENGTH_LONG).show(); finish(); return; }
+            String name = "";
+            java.util.regex.Matcher g = java.util.regex.Pattern.compile("السلام عليكم\\s+([^\\n🌹]+)").matcher(t);
+            if (g.find()) name = g.group(1).trim();
+            showWaybill(m.group(1), name);
+            return;
+        }
         Order p = Order.parse(t);
         boolean looks = p.phone.replaceAll("\\D", "").length() >= 7 || !p.amount.isEmpty() || !p.items.isEmpty() || !p.shortAddr.isEmpty();
         if (!looks) { if (tap) Toast.makeText(this, "📋 اللي نسخته مو رسالة طلب", Toast.LENGTH_LONG).show(); finish(); return; }
@@ -88,8 +94,7 @@ public class QuickActivity extends Activity {
             finish();
             return;
         }
-        startInSalla(this, o);
-        finish();
+        show(o); // 🤖 إنشاء بس / 📦 إنشاء + بوليصة / 📋 افتح
     }
 
     /** Two small bubbles right under the floating one (🤖 do it now / 📋 open in app) and a short summary beside them. */
@@ -103,7 +108,7 @@ public class QuickActivity extends Activity {
         int size = dp(this, 50), gap = dp(this, 8);
         int colX = bx + (bw - size) / 2;
         boolean ok0 = o.missing().isEmpty();
-        boolean labelChoice = false; // the 📦 label was made in the Salla app — off until it's done in the in-app browser
+        boolean labelChoice = true; // 📦: create + issue the shipping label in the in-app browser
         int colH = size * (labelChoice ? 3 : 2) + gap * (labelChoice ? 2 : 1);
         int top = by + bh + gap;
         if (top + colH > root.getHeight() - gap) top = Math.max(gap, by - gap - colH); // no room under it: above
@@ -129,7 +134,6 @@ public class QuickActivity extends Activity {
         final boolean[] armed = {warn == null};
         View go = circle(ok ? "🤖" : "🚫", ok ? (bad != null ? 0xFFB9B4A8 : warn != null ? ORANGE : TEAL) : 0xFFB9B4A8, v -> {
             if (!ok) { Toast.makeText(this, "⛔ ناقص " + String.join(" و", o.missing()), Toast.LENGTH_LONG).show(); return; }
-            if (bad != null) { Toast.makeText(this, "⛔ " + bad, Toast.LENGTH_LONG).show(); return; }
             if (!armed[0]) { armed[0] = true; Toast.makeText(this, "⚠️ " + warn + " — اضغط مرة ثانية لو تبي تكمل", Toast.LENGTH_LONG).show(); return; }
             if (startInSalla(this, o)) finish();
         });
@@ -141,8 +145,7 @@ public class QuickActivity extends Activity {
         int next = top + size + gap;
         if (labelChoice) {
             View label = circle("📦", bad != null ? 0xFFB9B4A8 : warn != null ? ORANGE : 0xFF2E7D5B, v -> {
-                if (bad != null) { Toast.makeText(this, "⛔ " + bad, Toast.LENGTH_LONG).show(); return; }
-                if (!armed[0]) { armed[0] = true; Toast.makeText(this, "⚠️ " + warn + " — اضغط مرة ثانية لو تبي تكمل", Toast.LENGTH_LONG).show(); return; }
+                    if (!armed[0]) { armed[0] = true; Toast.makeText(this, "⚠️ " + warn + " — اضغط مرة ثانية لو تبي تكمل", Toast.LENGTH_LONG).show(); return; }
                 if (startInSalla(this, o, true)) finish();
             });
             root.addView(label, at(colX, next, size, size));
@@ -163,16 +166,11 @@ public class QuickActivity extends Activity {
         card.addView(tv(this, line(o), 13, INK, false));
         for (Catalog.Match mm : items) card.addView(itemRow(mm));
         if (sumKnown && sumOff == null) card.addView(tv(this, "الإجمالي " + Order.money(sum) + " ريال" + (amt >= 0 ? " ✓" : ""), 13, OK, true));
-        if (bad != null) card.addView(tv(this, "⛔ " + bad, 13, RED, true));
+        if (bad != null) card.addView(tv(this, "⚠️ " + bad + " — بيحط المنتج الافتراضي", 13, RED, true));
         if (sumOff != null) card.addView(tv(this, "⚠️ " + sumOff, 13, RED, true));
         if (dup != null) card.addView(tv(this, "⚠️ هذا الطلب انضاف من قبل #" + dup.sallaNo + " يوم " + new java.text.SimpleDateFormat("d/M h:mm a", new java.util.Locale("ar")).format(new java.util.Date(dup.at)), 13, RED, true));
         card.addView(tv(this, !ok ? "⛔ ناقص " + String.join(" و", o.missing())
                 : labelChoice ? "🤖 إنشاء بس   📦 إنشاء + بوليصة   📋 افتح" : "🤖 تنفيذ مباشر   📋 افتح في التطبيق", 12, ok ? MUTED : RED, !ok));
-        if (labelChoice) {
-            float w = Order.wallet(this);
-            int need = Order.labelCost(this, o);
-            if (w >= 0) card.addView(tv(this, "💰 المحفظة " + Order.money(w) + " ريال" + (w < need ? " — ما تكفي البوليصة (" + need + ")" : ""), 12, w < need ? RED : MUTED, w < need));
-        }
         boolean rightSide = colX + size / 2 < dm.widthPixels / 2;
         int cardW = rightSide ? root.getWidth() - (colX + size + gap) - gap : colX - gap * 2;
         cardW = Math.max(dp(this, 150), Math.min(cardW, dp(this, 290)));
@@ -214,10 +212,8 @@ public class QuickActivity extends Activity {
         card.setClickable(true);
         card.addView(tv(this, "📦 الطلب #" + no, 15, TEAL, true));
         card.addView(tv(this, o != null ? o.title() + " • 📱 " + o.phoneShown() : (name.isEmpty() ? "" : name + " • ") + "⚠️ مو محفوظ عندي: تختار المحادثة بنفسك", 13, o != null ? INK : RED, false));
-        card.addView(tv(this, "📦 تم التنفيذ في سلة + إرسال البوليصة PDF للعميل", 12, MUTED, false));
+        card.addView(tv(this, "📦 إصدار البوليصة في سلة + إرسالها للعميل مع الفاتورة", 12, MUTED, false));
         if (sent) card.addView(tv(this, "⚠️ البوليصة انرسلت للعميل " + new java.text.SimpleDateFormat("d/M h:mm a", new java.util.Locale("ar")).format(new java.util.Date(o.labelAt)), 13, RED, true));
-        float w = Order.wallet(this);
-        if (w >= 0) card.addView(tv(this, "💰 المحفظة " + Order.money(w) + " ريال", 12, w < 30 ? RED : MUTED, w < 30));
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
         boolean rightSide = colX + size / 2 < dm.widthPixels / 2;
         int cardW = rightSide ? root.getWidth() - (colX + size + gap) - gap : colX - gap * 2;
@@ -256,19 +252,9 @@ public class QuickActivity extends Activity {
     }
 
     static boolean startWaybill(Activity a, String no, String name) {
-        if (!Bubble.on()) {
-            Toast.makeText(a, "شغّل الفقاعة أول من الإعدادات", Toast.LENGTH_LONG).show();
-            a.startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
-            return false;
-        }
-        String pkg = sallaApp(a);
-        Intent i = pkg == null ? null : a.getPackageManager().getLaunchIntentForPackage(pkg);
-        if (i == null) { Toast.makeText(a, "ما لقيت تطبيق سلة في الجوال", Toast.LENGTH_LONG).show(); return false; }
-        Bubble.waybillName = name == null ? "" : name;
-        Bubble.waybillNo = no;
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        a.startActivity(i);
-        Toast.makeText(a, "🤖 أفتح سلة وأنفّذ الطلب #" + no + "… لا تلمس الشاشة", Toast.LENGTH_LONG).show();
+        a.startActivity(new Intent(a, SallaWebActivity.class).putExtra("labelNo", no)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+        Toast.makeText(a, "📦 أصدر بوليصة الطلب #" + no + " في سلة داخل التطبيق…", Toast.LENGTH_LONG).show();
         return true;
     }
 
@@ -329,9 +315,9 @@ public class QuickActivity extends Activity {
             return false;
         }
         // the order is made in Salla inside this app (the Salla app isn't used any more)
-        a.startActivity(new Intent(a, SallaWebActivity.class).putExtra("orderId", o.id)
+        a.startActivity(new Intent(a, SallaWebActivity.class).putExtra("orderId", o.id).putExtra("label", withLabel)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
-        Toast.makeText(a, "🚀 أسوي الطلب في سلة داخل التطبيق…", Toast.LENGTH_LONG).show();
+        Toast.makeText(a, withLabel ? "🚀📦 أسوي الطلب والبوليصة في سلة داخل التطبيق…" : "🚀 أسوي الطلب في سلة داخل التطبيق…", Toast.LENGTH_LONG).show();
         return true;
     }
 
