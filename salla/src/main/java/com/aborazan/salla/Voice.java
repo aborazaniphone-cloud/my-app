@@ -63,8 +63,10 @@ final class Voice {
     static final String EL_VOICE_DEFAULT = "VLV6oM2S5mh4LWTD0MHt";
     static final String[] EL_MODELS = {"eleven_v4", "eleven_multilingual_v2"};
 
-    static String elKey(Context c) { return Order.prefs(c).getString("elKey", "").trim(); }
-    static String elVoice(Context c) { return Order.prefs(c).getString("elVoice", EL_VOICE_DEFAULT).trim(); }
+    /** Keys and voice ids are plain [A-Za-z0-9_-]: a paste can bring hidden marks (RTL, new line) that Android refuses in a header. */
+    static String clean(String s) { return s == null ? "" : s.replaceAll("[^A-Za-z0-9_\\-]", ""); }
+    static String elKey(Context c) { return clean(Order.prefs(c).getString("elKey", "")); }
+    static String elVoice(Context c) { return clean(Order.prefs(c).getString("elVoice", EL_VOICE_DEFAULT)); }
     static boolean elevenOn(Context c) {
         return Order.prefs(c).getBoolean("elOn", true) && !elKey(c).isEmpty() && !elVoice(c).isEmpty();
     }
@@ -110,6 +112,9 @@ final class Voice {
                     if (err.contains("voice_not_found")) { d.fail("ElevenLabs: الـ Voice ID غلط"); return; }
                     why = "ElevenLabs " + code + ": " + (err.length() > 160 ? err.substring(0, 160) : err);
                     // anything else (e.g. this model isn't open to him): try the next model
+                } catch (IllegalArgumentException e) {
+                    d.fail("ElevenLabs: المفتاح فيه حروف غريبة — الصقه من جديد");
+                    return;
                 } catch (Exception e) {
                     why = "ElevenLabs: ما فيه اتصال (" + e.getClass().getSimpleName() + ")";
                 } finally { if (h != null) h.disconnect(); }

@@ -57,7 +57,7 @@ public class VoiceActivity extends Activity {
         ec.addView(elNote, wrap(6));
         LinearLayout er = new LinearLayout(this);
         Button elSave = button(this, "💾 احفظ", TEAL, WHITE, v -> {
-            String k = key.getText().toString().trim(), id = vid.getText().toString().trim();
+            String k = Voice.clean(key.getText().toString()), id = Voice.clean(vid.getText().toString());
             android.content.SharedPreferences.Editor e = Order.prefs(this).edit();
             if (!k.isEmpty()) e.putString("elKey", k);
             e.putString("elVoice", id.isEmpty() ? Voice.EL_VOICE_DEFAULT : id).apply();
