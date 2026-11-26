@@ -420,23 +420,43 @@
       var box = await until(function () { var p = custPanel(); var si = p && p.querySelector('s-input'); var i = inner(si); return i && vis(i) ? i : null; }, 6000, 'خانة ابحث عن عميل');
       if (!box) return;
       typeInto(box, phone); L('كتب ' + phone);
-      // found = the save button opens (Salla picked them) or a customer picture with a name shows
-      var hit = await until(function () { return custSaveOn() ? 'save' : (custName() ? 'name' : null); }, 8000, null);
-      if (!hit) { L('⛔ ما طلع أي عميل — رقم جديد (عميل جديد ما سويته)'); return; }
-      var name = custName();
-      L('طلع العميل' + (name ? ' «' + name + '»' : ''));
+      // found = Salla shows the customer's picture with their name (the save button alone opens too early)
+      var name = await until(custName, 8000, null);
+      if (!name) { L('⛔ ما طلع أي عميل — رقم جديد (عميل جديد ما سويته)'); return; }
+      L('طلع العميل «' + name + '»');
+      await sleep(500);
       if (!custSaveOn()) {
-        await sleep(600);
-        if (!custSaveOn()) {
-          var av = custAvatar();
-          if (av) { tapEvents(av); L('ضغط على صورة العميل'); }
-          if (!(await until(custSaveOn, 4000, 'زر حفظ تعديلات العميل'))) return;
+        var av = custAvatar();
+        if (av) { tapEvents(av); L('ضغط على صورة العميل'); }
+        if (!(await until(custSaveOn, 4000, 'زر حفظ تعديلات العميل'))) return;
+      }
+      var saved = false;
+      for (var t = 1; t <= 2 && !saved; t++) {
+        var sb = custSaveOn(); if (!sb) break;
+        if (!onScreen(sb)) { sb.scrollIntoView({ block: 'center' }); await sleep(400); }
+        tapEvents(sb); L('حفظ تعديلات العميل' + (t > 1 ? ' (مرة ' + t + ')' : ''));
+        var sign = await until(function () {
+          var c = buttons('حفظ التعديلات'); if (c.length) return c[c.length - 1];
+          if (!custPanel()) return 'closed';
+          if (!deepText('لم يُضف عميل بعد')) return 'filled';
+          return null;
+        }, 3000, null);
+        if (!sign) continue;
+        if (sign !== 'closed' && sign !== 'filled') {
+          tapEvents(sign); L('حفظ التعديلات');
+          await until(function () { return !custPanel() || !deepText('لم يُضف عميل بعد') ? 1 : null; }, 8000, 'انحفظ');
         }
-      } else L('سلة اختارته لحالها');
-      if (!(await saveTab('حفظ تعديلات العميل', '#mobile-edit-panel-customer'))) return;
+        saved = true;
+      }
+      if (!saved) {
+        var p = custPanel();
+        var seen = p ? all(p).filter(function (e) { return vis(e) && e.children && e.children.length == 0 && clean(e.textContent); }).map(function (e) { return clean(e.textContent); }).slice(0, 6).join(' | ') : '';
+        L('⛔ الحفظ ما مشى — على الشاشة: ' + seen);
+        return;
+      }
       await sleep(800);
-      var ok = name ? hasText(name) : !deepText('لم يُضف عميل بعد');
-      L((ok ? '✅ انحفظ العميل' : '⚠️ انحفظ بس ما شفت الاسم في المسودة') + (name ? ' «' + name + '»' : '') + ' — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية (ما انعمل الطلب)');
+      var ok = !deepText('لم يُضف عميل بعد');
+      L((ok ? '✅ انحفظ العميل' : '⚠️ ضغط الحفظ بس المسودة باقي «لم يُضف عميل بعد»') + ' «' + name + '» — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية (ما انعمل الطلب)');
     } catch (e) { L('⛔ ' + e); }
   }
 
