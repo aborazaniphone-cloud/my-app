@@ -58,8 +58,87 @@ final class Voice {
                 .replaceAll("\\s+([،,.])", "$1").replaceAll("[ \\t]{2,}", " ").trim();
     }
 
-    /** The message for this order: his pieces + the phone's name/number/amount, else the phone's voice alone. */
+    // ------------------------------------------------------------------ ElevenLabs (his cloned voice)
+
+    static final String EL_VOICE_DEFAULT = "VLV6oM2S5mh4LWTD0MHt";
+    static final String[] EL_MODELS = {"eleven_v4", "eleven_multilingual_v2"};
+
+    static String elKey(Context c) { return Order.prefs(c).getString("elKey", "").trim(); }
+    static String elVoice(Context c) { return Order.prefs(c).getString("elVoice", EL_VOICE_DEFAULT).trim(); }
+    static boolean elevenOn(Context c) {
+        return Order.prefs(c).getBoolean("elOn", true) && !elKey(c).isEmpty() && !elVoice(c).isEmpty();
+    }
+
+    /** One line in his own voice from ElevenLabs, to a .wav (24 kHz) with a second of silence at the end. */
+    static void eleven(Context c, String text, File out, Done d) {
+        final String key = elKey(c), voice = elVoice(c);
+        new Thread(() -> {
+            String why = "";
+            for (String model : EL_MODELS) {
+                java.net.HttpURLConnection h = null;
+                try {
+                    java.net.URL u = new java.net.URL("https://api.elevenlabs.io/v1/text-to-speech/"
+                            + java.net.URLEncoder.encode(voice, "UTF-8") + "?output_format=pcm_24000");
+                    h = (java.net.HttpURLConnection) u.openConnection();
+                    h.setConnectTimeout(15000);
+                    h.setReadTimeout(45000);
+                    h.setRequestMethod("POST");
+                    h.setDoOutput(true);
+                    h.setRequestProperty("xi-api-key", key);
+                    h.setRequestProperty("Content-Type", "application/json");
+                    h.setRequestProperty("Accept", "audio/pcm");
+                    org.json.JSONObject body = new org.json.JSONObject();
+                    body.put("text", text);
+                    body.put("model_id", model);
+                    try (java.io.OutputStream w = h.getOutputStream()) { w.write(body.toString().getBytes("UTF-8")); }
+                    int code = h.getResponseCode();
+                    if (code == 200) {
+                        byte[] pcm;
+                        try (InputStream in = h.getInputStream()) { pcm = readStream(in); }
+                        if (pcm.length < RATE / 2) { why = "رجع صوت فاضي"; continue; }
+                        ByteArrayOutputStream all = new ByteArrayOutputStream();
+                        all.write(pcm, 0, pcm.length - (pcm.length & 1));
+                        all.write(new byte[RATE * 2], 0, RATE * 2); // + 1 s of silence at the end
+                        writeWav(out, all.toByteArray(), RATE);
+                        d.ok(out);
+                        return;
+                    }
+                    String err = "";
+                    try (InputStream in = h.getErrorStream()) { if (in != null) err = new String(readStream(in), "UTF-8"); } catch (Exception ignored) {}
+                    if (code == 401) { d.fail("ElevenLabs: المفتاح غلط أو ما له صلاحية Text to Speech"); return; }
+                    if (err.contains("quota") || err.contains("credits")) { d.fail("ElevenLabs: خلص الرصيد"); return; }
+                    if (err.contains("voice_not_found")) { d.fail("ElevenLabs: الـ Voice ID غلط"); return; }
+                    why = "ElevenLabs " + code + ": " + (err.length() > 160 ? err.substring(0, 160) : err);
+                    // anything else (e.g. this model isn't open to him): try the next model
+                } catch (Exception e) {
+                    why = "ElevenLabs: ما فيه اتصال (" + e.getClass().getSimpleName() + ")";
+                } finally { if (h != null) h.disconnect(); }
+            }
+            d.fail(why);
+        }).start();
+    }
+
+    private static byte[] readStream(InputStream in) throws Exception {
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        byte[] b = new byte[8192];
+        int n;
+        while ((n = in.read(b)) > 0) o.write(b, 0, n);
+        return o.toByteArray();
+    }
+
+    /** The message for this order: his ElevenLabs voice; else his pieces + the phone's name/number/amount; else the phone's voice. */
     static void build(Context c, Order o, File out, Done d) {
+        if (!elevenOn(c)) { buildLocal(c, o, out, d); return; }
+        eleven(c, text(c, o), out, new Done() {
+            @Override public void ok(File f) { Pilot.note("🔊 ElevenLabs ✓"); d.ok(f); }
+            @Override public void fail(String why) {
+                Pilot.note("🔊 " + why + " → صوت الجوال");
+                buildLocal(c, o, out, d);
+            }
+        });
+    }
+
+    static void buildLocal(Context c, Order o, File out, Done d) {
         if (!clipsReady(c)) { make(c, text(c, o), out, d); return; }
         String name = o.name == null || o.name.trim().isEmpty() ? "" : o.name.trim();
         String[] parts = {name, digitsSpaced(o.sallaNo), o.total == null ? "" : o.total.trim()};

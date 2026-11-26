@@ -36,9 +36,73 @@ public class VoiceActivity extends Activity {
         col.setPadding(dp(this, 18), dp(this, 18), dp(this, 18), dp(this, 18));
         col.addView(tv(this, "🎙️ الرسالة الصوتية للعميل", 22, INK, true));
 
+        // ---- ElevenLabs: his own cloned voice
+        LinearLayout ec = card(this);
+        ec.addView(tv(this, "⭐ صوتك من ElevenLabs", 17, INK, true));
+        ec.addView(tv(this, "لو مفعّل، الرسالة كلها تطلع بصوتك المستنسخ (Eleven v4). ولو فشل (نت/رصيد/مفتاح) يرجع تلقائي لصوت الجوال.", 14, MUTED, false));
+        android.widget.CheckBox elOn = new android.widget.CheckBox(this);
+        elOn.setText("مفعّل");
+        elOn.setTextSize(15);
+        elOn.setChecked(Order.prefs(this).getBoolean("elOn", true));
+        elOn.setOnCheckedChangeListener((x, yes) -> Order.prefs(this).edit().putBoolean("elOn", yes).apply());
+        ec.addView(elOn, wrap(6));
+        ec.addView(tv(this, "🔑 المفتاح (API Key) — الصقه هنا، ولا ترسله لأحد", 14, INK, false), wrap(6));
+        android.widget.EditText key = input(this, "", Voice.elKey(this).isEmpty() ? "الصق المفتاح" : "محفوظ ✅ (الصق جديد لو تبي تغيّره)", false);
+        key.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        ec.addView(key, wrap(4));
+        ec.addView(tv(this, "🎤 Voice ID", 14, INK, false), wrap(6));
+        android.widget.EditText vid = input(this, Voice.elVoice(this), "Voice ID", false);
+        ec.addView(vid, wrap(4));
+        TextView elNote = tv(this, Voice.elKey(this).isEmpty() ? "— ما فيه مفتاح للحين" : "✅ المفتاح محفوظ (آخره …" + tail(Voice.elKey(this)) + ")", 13, Voice.elKey(this).isEmpty() ? MUTED : OK, false);
+        ec.addView(elNote, wrap(6));
+        LinearLayout er = new LinearLayout(this);
+        Button elSave = button(this, "💾 احفظ", TEAL, WHITE, v -> {
+            String k = key.getText().toString().trim(), id = vid.getText().toString().trim();
+            android.content.SharedPreferences.Editor e = Order.prefs(this).edit();
+            if (!k.isEmpty()) e.putString("elKey", k);
+            e.putString("elVoice", id.isEmpty() ? Voice.EL_VOICE_DEFAULT : id).apply();
+            key.setText("");
+            key.setHint("محفوظ ✅ (الصق جديد لو تبي تغيّره)");
+            boolean has = !Voice.elKey(this).isEmpty();
+            elNote.setText(has ? "✅ المفتاح محفوظ (آخره …" + tail(Voice.elKey(this)) + ")" : "— ما فيه مفتاح للحين");
+            elNote.setTextColor(has ? OK : MUTED);
+            Toast.makeText(this, "انحفظ", Toast.LENGTH_SHORT).show();
+        });
+        er.addView(elSave, new LinearLayout.LayoutParams(0, dp(this, 44), 1));
+        Button elTry = button(this, "▶️ جرّب بصوتي", PALE, INK, v -> {
+            if (Voice.elKey(this).isEmpty()) { Toast.makeText(this, "احفظ المفتاح أول", Toast.LENGTH_SHORT).show(); return; }
+            elNote.setText("⏳ يجهّز الصوت من ElevenLabs…");
+            elNote.setTextColor(MUTED);
+            java.io.File f = new java.io.File(getCacheDir(), "eleven-try.wav");
+            String text = Voice.fill(Order.prefs(this).getString("voiceTpl", Voice.DEFAULT_TPL), "أحمد الزهراني", "302029621", "46");
+            Voice.eleven(this, text, f, new Voice.Done() {
+                @Override public void ok(java.io.File out) {
+                    runOnUiThread(() -> {
+                        elNote.setText("✅ اشتغل! هذا صوتك");
+                        elNote.setTextColor(OK);
+                        try {
+                            if (player != null) player.release();
+                            player = new android.media.MediaPlayer();
+                            player.setDataSource(out.getAbsolutePath());
+                            player.prepare();
+                            player.start();
+                        } catch (Exception e) { elNote.setText("انصنع الصوت بس ما قدر يشغّله: " + e.getMessage()); }
+                    });
+                }
+                @Override public void fail(String why) {
+                    runOnUiThread(() -> { elNote.setText("❌ " + why); elNote.setTextColor(RED); });
+                }
+            });
+        });
+        LinearLayout.LayoutParams etl = new LinearLayout.LayoutParams(0, dp(this, 44), 1);
+        etl.setMarginStart(dp(this, 8));
+        er.addView(elTry, etl);
+        ec.addView(er, wrap(8));
+        col.addView(ec, wrap(12));
+
         // ---- the phone's voice: pick the most natural Arabic one
         LinearLayout vc = card(this);
-        vc.addView(tv(this, "🔊 صوت الجوال", 17, INK, true));
+        vc.addView(tv(this, "🔊 صوت الجوال (احتياطي)", 17, INK, true));
         vc.addView(tv(this, "اختر الصوت اللي يقرأ الرسالة. جرّب كل واحد بـ ▶️ واختار الأطبع.", 14, MUTED, false));
         voices = new android.widget.RadioGroup(this);
         vc.addView(voices, wrap(6));
@@ -112,6 +176,10 @@ public class VoiceActivity extends Activity {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 7);
     }
+
+    private android.media.MediaPlayer player;
+
+    private static String tail(String k) { return k.length() <= 4 ? k : k.substring(k.length() - 4); }
 
     private android.widget.RadioGroup voices;
     private TextView voiceNote;
@@ -216,5 +284,6 @@ public class VoiceActivity extends Activity {
         super.onPause();
         if (recording) stop();
         if (track != null) { track.release(); track = null; }
+        if (player != null) { player.release(); player = null; }
     }
 }

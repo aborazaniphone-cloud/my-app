@@ -411,13 +411,22 @@ public class Bubble extends AccessibilityService {
         o.pay = paid ? "paid" : "unpaid";
         // the spoken message is made while the text and the invoice go; sent last if it's ready
         final java.io.File[] voice = {null};
-        if (Order.prefs(b).getBoolean("voiceOn", true)) {
+        final boolean[] voiceDone = {!Order.prefs(b).getBoolean("voiceOn", true)};
+        if (!voiceDone[0]) {
             Voice.build(b, o, new java.io.File(Waybill.dir(b), "voice-" + o.sallaNo + ".wav"), new Voice.Done() {
-                @Override public void ok(java.io.File f) { voice[0] = f; Pilot.note("🔊 voice ready " + f.getName() + " (" + f.length() / 1024 + " KB)"); }
-                @Override public void fail(String why) { Pilot.note("🔊 no voice: " + why); b.h.post(() -> b.toast("🔊 " + why)); }
+                @Override public void ok(java.io.File f) { voice[0] = f; voiceDone[0] = true; Pilot.note("🔊 voice ready " + f.getName() + " (" + f.length() / 1024 + " KB)"); }
+                @Override public void fail(String why) { voiceDone[0] = true; Pilot.note("🔊 no voice: " + why); b.h.post(() -> b.toast("🔊 " + why)); }
             });
         }
-        Runnable sendVoice = () -> b.h.postDelayed(() -> { if (voice[0] != null) b.sendAudio(o, voice[0]); }, 2500);
+        // the voice may still be coming from ElevenLabs: wait for it (up to 25 s) before giving up
+        final long since = System.currentTimeMillis();
+        Runnable[] wait = new Runnable[1];
+        wait[0] = () -> {
+            if (voice[0] != null) b.sendAudio(o, voice[0]);
+            else if (!voiceDone[0] && System.currentTimeMillis() - since < 25000) b.h.postDelayed(wait[0], 500);
+            else if (!voiceDone[0]) Pilot.note("🔊 voice took too long — not sent");
+        };
+        Runnable sendVoice = () -> b.h.postDelayed(wait[0], 2500);
         b.h.post(() -> b.sendConfirm(o, pdf == null ? sendVoice : () -> b.h.postDelayed(() -> b.sendPdf(o, pdf, "🧾", sendVoice), 2500)));
         return true;
     }
