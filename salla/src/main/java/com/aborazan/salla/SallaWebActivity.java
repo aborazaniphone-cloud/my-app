@@ -129,14 +129,19 @@ public class SallaWebActivity extends Activity {
 
     /** The page's buttons, fields and ids (and whether they are on screen), for building the steps. */
     private void dumpPage() {
+        note("📄 يقرأ الصفحة…");
         web.evaluateJavascript(
-            "(function(){var o=['URL '+location.href];var seen=0;" +
-            "document.querySelectorAll('button,a,input,textarea,select,[role=button],[role=radio],[role=tab],[id],label,h1,h2,h3').forEach(function(e){" +
-            " if(seen>900)return;var r=e.getBoundingClientRect();var t=(e.innerText||e.value||e.getAttribute('aria-label')||e.placeholder||'').replace(/\\s+/g,' ').trim().slice(0,70);" +
-            " var id=e.id?'#'+e.id:'';if(!t&&!id&&e.tagName!='INPUT')return;" +
+            "(function(){try{var o=['URL '+location.href];var seen=0,bad=0;" +
+            "document.querySelectorAll('button,a,input,textarea,select,[role=button],[role=radio],[role=tab],[role=dialog],[id],label,h1,h2,h3').forEach(function(e){" +
+            " if(seen>1200)return;try{var r=e.getBoundingClientRect();" +
+            " var t=String(e.innerText||e.value||e.getAttribute('aria-label')||e.placeholder||'').replace(/\\s+/g,' ').trim().slice(0,70);" +
+            " var id=e.id?'#'+e.id:'';var tg=String(e.tagName||'').toLowerCase();if(!t&&!id&&tg!='input')return;" +
             " var vis=(r.width>0&&r.height>0)?(r.top<innerHeight&&r.bottom>0?'👁':'↕'):'∅';" +
-            " o.push(vis+' '+e.tagName.toLowerCase()+id+(e.type?'['+e.type+']':'')+(e.getAttribute('role')?'{'+e.getAttribute('role')+'}':'')+' @'+Math.round(r.top)+' «'+t+'»');seen++;});" +
-            " Pilot.page(o.join('\\n'));})()", null);
+            " var ty=(typeof e.type=='string'&&e.type)?'['+e.type+']':'';var ro=e.getAttribute('role')?'{'+e.getAttribute('role')+'}':'';" +
+            " var ch=(e.checked===true)?' ✔':'';var ds=e.disabled===true?' ⛔':'';" +
+            " o.push(vis+' '+tg+id+ty+ro+ch+ds+' @'+Math.round(r.top)+' «'+t+'»');seen++;}catch(x){bad++;}});" +
+            " Pilot.page(o.join('\\n'));Pilot.log('✅ نسخت الصفحة ('+seen+' سطر'+(bad?'، '+bad+' تخطيتها':'')+') — الصقها في المحادثة');" +
+            "}catch(e){Pilot.log('⛔ ما قدرت أقرأ الصفحة: '+e);}})()", null);
     }
 
     /** Which of «منتجاتي» to try with (remembered). */
