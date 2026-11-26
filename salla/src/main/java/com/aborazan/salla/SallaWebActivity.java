@@ -96,11 +96,6 @@ public class SallaWebActivity extends Activity {
         takeOrder(getIntent());
     }
 
-    /** The phone's back: a page back inside Salla first. */
-    @Override public void onBackPressed() {
-        if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed();
-    }
-
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); takeOrder(i); }
 
     /** 🔄: really reloads the page (the dashboard keeps its state otherwise). */
