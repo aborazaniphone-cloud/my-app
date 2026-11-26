@@ -187,7 +187,7 @@
     return m ? m[1] : null;
   }
   async function openProducts() {
-    if (panel()) return true;
+    if (panel() && !dialogClosing()) return true;
     var b = buttons('تعديل المنتجات');
     if (!b.length) { L('⛔ ما لقيت «تعديل المنتجات» — افتح المسودة أول'); return false; }
     await press(b[0], 'فتح تعديل المنتجات');
@@ -198,6 +198,15 @@
   async function calm(why) {
     if (sallaBusy()) { L('سلة قالت انتظر' + (why ? ' (' + why + ')' : '') + ' — ينتظر ثانيتين'); await sleep(2000); }
     await until(function () { return sallaBusy() ? null : 1; }, 6000, null);
+  }
+  // the edit window («تعديل على الطلب») after a save: still on screen while it closes
+  function editDialog() { return dialogWith('تعديل على الطلب'); }
+  function dialogClosing() { var d = editDialog(); return d && (d.getAttribute('data-state') == 'closed' || getComputedStyle(d).opacity < 0.9) ? 1 : null; }
+  // between steps: the last window closed, Salla not busy, a breath
+  async function settle() {
+    await until(function () { return editDialog() ? null : 1; }, 4000, null);
+    await until(function () { return sallaBusy() ? null : 1; }, 6000, null);
+    await sleep(400);
   }
   async function setQty(name, q) {
     var r = await readyRow(name); if (!r) return false;
@@ -225,9 +234,9 @@
     return true;
   }
   async function addProduct(name) {
-    var b = buttons('اضافة منتج للطلب');
-    if (!b.length) { L('⛔ ما لقيت «اضافة منتج للطلب»'); return false; }
-    await press(b[0], 'اضافة منتج للطلب');
+    var ab = await until(function () { var b = buttons('اضافة منتج للطلب'); return b.length ? b[0] : null; }, 6000, null);
+    if (!ab) { L('⛔ ما لقيت «اضافة منتج للطلب»'); return false; }
+    await press(ab, 'اضافة منتج للطلب');
     // the picker: product buttons with the name in an h2 (not the rows of the tab)
     function pick() {
       var hit = null;
@@ -290,7 +299,8 @@
   function payPanel() { var p = document.querySelector('#mobile-edit-panel-payment'); return p && vis(p) ? p : null; }
   async function openTab(which, pencil) {
     var panelSel = '#mobile-edit-panel-' + which;
-    function open() { var p = document.querySelector(panelSel); return p && vis(p) ? p : null; }
+    function open() { var p = document.querySelector(panelSel); return p && vis(p) && !dialogClosing() ? p : null; }
+    await until(function () { return dialogClosing() ? null : 1; }, 4000, null); // a window still closing: let it go first
     if (open()) return true;
     var tab = document.querySelector('#mobile-edit-tab-' + which);
     if (tab && vis(tab)) await press(tab, 'تبويب ' + which);
@@ -614,6 +624,7 @@
   // the order's products: rows, quantities, prices; the line without a price takes what's left of the amount
   async function setLines(lines, amt, ship) {
     if (!(await openProducts())) return false;
+    if (!(await readyRow(clean(lines[0].name)))) { L('⛔ نافذة المنتجات ما جهزت'); return false; }
     var units = lines.reduce(function (u, l) { return u + Math.max(1, parseInt(l.qty) || 1); }, 0);
     var oneRiyal = amt >= 0 && amt - ship < units;
     for (var i = 0; i < lines.length; i++) {
@@ -662,9 +673,13 @@
       var units = lines.reduce(function (u, l) { return u + Math.max(1, parseInt(l.qty) || 1); }, 0);
       L('🚀 ' + lines.map(function (l) { return l.name + ' ×' + l.qty + (l.price ? ' بـ' + l.price : ''); }).join(' + ') + (amt >= 0 ? ' — المبلغ ' + amt : '') + ' — ' + o.phone + ' — ' + (o.code ? o.code : 'لا يتطلب شحن'));
       if (!(await test(lines[0].name))) return stop('طلب جديد'); mark('طلب جديد');
+      await settle();
       if (!(await address(o.code ? 'ksa' : 'none', o.code, o.ship || '', amt, units))) return stop('العنوان'); mark('العنوان');
+      await settle();
       if (!(await setLines(lines, amt, window.__ship || 0))) return stop('المنتجات'); mark('المنتجات');
+      await settle();
       if (!(await customer(o.phone))) return stop('العميل'); mark('العميل');
+      await settle();
       if (!(await payment(o.receipt))) return stop('الدفع'); mark('الدفع');
       await sleep(800);
       if (!(await create())) return stop('إنشاء الطلب'); mark('إنشاء');
