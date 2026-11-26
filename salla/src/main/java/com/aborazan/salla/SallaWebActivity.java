@@ -443,12 +443,14 @@ public class SallaWebActivity extends Activity {
             org.json.JSONObject j = new org.json.JSONObject(invInfo == null ? "{}" : invInfo);
             name = j.optString("name"); phone = j.optString("phone").replaceAll("\\D", ""); total = j.optString("total"); no = j.optString("no"); paid = j.optBoolean("paid", true);
         } catch (Exception ignored) {}
+        if (!Bubble.sendsAnything(this)) { note("📨 الإرسال للعميل كله مطفي — الطلب انشأ والفاتورة محفوظة في الجوال"); return; }
         if (phone.length() < 8) { note("⛔ ما لقيت رقم العميل في الطلب — أفتح الفاتورة بس"); viewPdf(f); return; }
         if (total.isEmpty()) { note("⛔ ما انقرأ المبلغ — ما أرسلت شي للعميل (أفتح الفاتورة بس)"); viewPdf(f); return; }
         if (Bubble.sendOrderToCustomer(name, phone, no, total, paid, f)) {
             note("📤 يرسل للعميل +" + phone + ": رسالة التأكيد ثم الفاتورة (يضغط إرسال بنفسه)");
             return;
         }
+        if (!Order.prefs(this).getBoolean("sendInvoice", true)) { note("⚠️ خدمة الفقاعة مطفية — ما انرسل شي للعميل"); return; }
         // the bubble service is off: open WhatsApp with the PDF, he presses send
         note("⚠️ خدمة الفقاعة مطفية، فما أقدر أضغط إرسال — أفتح الواتساب والفاتورة جاهزة، اضغط إرسال بيدك");
         String pkg = Order.prefs(this).getString("waPkg", Bubble.WA);

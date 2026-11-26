@@ -194,6 +194,9 @@ public class MainActivity extends Activity {
         setup.addView(button(this, "⚙️ إعدادات متجري" + (Store.ready(this) ? " — المنتج: " + Store.product(this) : " (ما اكتملت)"), Store.ready(this) ? PALE : 0xFFF6D5D0, INK,
                 v -> startActivity(new Intent(this, StoreActivity.class))), full(this, 44, 8));
         setup.addView(button(this, "🌐 سلة (متصفح) — تجربة", PALE, INK, v -> startActivity(new Intent(this, SallaWebActivity.class))), full(this, 44, 8));
+        setup.addView(button(this, "📨 وش يوصل للعميل", PALE, INK, v -> sendsDialog()), full(this, 44, 8));
+        sendsNote = tv(this, Bubble.sendsSummary(this), 13, MUTED, false);
+        setup.addView(sendsNote);
         setup.addView(button(this, "🎙️ الرسالة الصوتية للعميل", PALE, INK, v -> startActivity(new Intent(this, VoiceActivity.class))), full(this, 44, 8));
         android.widget.CheckBox noDup = new android.widget.CheckBox(this);
         noDup.setText("🛡️ منع تكرار الطلب (نفس الرسالة ما تنضاف مرتين)");
@@ -308,5 +311,28 @@ public class MainActivity extends Activity {
 
     private String versionName() {
         try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return ""; }
+    }
+
+    private TextView sendsNote;
+
+    /** 📨 three switches: the thank-you text, the invoice PDF, the voice message. */
+    private void sendsDialog() {
+        android.content.SharedPreferences p = Order.prefs(this);
+        String[] keys = {"sendConfirm", "sendInvoice", "voiceOn"};
+        String[] labels = {"📩 رسالة التأكيد والشكر", "🧾 الفاتورة PDF", "🔊 الرسالة الصوتية"};
+        boolean[] on = new boolean[3];
+        for (int i = 0; i < 3; i++) on[i] = p.getBoolean(keys[i], true);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("📨 وش يوصل للعميل بعد الطلب؟")
+                .setMultiChoiceItems(labels, on, (d, w, yes) -> on[w] = yes)
+                .setPositiveButton("حفظ", (d, w) -> {
+                    android.content.SharedPreferences.Editor e = p.edit();
+                    for (int i = 0; i < 3; i++) e.putBoolean(keys[i], on[i]);
+                    e.apply();
+                    if (sendsNote != null) sendsNote.setText(Bubble.sendsSummary(this));
+                    Toast.makeText(this, (on[0] || on[1] || on[2]) ? "انحفظ" : "انحفظ — ما بيوصل شي للعميل، الطلب ينشأ في سلة بس", Toast.LENGTH_LONG).show();
+                })
+                .setNegativeButton("إلغاء", null)
+                .show();
     }
 }

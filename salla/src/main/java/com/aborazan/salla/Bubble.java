@@ -397,6 +397,19 @@ public class Bubble extends AccessibilityService {
      * From the in-app Salla browser: «your order is in» to the customer, then the invoice PDF — both sent by
      * pressing WhatsApp's send button for him. False when this service is off (nothing sent).
      */
+    /** 📨 what goes to the customer: the thank-you text, the invoice, the voice. */
+    static boolean sendsAnything(android.content.Context c) {
+        android.content.SharedPreferences p = Order.prefs(c);
+        return p.getBoolean("sendConfirm", true) || p.getBoolean("sendInvoice", true) || p.getBoolean("voiceOn", true);
+    }
+
+    static String sendsSummary(android.content.Context c) {
+        android.content.SharedPreferences p = Order.prefs(c);
+        return (p.getBoolean("sendConfirm", true) ? "✅" : "⛔") + " تأكيد  •  "
+                + (p.getBoolean("sendInvoice", true) ? "✅" : "⛔") + " فاتورة  •  "
+                + (p.getBoolean("voiceOn", true) ? "✅" : "⛔") + " صوت";
+    }
+
     static boolean sendOrderToCustomer(String name, String phoneDigits, String no, String total, boolean paid, java.io.File pdf) {
         final Bubble b = instance;
         if (b == null) return false;
@@ -427,7 +440,11 @@ public class Bubble extends AccessibilityService {
             else if (!voiceDone[0]) Pilot.note("🔊 voice took too long — not sent");
         };
         Runnable sendVoice = () -> b.h.postDelayed(wait[0], 2500);
-        b.h.post(() -> b.sendConfirm(o, pdf == null ? sendVoice : () -> b.h.postDelayed(() -> b.sendPdf(o, pdf, "🧾", sendVoice), 2500)));
+        // what goes to the customer is his choice (📨 in the main screen)
+        boolean conf = Order.prefs(b).getBoolean("sendConfirm", true), inv = Order.prefs(b).getBoolean("sendInvoice", true);
+        Runnable afterConfirm = pdf != null && inv ? () -> b.h.postDelayed(() -> b.sendPdf(o, pdf, "🧾", sendVoice), 2500) : sendVoice;
+        if (conf) b.h.post(() -> b.sendConfirm(o, afterConfirm));
+        else b.h.post(pdf != null && inv ? () -> b.sendPdf(o, pdf, "🧾", sendVoice) : () -> wait[0].run());
         return true;
     }
 
