@@ -215,14 +215,24 @@
     await press(h.closest('button'), 'اختار «' + name + '»');
     return !!(await readyRow(name));
   }
+  function saveBtn() { var b = buttons('حفظ تعديلات المنتجات')[0]; return b && !b.disabled && !b.hasAttribute('disabled') ? b : null; }
+  function pending() { var p = panel(); return p && clean(p.innerText).indexOf('تم تعديل هذا المنتج') >= 0; }
+  // Salla may keep part of the edits for a second save (a new product first, a changed one after): save till nothing is left
   async function saveProducts() {
-    var s = await until(function () { var b = buttons('حفظ تعديلات المنتجات')[0]; return b && !b.disabled && !b.hasAttribute('disabled') ? b : null; }, 6000, 'زر الحفظ مفعّل');
-    if (!s) return false;
-    await press(s, 'حفظ تعديلات المنتجات');
-    var ok = await until(function () { var c = buttons('حفظ التعديلات'); return c.length ? c[c.length - 1] : null; }, 6000, 'تأكيد الحفظ');
-    if (!ok) return false;
-    await press(ok, 'حفظ التعديلات');
-    return !!(await until(function () { return !panel() || hasText('تم الحفظ بنجاح') ? 1 : null; }, 10000, 'انحفظ'));
+    for (var round = 1; round <= 3; round++) {
+      var s = await until(saveBtn, round == 1 ? 6000 : 2500, round == 1 ? 'زر الحفظ مفعّل' : null);
+      if (!s) { if (round == 1) return false; break; }
+      await press(s, 'حفظ تعديلات المنتجات' + (round > 1 ? ' (مرة ' + round + ')' : ''));
+      var ok = await until(function () { var c = buttons('حفظ التعديلات'); return c.length ? c[c.length - 1] : null; }, 6000, 'تأكيد الحفظ');
+      if (!ok) return false;
+      await press(ok, 'حفظ التعديلات');
+      await until(function () { return !panel() || hasText('تم الحفظ بنجاح') || !buttons('حفظ التعديلات').length ? 1 : null; }, 8000, null);
+      await sleep(1500);
+      if (!panel() || (!pending() && !saveBtn())) return true;
+      if (pending()) L('باقي تعديل ما انحفظ — يحفظ مرة ثانية');
+    }
+    if (panel() && pending()) { L('⛔ باقي تعديل ما انحفظ بعد 3 مرات'); return false; }
+    return true;
   }
   // test 2: first product ×2, add a second one at a price, save, read the cart total
   async function products(name2, price2) {
