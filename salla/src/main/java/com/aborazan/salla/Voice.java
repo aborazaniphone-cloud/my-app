@@ -44,19 +44,23 @@ final class Voice {
         return no.toString().trim();
     }
 
-    /** All in the phone's voice (no recorded pieces). */
-    static String text(Order o) {
-        String no = digitsSpaced(o.sallaNo);
-        String name = o.name == null ? "" : o.name.trim();
-        return "السلام عليكم" + (name.isEmpty() ? "" : " " + name) + ". "
-                + "تم إضافة طلبك في نظامنا" + (no.isEmpty() ? "" : " برقم " + no) + ". "
-                + (o.total == null || o.total.isEmpty() ? "" : "المبلغ " + o.total + " ريال. ")
-                + "شاكرين لك ثقتك.";
+    static final String DEFAULT_TPL = "السلام عليكم {الاسم}. تم إضافة طلبك في نظامنا برقم {رقم_الطلب}. المبلغ {المبلغ} ريال. شاكرين لك ثقتك.";
+
+    /** All in the phone's voice: his text from «🎙️ الرسالة الصوتية», with the name, number and amount filled in. */
+    static String text(Context c, Order o) {
+        return fill(Order.prefs(c).getString("voiceTpl", DEFAULT_TPL), o.name == null ? "" : o.name.trim(), o.sallaNo, o.total);
+    }
+
+    static String fill(String tpl, String name, String no, String total) {
+        return tpl.replace("{الاسم}", name == null ? "" : name)
+                .replace("{رقم_الطلب}", digitsSpaced(no))
+                .replace("{المبلغ}", total == null ? "" : total.trim())
+                .replaceAll("\\s+([،,.])", "$1").replaceAll("[ \\t]{2,}", " ").trim();
     }
 
     /** The message for this order: his pieces + the phone's name/number/amount, else the phone's voice alone. */
     static void build(Context c, Order o, File out, Done d) {
-        if (!clipsReady(c)) { make(c, text(o), out, d); return; }
+        if (!clipsReady(c)) { make(c, text(c, o), out, d); return; }
         String name = o.name == null || o.name.trim().isEmpty() ? "" : o.name.trim();
         String[] parts = {name, digitsSpaced(o.sallaNo), o.total == null ? "" : o.total.trim()};
         File[] files = new File[3];
@@ -74,6 +78,7 @@ final class Voice {
                             put(pcm, gap);
                         }
                     }
+                    put(pcm, new short[RATE]); // + 1 s of silence at the end
                     writeWav(out, pcm.toByteArray());
                     for (File f : files) f.delete();
                     d.ok(out);
@@ -84,7 +89,16 @@ final class Voice {
 
     /** One phone-voice line to a .wav. */
     static void make(Context c, String text, File out, Done d) {
-        speakAll(c, new String[]{text}, new File[]{out}, () -> d.ok(out), d);
+        speakAll(c, new String[]{text}, new File[]{out}, () -> {
+            try {
+                short[] s = readWav(out);
+                int rate = lastRate;
+                short[] p = new short[s.length + rate]; // + 1 s of silence at the end
+                System.arraycopy(s, 0, p, 0, s.length);
+                writeWav(out, bytes(p), rate);
+            } catch (Exception ignored) {}
+            d.ok(out);
+        }, d);
     }
 
     private static void speakAll(Context c, String[] texts, File[] outs, Runnable then, Done d) {
@@ -208,26 +222,27 @@ final class Voice {
         while (a < s.length && Math.abs(s[a]) < threshold) a++;
         while (b > a && Math.abs(s[b]) < threshold) b--;
         if (a >= b) return s;
-        int m = RATE * 8 / 100;
-        a = Math.max(0, a - m);
-        b = Math.min(s.length - 1, b + m);
+        a = Math.max(0, a - RATE * 8 / 100);
+        b = Math.min(s.length - 1, b + RATE * 30 / 100); // keep the soft end of the last word
         short[] r = new short[b - a + 1];
         System.arraycopy(s, a, r, 0, r.length);
         return r;
     }
 
-    static void writeWav(File f, byte[] pcm) throws Exception {
+    static void writeWav(File f, byte[] pcm) throws Exception { writeWav(f, pcm, RATE); }
+
+    static void writeWav(File f, byte[] pcm, int rate) throws Exception {
         try (FileOutputStream o = new FileOutputStream(f)) {
             o.write(new byte[]{'R', 'I', 'F', 'F'}); o.write(i32(36 + pcm.length));
             o.write(new byte[]{'W', 'A', 'V', 'E', 'f', 'm', 't', ' '}); o.write(i32(16));
-            o.write(i16(1)); o.write(i16(1)); o.write(i32(RATE)); o.write(i32(RATE * 2)); o.write(i16(2)); o.write(i16(16));
+            o.write(i16(1)); o.write(i16(1)); o.write(i32(rate)); o.write(i32(rate * 2)); o.write(i16(2)); o.write(i16(16));
             o.write(new byte[]{'d', 'a', 't', 'a'}); o.write(i32(pcm.length));
             o.write(pcm);
         }
     }
 
     private static void put(ByteArrayOutputStream o, short[] s) { byte[] b = bytes(s); o.write(b, 0, b.length); }
-    private static byte[] bytes(short[] s) {
+    static byte[] bytes(short[] s) {
         byte[] b = new byte[s.length * 2];
         for (int i = 0; i < s.length; i++) { b[2 * i] = (byte) s[i]; b[2 * i + 1] = (byte) (s[i] >> 8); }
         return b;

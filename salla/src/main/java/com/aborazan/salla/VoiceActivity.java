@@ -47,7 +47,38 @@ public class VoiceActivity extends Activity {
         col.addView(vc, wrap(12));
         loadVoices();
 
-        col.addView(tv(this, "🎙️ تسجيلاتك (اختياري)", 17, INK, true), wrap(18));
+        // ---- what the phone says
+        LinearLayout tc = card(this);
+        tc.addView(tv(this, "✍️ نص الرسالة الصوتية", 17, INK, true));
+        tc.addView(tv(this, "اكتب اللي تبيه. {الاسم} و{رقم_الطلب} و{المبلغ} تتبدل بحق كل طلب.", 14, MUTED, false));
+        android.widget.EditText tpl = input(this, Order.prefs(this).getString("voiceTpl", Voice.DEFAULT_TPL), "نص الرسالة", true);
+        tc.addView(tpl, wrap(6));
+        LinearLayout tr = new LinearLayout(this);
+        Button save = button(this, "💾 احفظ", TEAL, WHITE, v -> {
+            String t = tpl.getText().toString().trim();
+            Order.prefs(this).edit().putString("voiceTpl", t.isEmpty() ? Voice.DEFAULT_TPL : t).apply();
+            if (t.isEmpty()) tpl.setText(Voice.DEFAULT_TPL);
+            Toast.makeText(this, "انحفظ", Toast.LENGTH_SHORT).show();
+        });
+        tr.addView(save, new LinearLayout.LayoutParams(0, dp(this, 44), 1));
+        Button hear = button(this, "▶️ اسمعها", PALE, INK, v -> {
+            if (tts == null) return;
+            tts.setSpeechRate(0.95f);
+            android.speech.tts.Voice pv = Voice.pick(this, tts);
+            if (pv != null) tts.setVoice(pv);
+            tts.speak(Voice.fill(tpl.getText().toString(), "أحمد الزهراني", "302029621", "46"), android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "tpl");
+        });
+        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(0, dp(this, 44), 1);
+        hl.setMarginStart(dp(this, 8));
+        tr.addView(hear, hl);
+        Button reset = button(this, "↩️ الأصلي", PALE, INK, v -> tpl.setText(Voice.DEFAULT_TPL));
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(0, dp(this, 44), 1);
+        rl.setMarginStart(dp(this, 8));
+        tr.addView(reset, rl);
+        tc.addView(tr, wrap(8));
+        col.addView(tc, wrap(12));
+
+        col.addView(tv(this, "🎙️ تسجيلاتك (اختياري — لو موجودة تُستخدم بدل النص)", 17, INK, true), wrap(18));
         col.addView(tv(this, "سجّل الأربعة بصوتك مرة وحدة. والجوال يقول الاسم ورقم الطلب والمبلغ بينها:\n"
                 + "🎙️1 ← الاسم ← 🎙️2 ← رقم الطلب ← 🎙️3 ← المبلغ ← 🎙️4\n"
                 + "لو ناقص واحد منها، يرسل الرسالة كلها بصوت الجوال.", 14, MUTED, false), wrap(6));
@@ -113,7 +144,7 @@ public class VoiceActivity extends Activity {
                 Button play = button(this, "▶️", TEAL, WHITE, x -> {
                     tts.setVoice(v);
                     tts.setSpeechRate(0.95f);
-                    tts.speak("السلام عليكم أحمد الزهراني. تم إضافة طلبك في نظامنا برقم 3 0 2 0 2 9 6 2 1. المبلغ 46 ريال. شاكرين لك ثقتك.", android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "try");
+                    tts.speak(Voice.fill(Order.prefs(this).getString("voiceTpl", Voice.DEFAULT_TPL), "أحمد الزهراني", "302029621", "46"), android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "try");
                 });
                 row.addView(play, new LinearLayout.LayoutParams(dp(this, 56), dp(this, 40)));
                 voices.addView(row);
