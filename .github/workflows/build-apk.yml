@@ -37,6 +37,7 @@ jobs:
           cp shop/build/outputs/apk/debug/shop-debug.apk Shop.apk
           cp salla/build/outputs/apk/debug/salla-debug.apk Salla.apk
           grep -oE "versionCode [0-9]+" salla/build.gradle | grep -oE "[0-9]+" > salla-version.txt
+          grep -oE "versionName '[^']+'" salla/build.gradle | cut -d"'" -f2 > salla-name.txt
           cp tarjem/build/outputs/apk/full/debug/tarjem-full-debug.apk Tarjem.apk
           cp tarjem/build/outputs/apk/lite/debug/tarjem-lite-debug.apk TarjemLite.apk
           cp jundi/build/outputs/apk/debug/jundi-debug.apk Jundi.apk
@@ -78,4 +79,26 @@ jobs:
             Orudi.apk
             Isba.apk
             Tasheel.apk
+          make_latest: true
+
+      # in-app updates: Salla's APK and its version also go to a PUBLIC repo that holds nothing else
+      # (the code stays private). Needs the RELEASES_TOKEN secret; skipped without it.
+      - name: Has the public update repo token?
+        id: rel
+        env:
+          T: ${{ secrets.RELEASES_TOKEN }}
+        run: if [ -n "$T" ]; then echo "has=1" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Publish Salla to the public update repo
+        if: steps.rel.outputs.has == '1'
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: aborazaniphone-cloud/salla-releases
+          token: ${{ secrets.RELEASES_TOKEN }}
+          tag_name: salla-${{ github.run_number }}
+          name: مساعد الطلبات ${{ github.run_number }}
+          files: |
+            Salla.apk
+            salla-version.txt
+            salla-name.txt
           make_latest: true

@@ -10,6 +10,8 @@ final class Store {
     static final String DEV_PHONE = "966599776340"; // «أرسل السجل للمطوّر»
     static final String APK_URL = "https://github.com/aborazaniphone-cloud/my-app/releases/latest/download/Salla.apk";
     static final String VERSION_URL = "https://github.com/aborazaniphone-cloud/my-app/releases/latest/download/salla-version.txt";
+    /** The public repo with only the built app (the code repo is private, so the app can't read it). */
+    static final String UPDATE_BASE = "https://github.com/aborazaniphone-cloud/salla-releases/releases/latest/download/";
     static final String[] PAY_ALL = {"البطاقة الائتمانية", "مدى", "أبل باي", "أس تي سي باي", "تحويل بنكي"};
     static final String PAY_DEFAULT = "البطاقة الائتمانية,مدى,أبل باي,تحويل بنكي";
 

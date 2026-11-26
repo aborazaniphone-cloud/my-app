@@ -51,21 +51,71 @@ public class MainActivity extends Activity {
     protected void onResume() { super.onResume(); Store.migrate(this); render(); checkUpdate(); }
 
     private int latest; // the newest build on GitHub (0 = not known)
+    private String latestName = "";
 
-    /** Is there a newer build? (one small text file next to the APK) */
+    private static String fetch(String url) throws Exception {
+        java.net.HttpURLConnection k = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+        k.setConnectTimeout(8000);
+        k.setReadTimeout(8000);
+        try (java.io.InputStream in = k.getInputStream()) {
+            byte[] buf = new byte[128];
+            int n = in.read(buf);
+            return new String(buf, 0, Math.max(0, n), "UTF-8").trim();
+        } finally { k.disconnect(); }
+    }
+
+    /** Is there a newer build? (small text files next to the APK in the public update repo) */
     private void checkUpdate() {
         new Thread(() -> {
             try {
-                java.net.HttpURLConnection k = (java.net.HttpURLConnection) new java.net.URL(Store.VERSION_URL).openConnection();
-                k.setConnectTimeout(8000);
-                k.setReadTimeout(8000);
-                java.io.InputStream in = k.getInputStream();
-                byte[] buf = new byte[64];
-                int n = in.read(buf);
-                k.disconnect();
-                int v = Integer.parseInt(new String(buf, 0, Math.max(0, n)).trim());
-                if (v > myVersion()) runOnUiThread(() -> { latest = v; render(); });
+                int v = Integer.parseInt(fetch(Store.UPDATE_BASE + "salla-version.txt"));
+                String n = "";
+                try { n = fetch(Store.UPDATE_BASE + "salla-name.txt"); } catch (Exception ignored) {}
+                final String name = n;
+                if (v > myVersion()) runOnUiThread(() -> { latest = v; latestName = name; render(); });
             } catch (Exception ignored) {}
+        }).start();
+    }
+
+    private String myName() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return "?"; }
+    }
+
+    private boolean updating;
+
+    /** Downloads the new APK inside the app and opens Android's «update this app?». */
+    private void update() {
+        if (updating) return;
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            toast("اسمح للتطبيق يثبّت التحديثات، وبعدها ارجع واضغط التحديث مرة ثانية");
+            try { startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:" + getPackageName()))); } catch (Exception ignored) {}
+            return;
+        }
+        updating = true;
+        toast("⬇️ ينزّل التحديث…");
+        new Thread(() -> {
+            java.io.File f = new java.io.File(Waybill.dir(this), "update.apk");
+            try {
+                java.net.HttpURLConnection k = (java.net.HttpURLConnection) new java.net.URL(Store.UPDATE_BASE + "Salla.apk").openConnection();
+                k.setConnectTimeout(15000);
+                k.setReadTimeout(30000);
+                k.setInstanceFollowRedirects(true);
+                try (java.io.InputStream in = k.getInputStream(); java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                } finally { k.disconnect(); }
+                runOnUiThread(() -> {
+                    updating = false;
+                    try {
+                        Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(Waybill.uri(f), "application/vnd.android.package-archive")
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                    } catch (Exception e) { toast("ما قدرت أفتح التثبيت"); }
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> { updating = false; toast("ما قدرت أنزّل التحديث — جرب بعد شوي"); });
+            }
         }).start();
     }
 
@@ -108,9 +158,10 @@ public class MainActivity extends Activity {
 
     private void render() {
         list.removeAllViews();
-        if (latest > 0) list.addView(button(this, "⬆️ فيه تحديث جديد — اضغط للتنزيل", 0xFF2E7D5B, WHITE, v -> {
-            try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Store.APK_URL))); } catch (Exception e) { toast("ما قدرت أفتح الرابط"); }
-        }), full(this, 50, 8));
+        if (latest > 0) list.addView(button(this, "⬆️ تحديث متوفر: " + (latestName.isEmpty() ? "#" + latest : latestName) + " (عندك " + myName() + ")", 0xFF2E7D5B, WHITE, v -> update()), full(this, 50, 8));
+        TextView ver = tv(this, "النسخة " + myName(), 12, MUTED, false);
+        ver.setGravity(android.view.Gravity.CENTER);
+        list.addView(ver);
         onboarding();
 
         // ---- setup

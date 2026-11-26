@@ -109,6 +109,7 @@ final class Waybill {
             File f;
             try { f = file(u); } catch (Exception e) { return null; }
             MatrixCursor c = new MatrixCursor(new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE});
+            if (f.getName().endsWith(".apk")) { c.addRow(new Object[]{"Salla.apk", f.length()}); return c; }
             if (f.getName().endsWith(".wav")) { // the spoken confirmation
                 c.addRow(new Object[]{"رسالة طلب " + f.getName().replace("voice-", "").replace(".wav", "") + ".wav", f.length()});
                 return c;
@@ -119,7 +120,10 @@ final class Waybill {
             return c;
         }
 
-        @Override public String getType(Uri u) { return String.valueOf(u.getLastPathSegment()).endsWith(".wav") ? "audio/wav" : "application/pdf"; }
+        @Override public String getType(Uri u) {
+            String n = String.valueOf(u.getLastPathSegment());
+            return n.endsWith(".wav") ? "audio/wav" : n.endsWith(".apk") ? "application/vnd.android.package-archive" : "application/pdf";
+        }
         @Override public Uri insert(Uri u, ContentValues v) { return null; }
         @Override public int delete(Uri u, String s, String[] a) { return 0; }
         @Override public int update(Uri u, ContentValues v, String s, String[] a) { return 0; }
