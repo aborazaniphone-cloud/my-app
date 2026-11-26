@@ -55,7 +55,7 @@ public class SallaWebActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setPadding(dp(this, 8), 0, dp(this, 8), dp(this, 4));
         row.addView(small("🔄", v -> web.loadUrl(HOME)));
-        row.addView(small("🧪 طلب جديد", v -> testNewOrder()));
+        row.addView(small("🧪 طلب جديد", v -> pickProduct()));
         row.addView(small("📄 انسخ الصفحة", v -> dumpPage()));
         row.addView(small("📋 انسخ السجل", v -> copy("سجل المتصفح", lines.toString())));
         HorizontalScrollView hs = new HorizontalScrollView(this);
@@ -139,10 +139,27 @@ public class SallaWebActivity extends Activity {
             " Pilot.page(o.join('\\n'));})()", null);
     }
 
-    /** Light test: «طلب جديد» → type the default product → pick it → wait for the draft. Times each part. */
-    private void testNewOrder() {
-        String product = Store.product(this);
-        if (product.isEmpty()) { Toast.makeText(this, "حدد المنتج الافتراضي في الإعدادات أول", Toast.LENGTH_LONG).show(); return; }
+    /** Which of «منتجاتي» to try with (remembered). */
+    private void pickProduct() {
+        java.util.List<Catalog.Product> all = Catalog.all(this);
+        if (all.isEmpty()) { Toast.makeText(this, "اسحب منتجاتك من سلة أول («📦 منتجاتي»)", Toast.LENGTH_LONG).show(); return; }
+        String last = getSharedPreferences("web", MODE_PRIVATE).getString("testProduct", "");
+        String[] names = new String[all.size()];
+        int sel = -1;
+        for (int i = 0; i < names.length; i++) { names[i] = all.get(i).name; if (names[i].equals(last)) sel = i; }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("🧪 جرّب بأي منتج؟")
+                .setSingleChoiceItems(names, sel, (d, i) -> {
+                    d.dismiss();
+                    getSharedPreferences("web", MODE_PRIVATE).edit().putString("testProduct", names[i]).apply();
+                    testNewOrder(names[i]);
+                })
+                .setNegativeButton("إلغاء", null)
+                .show();
+    }
+
+    /** Light test: «طلب جديد» → the product's button in Salla's list (made visible first) → wait for the draft. Times each part. */
+    private void testNewOrder(String product) {
         lines.setLength(0);
         note("🧪 طلب جديد + «" + product + "»");
         String p = product.replace("\\", "\\\\").replace("'", "\\'");
@@ -156,13 +173,21 @@ public class SallaWebActivity extends Activity {
             "try{" +
             " if(location.href.indexOf('/orders')<0){L('افتح صفحة الطلبات أول (🔄)');return;}" +
             " var add=await until(function(){var b=document.querySelector('#add-new button')||document.querySelector('#add-new');return b&&vis(b)?b:null;},8000,'زر طلب جديد');if(!add)return;" +
-            " var before=[].slice.call(document.querySelectorAll('input')).filter(vis);" +
             " add.click();L('ضغط طلب جديد');" +
-            " var box=await until(function(){var a=[].slice.call(document.querySelectorAll('input[type=text],input[type=search],input:not([type])')).filter(function(e){return vis(e)&&e.id!='resource-search'&&before.indexOf(e)<0;});return a[0];},10000,'خانة بحث المنتج');if(!box)return;" +
-            " L('خانة البحث ظهرت');setVal(box,'" + p + "');L('كتب المنتج');" +
-            " var item=await until(function(){return byText('" + p + "');},10000,'المنتج في النتائج');if(!item)return;" +
-            " (item.closest('button,[role=button],a,li')||item).click();L('اختار المنتج');" +
-            " var draft=await until(function(){return byText('مسح المسودة')&&byText('تعديل المنتجات')===null?byText('مسح المسودة'):(document.body.innerText.indexOf('تفاصيل الطلب')>=0&&byText('مسح المسودة'));},15000,'المسودة');" +
+            // /orders/new lists the products as buttons, the name in an h2 (the button's text also has the price)
+            " function head(){var h=null;document.querySelectorAll('h2,h3').forEach(function(e){if((e.innerText||'').replace(/\\s+/g,' ').trim()==NAME)h=e;});return h;}" +
+            " var NAME='" + p + "'.replace(/\\s+/g,' ').trim();" +
+            " var list=await until(function(){return location.href.indexOf('/orders/new')>=0&&document.querySelector('button[type=submit] h2,button h2')?1:null;},12000,'قائمة المنتجات');if(!list)return;" +
+            " L('قائمة المنتجات ظهرت');" +
+            " var h=head();" +
+            " if(!h){var box=[].slice.call(document.querySelectorAll('input')).filter(function(e){return vis(e)&&e.id!='resource-search';})[0];" +
+            "  if(box){setVal(box,NAME);L('كتب المنتج في البحث');h=await until(head,8000,'المنتج بعد البحث');}" +
+            "  else{for(var k=0;k<12&&!h;k++){window.scrollBy(0,innerHeight*0.7);await sleep(400);h=head();}if(!h)L('⛔ ما لقيت «'+NAME+'» في القائمة');}}" +
+            " if(!h)return;" +
+            " var btn=h.closest('button')||h;" +
+            " var r=btn.getBoundingClientRect();if(r.top<60||r.bottom>innerHeight-80){btn.scrollIntoView({block:'center'});await sleep(500);L('نزّل لين بان المنتج');}" +
+            " btn.click();L('اختار «'+NAME+'»');" +
+            " var draft=await until(function(){var b=document.body.innerText;return b.indexOf('تفاصيل الطلب')>=0&&b.indexOf('مسح المسودة')>=0?1:null;},15000,'المسودة');" +
             " if(draft)L('✅ المسودة مفتوحة — المجموع '+((Date.now()-T0)/1000).toFixed(1)+' ثانية (ما انحفظ شي، امسحها لو تبي)');" +
             "}catch(e){L('⛔ '+e);}})()", null);
     }
