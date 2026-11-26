@@ -311,7 +311,7 @@
       if (!ok) return false;
       await press(ok, 'حفظ التعديلات');
       await until(function () { return !panel() || hasText('تم الحفظ بنجاح') || !buttons('حفظ التعديلات').length ? 1 : null; }, 8000, null);
-      await sleep(1500);
+      await until(function () { return !panel() || (!pending() && !sallaBusy()) ? 1 : null; }, 5000, null); // the «edited» mark clears a moment after saving
       if (sallaBusy()) { await calm('بعد الحفظ'); continue; }
       if (!panel() || (!pending() && !saveBtn())) return true;
       if (pending()) L('باقي تعديل ما انحفظ — يحفظ مرة ثانية');
@@ -484,7 +484,26 @@
   function custName() { var a = custAvatar(); return a ? clean(a.getAttribute('aria-label')) : ''; }
   function custSaveOn() { var b = buttons('حفظ تعديلات العميل')[0]; return b && !b.disabled && !b.hasAttribute('disabled') ? b : null; }
   // test 4: search the customer by phone, take the existing one, save
-  async function customer(num) {
+  // a customer Salla doesn't have yet: «عميل جديد» → first / last name + mobile
+  function inputsIn(p, type) { return all(p).filter(function (e) { return e.tagName == 'INPUT' && e.type == type && vis(e); }); }
+  async function newCustomer(phone, full) {
+    var nb = await until(function () { var p = custPanel(); return p ? buttons('عميل جديد').filter(function (b) { return p.contains(b) || (b.getRootNode && p.contains(b.getRootNode().host)); })[0] || buttons('عميل جديد')[0] : null; }, 6000, 'زر عميل جديد');
+    if (!nb) return false;
+    await press(nb, 'عميل جديد');
+    var tel = await until(function () { var p = custPanel(); var t = p && inputsIn(p, 'tel')[0]; return t || null; }, 8000, 'نموذج العميل الجديد');
+    if (!tel) return false;
+    await sleep(500);
+    var words = clean(String(full || '').replace(/[^\u0600-\u06FFa-zA-Z\s]/g, ' ')).split(' ').filter(function (w) { return w; });
+    var first = words[0] || 'عميل', last = words.slice(1).join(' ') || (words[0] ? words[0] : phone.slice(-4));
+    var texts = inputsIn(custPanel(), 'text').filter(function (e) { return !/ابحث/.test(e.placeholder || ''); });
+    if (texts.length < 2) { L('⛔ ما لقيت خانات الاسم'); return false; }
+    typeInto(texts[0], first); typeInto(texts[1], last); typeInto(tel, phone);
+    texts[0].blur && texts[0].blur(); tel.blur && tel.blur();
+    L('عميل جديد: «' + first + '» «' + last + '» ' + phone);
+    await sleep(600);
+    return first + ' ' + last;
+  }
+  async function customer(num, full) {
     if (!keepT0) T0 = Date.now();
     try {
       var phone = String(num || '').replace(/\D/g, '').replace(/^00/, '').replace(/^966/, '').replace(/^0/, '');
@@ -495,10 +514,15 @@
       typeInto(box, phone); L('كتب ' + phone);
       // found = Salla shows the customer's picture with their name (the save button alone opens too early)
       var name = await until(custName, 8000, null);
-      if (!name) { L('⛔ ما طلع أي عميل — رقم جديد (عميل جديد ما سويته)'); return; }
-      L('طلع العميل «' + name + '»');
+      var fresh = false;
+      if (!name) {
+        L('ما طلع عميل بهالرقم — أضيفه عميل جديد');
+        name = await newCustomer(phone, full);
+        if (!name) { L('⛔ ما قدر يضيف العميل الجديد'); return; }
+        fresh = true;
+      } else L('طلع العميل «' + name + '»');
       // the card is only Salla's suggestion: tap it to take the customer («تغيير العميل» shows when taken)
-      var el = custAvatar(), hops = 0;
+      var el = fresh ? null : custAvatar(), hops = 0;
       while (el && !custPicked() && hops < 6) {
         try { el.click(); } catch (e) {}
         L('ضغط على بطاقة العميل' + (hops ? ' (مستوى ' + (hops + 1) + ')' : ''));
@@ -507,8 +531,8 @@
         if (!up || up == custPanel()) break;
         el = up; hops++;
       }
-      if (!custPicked()) { L('⛔ العميل ما انختار (ما طلع «تغيير العميل»)'); return; }
-      L('اختار العميل — «تغيير العميل» طلع');
+      if (!fresh && !custPicked()) { L('⛔ العميل ما انختار (ما طلع «تغيير العميل»)'); return; }
+      if (!fresh) L('اختار العميل — «تغيير العميل» طلع');
       await sleep(400);
       var saved = false;
       for (var t = 1; t <= 2 && !saved; t++) {
@@ -531,7 +555,8 @@
       if (!saved) {
         var p = custPanel();
         var seen = p ? all(p).filter(function (e) { return vis(e) && e.children && e.children.length == 0 && clean(e.textContent); }).map(function (e) { return clean(e.textContent); }).slice(0, 6).join(' | ') : '';
-        L('⛔ الحفظ ما مشى — على الشاشة: ' + seen);
+        var need = all().filter(function (e) { return vis(e) && e.children && e.children.length == 0 && /مطلوب|required|يجب|غير صحيح|invalid/i.test(clean(e.textContent)); }).map(function (e) { return clean(e.textContent); }).slice(0, 4).join(' | ');
+        L('⛔ الحفظ ما مشى' + (need ? ' — سلة تقول: ' + need : '') + ' — على الشاشة: ' + seen);
         return;
       }
       await sleep(800);
@@ -710,7 +735,34 @@
     if (!(await saveProducts())) return false;
     await sleep(1200);
     L('✅ المنتجات — إجمالي السلة ' + (await until(cartTotal, 5000, null)));
+    // the store may make shipping free over an amount: then the total drifts from what the customer paid
+    if (flex >= 0 && amt >= 0) {
+      var sum = await until(orderSum, 5000, null);
+      if (sum && Math.abs(sum.total - amt) > 0.5) {
+        var fq2 = Math.max(1, parseInt(lines[flex].qty) || 1);
+        var rr = row(clean(lines[flex].name));
+        if (!rr) { if (!(await openProducts())) return true; rr = await readyRow(clean(lines[flex].name)); }
+        var cur = rr ? parseFloat(val(inRow(rr, 'editable-input'))) : NaN;
+        if (!isNaN(cur)) {
+          var nu = Math.round((cur + (amt - sum.total) / fq2) * 100) / 100;
+          L('الشحن صار ' + sum.ship + ' (مو ' + ship + ') — الإجمالي ' + sum.total + ' بدل ' + amt + ' — أعدّل السعر إلى ' + nu);
+          var f2 = await setPrice(clean(lines[flex].name), String(nu));
+          if (f2 && f2 !== 'same') { if (!(await saveProducts())) return false; await sleep(1000); }
+        }
+      }
+    }
     return true;
+  }
+  // the order summary: cart + shipping (free = 0)
+  function orderSum() {
+    var t = digits(clean(document.body.innerText));
+    var c = t.match(/إجمالي السلة[^0-9]{0,8}([0-9][0-9.,]*)/);
+    if (!c) return null;
+    var sh = t.match(/تكلفة الشحن\s*([0-9][0-9.,]*)/);
+    var sp = shipPanel(), free = sp && clean(sp.innerText).indexOf('مجاني') >= 0;
+    if (!sh && !free) return null; // shipping not shown yet: don't guess
+    var cart = parseFloat(c[1].replace(/,/g, '')), ship = sh ? parseFloat(sh[1].replace(/,/g, '')) : 0;
+    return { cart: cart, ship: ship, total: Math.round((cart + ship) * 100) / 100 };
   }
   // ---- the shipping label (بوليصة) of the order open on screen ----
   // only inside the open order (the list behind has an «إصدار البوليصة» on every row)
@@ -868,7 +920,7 @@
       await settle();
       if (!(await setLines(lines, amt, window.__ship || 0))) return stop('المنتجات'); mark('المنتجات');
       await settle();
-      if (!(await customer(o.phone))) return stop('العميل'); mark('العميل');
+      if (!(await customer(o.phone, o.name))) return stop('العميل'); mark('العميل');
       await settle();
       if (!(await payment(o.receipt))) return stop('الدفع'); mark('الدفع');
       await sleep(800);

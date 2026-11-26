@@ -205,6 +205,7 @@ public class SallaWebActivity extends Activity {
         j.put("lines", lines);
         j.put("amount", amt >= 0 ? (amt == Math.rint(amt) ? String.valueOf((int) amt) : String.valueOf(amt)) : "");
         j.put("phone", o.phone9());
+        j.put("name", o.name == null ? "" : o.name.trim());
         j.put("code", o.needsShipping() && o.hasShort() ? o.shortAddr.trim().toUpperCase() : "");
         j.put("ship", "");
         j.put("receipt", receipt);
