@@ -108,14 +108,18 @@ final class Waybill {
         public Cursor query(Uri u, String[] proj, String sel, String[] args, String sort) {
             File f;
             try { f = file(u); } catch (Exception e) { return null; }
+            MatrixCursor c = new MatrixCursor(new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE});
+            if (f.getName().endsWith(".wav")) { // the spoken confirmation
+                c.addRow(new Object[]{"رسالة طلب " + f.getName().replace("voice-", "").replace(".wav", "") + ".wav", f.length()});
+                return c;
+            }
             String no = f.getName().replace(".pdf", "");
             boolean inv = no.startsWith("inv-");
-            MatrixCursor c = new MatrixCursor(new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE});
             c.addRow(new Object[]{inv ? "فاتورة طلب " + no.substring(4) + ".pdf" : "بوليصة شحن طلب " + no + ".pdf", f.length()});
             return c;
         }
 
-        @Override public String getType(Uri u) { return "application/pdf"; }
+        @Override public String getType(Uri u) { return String.valueOf(u.getLastPathSegment()).endsWith(".wav") ? "audio/wav" : "application/pdf"; }
         @Override public Uri insert(Uri u, ContentValues v) { return null; }
         @Override public int delete(Uri u, String s, String[] a) { return 0; }
         @Override public int update(Uri u, ContentValues v, String s, String[] a) { return 0; }

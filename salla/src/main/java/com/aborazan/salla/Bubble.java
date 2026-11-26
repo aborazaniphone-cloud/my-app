@@ -414,7 +414,16 @@ public class Bubble extends AccessibilityService {
         o.sallaNo = no == null ? "" : no;
         o.total = total == null ? "" : total;
         o.pay = paid ? "paid" : "unpaid";
-        b.h.post(() -> b.sendConfirm(o, pdf == null ? null : () -> b.h.postDelayed(() -> b.sendPdf(o, pdf, "🧾", null), 2500)));
+        // the spoken message is made while the text and the invoice go; sent last if it's ready
+        final java.io.File[] voice = {null};
+        if (Order.prefs(b).getBoolean("voiceOn", true)) {
+            Voice.make(b, Voice.text(o), new java.io.File(Waybill.dir(b), "voice-" + o.sallaNo + ".wav"), new Voice.Done() {
+                @Override public void ok(java.io.File f) { voice[0] = f; Pilot.note("🔊 voice ready " + f.getName() + " (" + f.length() / 1024 + " KB)"); }
+                @Override public void fail(String why) { Pilot.note("🔊 no voice: " + why); b.h.post(() -> b.toast("🔊 " + why)); }
+            });
+        }
+        Runnable sendVoice = () -> b.h.postDelayed(() -> { if (voice[0] != null) b.sendAudio(o, voice[0]); }, 2500);
+        b.h.post(() -> b.sendConfirm(o, pdf == null ? sendVoice : () -> b.h.postDelayed(() -> b.sendPdf(o, pdf, "🧾", sendVoice), 2500)));
         return true;
     }
 
@@ -451,6 +460,25 @@ public class Bubble extends AccessibilityService {
         }
         if (!hasPhone) { toast(tag + " الطلب مو محفوظ عندي: اختر محادثة العميل وأرسل"); return; }
         pressSend(tag, invoice ? "🧾 أرسلت الفاتورة للعميل" : "📦 أرسلت البوليصة للعميل", after, invoice);
+    }
+
+    /** The spoken «your order is in» as an audio file to the customer's chat; send pressed for him. */
+    private void sendAudio(Order o, java.io.File f) {
+        String pkg = Order.prefs(this).getString("waPkg", WA);
+        android.net.Uri u = Waybill.uri(f);
+        Intent i = new Intent(Intent.ACTION_SEND).setType("audio/wav")
+                .putExtra(Intent.EXTRA_STREAM, u)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        i.setClipData(ClipData.newRawUri("رسالة صوتية", u));
+        i.putExtra("jid", o.dialCode() + o.phone9() + "@s.whatsapp.net");
+        i.setPackage(pkg);
+        Pilot.note("🔊 sending " + f.getName() + " to " + o.phone);
+        try { startActivity(i); }
+        catch (Exception e) {
+            try { i.setPackage(pkg.equals(WA) ? WAB : WA); startActivity(i); }
+            catch (Exception e2) { Pilot.note("🔊 FAILED: WhatsApp would not open (" + e2 + ")"); return; }
+        }
+        pressSend("🔊", "🔊 أرسلت الرسالة الصوتية للعميل", null);
     }
 
     // ------------------------------------------------------------------ "your order is in" message to the customer
