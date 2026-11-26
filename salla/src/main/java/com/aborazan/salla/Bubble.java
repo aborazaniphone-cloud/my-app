@@ -553,7 +553,8 @@ public class Bubble extends AccessibilityService {
             List<AccessibilityNodeInfo> b = root.findAccessibilityNodeInfosByViewId(p + ":id/send");
             AccessibilityNodeInfo send = b == null || b.isEmpty() ? null : b.get(0);
             if (send == null) send = byDesc(root, "Send", "إرسال", "ارسال");
-            if (send == null) send = sendLike(root); // other send screens (an audio file): any «send» button
+            if (send == null) send = shareOk(root); // an audio file: «Share with <name>?» Cancel / OK
+            if (send == null) send = sendLike(root); // other send screens: any «send» button
             if (send == null || !send.isEnabled()) return;
             if (send.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
                 sent[0] = true;
@@ -566,6 +567,22 @@ public class Bubble extends AccessibilityService {
         h.postDelayed(new Runnable() { // also check on a timer, in case the chat opens without screen events
             @Override public void run() { if (confirm != null) { confirm.run(); h.postDelayed(this, 700); } }
         }, 1200);
+    }
+
+    /** WhatsApp's «Share with X?» / «مشاركة مع X؟» dialog: its OK button (OK nowhere else). */
+    private static AccessibilityNodeInfo shareOk(AccessibilityNodeInfo root) {
+        if (!hasText(root, "Share with", "مشاركة مع", "إرسال إلى", "ارسال الى", "Send to ")) return null;
+        List<AccessibilityNodeInfo> b = root.findAccessibilityNodeInfosByViewId("android:id/button1");
+        if (b != null && !b.isEmpty() && b.get(0).isClickable()) return b.get(0);
+        return byDesc(root, "OK", "موافق", "حسنًا", "حسنا");
+    }
+
+    private static boolean hasText(AccessibilityNodeInfo n, String... words) {
+        if (n == null) return false;
+        CharSequence t = n.getText();
+        if (t != null) for (String w : words) if (t.toString().contains(w)) return true;
+        for (int i = 0; i < n.getChildCount(); i++) if (hasText(n.getChild(i), words)) return true;
+        return false;
     }
 
     /** A clickable thing whose id, description or text has «send»/«إرسال» in it (or the clickable box around it). */
