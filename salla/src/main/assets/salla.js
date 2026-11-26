@@ -43,8 +43,11 @@
     }).pop();
   }
   function hasText(w) { return document.body.innerText.indexOf(w) >= 0; }
+  // how slow the connection is: every wait is stretched by it (1 = normal)
+  var SLOW = 1;
   async function until(f, ms, what) {
     var t = Date.now();
+    ms = ms * SLOW;
     while (Date.now() - t < ms) { var x = f(); if (x) return x; await sleep(150); }
     if (what) L('⛔ ما طلع: ' + what);
     return null;
@@ -73,9 +76,9 @@
 
   // «مسح المسودة» → its confirmation → wait till the draft is gone
   async function clearDraft() {
-    var b = buttons('مسح المسودة');
-    if (!b.length) return false;
-    await press(b[0], 'مسح المسودة القديمة');
+    var db = await until(function () { var b = buttons('مسح المسودة'); return b.length ? b[0] : null; }, 8000, null);
+    if (!db) return false;
+    await press(db, 'مسح المسودة القديمة');
     var cb = await until(function () { var d = dialogWith('مسح هذه المسودة'); var c = d && d.querySelector('#confirmBtn'); return c && vis(c) ? c : null; }, 6000, null);
     if (cb) {
       cb.click(); L('أكّد المسح (confirmBtn)');
@@ -188,9 +191,9 @@
   }
   async function openProducts() {
     if (panel() && !dialogClosing()) return true;
-    var b = buttons('تعديل المنتجات');
-    if (!b.length) { L('⛔ ما لقيت «تعديل المنتجات» — افتح المسودة أول'); return false; }
-    await press(b[0], 'فتح تعديل المنتجات');
+    var pb = await until(function () { var b = buttons('تعديل المنتجات'); return b.length ? b[0] : null; }, 8000, null);
+    if (!pb) { L('⛔ ما لقيت «تعديل المنتجات» — افتح المسودة أول'); return false; }
+    await press(pb, 'فتح تعديل المنتجات');
     return !!(await until(panel, 8000, 'نافذة المنتجات'));
   }
   // Salla's red «جاري تعديله بالفعل، يرجى الانتظار قليلاً»: it is still on the last change
@@ -308,9 +311,13 @@
     function open() { var p = document.querySelector(panelSel); return p && vis(p) && !dialogClosing() ? p : null; }
     await until(function () { return dialogClosing() ? null : 1; }, 4000, null); // a window still closing: let it go first
     if (open()) return true;
-    var tab = document.querySelector('#mobile-edit-tab-' + which);
-    if (tab && vis(tab)) await press(tab, 'تبويب ' + which);
-    else { var b = buttons(pencil); if (!b.length) { L('⛔ ما لقيت «' + pencil + '»'); return false; } await press(b[0], pencil); }
+    var got = await until(function () {
+      var t = document.querySelector('#mobile-edit-tab-' + which);
+      if (t && vis(t) && !dialogClosing()) return { tab: t };
+      var b = buttons(pencil); return b.length ? { pen: b[0] } : null;
+    }, 8000, null);
+    if (!got) { L('⛔ ما لقيت «' + pencil + '»'); return false; }
+    if (got.tab) await press(got.tab, 'تبويب ' + which); else await press(got.pen, pencil);
     return !!(await until(open, 8000, 'تبويب ' + which));
   }
   function byIdDeep(id) { return all().filter(function (e) { return e.id == id; })[0]; }
@@ -493,7 +500,7 @@
         return;
       }
       await sleep(800);
-      var ok = !deepText('لم يُضف عميل بعد');
+      var ok = !!(await until(function () { return !deepText('لم يُضف عميل بعد') || hasText('تم الحفظ بنجاح') ? 1 : null; }, 8000, null));
       L((ok ? '✅ انحفظ العميل' : '⚠️ ضغط الحفظ بس المسودة باقي «لم يُضف عميل بعد»') + ' «' + name + '» — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية');
       return ok;
     } catch (e) { L('⛔ ' + e); }
@@ -571,7 +578,7 @@
       }
       if (!(await saveTab('حفظ تعديلات العنوان', '#mobile-edit-panel-address'))) return;
       await sleep(800);
-      var ok = !deepText('لم يُضف عنوان بعد');
+      var ok = !!(await until(function () { return !deepText('لم يُضف عنوان بعد') || hasText('تم الحفظ بنجاح') ? 1 : null; }, 8000, null));
       L((ok ? '✅ انحفظ العنوان' : '⚠️ ضغط الحفظ بس المسودة باقي «لم يُضف عنوان بعد»') + (mode == 'none' ? ' (لا يتطلب شحن)' : '') + ' — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية');
       return ok;
     } catch (e) { L('⛔ ' + e); }
@@ -670,11 +677,25 @@
     L('✅ المنتجات — إجمالي السلة ' + (await until(cartTotal, 5000, null)));
     return true;
   }
+  // one small request to Salla: ms it took, -1 = no answer in 8 s
+  async function netCheck() {
+    var t = Date.now();
+    try {
+      var r = await Promise.race([
+        fetch('/orders?ping=' + t, { method: 'HEAD', credentials: 'include', cache: 'no-store' }),
+        new Promise(function (_, no) { setTimeout(function () { no('timeout'); }, 8000); })]);
+      return r ? Date.now() - t : -1;
+    } catch (e) { return -1; }
+  }
   // 🚀 one press: new order → shipping → products → customer → payment → create → invoice → WhatsApp
   async function full(o) {
     keepT0 = true; T0 = Date.now();
     var marks = [], last = T0;
-    function mark(n) { var now = Date.now(); marks.push(n + ' ' + ((now - last) / 1000).toFixed(1)); last = now; }
+    function mark(n) {
+      var now = Date.now(), took = (now - last) / 1000;
+      marks.push(n + ' ' + took.toFixed(1)); last = now;
+      if (took > 20 * SLOW && SLOW < 3) { SLOW = Math.min(3, SLOW + 0.5); L('🐢 «' + n + '» أخذت ' + took.toFixed(0) + ' ث — الانتظار صار ×' + SLOW); }
+    }
     function stop(n) { L('⛔ وقف عند «' + n + '» — ما انعمل الطلب'); Pilot.stopped(n); return false; }
     try {
       var lines = o.lines || [];
@@ -682,6 +703,10 @@
       var amt = o.amount === '' || o.amount == null ? -1 : parseFloat(o.amount);
       var units = lines.reduce(function (u, l) { return u + Math.max(1, parseInt(l.qty) || 1); }, 0);
       L('🚀 ' + lines.map(function (l) { return l.name + ' ×' + l.qty + (l.price ? ' بـ' + l.price : ''); }).join(' + ') + (amt >= 0 ? ' — المبلغ ' + amt : '') + ' — ' + o.phone + ' — ' + (o.code ? o.code : 'لا يتطلب شحن'));
+      var net = await netCheck();
+      if (net < 0) { L('⛔ النت مقطوع (سلة ما ردّت) — ما بدأت'); return stop('النت مقطوع'); }
+      SLOW = net < 500 ? 1 : net < 2000 ? 1.5 : 2.5;
+      L('🌐 النت ' + (SLOW == 1 ? 'سريع' : SLOW == 1.5 ? 'متوسط' : 'بطيء') + ' (' + net + ' ms) — الانتظار ×' + SLOW);
       // the old dashboard has none of what this works with: stop before touching anything
       if (!(await until(function () { return document.querySelector('#add-new') ? 1 : null; }, 6000, null))) {
         L('⛔ اللوحة القديمة مفتوحة (أو الصفحة ما حمّلت) — ارجع للجديدة من 🏠 الرئيسية');
@@ -701,7 +726,7 @@
       L('🏁 ' + marks.join(' | ') + ' — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية (والفاتورة والواتساب بعدها)');
       return true;
     } catch (e) { L('⛔ ' + e); Pilot.stopped(String(e)); return false; }
-    finally { keepT0 = false; }
+    finally { keepT0 = false; SLOW = 1; }
   }
   var busy = false;
   function once(f) {
