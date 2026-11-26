@@ -35,6 +35,19 @@ public class VoiceActivity extends Activity {
         LinearLayout col = column(this);
         col.setPadding(dp(this, 18), dp(this, 18), dp(this, 18), dp(this, 18));
         col.addView(tv(this, "🎙️ الرسالة الصوتية للعميل", 22, INK, true));
+
+        // ---- the phone's voice: pick the most natural Arabic one
+        LinearLayout vc = card(this);
+        vc.addView(tv(this, "🔊 صوت الجوال", 17, INK, true));
+        vc.addView(tv(this, "اختر الصوت اللي يقرأ الرسالة. جرّب كل واحد بـ ▶️ واختار الأطبع.", 14, MUTED, false));
+        voices = new android.widget.RadioGroup(this);
+        vc.addView(voices, wrap(6));
+        voiceNote = tv(this, "⏳ يجيب الأصوات…", 13, MUTED, false);
+        vc.addView(voiceNote);
+        col.addView(vc, wrap(12));
+        loadVoices();
+
+        col.addView(tv(this, "🎙️ تسجيلاتك (اختياري)", 17, INK, true), wrap(18));
         col.addView(tv(this, "سجّل الأربعة بصوتك مرة وحدة. والجوال يقول الاسم ورقم الطلب والمبلغ بينها:\n"
                 + "🎙️1 ← الاسم ← 🎙️2 ← رقم الطلب ← 🎙️3 ← المبلغ ← 🎙️4\n"
                 + "لو ناقص واحد منها، يرسل الرسالة كلها بصوت الجوال.", 14, MUTED, false), wrap(6));
@@ -57,6 +70,10 @@ public class VoiceActivity extends Activity {
             col.addView(card, wrap(12));
             showState(i);
         }
+        col.addView(button(this, "🗑️ امسح تسجيلاتي (يصير الصوت كله صوت الجوال)", PALE, RED, v -> {
+            for (int i = 0; i < 4; i++) { Voice.clip(this, i).delete(); showState(i); }
+            Toast.makeText(this, "انمسحت التسجيلات", Toast.LENGTH_SHORT).show();
+        }), wrap(12));
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(CREAM);
         sv.addView(col);
@@ -64,6 +81,48 @@ public class VoiceActivity extends Activity {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 7);
     }
+
+    private android.widget.RadioGroup voices;
+    private TextView voiceNote;
+    private android.speech.tts.TextToSpeech tts;
+
+    private void loadVoices() {
+        tts = new android.speech.tts.TextToSpeech(this, st -> runOnUiThread(() -> {
+            if (st != android.speech.tts.TextToSpeech.SUCCESS) { voiceNote.setText("محرك الصوت ما اشتغل"); return; }
+            tts.setLanguage(new java.util.Locale("ar"));
+            java.util.List<android.speech.tts.Voice> l = Voice.arabic(tts);
+            if (l.isEmpty()) { voiceNote.setText("ما فيه أصوات عربية. الإعدادات ← تحويل النص إلى كلام ← محرك Google ← تثبيت بيانات الصوت ← العربية"); return; }
+            String cur = Voice.pick(this, tts).getName();
+            voices.removeAllViews();
+            int n = 0;
+            for (android.speech.tts.Voice v : l) {
+                n++;
+                LinearLayout row = new LinearLayout(this);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                android.widget.RadioButton rb = new android.widget.RadioButton(this);
+                String q = v.getQuality() >= android.speech.tts.Voice.QUALITY_VERY_HIGH ? "عالي جدًا" : v.getQuality() >= android.speech.tts.Voice.QUALITY_HIGH ? "عالي" : "عادي";
+                rb.setText("صوت " + n + " — " + v.getLocale().getDisplayCountry(new java.util.Locale("ar")) + " — جودة " + q + (v.isNetworkConnectionRequired() ? " (إنترنت)" : ""));
+                rb.setTextSize(14);
+                rb.setChecked(v.getName().equals(cur));
+                rb.setOnClickListener(x -> {
+                    for (int i = 0; i < voices.getChildCount(); i++) ((android.widget.RadioButton) ((LinearLayout) voices.getChildAt(i)).getChildAt(0)).setChecked(false);
+                    rb.setChecked(true);
+                    Order.prefs(this).edit().putString("ttsVoice", v.getName()).apply();
+                });
+                row.addView(rb, new LinearLayout.LayoutParams(0, -2, 1));
+                Button play = button(this, "▶️", TEAL, WHITE, x -> {
+                    tts.setVoice(v);
+                    tts.setSpeechRate(0.95f);
+                    tts.speak("السلام عليكم أحمد الزهراني. تم إضافة طلبك في نظامنا برقم 3 0 2 0 2 9 6 2 1. المبلغ 46 ريال. شاكرين لك ثقتك.", android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "try");
+                });
+                row.addView(play, new LinearLayout.LayoutParams(dp(this, 56), dp(this, 40)));
+                voices.addView(row);
+            }
+            voiceNote.setText(l.size() + " صوت عربي في جوالك. اللي تختاره يقرأ الرسالة كاملة لو ما فيه تسجيلات.");
+        }));
+    }
+
+    @Override protected void onDestroy() { super.onDestroy(); if (tts != null) tts.shutdown(); }
 
     private LinearLayout.LayoutParams wrap(int top) {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);

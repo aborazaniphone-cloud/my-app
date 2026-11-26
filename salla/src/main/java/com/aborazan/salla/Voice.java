@@ -98,6 +98,8 @@ final class Voice {
                 return;
             }
             t[0].setSpeechRate(0.95f);
+            android.speech.tts.Voice v = pick(c, t[0]);
+            if (v != null) t[0].setVoice(v);
             final int[] left = {0};
             for (String s : texts) if (s != null && !s.isEmpty()) left[0]++;
             if (left[0] == 0) { t[0].shutdown(); then.run(); return; }
@@ -119,6 +121,31 @@ final class Voice {
                 }
             }
         });
+    }
+
+    /** Arabic voices on this phone, best first (Saudi first, then quality). */
+    static java.util.List<android.speech.tts.Voice> arabic(TextToSpeech t) {
+        java.util.List<android.speech.tts.Voice> l = new java.util.ArrayList<>();
+        try {
+            for (android.speech.tts.Voice v : t.getVoices())
+                if (v.getLocale() != null && "ar".equals(v.getLocale().getLanguage())
+                        && (v.getFeatures() == null || !v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED))) l.add(v);
+        } catch (Exception ignored) {}
+        java.util.Collections.sort(l, (a, b) -> {
+            int sa = "SA".equals(a.getLocale().getCountry()) ? 1 : 0, sb = "SA".equals(b.getLocale().getCountry()) ? 1 : 0;
+            if (sa != sb) return sb - sa;
+            if (a.getQuality() != b.getQuality()) return b.getQuality() - a.getQuality();
+            return a.getName().compareTo(b.getName());
+        });
+        return l;
+    }
+
+    /** The voice he chose in «🎙️ الرسالة الصوتية», else the best Arabic one. */
+    static android.speech.tts.Voice pick(Context c, TextToSpeech t) {
+        java.util.List<android.speech.tts.Voice> l = arabic(t);
+        String want = Order.prefs(c).getString("ttsVoice", "");
+        for (android.speech.tts.Voice v : l) if (v.getName().equals(want)) return v;
+        return l.isEmpty() ? null : l.get(0);
     }
 
     // ------------------------------------------------------------------ sound files
