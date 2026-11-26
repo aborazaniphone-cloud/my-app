@@ -417,7 +417,7 @@ public class Bubble extends AccessibilityService {
         // the spoken message is made while the text and the invoice go; sent last if it's ready
         final java.io.File[] voice = {null};
         if (Order.prefs(b).getBoolean("voiceOn", true)) {
-            Voice.make(b, Voice.text(o), new java.io.File(Waybill.dir(b), "voice-" + o.sallaNo + ".wav"), new Voice.Done() {
+            Voice.build(b, o, new java.io.File(Waybill.dir(b), "voice-" + o.sallaNo + ".wav"), new Voice.Done() {
                 @Override public void ok(java.io.File f) { voice[0] = f; Pilot.note("🔊 voice ready " + f.getName() + " (" + f.length() / 1024 + " KB)"); }
                 @Override public void fail(String why) { Pilot.note("🔊 no voice: " + why); b.h.post(() -> b.toast("🔊 " + why)); }
             });

@@ -608,6 +608,7 @@
         await press(b, 'إنشاء الطلب' + (no ? ' #' + no : ''));
         var cb = await until(function () { var d = dialogWith('هل أنت متأكد من إنشاء الطلب'); var c = d && d.querySelector('#confirmBtn'); return c && vis(c) ? c : null; }, 6000, 'نافذة التأكيد');
         if (!cb) return;
+        await sleep(600); // the window still sliding in ignores a tap
         var inb = cb.shadowRoot && cb.shadowRoot.querySelector('button');
         (inb || cb).click(); L('أكد «إنشاء الطلب»');
         // a second tap only if, after 5 s, the dialog is still there and the order is not made (never two orders)

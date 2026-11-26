@@ -5,14 +5,89 @@ import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.util.Locale;
 
-/** A short spoken message (the phone's own Arabic voice) written to a .wav file, to send the customer. */
+/**
+ * The spoken «your order is in». With his four recorded pieces: his voice for the words, the phone's voice for the
+ * name, the order number and the amount, joined into one .wav. Without them: all in the phone's voice.
+ */
 final class Voice {
     interface Done { void ok(File f); void fail(String why); }
 
+    static final int RATE = 24000; // his pieces are recorded at this rate; the phone's parts are brought to it
+    static final String[] PIECES = {"قبل الاسم", "قبل رقم الطلب", "قبل المبلغ", "الختام"};
+    static final String[] EXAMPLES = {
+            "«يا هلا ويا مرحبا بـ…»",
+            "«…وصلنا طلبك الحمد لله، ورقمه…»",
+            "«…والمبلغ…»",
+            "«…ريال. الله يحييك، ونتشرف بخدمتك دايم.»"};
+
+    static File clip(Context c, int i) {
+        File d = new File(c.getFilesDir(), "voice");
+        if (!d.exists()) d.mkdirs();
+        return new File(d, "clip" + (i + 1) + ".pcm");
+    }
+
+    static boolean clipsReady(Context c) {
+        for (int i = 0; i < 4; i++) if (clip(c, i).length() < RATE / 5) return false;
+        return true;
+    }
+
+    static String digitsSpaced(String s) {
+        StringBuilder no = new StringBuilder();
+        for (char ch : (s == null ? "" : s).toCharArray()) if (Character.isDigit(ch)) no.append(ch).append(' ');
+        return no.toString().trim();
+    }
+
+    /** All in the phone's voice (no recorded pieces). */
+    static String text(Order o) {
+        String no = digitsSpaced(o.sallaNo);
+        String name = o.name == null ? "" : o.name.trim();
+        return "السلام عليكم" + (name.isEmpty() ? "" : " " + name) + ". "
+                + "تم إضافة طلبك في نظامنا" + (no.isEmpty() ? "" : " برقم " + no) + ". "
+                + (o.total == null || o.total.isEmpty() ? "" : "المبلغ " + o.total + " ريال. ")
+                + "شاكرين لك ثقتك.";
+    }
+
+    /** The message for this order: his pieces + the phone's name/number/amount, else the phone's voice alone. */
+    static void build(Context c, Order o, File out, Done d) {
+        if (!clipsReady(c)) { make(c, text(o), out, d); return; }
+        String name = o.name == null || o.name.trim().isEmpty() ? "" : o.name.trim();
+        String[] parts = {name, digitsSpaced(o.sallaNo), o.total == null ? "" : o.total.trim()};
+        File[] files = new File[3];
+        for (int i = 0; i < 3; i++) files[i] = new File(out.getParentFile(), "tts" + i + "-" + out.getName());
+        speakAll(c, parts, files, new Runnable() {
+            @Override public void run() {
+                try {
+                    ByteArrayOutputStream pcm = new ByteArrayOutputStream();
+                    short[] gap = new short[RATE * 12 / 100];
+                    for (int i = 0; i < 4; i++) {
+                        put(pcm, readPcm(clip(c, i)));
+                        if (i < 3 && files[i].length() > 0) {
+                            put(pcm, gap);
+                            put(pcm, trim(resample(readWav(files[i])), 150));
+                            put(pcm, gap);
+                        }
+                    }
+                    writeWav(out, pcm.toByteArray());
+                    for (File f : files) f.delete();
+                    d.ok(out);
+                } catch (Exception e) { d.fail("ما قدر يركّب الصوت: " + e.getMessage()); }
+            }
+        }, d);
+    }
+
+    /** One phone-voice line to a .wav. */
     static void make(Context c, String text, File out, Done d) {
+        speakAll(c, new String[]{text}, new File[]{out}, () -> d.ok(out), d);
+    }
+
+    private static void speakAll(Context c, String[] texts, File[] outs, Runnable then, Done d) {
         final TextToSpeech[] t = new TextToSpeech[1];
         t[0] = new TextToSpeech(c.getApplicationContext(), status -> {
             if (status != TextToSpeech.SUCCESS) { d.fail("محرك الصوت ما اشتغل"); return; }
@@ -23,26 +98,124 @@ final class Voice {
                 return;
             }
             t[0].setSpeechRate(0.95f);
+            final int[] left = {0};
+            for (String s : texts) if (s != null && !s.isEmpty()) left[0]++;
+            if (left[0] == 0) { t[0].shutdown(); then.run(); return; }
+            final boolean[] failed = {false};
             t[0].setOnUtteranceProgressListener(new UtteranceProgressListener() {
                 @Override public void onStart(String id) {}
-                @Override public void onDone(String id) { t[0].shutdown(); d.ok(out); }
-                @Override public void onError(String id) { t[0].shutdown(); d.fail("ما قدر يسجّل الصوت"); }
+                @Override public void onDone(String id) {
+                    synchronized (left) { if (--left[0] == 0 && !failed[0]) { t[0].shutdown(); then.run(); } }
+                }
+                @Override public void onError(String id) {
+                    synchronized (left) { if (!failed[0]) { failed[0] = true; t[0].shutdown(); d.fail("ما قدر يسجّل الصوت"); } }
+                }
             });
-            if (t[0].synthesizeToFile(text, new Bundle(), out, "order") != TextToSpeech.SUCCESS) {
-                t[0].shutdown();
-                d.fail("ما قدر يسجّل الصوت");
+            for (int i = 0; i < texts.length; i++) {
+                if (texts[i] == null || texts[i].isEmpty()) continue;
+                if (t[0].synthesizeToFile(texts[i], new Bundle(), outs[i], "p" + i) != TextToSpeech.SUCCESS) {
+                    synchronized (left) { if (!failed[0]) { failed[0] = true; t[0].shutdown(); d.fail("ما قدر يسجّل الصوت"); } }
+                    return;
+                }
             }
         });
     }
 
-    /** «السلام عليكم أحمد، تم إضافة طلبك برقم ٣ ٠ ١ …، المبلغ ٨٧ ريال…» — the order number read digit by digit. */
-    static String text(Order o) {
-        StringBuilder no = new StringBuilder();
-        for (char ch : (o.sallaNo == null ? "" : o.sallaNo).toCharArray()) if (Character.isDigit(ch)) no.append(ch).append(' ');
-        String name = o.name == null ? "" : o.name.trim();
-        return "السلام عليكم" + (name.isEmpty() ? "" : " " + name) + ". "
-                + "تم إضافة طلبك في نظامنا" + (no.length() > 0 ? " برقم " + no.toString().trim() : "") + ". "
-                + (o.total == null || o.total.isEmpty() ? "" : "المبلغ " + o.total + " ريال. ")
-                + "شاكرين لك ثقتك.";
+    // ------------------------------------------------------------------ sound files
+
+    /** A recorded piece: 16-bit mono little-endian at RATE. */
+    static short[] readPcm(File f) throws Exception {
+        byte[] b = readAll(f);
+        short[] s = new short[b.length / 2];
+        for (int i = 0; i < s.length; i++) s[i] = (short) ((b[2 * i] & 0xFF) | (b[2 * i + 1] << 8));
+        return s;
     }
+
+    static void writePcm(File f, short[] s) throws Exception {
+        try (FileOutputStream o = new FileOutputStream(f)) { o.write(bytes(s)); }
+    }
+
+    private static int lastRate = RATE;
+
+    /** A .wav from the phone's voice, as mono samples (its rate kept in lastRate). */
+    static short[] readWav(File f) throws Exception {
+        byte[] b = readAll(f);
+        int rate = RATE, ch = 1, bits = 16, p = 12, dataAt = -1, dataLen = 0;
+        while (p + 8 <= b.length) {
+            String id = new String(b, p, 4, "US-ASCII");
+            int len = le32(b, p + 4);
+            if (id.equals("fmt ")) { ch = le16(b, p + 10); rate = le32(b, p + 12); bits = le16(b, p + 22); }
+            else if (id.equals("data")) { dataAt = p + 8; dataLen = Math.min(len < 0 ? b.length : len, b.length - dataAt); break; }
+            p += 8 + len + (len & 1);
+        }
+        if (dataAt < 0 || bits != 16) throw new Exception("ملف صوت غير معروف");
+        int n = dataLen / 2 / ch;
+        short[] s = new short[n];
+        for (int i = 0; i < n; i++) {
+            int sum = 0;
+            for (int k = 0; k < ch; k++) { int o = dataAt + 2 * (i * ch + k); sum += (short) ((b[o] & 0xFF) | (b[o + 1] << 8)); }
+            s[i] = (short) (sum / ch);
+        }
+        lastRate = rate;
+        return s;
+    }
+
+    /** The last read .wav brought to RATE. */
+    static short[] resample(short[] s) {
+        if (lastRate == RATE || s.length == 0) return s;
+        int n = (int) ((long) s.length * RATE / lastRate);
+        short[] r = new short[n];
+        for (int i = 0; i < n; i++) {
+            double x = (double) i * lastRate / RATE;
+            int a = (int) x;
+            int b = Math.min(a + 1, s.length - 1);
+            double f = x - a;
+            r[i] = (short) Math.round(s[a] * (1 - f) + s[b] * f);
+        }
+        return r;
+    }
+
+    /** Cuts the silence at both ends, keeping 80 ms. */
+    static short[] trim(short[] s, int threshold) {
+        int a = 0, b = s.length - 1;
+        while (a < s.length && Math.abs(s[a]) < threshold) a++;
+        while (b > a && Math.abs(s[b]) < threshold) b--;
+        if (a >= b) return s;
+        int m = RATE * 8 / 100;
+        a = Math.max(0, a - m);
+        b = Math.min(s.length - 1, b + m);
+        short[] r = new short[b - a + 1];
+        System.arraycopy(s, a, r, 0, r.length);
+        return r;
+    }
+
+    static void writeWav(File f, byte[] pcm) throws Exception {
+        try (FileOutputStream o = new FileOutputStream(f)) {
+            o.write(new byte[]{'R', 'I', 'F', 'F'}); o.write(i32(36 + pcm.length));
+            o.write(new byte[]{'W', 'A', 'V', 'E', 'f', 'm', 't', ' '}); o.write(i32(16));
+            o.write(i16(1)); o.write(i16(1)); o.write(i32(RATE)); o.write(i32(RATE * 2)); o.write(i16(2)); o.write(i16(16));
+            o.write(new byte[]{'d', 'a', 't', 'a'}); o.write(i32(pcm.length));
+            o.write(pcm);
+        }
+    }
+
+    private static void put(ByteArrayOutputStream o, short[] s) { byte[] b = bytes(s); o.write(b, 0, b.length); }
+    private static byte[] bytes(short[] s) {
+        byte[] b = new byte[s.length * 2];
+        for (int i = 0; i < s.length; i++) { b[2 * i] = (byte) s[i]; b[2 * i + 1] = (byte) (s[i] >> 8); }
+        return b;
+    }
+    private static byte[] readAll(File f) throws Exception {
+        try (InputStream in = new FileInputStream(f)) {
+            ByteArrayOutputStream o = new ByteArrayOutputStream();
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
+            return o.toByteArray();
+        }
+    }
+    private static int le16(byte[] b, int p) { return (b[p] & 0xFF) | ((b[p + 1] & 0xFF) << 8); }
+    private static int le32(byte[] b, int p) { return (b[p] & 0xFF) | ((b[p + 1] & 0xFF) << 8) | ((b[p + 2] & 0xFF) << 16) | ((b[p + 3] & 0xFF) << 24); }
+    private static byte[] i16(int v) { return new byte[]{(byte) v, (byte) (v >> 8)}; }
+    private static byte[] i32(int v) { return new byte[]{(byte) v, (byte) (v >> 8), (byte) (v >> 16), (byte) (v >> 24)}; }
 }
