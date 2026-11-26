@@ -58,6 +58,7 @@ public class SallaWebActivity extends Activity {
         row.addView(small("🧪 طلب جديد", v -> pickProduct()));
         row.addView(small("🧪 المنتجات", v -> pickSecond()));
         row.addView(small("🧪 الدفع", v -> testPayment()));
+        row.addView(small("🧪 العميل", v -> testCustomer()));
         row.addView(small("📄 انسخ الصفحة", v -> dumpPage()));
         row.addView(small("📋 انسخ السجل", v -> copy("سجل المتصفح", lines.toString())));
         HorizontalScrollView hs = new HorizontalScrollView(this);
@@ -173,6 +174,25 @@ public class SallaWebActivity extends Activity {
         lines.setLength(0);
         note("🧪 الدفع: مدفوع كاملًا + تحويل بنكي + الحساب الأول + إيصال");
         run("SP.payment(" + org.json.JSONObject.quote(receiptB64()) + ")");
+    }
+
+    /** Test 4 on the open draft: find the customer by phone, take them, save. */
+    private void testCustomer() {
+        android.widget.EditText num = new android.widget.EditText(this);
+        num.setInputType(android.text.InputType.TYPE_CLASS_PHONE);
+        num.setText(getSharedPreferences("web", MODE_PRIVATE).getString("testPhone", "599776340"));
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("🧪 رقم العميل")
+                .setView(num)
+                .setPositiveButton("جرّب", (d, w) -> {
+                    String n = num.getText().toString().trim();
+                    getSharedPreferences("web", MODE_PRIVATE).edit().putString("testPhone", n).apply();
+                    lines.setLength(0);
+                    note("🧪 العميل: " + n);
+                    run("SP.customer(" + org.json.JSONObject.quote(n) + ")");
+                })
+                .setNegativeButton("إلغاء", null)
+                .show();
     }
 
     /** A small test receipt picture, as base64 JPEG (nothing saved to the gallery). */

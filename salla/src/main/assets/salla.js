@@ -385,6 +385,59 @@
     } catch (e) { L('⛔ ' + e); }
   }
 
+  // ---- customer tab ----
+  function custPanel() { var p = document.querySelector('#mobile-edit-panel-customer'); return p && vis(p) ? p : null; }
+  function typeInto(el, v) {
+    setVal(el, v);
+    var o = { bubbles: true, composed: true };
+    try { el.dispatchEvent(new InputEvent('input', Object.assign({ inputType: 'insertText', data: v }, o))); } catch (e) {}
+    el.dispatchEvent(new KeyboardEvent('keyup', Object.assign({ key: v.slice(-1) }, o)));
+  }
+  // the result row for this phone: the smallest visible element showing it, outside the search box
+  function custRow(phone) {
+    var p = custPanel(); if (!p) return null;
+    var hits = all(p).filter(function (e) {
+      if (!vis(e) || e.tagName == 'INPUT' || String(e.tagName).toLowerCase() == 's-input') return false;
+      return digitsOnly(e.innerText || e.textContent).indexOf(phone) >= 0 && clean(e.innerText).indexOf('عميل جديد') < 0;
+    });
+    hits.sort(function (a, b) { var ra = rect(a), rb = rect(b); return ra.width * ra.height - rb.width * rb.height; });
+    return hits[0] || null;
+  }
+  function digitsOnly(s) { return String(digits(s) || s || '').replace(/\D/g, ''); }
+  function custName() {
+    var p = custPanel(); if (!p) return '';
+    var a = all(p).filter(function (e) { return e.getAttribute && e.getAttribute('role') == 'img' && e.getAttribute('aria-label') && vis(e); })[0];
+    return a ? clean(a.getAttribute('aria-label')) : '';
+  }
+  function custSaveOn() { var b = buttons('حفظ تعديلات العميل')[0]; return b && !b.disabled && !b.hasAttribute('disabled') ? b : null; }
+  // test 4: search the customer by phone, take the existing one, save
+  async function customer(num) {
+    T0 = Date.now();
+    try {
+      var phone = String(num || '').replace(/\D/g, '').replace(/^00/, '').replace(/^966/, '').replace(/^0/, '');
+      if (phone.length < 9) { L('⛔ الرقم ناقص: ' + num); return; }
+      if (!(await openTab('customer', 'تعديل العميل'))) return;
+      var box = await until(function () { var p = custPanel(); var si = p && p.querySelector('s-input'); var i = inner(si); return i && vis(i) ? i : null; }, 6000, 'خانة ابحث عن عميل');
+      if (!box) return;
+      typeInto(box, phone); L('كتب ' + phone);
+      var r = await until(function () { return custRow(phone); }, 8000, null);
+      if (!r) { L('⛔ ما له حساب — نحتاج «عميل جديد» (ما سويته)'); return; }
+      var name = custName();
+      L('طلع العميل' + (name ? ' «' + name + '»' : ''));
+      if (!custSaveOn()) {
+        var t = r; while (t && t != custPanel() && !clickable(t) && !/^(LI|LABEL)$/.test(t.tagName) && !(t.getAttribute && /option|button/.test(t.getAttribute('role') || ''))) t = t.parentElement;
+        if (!t || t == custPanel()) t = r;
+        if (!onScreen(t)) { t.scrollIntoView({ block: 'center' }); await sleep(400); }
+        tapEvents(t); L('اختار العميل');
+        if (!(await until(custSaveOn, 4000, null))) { r.click(); L('ضغطه مرة ثانية'); }
+      } else L('سلة اختارته لحالها');
+      if (!(await saveTab('حفظ تعديلات العميل', '#mobile-edit-panel-customer'))) return;
+      await sleep(800);
+      var ok = name ? hasText(name) : !deepText('لم يُضف عميل بعد');
+      L((ok ? '✅ انحفظ العميل' : '⚠️ انحفظ بس ما شفت الاسم في المسودة') + (name ? ' «' + name + '»' : '') + ' — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية (ما انعمل الطلب)');
+    } catch (e) { L('⛔ ' + e); }
+  }
+
   var busy = false;
   function once(f) {
     return async function () {
@@ -393,5 +446,5 @@
       try { await f.apply(null, arguments); } finally { window.__spBusy = false; }
     };
   }
-  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment) };
+  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer) };
 })();
