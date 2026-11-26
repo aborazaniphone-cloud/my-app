@@ -144,7 +144,12 @@
     return o;
   }
   function panel() { var p = document.querySelector('#mobile-edit-panel-products'); return p && vis(p) ? p : null; }
-  function inner(sInput) { return (sInput.shadowRoot && sInput.shadowRoot.querySelector('input')) || sInput.querySelector('input'); }
+  function inner(sInput) { if (!sInput) return null; return (sInput.shadowRoot && sInput.shadowRoot.querySelector('input')) || sInput.querySelector('input'); }
+  function val(sInput) { var i = inner(sInput); return i ? digits(i.value) : null; }
+  // the row with its fields rendered (Salla fills them a moment after the tab opens)
+  async function readyRow(name) {
+    return await until(function () { var r = row(name); return r && inner(inRow(r, 'الكمية')) && inner(inRow(r, 'editable-input')) && inRow(r, 'زيادة الكمية') ? r : null; }, 6000, 'خانات «' + name + '»');
+  }
   // the product's row in the products tab (its own s-panel, found by the name in its h2)
   function row(name) {
     var p = panel(); if (!p) return null;
@@ -169,25 +174,25 @@
     return !!(await until(panel, 8000, 'نافذة المنتجات'));
   }
   async function setQty(name, q) {
-    var r = await until(function () { return row(name); }, 6000, 'سطر «' + name + '»'); if (!r) return false;
+    var r = await readyRow(name); if (!r) return false;
     for (var k = 0; k < 20; k++) {
-      var box = inRow(r, 'الكمية'); var v = box ? parseInt(digits(inner(box).value)) : NaN;
+      var v = parseInt(val(inRow(r, 'الكمية')));
       if (v == q) { L('الكمية ' + q + ' لـ«' + name + '»'); return true; }
       if (!(v < q)) { L('⛔ الكمية ' + v + ' ما أقدر أنزلها'); return false; }
       var plus = inRow(r, 'زيادة الكمية'); if (!plus) { L('⛔ ما لقيت زر +'); return false; }
       await press(plus, '+'); await sleep(350);
-      r = row(name) || r;
+      r = (await readyRow(name)) || r;
     }
     return false;
   }
   async function setPrice(name, price) {
-    var r = await until(function () { return row(name); }, 6000, 'سطر «' + name + '»'); if (!r) return false;
-    var box = inRow(r, 'editable-input'); if (!box) { L('⛔ ما لقيت خانة السعر'); return false; }
-    var inp = inner(box);
+    var r = await readyRow(name); if (!r) return false;
+    var inp = inner(inRow(r, 'editable-input'));
     if (!onScreen(inp)) { inp.scrollIntoView({ block: 'center' }); await sleep(400); }
     setVal(inp, String(price)); inp.blur();
     await sleep(300);
-    L('السعر ' + digits(inner(inRow(row(name) || r, 'editable-input')).value) + ' لـ«' + name + '»');
+    var r2 = row(name) || r;
+    L('السعر ' + val(inRow(r2, 'editable-input')) + ' لـ«' + name + '»');
     return true;
   }
   async function addProduct(name) {
@@ -208,7 +213,7 @@
     }
     if (!h) return false;
     await press(h.closest('button'), 'اختار «' + name + '»');
-    return !!(await until(function () { return row(name); }, 8000, 'سطر «' + name + '» في الطلب'));
+    return !!(await readyRow(name));
   }
   async function saveProducts() {
     var s = await until(function () { var b = buttons('حفظ تعديلات المنتجات')[0]; return b && !b.disabled && !b.hasAttribute('disabled') ? b : null; }, 6000, 'زر الحفظ مفعّل');
