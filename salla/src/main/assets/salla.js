@@ -468,6 +468,74 @@
     } catch (e) { L('⛔ ' + e); }
   }
 
+  // ---- address tab ----
+  function addrPanel() { var p = document.querySelector('#mobile-edit-panel-address'); return p && vis(p) ? p : null; }
+  async function chooseRadioLabel(id, text) {
+    var x = byIdDeep(id); if (x && x.checked) return true;
+    var lab = all().filter(function (e) { return e.tagName == 'LABEL' && clean(e.innerText) == text && vis(e); })[0];
+    if (!lab) { L('⛔ ما لقيت «' + text + '»'); return false; }
+    await press(lab, text);
+    return !!(await until(function () { var y = byIdDeep(id); return y && y.checked ? 1 : null; }, 4000, 'تأشير ' + text));
+  }
+  function shortBox() {
+    var p = addrPanel(); if (!p) return null;
+    var c = all(p).filter(function (e) { return e.tagName == 'INPUT' && e.getAttribute('role') == 'combobox' && vis(e); });
+    return c.filter(function (e) { return (e.placeholder || '').indexOf('المختصر') >= 0; })[0] || null;
+  }
+  function couriers() {
+    var p = addrPanel(); if (!p) return [];
+    return [].slice.call(p.querySelectorAll('input[type=radio]')).filter(function (e) { return /^radio-/.test(e.id); });
+  }
+  function noCouriers() { var p = addrPanel(); return p && clean(p.innerText).indexOf('لا توجد طرق شحن') >= 0; }
+  async function pickShort(code) {
+    var box = await until(shortBox, 6000, 'خانة العنوان الوطني المختصر'); if (!box) return false;
+    if (!onScreen(box)) { box.scrollIntoView({ block: 'center' }); await sleep(400); }
+    box.focus(); typeInto(box, ''); typeInto(box, code); L('كتب الرمز ' + code);
+    var root = box.getRootNode();
+    var opt = await until(function () {
+      var os = [].slice.call(root.querySelectorAll('[role=option]')).filter(vis);
+      return os.filter(function (o) { return clean(o.innerText).toUpperCase().indexOf(code.toUpperCase()) >= 0; })[0] || os[0] || null;
+    }, 8000, 'اقتراح العنوان');
+    if (!opt) return false;
+    L('الاقتراح: ' + clean(opt.innerText).slice(0, 50));
+    opt.click();
+    if (await until(function () { return couriers().length ? 1 : null; }, 4000, null)) return true;
+    if (opt.isConnected && vis(opt)) { tapEvents(opt); L('ضغط الاقتراح مرة ثانية'); }
+    return !!(await until(function () { return couriers().length ? 1 : null; }, 6000, null));
+  }
+  // test 5: delivery — 'none' (no shipping) or 'ksa' (national short code, SMSA, shipping price)
+  async function address(mode, code, price) {
+    T0 = Date.now();
+    try {
+      if (!(await openTab('address', 'تعديل عنوان التوصيل'))) return;
+      if (mode == 'none') {
+        if (!(await chooseRadioLabel('option_not_required_shipping', 'لا يتطلب شحن'))) return;
+      } else {
+        code = clean(code).replace(/\s/g, '').toUpperCase();
+        if (!(await chooseRadioLabel('option_shipping', 'شحن وتوصيل'))) return;
+        var got = await pickShort(code);
+        if (!got) { L('ما طلعت شركات الشحن — يعيد كتابة الرمز'); got = await pickShort(code); }
+        if (!got) { L('⛔ ما طلعت شركات الشحن' + (noCouriers() ? ' («لا توجد طرق شحن متاحة»)' : '')); return; }
+        var p = addrPanel();
+        var street = all(p).filter(function (e) { return e.tagName == 'INPUT' && e.type == 'text' && e.value && vis(e) && e.getAttribute('role') != 'combobox' && !/^editable-input/.test(e.id); }).map(function (e) { return e.value; }).slice(0, 4).join(' / ');
+        L('العنوان تعبى: ' + street);
+        var cs = couriers();
+        var smsa = cs.filter(function (r) { return (r.getAttribute('aria-label') || '').indexOf('سمسا') >= 0; })[0] || cs[0];
+        if (!smsa.checked) await press(smsa, 'اختار ' + (smsa.getAttribute('aria-label') || 'الشركة').replace('Select ', ''));
+        if (!(await until(function () { return smsa.checked ? 1 : null; }, 3000, 'تأشير سمسا'))) return;
+        var pi = inner(document.getElementById('editable-input-' + smsa.value) || byIdDeep('editable-input-' + smsa.value));
+        if (pi && price !== '' && price != null) {
+          setVal(pi, String(price)); pi.blur && pi.blur();
+          L('سعر الشحن ' + pi.value);
+        }
+      }
+      if (!(await saveTab('حفظ تعديلات العنوان', '#mobile-edit-panel-address'))) return;
+      await sleep(800);
+      var ok = !deepText('لم يُضف عنوان بعد');
+      L((ok ? '✅ انحفظ العنوان' : '⚠️ ضغط الحفظ بس المسودة باقي «لم يُضف عنوان بعد»') + (mode == 'none' ? ' (لا يتطلب شحن)' : '') + ' — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية (ما انعمل الطلب)');
+    } catch (e) { L('⛔ ' + e); }
+  }
+
   var busy = false;
   function once(f) {
     return async function () {
@@ -476,5 +544,5 @@
       try { await f.apply(null, arguments); } finally { window.__spBusy = false; }
     };
   }
-  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer) };
+  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address) };
 })();

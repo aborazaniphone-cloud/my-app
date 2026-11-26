@@ -59,6 +59,7 @@ public class SallaWebActivity extends Activity {
         row.addView(small("🧪 المنتجات", v -> pickSecond()));
         row.addView(small("🧪 الدفع", v -> testPayment()));
         row.addView(small("🧪 العميل", v -> testCustomer()));
+        row.addView(small("🧪 العنوان", v -> testAddress()));
         row.addView(small("📄 انسخ الصفحة", v -> dumpPage()));
         row.addView(small("📋 انسخ السجل", v -> copy("سجل المتصفح", lines.toString())));
         HorizontalScrollView hs = new HorizontalScrollView(this);
@@ -174,6 +175,48 @@ public class SallaWebActivity extends Activity {
         lines.setLength(0);
         note("🧪 الدفع: مدفوع كاملًا + تحويل بنكي + الحساب الأول + إيصال");
         run("SP.payment(" + org.json.JSONObject.quote(receiptB64()) + ")");
+    }
+
+    /** Test 5 on the open draft: no shipping, or a Saudi short address with SMSA and a shipping price. */
+    private void testAddress() {
+        String[] modes = {"لا يتطلب شحن", "شحن داخل المملكة (رمز مختصر + سمسا)"};
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("🧪 العنوان")
+                .setItems(modes, (d, i) -> {
+                    if (i == 0) {
+                        lines.setLength(0);
+                        note("🧪 العنوان: لا يتطلب شحن");
+                        run("SP.address('none','','')");
+                        return;
+                    }
+                    android.content.SharedPreferences sp = getSharedPreferences("web", MODE_PRIVATE);
+                    LinearLayout box = new LinearLayout(this);
+                    box.setOrientation(LinearLayout.VERTICAL);
+                    box.setPadding(dp(this, 20), dp(this, 8), dp(this, 20), 0);
+                    android.widget.EditText code = new android.widget.EditText(this);
+                    code.setHint("الرمز المختصر");
+                    code.setText(sp.getString("testCode", "MERA6363"));
+                    android.widget.EditText price = new android.widget.EditText(this);
+                    price.setHint("سعر الشحن");
+                    price.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+                    price.setText(sp.getString("testShip", "27"));
+                    box.addView(code);
+                    box.addView(price);
+                    new android.app.AlertDialog.Builder(this)
+                            .setTitle("الرمز المختصر وسعر الشحن")
+                            .setView(box)
+                            .setPositiveButton("جرّب", (d2, w) -> {
+                                String c = code.getText().toString().trim(), pr = price.getText().toString().trim();
+                                sp.edit().putString("testCode", c).putString("testShip", pr).apply();
+                                lines.setLength(0);
+                                note("🧪 العنوان: " + c + " — شحن " + pr);
+                                run("SP.address('ksa'," + org.json.JSONObject.quote(c) + "," + org.json.JSONObject.quote(pr) + ")");
+                            })
+                            .setNegativeButton("إلغاء", null)
+                            .show();
+                })
+                .setNegativeButton("إلغاء", null)
+                .show();
     }
 
     /** Test 4 on the open draft: find the customer by phone, take them, save. */
