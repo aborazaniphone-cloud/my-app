@@ -59,6 +59,7 @@ public class SallaWebActivity extends Activity {
         row.setPadding(dp(this, 8), 0, dp(this, 8), dp(this, 4));
         row.addView(small("🚀 طلب كامل", v -> fullOrder()));
         row.addView(small("🔄 تحديث", v -> refresh()));
+        row.addView(small("🏠 الرئيسية", v -> { note("🏠 الرئيسية"); web.loadUrl("https://s.salla.sa/"); }));
         row.addView(small("📄 انسخ الصفحة", v -> dumpPage()));
         row.addView(small("📋 انسخ السجل", v -> copy("سجل المتصفح", lines.toString())));
         HorizontalScrollView hs = new HorizontalScrollView(this);
@@ -93,6 +94,11 @@ public class SallaWebActivity extends Activity {
         setContentView(root);
         web.loadUrl(HOME);
         takeOrder(getIntent());
+    }
+
+    /** The phone's back: a page back inside Salla first. */
+    @Override public void onBackPressed() {
+        if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed();
     }
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); takeOrder(i); }

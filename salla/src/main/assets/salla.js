@@ -672,6 +672,11 @@
       var amt = o.amount === '' || o.amount == null ? -1 : parseFloat(o.amount);
       var units = lines.reduce(function (u, l) { return u + Math.max(1, parseInt(l.qty) || 1); }, 0);
       L('🚀 ' + lines.map(function (l) { return l.name + ' ×' + l.qty + (l.price ? ' بـ' + l.price : ''); }).join(' + ') + (amt >= 0 ? ' — المبلغ ' + amt : '') + ' — ' + o.phone + ' — ' + (o.code ? o.code : 'لا يتطلب شحن'));
+      // the old dashboard has none of what this works with: stop before touching anything
+      if (!(await until(function () { return document.querySelector('#add-new') ? 1 : null; }, 6000, null))) {
+        L('⛔ اللوحة القديمة مفتوحة (أو الصفحة ما حمّلت) — ارجع للجديدة من 🏠 الرئيسية');
+        return stop('اللوحة القديمة');
+      }
       if (!(await test(lines[0].name))) return stop('طلب جديد'); mark('طلب جديد');
       await settle();
       if (!(await address(o.code ? 'ksa' : 'none', o.code, o.ship || '', amt, units))) return stop('العنوان'); mark('العنوان');
