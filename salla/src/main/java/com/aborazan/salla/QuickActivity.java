@@ -132,7 +132,7 @@ public class QuickActivity extends Activity {
         Order dup = ok ? Order.sameAs(this, o) : null;
         String warn = dup != null ? "هذا الطلب انضاف من قبل #" + dup.sallaNo : sumOff;
         final boolean[] armed = {warn == null};
-        View go = circle(ok ? "🤖" : "🚫", ok ? (bad != null ? 0xFFB9B4A8 : warn != null ? ORANGE : TEAL) : 0xFFB9B4A8, v -> {
+        View go = circle(ok ? "🤖" : "🚫", ok ? (bad != null ? ORANGE : warn != null ? ORANGE : TEAL) : 0xFFB9B4A8, v -> {
             if (!ok) { Toast.makeText(this, "⛔ ناقص " + String.join(" و", o.missing()), Toast.LENGTH_LONG).show(); return; }
             if (!armed[0]) { armed[0] = true; Toast.makeText(this, "⚠️ " + warn + " — اضغط مرة ثانية لو تبي تكمل", Toast.LENGTH_LONG).show(); return; }
             if (startInSalla(this, o)) finish();
@@ -144,7 +144,7 @@ public class QuickActivity extends Activity {
         root.addView(go, at(colX, top, size, size));
         int next = top + size + gap;
         if (labelChoice) {
-            View label = circle("📦", bad != null ? 0xFFB9B4A8 : warn != null ? ORANGE : 0xFF2E7D5B, v -> {
+            View label = circle("📦", bad != null ? ORANGE : warn != null ? ORANGE : 0xFF2E7D5B, v -> {
                     if (!armed[0]) { armed[0] = true; Toast.makeText(this, "⚠️ " + warn + " — اضغط مرة ثانية لو تبي تكمل", Toast.LENGTH_LONG).show(); return; }
                 if (startInSalla(this, o, true)) finish();
             });
