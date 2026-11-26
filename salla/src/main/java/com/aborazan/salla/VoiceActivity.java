@@ -53,6 +53,21 @@ public class VoiceActivity extends Activity {
         ec.addView(tv(this, "🎤 Voice ID", 14, INK, false), wrap(6));
         android.widget.EditText vid = input(this, Voice.elVoice(this), "Voice ID", false);
         ec.addView(vid, wrap(4));
+        TextView stabLabel = tv(this, "", 14, INK, false);
+        ec.addView(stabLabel, wrap(10));
+        android.widget.SeekBar stab = new android.widget.SeekBar(this);
+        stab.setMax(100);
+        stab.setProgress(Math.round(Order.prefs(this).getFloat("elStab", 0.35f) * 100));
+        Runnable showStab = () -> stabLabel.setText("🎚️ الطبيعية: " + stab.getProgress() + "٪ ثبات  (يسار = أطبع وفيه حياة، يمين = ثابت ورتيب). المقترح 35");
+        showStab.run();
+        stab.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(android.widget.SeekBar b, int p, boolean u) { showStab.run(); }
+            @Override public void onStartTrackingTouch(android.widget.SeekBar b) {}
+            @Override public void onStopTrackingTouch(android.widget.SeekBar b) {
+                Order.prefs(VoiceActivity.this).edit().putFloat("elStab", b.getProgress() / 100f).apply();
+            }
+        });
+        ec.addView(stab, wrap(2));
         TextView elNote = tv(this, Voice.elKey(this).isEmpty() ? "— ما فيه مفتاح للحين" : "✅ المفتاح محفوظ (آخره …" + tail(Voice.elKey(this)) + ")", 13, Voice.elKey(this).isEmpty() ? MUTED : OK, false);
         ec.addView(elNote, wrap(6));
         LinearLayout er = new LinearLayout(this);
@@ -74,7 +89,7 @@ public class VoiceActivity extends Activity {
             elNote.setText("⏳ يجهّز الصوت من ElevenLabs…");
             elNote.setTextColor(MUTED);
             java.io.File f = new java.io.File(getCacheDir(), "eleven-try.wav");
-            String text = Voice.fill(Order.prefs(this).getString("voiceTpl", Voice.DEFAULT_TPL), "أحمد الزهراني", "302029621", "46");
+            String text = Voice.fillNatural(Voice.tpl(this), "أحمد الزهراني", "302029621", "46");
             Voice.eleven(this, text, f, new Voice.Done() {
                 @Override public void ok(java.io.File out) {
                     runOnUiThread(() -> {
@@ -115,7 +130,10 @@ public class VoiceActivity extends Activity {
         LinearLayout tc = card(this);
         tc.addView(tv(this, "✍️ نص الرسالة الصوتية", 17, INK, true));
         tc.addView(tv(this, "اكتب اللي تبيه. {الاسم} و{رقم_الطلب} و{المبلغ} تتبدل بحق كل طلب.", 14, MUTED, false));
-        android.widget.EditText tpl = input(this, Order.prefs(this).getString("voiceTpl", Voice.DEFAULT_TPL), "نص الرسالة", true);
+        tc.addView(tv(this, "💡 اكتبه بلهجتك مثل ما تتكلم. ومع ElevenLabs تقدر تحط مشاعر بين قوسين مربعة قبل الجملة، مثل:\n"
+                + "[warm] هلا والله {الاسم}… ← بدفا\n[cheerful] أبشر بسعدك ← بفرحة\n[laughs] ← ضحكة خفيفة\n"
+                + "(صوت الجوال ما يفهمها، فيشيلها لحاله)", 13, MUTED, false), wrap(4));
+        android.widget.EditText tpl = input(this, Voice.tpl(this), "نص الرسالة", true);
         tc.addView(tpl, wrap(6));
         LinearLayout tr = new LinearLayout(this);
         Button save = button(this, "💾 احفظ", TEAL, WHITE, v -> {
@@ -212,7 +230,7 @@ public class VoiceActivity extends Activity {
                 Button play = button(this, "▶️", TEAL, WHITE, x -> {
                     tts.setVoice(v);
                     tts.setSpeechRate(0.95f);
-                    tts.speak(Voice.fill(Order.prefs(this).getString("voiceTpl", Voice.DEFAULT_TPL), "أحمد الزهراني", "302029621", "46"), android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "try");
+                    tts.speak(Voice.fill(Voice.tpl(this), "أحمد الزهراني", "302029621", "46"), android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "try");
                 });
                 row.addView(play, new LinearLayout.LayoutParams(dp(this, 56), dp(this, 40)));
                 voices.addView(row);

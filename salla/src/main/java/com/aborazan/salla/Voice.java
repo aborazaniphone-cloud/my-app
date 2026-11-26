@@ -44,15 +44,35 @@ final class Voice {
         return no.toString().trim();
     }
 
-    static final String DEFAULT_TPL = "السلام عليكم {الاسم}. تم إضافة طلبك في نظامنا برقم {رقم_الطلب}. المبلغ {المبلغ} ريال. شاكرين لك ثقتك.";
+    static final String OLD_TPL = "السلام عليكم {الاسم}. تم إضافة طلبك في نظامنا برقم {رقم_الطلب}. المبلغ {المبلغ} ريال. شاكرين لك ثقتك.";
+    static final String DEFAULT_TPL = "هلا والله {الاسم}، وصلنا طلبك رقم {رقم_الطلب} بمبلغ {المبلغ} ريال، وأبشر بسعدك. شاكرين لك ثقتك.";
+
+    /** His text; the old stiff default is moved to the new one (his own text is never touched). */
+    static String tpl(Context c) {
+        String t = Order.prefs(c).getString("voiceTpl", DEFAULT_TPL);
+        return OLD_TPL.equals(t) ? DEFAULT_TPL : t;
+    }
 
     /** All in the phone's voice: his text from «🎙️ الرسالة الصوتية», with the name, number and amount filled in. */
     static String text(Context c, Order o) {
-        return fill(Order.prefs(c).getString("voiceTpl", DEFAULT_TPL), o.name == null ? "" : o.name.trim(), o.sallaNo, o.total);
+        return fill(tpl(c), o.name == null ? "" : o.name.trim(), o.sallaNo, o.total);
+    }
+
+    /** For ElevenLabs: the number whole (it reads «302029621» naturally; spaced digits sound like a robot). */
+    static String textNatural(Context c, Order o) {
+        return fillNatural(tpl(c), o.name == null ? "" : o.name.trim(), o.sallaNo, o.total);
+    }
+
+    static String fillNatural(String tpl, String name, String no, String total) {
+        return tpl.replace("{الاسم}", name == null ? "" : name)
+                .replace("{رقم_الطلب}", (no == null ? "" : no).replaceAll("\\D", ""))
+                .replace("{المبلغ}", total == null ? "" : total.trim())
+                .replaceAll("\\s+([،,.])", "$1").replaceAll("[ \\t]{2,}", " ").trim();
     }
 
     static String fill(String tpl, String name, String no, String total) {
-        return tpl.replace("{الاسم}", name == null ? "" : name)
+        return tpl.replaceAll("\\[[A-Za-z _-]{1,30}\\]", " ") // ElevenLabs' [warm]-style tags mean nothing to the phone
+                .replace("{الاسم}", name == null ? "" : name)
                 .replace("{رقم_الطلب}", digitsSpaced(no))
                 .replace("{المبلغ}", total == null ? "" : total.trim())
                 .replaceAll("\\s+([،,.])", "$1").replaceAll("[ \\t]{2,}", " ").trim();
@@ -76,7 +96,11 @@ final class Voice {
         final String key = elKey(c), voice = elVoice(c);
         new Thread(() -> {
             String why = "";
-            for (String model : EL_MODELS) {
+            float stab = Order.prefs(c).getFloat("elStab", 0.35f);
+            String[] models = {EL_MODELS[0], EL_MODELS[0], EL_MODELS[1]};
+            boolean[] withSettings = {true, false, true};
+            for (int a = 0; a < models.length; a++) {
+                String model = models[a];
                 java.net.HttpURLConnection h = null;
                 try {
                     java.net.URL u = new java.net.URL("https://api.elevenlabs.io/v1/text-to-speech/"
@@ -92,6 +116,12 @@ final class Voice {
                     org.json.JSONObject body = new org.json.JSONObject();
                     body.put("text", text);
                     body.put("model_id", model);
+                    if (withSettings[a]) {
+                        org.json.JSONObject vs = new org.json.JSONObject();
+                        vs.put("stability", (double) stab);
+                        vs.put("similarity_boost", 0.8);
+                        body.put("voice_settings", vs);
+                    }
                     try (java.io.OutputStream w = h.getOutputStream()) { w.write(body.toString().getBytes("UTF-8")); }
                     int code = h.getResponseCode();
                     if (code == 200) {
@@ -111,6 +141,7 @@ final class Voice {
                     if (err.contains("quota") || err.contains("credits")) { d.fail("ElevenLabs: خلص الرصيد"); return; }
                     if (err.contains("voice_not_found")) { d.fail("ElevenLabs: الـ Voice ID غلط"); return; }
                     why = "ElevenLabs " + code + ": " + (err.length() > 160 ? err.substring(0, 160) : err);
+                    if (withSettings[a] && a == 0 && !err.contains("stability") && !err.contains("voice_settings")) a++; // the settings weren't the problem: next model
                     // anything else (e.g. this model isn't open to him): try the next model
                 } catch (IllegalArgumentException e) {
                     d.fail("ElevenLabs: المفتاح فيه حروف غريبة — الصقه من جديد");
@@ -134,7 +165,7 @@ final class Voice {
     /** The message for this order: his ElevenLabs voice; else his pieces + the phone's name/number/amount; else the phone's voice. */
     static void build(Context c, Order o, File out, Done d) {
         if (!elevenOn(c)) { buildLocal(c, o, out, d); return; }
-        eleven(c, text(c, o), out, new Done() {
+        eleven(c, textNatural(c, o), out, new Done() {
             @Override public void ok(File f) { Pilot.note("🔊 ElevenLabs ✓"); d.ok(f); }
             @Override public void fail(String why) {
                 Pilot.note("🔊 " + why + " → صوت الجوال");
