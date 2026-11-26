@@ -3,7 +3,6 @@
 // search walks the whole tree, shadow roots included. Only what is on screen is clicked; anything
 // else is scrolled into view first.
 (function () {
-  if (window.SP) return;
   var T0 = 0;
   function L(s) { Pilot.log(((Date.now() - T0) / 1000).toFixed(1) + 's ' + s); }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
@@ -132,5 +131,111 @@
     } catch (e) { Pilot.log('⛔ ما قدرت أقرأ الصفحة: ' + e); }
   }
 
-  window.SP = { test: test, dump: dump, clearDraft: clearDraft };
+  // ---- products tab ----
+  function digits(s) {
+    var o = '';
+    for (var ch of String(s)) {
+      var c = ch.codePointAt(0);
+      if (c >= 0x1D7CE && c <= 0x1D7FF) o += String((c - 0x1D7CE) % 10);
+      else if (c >= 0x660 && c <= 0x669) o += String(c - 0x660);
+      else if (c >= 0x6F0 && c <= 0x6F9) o += String(c - 0x6F0);
+      else o += ch;
+    }
+    return o;
+  }
+  function panel() { var p = document.querySelector('#mobile-edit-panel-products'); return p && vis(p) ? p : null; }
+  function inner(sInput) { return (sInput.shadowRoot && sInput.shadowRoot.querySelector('input')) || sInput.querySelector('input'); }
+  // the product's row in the products tab (its own s-panel, found by the name in its h2)
+  function row(name) {
+    var p = panel(); if (!p) return null;
+    var hit = null;
+    p.querySelectorAll('h2').forEach(function (h) { if (clean(h.innerText) == name) hit = h.closest('s-panel-body') || h.parentElement; });
+    return hit;
+  }
+  function inRow(r, ariaOrId) {
+    return [].slice.call(r.querySelectorAll('s-input,s-button')).filter(function (e) {
+      var a = clean(e.getAttribute('aria-label')); return a == ariaOrId || (e.id || '').indexOf(ariaOrId) == 0;
+    })[0];
+  }
+  function cartTotal() {
+    var m = digits(document.body.innerText).match(/إجمالي السلة\s*([0-9.,]+)/);
+    return m ? m[1] : null;
+  }
+  async function openProducts() {
+    if (panel()) return true;
+    var b = buttons('تعديل المنتجات');
+    if (!b.length) { L('⛔ ما لقيت «تعديل المنتجات» — افتح المسودة أول'); return false; }
+    await press(b[0], 'فتح تعديل المنتجات');
+    return !!(await until(panel, 8000, 'نافذة المنتجات'));
+  }
+  async function setQty(name, q) {
+    var r = await until(function () { return row(name); }, 6000, 'سطر «' + name + '»'); if (!r) return false;
+    for (var k = 0; k < 20; k++) {
+      var box = inRow(r, 'الكمية'); var v = box ? parseInt(digits(inner(box).value)) : NaN;
+      if (v == q) { L('الكمية ' + q + ' لـ«' + name + '»'); return true; }
+      if (!(v < q)) { L('⛔ الكمية ' + v + ' ما أقدر أنزلها'); return false; }
+      var plus = inRow(r, 'زيادة الكمية'); if (!plus) { L('⛔ ما لقيت زر +'); return false; }
+      await press(plus, '+'); await sleep(350);
+      r = row(name) || r;
+    }
+    return false;
+  }
+  async function setPrice(name, price) {
+    var r = await until(function () { return row(name); }, 6000, 'سطر «' + name + '»'); if (!r) return false;
+    var box = inRow(r, 'editable-input'); if (!box) { L('⛔ ما لقيت خانة السعر'); return false; }
+    var inp = inner(box);
+    if (!onScreen(inp)) { inp.scrollIntoView({ block: 'center' }); await sleep(400); }
+    setVal(inp, String(price)); inp.blur();
+    await sleep(300);
+    L('السعر ' + digits(inner(inRow(row(name) || r, 'editable-input')).value) + ' لـ«' + name + '»');
+    return true;
+  }
+  async function addProduct(name) {
+    var b = buttons('اضافة منتج للطلب');
+    if (!b.length) { L('⛔ ما لقيت «اضافة منتج للطلب»'); return false; }
+    await press(b[0], 'اضافة منتج للطلب');
+    // the picker: product buttons with the name in an h2 (not the rows of the tab)
+    function pick() {
+      var hit = null;
+      document.querySelectorAll('button h2').forEach(function (h) { if (clean(h.innerText) == name && vis(h)) hit = h; });
+      return hit;
+    }
+    var h = await until(pick, 8000, null);
+    if (!h) {
+      var box = all().filter(function (e) { return e.tagName == 'INPUT' && vis(e) && e.id != 'resource-search' && (e.type == 'text' || e.type == 'search'); }).pop();
+      if (box) { setVal(box, name); L('كتب «' + name + '» في البحث'); h = await until(pick, 8000, 'المنتج في قائمة الإضافة'); }
+      else L('⛔ ما طلعت قائمة الإضافة');
+    }
+    if (!h) return false;
+    await press(h.closest('button'), 'اختار «' + name + '»');
+    return !!(await until(function () { return row(name); }, 8000, 'سطر «' + name + '» في الطلب'));
+  }
+  async function saveProducts() {
+    var s = await until(function () { var b = buttons('حفظ تعديلات المنتجات')[0]; return b && !b.disabled && !b.hasAttribute('disabled') ? b : null; }, 6000, 'زر الحفظ مفعّل');
+    if (!s) return false;
+    await press(s, 'حفظ تعديلات المنتجات');
+    var ok = await until(function () { var c = buttons('حفظ التعديلات'); return c.length ? c[c.length - 1] : null; }, 6000, 'تأكيد الحفظ');
+    if (!ok) return false;
+    await press(ok, 'حفظ التعديلات');
+    return !!(await until(function () { return !panel() || hasText('تم الحفظ بنجاح') ? 1 : null; }, 10000, 'انحفظ'));
+  }
+  // test 2: first product ×2, add a second one at a price, save, read the cart total
+  async function products(name2, price2) {
+    T0 = Date.now();
+    try {
+      if (!(await openProducts())) return;
+      var first = null;
+      panel().querySelectorAll('h2').forEach(function (h) { if (!first) first = clean(h.innerText); });
+      if (!first) { L('⛔ ما فيه منتج في المسودة'); return; }
+      if (!(await setQty(first, 2))) return;
+      if (!row(clean(name2))) { if (!(await addProduct(clean(name2)))) return; }
+      if (!(await setPrice(clean(name2), price2))) return;
+      if (!(await saveProducts())) return;
+      await sleep(1200); // the summary refreshes after the save
+      var t = await until(cartTotal, 6000, 'إجمالي السلة');
+      L('✅ انحفظ — إجمالي السلة ' + t + ' — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية (ما انعمل الطلب)');
+    } catch (e) { L('⛔ ' + e); }
+  }
+
+  window.SP = { test: test, dump: dump, clearDraft: clearDraft, products: products };
 })();

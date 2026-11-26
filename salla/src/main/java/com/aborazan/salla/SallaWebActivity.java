@@ -56,6 +56,7 @@ public class SallaWebActivity extends Activity {
         row.setPadding(dp(this, 8), 0, dp(this, 8), dp(this, 4));
         row.addView(small("🔄", v -> web.loadUrl(HOME)));
         row.addView(small("🧪 طلب جديد", v -> pickProduct()));
+        row.addView(small("🧪 المنتجات", v -> pickSecond()));
         row.addView(small("📄 انسخ الصفحة", v -> dumpPage()));
         row.addView(small("📋 انسخ السجل", v -> copy("سجل المتصفح", lines.toString())));
         HorizontalScrollView hs = new HorizontalScrollView(this);
@@ -161,6 +162,37 @@ public class SallaWebActivity extends Activity {
                     d.dismiss();
                     getSharedPreferences("web", MODE_PRIVATE).edit().putString("testProduct", names[i]).apply();
                     testNewOrder(names[i]);
+                })
+                .setNegativeButton("إلغاء", null)
+                .show();
+    }
+
+    /** Test 2 on the open draft: first product ×2, a second product at a price, save. */
+    private void pickSecond() {
+        java.util.List<Catalog.Product> all = Catalog.all(this);
+        if (all.isEmpty()) { Toast.makeText(this, "اسحب منتجاتك من سلة أول («📦 منتجاتي»)", Toast.LENGTH_LONG).show(); return; }
+        String last = getSharedPreferences("web", MODE_PRIVATE).getString("test2", "");
+        String[] names = new String[all.size()];
+        int sel = -1;
+        for (int i = 0; i < names.length; i++) { names[i] = all.get(i).name; if (names[i].equals(last)) sel = i; }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("🧪 المنتج الثاني؟")
+                .setSingleChoiceItems(names, sel, (d, i) -> {
+                    d.dismiss();
+                    getSharedPreferences("web", MODE_PRIVATE).edit().putString("test2", names[i]).apply();
+                    android.widget.EditText price = new android.widget.EditText(this);
+                    price.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+                    price.setText("22");
+                    new android.app.AlertDialog.Builder(this)
+                            .setTitle("سعر «" + names[i] + "»")
+                            .setView(price)
+                            .setPositiveButton("جرّب", (d2, w) -> {
+                                lines.setLength(0);
+                                note("🧪 المنتجات: الأول ×2 + «" + names[i] + "» بـ " + price.getText());
+                                run("SP.products(" + org.json.JSONObject.quote(names[i]) + "," + org.json.JSONObject.quote(price.getText().toString().trim()) + ")");
+                            })
+                            .setNegativeButton("إلغاء", null)
+                            .show();
                 })
                 .setNegativeButton("إلغاء", null)
                 .show();
