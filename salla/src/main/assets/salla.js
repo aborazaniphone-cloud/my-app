@@ -29,8 +29,18 @@
   function buttons(w) {
     return all().filter(function (e) {
       if (!clickable(e) || !vis(e)) return false;
+      var root = e.getRootNode && e.getRootNode();
+      if (root && root.host && String(root.host.tagName).toLowerCase() == 's-button') return false; // the inner button of an s-button: its host counts
       return label(e) == w || clean(e.getAttribute && e.getAttribute('aria-label')) == w;
     });
+  }
+  // the open dialog/modal whose text has w
+  function dialogWith(w) {
+    return all().filter(function (e) {
+      var t = String(e.tagName || '').toLowerCase();
+      var isDlg = t == 's-modal' || (e.getAttribute && e.getAttribute('role') == 'dialog') || t == 'dialog';
+      return isDlg && vis(e) && clean(e.innerText).indexOf(w) >= 0;
+    }).pop();
   }
   function hasText(w) { return document.body.innerText.indexOf(w) >= 0; }
   async function until(f, ms, what) {
@@ -67,10 +77,13 @@
     if (!b.length) return false;
     await press(b[0], 'مسح المسودة القديمة');
     var ok = await until(function () {
-      if (!hasText('مسح هذه المسودة')) return null;
-      var c = buttons('مسح المسودة');
-      return c.length > 1 ? c[c.length - 1] : null; // the confirmation's button comes last
-    }, 6000, 'تأكيد المسح');
+      var d = dialogWith('مسح هذه المسودة'); if (!d) return null;
+      var inside = buttons('مسح المسودة').filter(function (b) { return d.contains(b) || (d.shadowRoot && d.shadowRoot.contains(b)); });
+      if (inside.length) return inside[inside.length - 1];
+      // the confirm button may have no text of its own: the dialog's first action that isn't «إلغاء»
+      var acts = all(d).concat([].slice.call(d.querySelectorAll('*'))).filter(function (e) { return clickable(e) && vis(e) && label(e) != 'إلغاء' && String(e.tagName).toLowerCase() == 's-button'; });
+      return acts[0] || null;
+    }, 6000, 'نافذة تأكيد المسح');
     if (!ok) return false;
     await press(ok, 'أكّد المسح');
     return !!(await until(function () { return !draftOpen() && !hasText('مسح هذه المسودة') ? 1 : null; }, 8000, 'اختفاء المسودة'));
@@ -285,12 +298,21 @@
     var root = sel.shadowRoot || sel;
     var opener = root.querySelector('[role=button]') || sel;
     await press(opener, 'فتح قائمة البنك');
-    var item = await until(function () { var it = root.querySelector('[role=menuitem]'); return it && vis(it) ? it : null; }, 5000, 'حسابات البنك');
-    if (!item) return false;
-    var name = clean(item.innerText);
-    await press(item, 'اختار «' + name + '» (الأول)');
-    await sleep(300);
-    var s2 = root.querySelector('select');
+    var item = await until(function () { var it = all(root).filter(function (e) { return e.getAttribute && e.getAttribute('role') == 'menuitem' && vis(e); })[0]; return it || null; }, 4000, null);
+    var s2 = all(root).filter(function (e) { return e.tagName == 'SELECT'; })[0];
+    if (item) {
+      await press(item, 'اختار «' + clean(item.innerText) + '» (الأول)');
+    } else if (s2 && s2.options.length) {
+      // the list Salla reads from: its first account, as a pick would set it
+      var first = [].slice.call(s2.options).filter(function (o) { return o.value; })[0] || s2.options[0];
+      s2.value = first.value;
+      s2.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      s2.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+      L('اختار «' + clean(first.text) + '» (الأول) من القائمة');
+    } else { L('⛔ ما طلع: حسابات البنك'); return false; }
+    await sleep(400);
+    var shown = clean(sel.innerText) + ' ' + clean(root.textContent || '');
+    if (shown.indexOf('الراجحي') < 0 && !(s2 && s2.value)) { L('⛔ البنك ما انختار'); return false; }
     L('البنك المختار: ' + (s2 && s2.selectedIndex >= 0 ? clean(s2.options[s2.selectedIndex].text) + ' #' + s2.options[s2.selectedIndex].id : '؟'));
     return true;
   }
