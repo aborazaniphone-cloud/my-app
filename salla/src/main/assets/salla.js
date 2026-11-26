@@ -200,7 +200,12 @@
     await until(function () { return sallaBusy() ? null : 1; }, 6000, null);
   }
   // the edit window («تعديل على الطلب») after a save: still on screen while it closes
-  function editDialog() { return dialogWith('تعديل على الطلب'); }
+  // titled «تعديل على الطلب», or «طلب جديد» on a fresh draft: the one holding the edit tabs
+  function editDialog() {
+    var t = document.querySelector('#mobile-edit-tab-products');
+    var d = t && t.closest('[role=dialog]');
+    return d && vis(d) ? d : dialogWith('تعديل على الطلب');
+  }
   function dialogClosing() { var d = editDialog(); return d && (d.getAttribute('data-state') == 'closed' || getComputedStyle(d).opacity < 0.9) ? 1 : null; }
   // between steps: the last window closed, Salla not busy, a breath
   async function settle() {
@@ -226,6 +231,7 @@
   async function setPrice(name, price) {
     var r = await readyRow(name); if (!r) return false;
     var inp = inner(inRow(r, 'editable-input'));
+    if (parseFloat(digits(inp.value)) === parseFloat(price)) { L('السعر ' + price + ' لـ«' + name + '» (نفسه)'); return 'same'; }
     if (!onScreen(inp)) { inp.scrollIntoView({ block: 'center' }); await sleep(400); }
     setVal(inp, String(price)); inp.blur();
     await sleep(600); await calm('السعر');
@@ -627,17 +633,18 @@
     if (!(await readyRow(clean(lines[0].name)))) { L('⛔ نافذة المنتجات ما جهزت'); return false; }
     var units = lines.reduce(function (u, l) { return u + Math.max(1, parseInt(l.qty) || 1); }, 0);
     var oneRiyal = amt >= 0 && amt - ship < units;
+    var changed = false; // nothing to change: Salla keeps «حفظ» off, so no save
     for (var i = 0; i < lines.length; i++) {
       var n = clean(lines[i].name), q = Math.max(1, parseInt(lines[i].qty) || 1);
-      if (!row(n) && !(await addProduct(n))) return false;
-      if (q > 1 && !(await setQty(n, q))) return false;
+      if (!row(n)) { if (!(await addProduct(n))) return false; changed = true; }
+      if (q > 1) { if (!(await setQty(n, q))) return false; changed = true; }
     }
     var flex = -1;
     if (amt >= 0 && !oneRiyal) for (var k = 0; k < lines.length; k++) if (!lines[k].price) flex = k;
     for (var j = 0; j < lines.length; j++) {
       if (j == flex) continue;
       var pr = oneRiyal ? '1' : lines[j].price;
-      if (pr && !(await setPrice(clean(lines[j].name), pr))) return false;
+      if (pr) { var sp = await setPrice(clean(lines[j].name), pr); if (!sp) return false; if (sp !== 'same') changed = true; }
     }
     if (flex >= 0) {
       var others = 0;
@@ -653,8 +660,10 @@
       if (rest < fq) { L('الباقي ' + rest + ' أقل من الكمية — ريال للحبة'); rest = fq; }
       var unit = Math.round(rest / fq * 100) / 100;
       L('سعر «' + lines[flex].name + '»: ' + amt + ' − شحن ' + ship + ' − ' + others + ' = ' + rest + (fq > 1 ? ' (÷' + fq + ')' : ''));
-      if (!(await setPrice(clean(lines[flex].name), String(unit)))) return false;
+      var fp = await setPrice(clean(lines[flex].name), String(unit)); if (!fp) return false;
+      if (fp !== 'same') changed = true;
     }
+    if (!changed) { L('المنتجات زي ما هي — ما يحتاج حفظ'); return true; }
     if (!(await saveProducts())) return false;
     await sleep(1200);
     L('✅ المنتجات — إجمالي السلة ' + (await until(cartTotal, 5000, null)));
