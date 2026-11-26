@@ -57,6 +57,7 @@ public class SallaWebActivity extends Activity {
         row.addView(small("🔄", v -> web.loadUrl(HOME)));
         row.addView(small("🧪 طلب جديد", v -> pickProduct()));
         row.addView(small("🧪 المنتجات", v -> pickSecond()));
+        row.addView(small("🧪 الدفع", v -> testPayment()));
         row.addView(small("📄 انسخ الصفحة", v -> dumpPage()));
         row.addView(small("📋 انسخ السجل", v -> copy("سجل المتصفح", lines.toString())));
         HorizontalScrollView hs = new HorizontalScrollView(this);
@@ -165,6 +166,31 @@ public class SallaWebActivity extends Activity {
                 })
                 .setNegativeButton("إلغاء", null)
                 .show();
+    }
+
+    /** Test 3 on the open draft: paid in full, bank transfer, the first account, a receipt picture, save. */
+    private void testPayment() {
+        lines.setLength(0);
+        note("🧪 الدفع: مدفوع كاملًا + تحويل بنكي + الحساب الأول + إيصال");
+        run("SP.payment(" + org.json.JSONObject.quote(receiptB64()) + ")");
+    }
+
+    /** A small test receipt picture, as base64 JPEG (nothing saved to the gallery). */
+    private String receiptB64() {
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(900, 600, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas cv = new android.graphics.Canvas(b);
+        cv.drawColor(0xFFFFFFFF);
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        p.setTextAlign(android.graphics.Paint.Align.RIGHT);
+        p.setColor(0xFF004D5A);
+        p.setTextSize(64);
+        cv.drawText("إيصال تحويل بنكي", 860, 140, p);
+        p.setColor(0xFF6E6A60);
+        p.setTextSize(40);
+        cv.drawText("تجربة المتصفح — " + new java.text.SimpleDateFormat("yyyy/MM/dd HH:mm", java.util.Locale.ROOT).format(new java.util.Date()), 860, 260, p);
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out);
+        return android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP);
     }
 
     /** Test 2 on the open draft: first product ×2, a second product at a price, save. */

@@ -252,5 +252,84 @@
     } catch (e) { L('⛔ ' + e); }
   }
 
-  window.SP = { test: test, dump: dump, clearDraft: clearDraft, products: products };
+  // ---- payment tab ----
+  function deepText(w) { return all().some(function (e) { return e.children && e.children.length == 0 && clean(e.textContent).indexOf(w) >= 0 && vis(e); }); }
+  function payPanel() { var p = document.querySelector('#mobile-edit-panel-payment'); return p && vis(p) ? p : null; }
+  async function openTab(which, pencil) {
+    var panelSel = '#mobile-edit-panel-' + which;
+    function open() { var p = document.querySelector(panelSel); return p && vis(p) ? p : null; }
+    if (open()) return true;
+    var tab = document.querySelector('#mobile-edit-tab-' + which);
+    if (tab && vis(tab)) await press(tab, 'تبويب ' + which);
+    else { var b = buttons(pencil); if (!b.length) { L('⛔ ما لقيت «' + pencil + '»'); return false; } await press(b[0], pencil); }
+    return !!(await until(open, 8000, 'تبويب ' + which));
+  }
+  function byIdDeep(id) { return all().filter(function (e) { return e.id == id; })[0]; }
+  async function choosePaid() {
+    var r = await until(function () { return byIdDeep('option_paid'); }, 6000, 'خيار مدفوع كاملًا'); if (!r) return false;
+    if (!r.checked) {
+      var lab = all().filter(function (e) { return e.tagName == 'LABEL' && clean(e.innerText) == 'مدفوع كاملًا' && vis(e); })[0];
+      await press(lab || r, 'مدفوع كاملًا');
+    }
+    return !!(await until(function () { var x = byIdDeep('option_paid'); return x && x.checked ? 1 : null; }, 4000, 'تأشير مدفوع كاملًا'));
+  }
+  async function chooseMethod(value, name) {
+    var r = await until(function () { var p = payPanel(); return p && [].slice.call(p.querySelectorAll('input[type=radio]')).filter(function (e) { return e.value == value; })[0]; }, 6000, 'خيار ' + name);
+    if (!r) return false;
+    if (!r.checked) await press(r, name);
+    return !!(await until(function () { return r.checked ? 1 : null; }, 4000, 'تأشير ' + name));
+  }
+  async function chooseFirstBank() {
+    var sel = await until(function () { var p = payPanel(); var s = p && p.querySelector('s-select'); return s && vis(s) ? s : null; }, 6000, 'قائمة اختر البنك');
+    if (!sel) return false;
+    var root = sel.shadowRoot || sel;
+    var opener = root.querySelector('[role=button]') || sel;
+    await press(opener, 'فتح قائمة البنك');
+    var item = await until(function () { var it = root.querySelector('[role=menuitem]'); return it && vis(it) ? it : null; }, 5000, 'حسابات البنك');
+    if (!item) return false;
+    var name = clean(item.innerText);
+    await press(item, 'اختار «' + name + '» (الأول)');
+    await sleep(300);
+    var s2 = root.querySelector('select');
+    L('البنك المختار: ' + (s2 && s2.selectedIndex >= 0 ? clean(s2.options[s2.selectedIndex].text) + ' #' + s2.options[s2.selectedIndex].id : '؟'));
+    return true;
+  }
+  async function uploadReceipt(b64) {
+    var inp = await until(function () { return all().filter(function (e) { return e.tagName == 'INPUT' && e.type == 'file'; })[0]; }, 6000, 'خانة الإيصال');
+    if (!inp) return false;
+    var bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    var file = new File([bytes], 'receipt_' + Date.now() + '.jpg', { type: 'image/jpeg' });
+    var dt = new DataTransfer(); dt.items.add(file);
+    inp.files = dt.files;
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+    L('أعطى سلة صورة الإيصال');
+    return !!(await until(function () { return deepText('Upload complete') || deepText('اكتمل') ? 1 : null; }, 20000, 'اكتمال رفع الإيصال'));
+  }
+  async function saveTab(label, panelSel) {
+    var s = await until(function () { var b = buttons(label)[0]; return b && !b.disabled && !b.hasAttribute('disabled') ? b : null; }, 6000, 'زر ' + label);
+    if (!s) return false;
+    await press(s, label);
+    var ok = await until(function () { var c = buttons('حفظ التعديلات'); return c.length ? c[c.length - 1] : null; }, 6000, 'تأكيد الحفظ');
+    if (!ok) return false;
+    await press(ok, 'حفظ التعديلات');
+    return !!(await until(function () { var p = document.querySelector(panelSel); return !p || !vis(p) || hasText('تم الحفظ بنجاح') ? 1 : null; }, 10000, 'انحفظ'));
+  }
+  // test 3: paid in full, bank transfer, the first bank account, a receipt, save
+  async function payment(b64) {
+    T0 = Date.now();
+    try {
+      if (!(await openTab('payment', 'تعديل الدفع'))) return;
+      if (!(await choosePaid())) return;
+      if (!(await chooseMethod('bank', 'تحويل بنكي'))) return;
+      if (!(await chooseFirstBank())) return;
+      if (!(await uploadReceipt(b64))) return;
+      L('الإيصال انرفع');
+      if (!(await saveTab('حفظ تعديلات الدفع', '#mobile-edit-panel-payment'))) return;
+      await sleep(800);
+      L('✅ انحفظ الدفع' + (hasText('الطلب مدفوع') ? ' — «الطلب مدفوع»' : '') + ' — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية (ما انعمل الطلب)');
+    } catch (e) { L('⛔ ' + e); }
+  }
+
+  window.SP = { test: test, dump: dump, clearDraft: clearDraft, products: products, payment: payment };
 })();
