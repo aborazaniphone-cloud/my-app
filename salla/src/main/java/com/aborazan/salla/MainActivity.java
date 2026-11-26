@@ -199,7 +199,7 @@ public class MainActivity extends Activity {
         noDup.setText("🛡️ منع تكرار الطلب (نفس الرسالة ما تنضاف مرتين)");
         noDup.setTextSize(14);
         noDup.setChecked(Order.prefs(this).getBoolean("noDup", false));
-        noDup.setOnCheckedChangeListener((b, on) -> Order.prefs(this).edit().putBoolean("noDup", on).apply());
+        noDup.setOnCheckedChangeListener((b, yes) -> Order.prefs(this).edit().putBoolean("noDup", yes).apply());
         setup.addView(noDup);
         setup.addView(button(this, "📦 منتجاتي (" + Catalog.all(this).size() + ")", PALE, INK, v -> startActivity(new Intent(this, ProductsActivity.class))), full(this, 44, 8));
         setup.addView(button(this, "📤 أرسل السجل للمطوّر", PALE, INK, v -> {
