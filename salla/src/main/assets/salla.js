@@ -404,11 +404,11 @@
     return hits[0] || null;
   }
   function digitsOnly(s) { return String(digits(s) || s || '').replace(/\D/g, ''); }
-  function custName() {
-    var p = custPanel(); if (!p) return '';
-    var a = all(p).filter(function (e) { return e.getAttribute && e.getAttribute('role') == 'img' && e.getAttribute('aria-label') && vis(e); })[0];
-    return a ? clean(a.getAttribute('aria-label')) : '';
+  function custAvatar() {
+    var p = custPanel(); if (!p) return null;
+    return all(p).filter(function (e) { var n = e.getAttribute && clean(e.getAttribute('aria-label')); return e.getAttribute('role') == 'img' && n && n != 'Avatar' && vis(e); })[0] || null;
   }
+  function custName() { var a = custAvatar(); return a ? clean(a.getAttribute('aria-label')) : ''; }
   function custSaveOn() { var b = buttons('حفظ تعديلات العميل')[0]; return b && !b.disabled && !b.hasAttribute('disabled') ? b : null; }
   // test 4: search the customer by phone, take the existing one, save
   async function customer(num) {
@@ -420,16 +420,18 @@
       var box = await until(function () { var p = custPanel(); var si = p && p.querySelector('s-input'); var i = inner(si); return i && vis(i) ? i : null; }, 6000, 'خانة ابحث عن عميل');
       if (!box) return;
       typeInto(box, phone); L('كتب ' + phone);
-      var r = await until(function () { return custRow(phone); }, 8000, null);
-      if (!r) { L('⛔ ما له حساب — نحتاج «عميل جديد» (ما سويته)'); return; }
+      // found = the save button opens (Salla picked them) or a customer picture with a name shows
+      var hit = await until(function () { return custSaveOn() ? 'save' : (custName() ? 'name' : null); }, 8000, null);
+      if (!hit) { L('⛔ ما طلع أي عميل — رقم جديد (عميل جديد ما سويته)'); return; }
       var name = custName();
       L('طلع العميل' + (name ? ' «' + name + '»' : ''));
       if (!custSaveOn()) {
-        var t = r; while (t && t != custPanel() && !clickable(t) && !/^(LI|LABEL)$/.test(t.tagName) && !(t.getAttribute && /option|button/.test(t.getAttribute('role') || ''))) t = t.parentElement;
-        if (!t || t == custPanel()) t = r;
-        if (!onScreen(t)) { t.scrollIntoView({ block: 'center' }); await sleep(400); }
-        tapEvents(t); L('اختار العميل');
-        if (!(await until(custSaveOn, 4000, null))) { r.click(); L('ضغطه مرة ثانية'); }
+        await sleep(600);
+        if (!custSaveOn()) {
+          var av = custAvatar();
+          if (av) { tapEvents(av); L('ضغط على صورة العميل'); }
+          if (!(await until(custSaveOn, 4000, 'زر حفظ تعديلات العميل'))) return;
+        }
       } else L('سلة اختارته لحالها');
       if (!(await saveTab('حفظ تعديلات العميل', '#mobile-edit-panel-customer'))) return;
       await sleep(800);
