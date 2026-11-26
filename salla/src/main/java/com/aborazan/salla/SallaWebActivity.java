@@ -58,6 +58,7 @@ public class SallaWebActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setPadding(dp(this, 8), 0, dp(this, 8), dp(this, 4));
         row.addView(small("🔄", v -> web.loadUrl(HOME)));
+        row.addView(small("🚀 طلب كامل", v -> fullOrder()));
         row.addView(small("🧪 طلب جديد", v -> pickProduct()));
         row.addView(small("🧪 المنتجات", v -> pickSecond()));
         row.addView(small("🧪 الدفع", v -> testPayment()));
@@ -182,6 +183,56 @@ public class SallaWebActivity extends Activity {
         run("SP.payment(" + org.json.JSONObject.quote(receiptB64()) + ")");
     }
 
+    /** 🚀 One press, start to end: a new order from the fields below, created, its invoice sent on WhatsApp. */
+    private void fullOrder() {
+        android.content.SharedPreferences sp = getSharedPreferences("web", MODE_PRIVATE);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(this, 20), dp(this, 8), dp(this, 20), 0);
+        android.widget.EditText p1 = field(box, "المنتج الأول (×2)", sp.getString("testProduct", ""), false);
+        android.widget.EditText p2 = field(box, "المنتج الثاني", sp.getString("test2", ""), false);
+        android.widget.EditText pr = field(box, "سعر المنتج الثاني", "22", true);
+        android.widget.EditText ph = field(box, "رقم العميل", sp.getString("testPhone", "599776340"), true);
+        android.widget.EditText cd = field(box, "الرمز المختصر (فاضي = لا يتطلب شحن)", sp.getString("testCode", "MERA6363"), false);
+        android.widget.EditText sh = field(box, "سعر الشحن", sp.getString("testShip", "27"), true);
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(box);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("🚀 طلب كامل — ينشئ طلب حقيقي ويرسل للعميل")
+                .setView(sv)
+                .setPositiveButton("ابدأ", (d, w) -> {
+                    String a = p1.getText().toString().trim(), b = p2.getText().toString().trim();
+                    if (a.isEmpty() || b.isEmpty()) { Toast.makeText(this, "اكتب المنتجين", Toast.LENGTH_LONG).show(); return; }
+                    sp.edit().putString("testProduct", a).putString("test2", b).putString("testPhone", ph.getText().toString().trim())
+                            .putString("testCode", cd.getText().toString().trim()).putString("testShip", sh.getText().toString().trim()).apply();
+                    try {
+                        org.json.JSONObject o = new org.json.JSONObject();
+                        o.put("p1", a); o.put("p2", b); o.put("price2", pr.getText().toString().trim());
+                        o.put("phone", ph.getText().toString().trim());
+                        o.put("code", cd.getText().toString().trim()); o.put("ship", sh.getText().toString().trim());
+                        o.put("receipt", receiptB64());
+                        lines.setLength(0);
+                        note("🚀 طلب كامل");
+                        run("SP.full(" + o.toString() + ")");
+                    } catch (Exception e) { note("⛔ " + e); }
+                })
+                .setNegativeButton("إلغاء", null)
+                .show();
+    }
+
+    private android.widget.EditText field(LinearLayout box, String hint, String value, boolean number) {
+        TextView l = new TextView(this);
+        l.setText(hint);
+        l.setTextSize(12);
+        l.setTextColor(MUTED);
+        box.addView(l);
+        android.widget.EditText e = new android.widget.EditText(this);
+        e.setText(value);
+        if (number) e.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        box.addView(e);
+        return e;
+    }
+
     /** Test 6: create the open draft as an order (a real one — asks first), then its invoice as a PDF. */
     private void testCreate() {
         new android.app.AlertDialog.Builder(this)
@@ -219,7 +270,16 @@ public class SallaWebActivity extends Activity {
                 loaded[0] = true;
                 if (url.contains("accounts.salla.sa") || url.contains("/login")) { invDone = true; note("⛔ الفاتورة طلبت تسجيل دخول"); return; }
                 stage("الصفحة فتحت", t0);
-                v.postDelayed(() -> writeInvoice(v, no, t0), 1500);
+                // the amount as the invoice states it («المبلغ: 87 SAR»), if the order page didn't give it
+                v.postDelayed(() -> v.evaluateJavascript("document.body.innerText", txt -> {
+                    try {
+                        String t = new org.json.JSONArray("[" + txt + "]").getString(0);
+                        java.util.regex.Matcher m = java.util.regex.Pattern.compile("المبلغ[^0-9]{0,8}([0-9][0-9.,]*)").matcher(t);
+                        org.json.JSONObject j = new org.json.JSONObject(invInfo == null ? "{}" : invInfo);
+                        if (m.find() && j.optString("total").isEmpty()) { j.put("total", m.group(1)); invInfo = j.toString(); note("المبلغ من الفاتورة: " + m.group(1)); }
+                    } catch (Exception ignored) {}
+                    writeInvoice(v, no, t0);
+                }), 1500);
             }
         });
         invWeb.loadUrl("https://s.salla.sa/orders/print-invoices?lng=ar&order_id=" + id);
@@ -302,6 +362,7 @@ public class SallaWebActivity extends Activity {
             name = j.optString("name"); phone = j.optString("phone").replaceAll("\\D", ""); total = j.optString("total"); no = j.optString("no"); paid = j.optBoolean("paid", true);
         } catch (Exception ignored) {}
         if (phone.length() < 8) { note("⛔ ما لقيت رقم العميل في الطلب — أفتح الفاتورة بس"); viewPdf(f); return; }
+        if (total.isEmpty()) { note("⛔ ما انقرأ المبلغ — ما أرسلت شي للعميل (أفتح الفاتورة بس)"); viewPdf(f); return; }
         if (Bubble.sendOrderToCustomer(name, phone, no, total, paid, f)) {
             note("📤 يرسل للعميل +" + phone + ": رسالة التأكيد ثم الفاتورة (يضغط إرسال بنفسه)");
             return;

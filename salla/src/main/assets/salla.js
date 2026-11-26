@@ -3,7 +3,7 @@
 // search walks the whole tree, shadow roots included. Only what is on screen is clicked; anything
 // else is scrolled into view first.
 (function () {
-  var T0 = 0;
+  var T0 = 0, keepT0 = false;
   function L(s) { Pilot.log(((Date.now() - T0) / 1000).toFixed(1) + 's ' + s); }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function clean(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
@@ -98,7 +98,7 @@
 
   // light test: «طلب جديد» → (an old draft: clear it, again) → the product → the draft
   async function test(name) {
-    T0 = Date.now();
+    if (!keepT0) T0 = Date.now();
     name = clean(name);
     try {
       if (location.href.indexOf('/orders') < 0) { L('افتح صفحة الطلبات أول (🔄)'); return; }
@@ -119,7 +119,7 @@
       if (!h) { L('⛔ ما لقيت «' + name + '» في القائمة'); return; }
       await press(h.closest('button') || h, 'اختار «' + name + '»');
       var d = await until(function () { return hasText('تفاصيل الطلب') && hasText('مسح المسودة') ? 1 : null; }, 15000, 'المسودة');
-      if (d) L('✅ المسودة مفتوحة — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية (ما انحفظ شي، امسحها لو تبي)');
+      if (d) { L('✅ المسودة مفتوحة — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية'); return true; }
     } catch (e) { L('⛔ ' + e); }
   }
 
@@ -183,7 +183,7 @@
     })[0];
   }
   function cartTotal() {
-    var m = digits(document.body.innerText).match(/إجمالي السلة\s*([0-9.,]+)/);
+    var m = digits(document.body.innerText).match(/إجمالي السلة[^0-9]{0,8}([0-9][0-9.,]*)/);
     return m ? m[1] : null;
   }
   async function openProducts() {
@@ -268,7 +268,7 @@
   }
   // test 2: first product ×2, add a second one at a price, save, read the cart total
   async function products(name2, price2) {
-    T0 = Date.now();
+    if (!keepT0) T0 = Date.now();
     try {
       if (!(await openProducts())) return;
       var first = null;
@@ -280,7 +280,8 @@
       if (!(await saveProducts())) return;
       await sleep(1200); // the summary refreshes after the save
       var t = await until(cartTotal, 6000, 'إجمالي السلة');
-      L('✅ انحفظ — إجمالي السلة ' + t + ' — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية (ما انعمل الطلب)');
+      L('✅ انحفظ — إجمالي السلة ' + t + ' — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية');
+      return true;
     } catch (e) { L('⛔ ' + e); }
   }
 
@@ -381,7 +382,7 @@
   }
   // test 3: paid in full, bank transfer, the first bank account, a receipt, save
   async function payment(b64) {
-    T0 = Date.now();
+    if (!keepT0) T0 = Date.now();
     try {
       if (!(await openTab('payment', 'تعديل الدفع'))) return;
       if (!(await choosePaid())) return;
@@ -393,7 +394,8 @@
       if (bs && bankLabel(bs).indexOf('الراجحي') < 0) { L('⛔ البنك راح قبل الحفظ (' + bankLabel(bs) + ')'); return; }
       if (!(await saveTab('حفظ تعديلات الدفع', '#mobile-edit-panel-payment'))) return;
       await sleep(800);
-      L('✅ انحفظ الدفع' + (hasText('الطلب مدفوع') ? ' — «الطلب مدفوع»' : '') + ' — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية (ما انعمل الطلب)');
+      L('✅ انحفظ الدفع' + (hasText('الطلب مدفوع') ? ' — «الطلب مدفوع»' : '') + ' — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية');
+      return true;
     } catch (e) { L('⛔ ' + e); }
   }
 
@@ -425,7 +427,7 @@
   function custSaveOn() { var b = buttons('حفظ تعديلات العميل')[0]; return b && !b.disabled && !b.hasAttribute('disabled') ? b : null; }
   // test 4: search the customer by phone, take the existing one, save
   async function customer(num) {
-    T0 = Date.now();
+    if (!keepT0) T0 = Date.now();
     try {
       var phone = String(num || '').replace(/\D/g, '').replace(/^00/, '').replace(/^966/, '').replace(/^0/, '');
       if (phone.length < 9) { L('⛔ الرقم ناقص: ' + num); return; }
@@ -476,7 +478,8 @@
       }
       await sleep(800);
       var ok = !deepText('لم يُضف عميل بعد');
-      L((ok ? '✅ انحفظ العميل' : '⚠️ ضغط الحفظ بس المسودة باقي «لم يُضف عميل بعد»') + ' «' + name + '» — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية (ما انعمل الطلب)');
+      L((ok ? '✅ انحفظ العميل' : '⚠️ ضغط الحفظ بس المسودة باقي «لم يُضف عميل بعد»') + ' «' + name + '» — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية');
+      return ok;
     } catch (e) { L('⛔ ' + e); }
   }
 
@@ -518,7 +521,7 @@
   }
   // test 5: delivery — 'none' (no shipping) or 'ksa' (national short code, SMSA, shipping price)
   async function address(mode, code, price) {
-    T0 = Date.now();
+    if (!keepT0) T0 = Date.now();
     try {
       if (!(await openTab('address', 'تعديل عنوان التوصيل'))) return;
       if (mode == 'none') {
@@ -545,7 +548,8 @@
       if (!(await saveTab('حفظ تعديلات العنوان', '#mobile-edit-panel-address'))) return;
       await sleep(800);
       var ok = !deepText('لم يُضف عنوان بعد');
-      L((ok ? '✅ انحفظ العنوان' : '⚠️ ضغط الحفظ بس المسودة باقي «لم يُضف عنوان بعد»') + (mode == 'none' ? ' (لا يتطلب شحن)' : '') + ' — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية (ما انعمل الطلب)');
+      L((ok ? '✅ انحفظ العنوان' : '⚠️ ضغط الحفظ بس المسودة باقي «لم يُضف عنوان بعد»') + (mode == 'none' ? ' (لا يتطلب شحن)' : '') + ' — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية');
+      return ok;
     } catch (e) { L('⛔ ' + e); }
   }
 
@@ -561,10 +565,10 @@
     var phone = cp ? ([].slice.call(cp.querySelectorAll('s-button')).filter(function (e) { return /^\+\d{8,}$/.test(clean(e.innerText)); })[0] || {}).innerText || '' : '';
     var name = cp && cp.querySelector('a') ? clean(cp.querySelector('a').innerText) : '';
     var total = '';
-    var g = t.match(/(?:الإجمالي|المجموع)(?:\s*الكلي)?\s*([0-9][0-9.,]*)/);
+    var g = t.match(/(?:الإجمالي|المجموع)(?:\s*الكلي)?[^0-9]{0,8}([0-9][0-9.,]*)/);
     if (g && t.indexOf('إجمالي السلة ' + g[1]) < 0) total = g[1];
     if (!total) {
-      var c = t.match(/إجمالي السلة\s*([0-9.,]+)/), sh = t.match(/تكلفة الشحن\s*([0-9.,]+)/);
+      var c = t.match(/إجمالي السلة[^0-9]{0,8}([0-9][0-9.,]*)/), sh = t.match(/تكلفة الشحن[^0-9]{0,8}([0-9][0-9.,]*)/);
       var sum = (c ? parseFloat(c[1].replace(/,/g, '')) : 0) + (sh ? parseFloat(sh[1].replace(/,/g, '')) : 0);
       if (sum) total = String(Math.round(sum * 100) / 100);
     }
@@ -572,7 +576,7 @@
   }
   // test 6: «إنشاء الطلب» → confirm → the invoice as a PDF (if the order is already made: the invoice only)
   async function create() {
-    T0 = Date.now();
+    if (!keepT0) T0 = Date.now();
     try {
       var no = orderNo();
       if (!created()) {
@@ -594,7 +598,29 @@
       var info = orderInfo();
       L('الفاتورة: order_id=' + id + ' — ' + info.name + ' ' + info.phone + ' — ' + info.total + ' ريال');
       Pilot.invoice(no || id, id, JSON.stringify(info));
+      return true;
     } catch (e) { L('⛔ ' + e); }
+  }
+
+  // 🚀 one press: new order → products → customer → address → payment → create → invoice → WhatsApp
+  async function full(o) {
+    keepT0 = true; T0 = Date.now();
+    var marks = [], last = T0;
+    function mark(n) { var now = Date.now(); marks.push(n + ' ' + ((now - last) / 1000).toFixed(1)); last = now; }
+    function stop(n) { L('⛔ وقف عند «' + n + '» — ما انعمل الطلب'); return false; }
+    try {
+      L('🚀 طلب كامل: ' + o.p1 + ' ×2 + ' + o.p2 + ' بـ' + o.price2 + ' — ' + o.phone + ' — ' + (o.code ? o.code + ' شحن ' + o.ship : 'لا يتطلب شحن'));
+      if (!(await test(o.p1))) return stop('طلب جديد'); mark('طلب جديد');
+      if (!(await products(o.p2, o.price2))) return stop('المنتجات'); mark('المنتجات');
+      if (!(await customer(o.phone))) return stop('العميل'); mark('العميل');
+      if (!(await address(o.code ? 'ksa' : 'none', o.code, o.ship))) return stop('العنوان'); mark('العنوان');
+      if (!(await payment(o.receipt))) return stop('الدفع'); mark('الدفع');
+      await sleep(800);
+      if (!(await create())) return stop('إنشاء الطلب'); mark('إنشاء');
+      L('🏁 ' + marks.join(' | ') + ' — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية (والفاتورة والواتساب بعدها)');
+      return true;
+    } catch (e) { L('⛔ ' + e); return false; }
+    finally { keepT0 = false; }
   }
 
   var busy = false;
@@ -605,5 +631,5 @@
       try { await f.apply(null, arguments); } finally { window.__spBusy = false; }
     };
   }
-  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create) };
+  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full) };
 })();
