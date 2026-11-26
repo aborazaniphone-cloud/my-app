@@ -200,6 +200,11 @@ public class OrderActivity extends Activity {
         }
         Order.setCurrent(this, order.id);
         if (app) {
+            QuickActivity.startInSalla(this, order); // made in Salla inside this app now
+            finish();
+            return;
+        }
+        if (false) {
             if (!Bubble.on()) {
                 Toast.makeText(this, "شغّل الفقاعة أول من الإعدادات عشان تكتب في تطبيق سلة", Toast.LENGTH_LONG).show();
                 startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));

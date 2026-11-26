@@ -34,6 +34,7 @@ import static com.aborazan.salla.Ui.*;
 public class Bubble extends AccessibilityService {
     static final String WA = "com.whatsapp", WAB = "com.whatsapp.w4b";
     private static Bubble instance;
+    private long lastAuto;
     private WindowManager wm;
     private TextView bubble;
     private View panel;
@@ -73,6 +74,12 @@ public class Bubble extends AccessibilityService {
         if ((ep.equals(WA) || ep.equals(WAB)) && e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             String why = copyTapped(e);
             if (why == null && isCopiedNotice(e)) why = "notice";
+            if (why != null && System.currentTimeMillis() - lastAuto > 4000) { // a message was copied: read it now (an order goes straight to Salla)
+                lastAuto = System.currentTimeMillis();
+                h.postDelayed(() -> {
+                    try { startActivity(new Intent(this, QuickActivity.class).putExtra("auto", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) {}
+                }, 600);
+            }
             if (why != null) { // a message was copied: show the bubble for 30 s
                 Pilot.note("🧾 copy seen in WhatsApp (" + why + ") — bubble for 30 s");
                 copyUntil = System.currentTimeMillis() + 30_000;

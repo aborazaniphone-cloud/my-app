@@ -69,6 +69,7 @@
 
         <activity
             android:name=".SallaWebActivity"
+            android:launchMode="singleTask"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:windowSoftInputMode="adjustResize" />

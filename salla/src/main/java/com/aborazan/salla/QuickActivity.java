@@ -44,6 +44,7 @@ public class QuickActivity extends Activity {
             ClipData d = cm.getPrimaryClip();
             if (d != null && d.getItemCount() > 0) t = String.valueOf(d.getItemAt(0).coerceToText(this));
         } catch (Exception ignored) {}
+        if (getIntent().getBooleanExtra("auto", false)) { auto(t); return; }
         if (t.trim().isEmpty()) {
             Toast.makeText(this, "انسخ رسالة الطلب أول (اضغط عليها مطوّل ← نسخ)", Toast.LENGTH_LONG).show();
             finish();
@@ -60,10 +61,33 @@ public class QuickActivity extends Activity {
             java.util.regex.Matcher g = java.util.regex.Pattern.compile("السلام عليكم\\s+([^\\n🌹]+)").matcher(t);
             if (g.find()) name = g.group(1).trim();
             if (!Store.labelOn(this)) { Toast.makeText(this, "📦 البوليصة موقفة من «إعدادات متجري»", Toast.LENGTH_LONG).show(); finish(); return; }
-            showWaybill(m.group(1), name);
+            Toast.makeText(this, "📦 البوليصة توقفت مؤقتًا — بنسويها في سلة داخل التطبيق قريب", Toast.LENGTH_LONG).show();
+            finish();
             return;
         }
         show(Order.receive(this, t));
+    }
+
+    /** A message was copied in WhatsApp: an order goes straight to Salla (inside the app); anything else is ignored. */
+    private void auto(String t) {
+        if (t.trim().isEmpty() || Order.isOurConfirmation(t)) { finish(); return; }
+        Order p = Order.parse(t);
+        boolean looks = p.phone.replaceAll("\\D", "").length() >= 7 || !p.amount.isEmpty() || !p.items.isEmpty() || !p.shortAddr.isEmpty();
+        if (!looks) { finish(); return; }
+        Order o = Order.receive(this, t);
+        if (!o.missing().isEmpty()) {
+            Toast.makeText(this, "📝 الطلب ناقص " + String.join(" و", o.missing()) + " — انسخ الباقي", Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+        Order dup = Order.sameAs(this, o);
+        if (dup != null) {
+            Toast.makeText(this, "⚠️ هذا الطلب انضاف من قبل #" + dup.sallaNo + " — ما سويت شي", Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+        startInSalla(this, o);
+        finish();
     }
 
     /** Two small bubbles right under the floating one (🤖 do it now / 📋 open in app) and a short summary beside them. */
@@ -77,7 +101,7 @@ public class QuickActivity extends Activity {
         int size = dp(this, 50), gap = dp(this, 8);
         int colX = bx + (bw - size) / 2;
         boolean ok0 = o.missing().isEmpty();
-        boolean labelChoice = ok0 && o.paid() && o.needsShipping() && Store.labelOn(this); // unpaid or no shipping: create only
+        boolean labelChoice = false; // the 📦 label was made in the Salla app — off until it's done in the in-app browser
         int colH = size * (labelChoice ? 3 : 2) + gap * (labelChoice ? 2 : 1);
         int top = by + bh + gap;
         if (top + colH > root.getHeight() - gap) top = Math.max(gap, by - gap - colH); // no room under it: above
@@ -297,22 +321,15 @@ public class QuickActivity extends Activity {
         }
         o.save(a);
         Order.setCurrent(a, o.id);
-        if (!Bubble.on()) {
-            Toast.makeText(a, "شغّل الفقاعة أول من الإعدادات عشان تكتب في تطبيق سلة", Toast.LENGTH_LONG).show();
-            a.startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
+        String why = SallaWebActivity.unsupported(o);
+        if (why != null) {
+            NoticeActivity.show(a, "⏸️ هذا الطلب ما يمشي لسه", why + " — نضبطه في نسخة جاية. ما انعمل شي.");
             return false;
         }
-        String pkg = sallaApp(a);
-        Intent i = pkg == null ? null : a.getPackageManager().getLaunchIntentForPackage(pkg);
-        if (i == null) {
-            Toast.makeText(a, "ما لقيت تطبيق سلة في الجوال", Toast.LENGTH_LONG).show();
-            return false;
-        }
-        Bubble.autoStart = true;
-        Bubble.waybillAfter = withLabel;
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        a.startActivity(i);
-        Toast.makeText(a, withLabel ? "🤖 أسوي الطلب وبعده البوليصة… لا تلمس الشاشة" : "🤖 أفتح سلة وأسوي الطلب… لا تلمس الشاشة", Toast.LENGTH_LONG).show();
+        // the order is made in Salla inside this app (the Salla app isn't used any more)
+        a.startActivity(new Intent(a, SallaWebActivity.class).putExtra("orderId", o.id)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+        Toast.makeText(a, "🚀 أسوي الطلب في سلة داخل التطبيق…", Toast.LENGTH_LONG).show();
         return true;
     }
 

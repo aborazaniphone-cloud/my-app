@@ -57,14 +57,8 @@ public class SallaWebActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setPadding(dp(this, 8), 0, dp(this, 8), dp(this, 4));
-        row.addView(small("🔄", v -> web.loadUrl(HOME)));
         row.addView(small("🚀 طلب كامل", v -> fullOrder()));
-        row.addView(small("🧪 طلب جديد", v -> pickProduct()));
-        row.addView(small("🧪 المنتجات", v -> pickSecond()));
-        row.addView(small("🧪 الدفع", v -> testPayment()));
-        row.addView(small("🧪 العميل", v -> testCustomer()));
-        row.addView(small("🧪 العنوان", v -> testAddress()));
-        row.addView(small("🧪 إنشاء + فاتورة", v -> testCreate()));
+        row.addView(small("🔄 تحديث", v -> refresh()));
         row.addView(small("📄 انسخ الصفحة", v -> dumpPage()));
         row.addView(small("📋 انسخ السجل", v -> copy("سجل المتصفح", lines.toString())));
         HorizontalScrollView hs = new HorizontalScrollView(this);
@@ -93,11 +87,81 @@ public class SallaWebActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageStarted(WebView v, String url, Bitmap f) { showStatus(url, false); }
-            @Override public void onPageFinished(WebView v, String url) { showStatus(url, true); CookieManager.getInstance().flush(); }
+            @Override public void onPageFinished(WebView v, String url) { showStatus(url, true); CookieManager.getInstance().flush(); maybeRunPending(url); }
         });
         root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
         web.loadUrl(HOME);
+        takeOrder(getIntent());
+    }
+
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); takeOrder(i); }
+
+    /** 🔄: really reloads the page (the dashboard keeps its state otherwise). */
+    private void refresh() {
+        String u = web.getUrl();
+        note("🔄 تحديث");
+        if (u != null && u.contains("s.salla.sa/orders")) web.reload(); else web.loadUrl(HOME);
+    }
+
+    // ------------------------------------------------------------------ an order copied from WhatsApp
+
+    private long orderId;          // the order being made from a copied message
+    private String pending;        // its SP.full(...) call, waiting for the page
+
+    private void takeOrder(Intent i) {
+        long id = i == null ? 0 : i.getLongExtra("orderId", 0);
+        if (id == 0) return;
+        i.removeExtra("orderId");
+        Order o = Order.get(this, id);
+        if (o == null) { note("⛔ ما لقيت الطلب"); return; }
+        try {
+            orderId = id;
+            pending = "SP.full(" + orderJson(this, o, receiptB64(o)).toString() + ")";
+            lines.setLength(0);
+            note("🚀 طلب من الواتساب: " + o.title());
+            if (web.getUrl() != null && web.getUrl().contains("s.salla.sa/orders") && web.getProgress() == 100) web.loadUrl(HOME); // a fresh page first
+        } catch (Exception e) { note("⛔ " + e); }
+    }
+
+    private void maybeRunPending(String url) {
+        if (pending == null || url == null || !url.contains("s.salla.sa/orders")) return;
+        String call = pending;
+        pending = null;
+        web.postDelayed(() -> run(call), 1500);
+    }
+
+    /** Can the in-app browser make this order yet? null = yes, else why not. */
+    static String unsupported(Order o) {
+        if (o.intl()) return "الطلب دولي";
+        if (!o.paid()) return "الطلب غير مدفوع";
+        return null;
+    }
+
+    /** The order as SP.full() takes it: products (matched in «منتجاتي», else the default product), amount, phone, address. */
+    static org.json.JSONObject orderJson(Context c, Order o, String receipt) throws org.json.JSONException {
+        org.json.JSONArray lines = new org.json.JSONArray();
+        boolean bad = false;
+        if (!o.items.isEmpty()) {
+            for (Catalog.Match m : Catalog.matchAll(c, o.items)) {
+                if (m.product == null) { bad = true; break; }
+                String up = m.unitPrice();
+                lines.put(new org.json.JSONObject().put("name", m.product.name).put("qty", m.item.qty).put("price", up == null ? "" : up));
+            }
+        }
+        if (o.items.isEmpty() || bad) {
+            lines = new org.json.JSONArray();
+            lines.put(new org.json.JSONObject().put("name", Store.product(c)).put("qty", 1).put("price", ""));
+        }
+        float amt = Catalog.parse(o.amount);
+        org.json.JSONObject j = new org.json.JSONObject();
+        j.put("lines", lines);
+        j.put("amount", amt >= 0 ? (amt == Math.rint(amt) ? String.valueOf((int) amt) : String.valueOf(amt)) : "");
+        j.put("phone", o.phone9());
+        j.put("code", o.needsShipping() && o.hasShort() ? o.shortAddr.trim().toUpperCase() : "");
+        j.put("ship", "");
+        j.put("receipt", receipt);
+        return j;
     }
 
     private View small(String text, View.OnClickListener l) {
@@ -134,7 +198,10 @@ public class SallaWebActivity extends Activity {
     private class Bridge {
         @JavascriptInterface public void log(String s) { runOnUiThread(() -> note(s)); }
         @JavascriptInterface public void page(String s) { runOnUiThread(() -> copy("شكل الصفحة", s)); }
-        @JavascriptInterface public void invoice(String no, String id, String info) { runOnUiThread(() -> { invInfo = info; makeInvoice(no, id); }); }
+        @JavascriptInterface public void invoice(String no, String id, String info) { runOnUiThread(() -> { invInfo = info; markDone(no); makeInvoice(no, id); }); }
+        @JavascriptInterface public void stopped(String where) {
+            runOnUiThread(() -> { if (orderId != 0) { NoticeActivity.show(SallaWebActivity.this, "⛔ الطلب وقف", "وقف عند «" + where + "» وما انعمل الطلب. شوف السجل في سلة داخل التطبيق."); orderId = 0; } });
+        }
     }
 
     /** The page's buttons, fields and ids (and whether they are on screen), for building the steps. */
@@ -207,7 +274,10 @@ public class SallaWebActivity extends Activity {
                             .putString("testCode", cd.getText().toString().trim()).putString("testShip", sh.getText().toString().trim()).apply();
                     try {
                         org.json.JSONObject o = new org.json.JSONObject();
-                        o.put("p1", a); o.put("p2", b); o.put("price2", pr.getText().toString().trim());
+                        org.json.JSONArray ls = new org.json.JSONArray();
+                        ls.put(new org.json.JSONObject().put("name", a).put("qty", 2).put("price", ""));
+                        ls.put(new org.json.JSONObject().put("name", b).put("qty", 1).put("price", pr.getText().toString().trim()));
+                        o.put("lines", ls); o.put("amount", "");
                         o.put("phone", ph.getText().toString().trim());
                         o.put("code", cd.getText().toString().trim()); o.put("ship", sh.getText().toString().trim());
                         o.put("receipt", receiptB64());
@@ -245,6 +315,17 @@ public class SallaWebActivity extends Activity {
                 })
                 .setNegativeButton("إلغاء", null)
                 .show();
+    }
+
+    /** The copied order now has its Salla number (so the same message isn't added twice). */
+    private void markDone(String no) {
+        if (orderId == 0) return;
+        Order o = Order.get(this, orderId);
+        orderId = 0;
+        if (o == null) return;
+        o.sallaNo = no;
+        o.done = true;
+        o.save(this);
     }
 
     private WebView invWeb;
@@ -452,6 +533,29 @@ public class SallaWebActivity extends Activity {
                 })
                 .setNegativeButton("إلغاء", null)
                 .show();
+    }
+
+    /** The order's receipt picture (name, amount, phone), as base64 JPEG. */
+    private String receiptB64(Order o) {
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(900, 600, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas cv = new android.graphics.Canvas(b);
+        cv.drawColor(0xFFFFFFFF);
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        p.setTextAlign(android.graphics.Paint.Align.RIGHT);
+        p.setColor(0xFF004D5A);
+        p.setTextSize(64);
+        cv.drawText("إيصال تحويل بنكي", 860, 120, p);
+        p.setColor(0xFF1B1B1B);
+        p.setTextSize(48);
+        cv.drawText(o.title(), 860, 230, p);
+        cv.drawText(o.amount.isEmpty() ? "" : o.amount + " ريال", 860, 320, p);
+        cv.drawText(o.phone, 860, 410, p);
+        p.setTextSize(36);
+        p.setColor(0xFF6E6A60);
+        cv.drawText(new java.text.SimpleDateFormat("yyyy/MM/dd HH:mm", java.util.Locale.ROOT).format(new java.util.Date()), 860, 520, p);
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out);
+        return android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP);
     }
 
     /** A small test receipt picture, as base64 JPEG (nothing saved to the gallery). */

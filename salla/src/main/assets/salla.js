@@ -520,7 +520,8 @@
     return !!(await until(function () { return couriers().length ? 1 : null; }, 6000, null));
   }
   // test 5: delivery — 'none' (no shipping) or 'ksa' (national short code, SMSA, shipping price)
-  async function address(mode, code, price) {
+  async function address(mode, code, price, amt, units) {
+    window.__ship = 0;
     if (!keepT0) T0 = Date.now();
     try {
       if (!(await openTab('address', 'تعديل عنوان التوصيل'))) return;
@@ -540,10 +541,17 @@
         if (!smsa.checked) await press(smsa, 'اختار ' + (smsa.getAttribute('aria-label') || 'الشركة').replace('Select ', ''));
         if (!(await until(function () { return smsa.checked ? 1 : null; }, 3000, 'تأشير سمسا'))) return;
         var pi = inner(document.getElementById('editable-input-' + smsa.value) || byIdDeep('editable-input-' + smsa.value));
+        var cur = pi ? parseFloat(digits(pi.value)) : NaN;
+        if ((price === '' || price == null) && amt >= 0 && !isNaN(cur) && amt - cur < units) {
+          price = String(Math.max(0, amt - units));
+          L('المبلغ ' + amt + ' ما يغطي الشحن ' + cur + ' — المنتجات ريال للحبة والشحن ' + price);
+        }
         if (pi && price !== '' && price != null) {
           setVal(pi, String(price)); pi.blur && pi.blur();
           L('سعر الشحن ' + pi.value);
-        }
+          cur = parseFloat(digits(pi.value));
+        } else if (!isNaN(cur)) L('سعر الشحن من سلة ' + cur);
+        window.__ship = isNaN(cur) ? 0 : cur;
       }
       if (!(await saveTab('حفظ تعديلات العنوان', '#mobile-edit-panel-address'))) return;
       await sleep(800);
@@ -584,11 +592,12 @@
         await press(b, 'إنشاء الطلب' + (no ? ' #' + no : ''));
         var cb = await until(function () { var d = dialogWith('هل أنت متأكد من إنشاء الطلب'); var c = d && d.querySelector('#confirmBtn'); return c && vis(c) ? c : null; }, 6000, 'نافذة التأكيد');
         if (!cb) return;
-        cb.click(); L('أكد «إنشاء الطلب»');
+        var inb = cb.shadowRoot && cb.shadowRoot.querySelector('button');
+        (inb || cb).click(); L('أكد «إنشاء الطلب»');
         // a second tap only if, after 5 s, the dialog is still there and the order is not made (never two orders)
         await until(function () { return created() || !dialogWith('هل أنت متأكد من إنشاء الطلب') ? 1 : null; }, 5000, null);
         if (!created() && dialogWith('هل أنت متأكد من إنشاء الطلب')) {
-          var ib = cb.shadowRoot && cb.shadowRoot.querySelector('button'); if (ib) { ib.click(); L('أكد مرة ثانية (بعد 5 ثواني)'); }
+          cb.click(); L('أكد مرة ثانية (بعد 5 ثواني)');
         }
         if (!(await until(created, 15000, 'تم إنشاء الطلب'))) return;
         L('✅ انشأ الطلب' + (no ? ' #' + no : ''));
@@ -602,27 +611,68 @@
     } catch (e) { L('⛔ ' + e); }
   }
 
-  // 🚀 one press: new order → products → customer → address → payment → create → invoice → WhatsApp
+  // the order's products: rows, quantities, prices; the line without a price takes what's left of the amount
+  async function setLines(lines, amt, ship) {
+    if (!(await openProducts())) return false;
+    var units = lines.reduce(function (u, l) { return u + Math.max(1, parseInt(l.qty) || 1); }, 0);
+    var oneRiyal = amt >= 0 && amt - ship < units;
+    for (var i = 0; i < lines.length; i++) {
+      var n = clean(lines[i].name), q = Math.max(1, parseInt(lines[i].qty) || 1);
+      if (!row(n) && !(await addProduct(n))) return false;
+      if (q > 1 && !(await setQty(n, q))) return false;
+    }
+    var flex = -1;
+    if (amt >= 0 && !oneRiyal) for (var k = 0; k < lines.length; k++) if (!lines[k].price) flex = k;
+    for (var j = 0; j < lines.length; j++) {
+      if (j == flex) continue;
+      var pr = oneRiyal ? '1' : lines[j].price;
+      if (pr && !(await setPrice(clean(lines[j].name), pr))) return false;
+    }
+    if (flex >= 0) {
+      var others = 0;
+      for (var m = 0; m < lines.length; m++) {
+        if (m == flex) continue;
+        var r = row(clean(lines[m].name));
+        var u = parseFloat(lines[m].price || (r ? val(inRow(r, 'editable-input')) : ''));
+        if (isNaN(u)) { L('⛔ ما قريت سعر «' + lines[m].name + '» في سلة'); return false; }
+        others += u * Math.max(1, parseInt(lines[m].qty) || 1);
+      }
+      var fq = Math.max(1, parseInt(lines[flex].qty) || 1);
+      var rest = amt - ship - others;
+      if (rest < fq) { L('الباقي ' + rest + ' أقل من الكمية — ريال للحبة'); rest = fq; }
+      var unit = Math.round(rest / fq * 100) / 100;
+      L('سعر «' + lines[flex].name + '»: ' + amt + ' − شحن ' + ship + ' − ' + others + ' = ' + rest + (fq > 1 ? ' (÷' + fq + ')' : ''));
+      if (!(await setPrice(clean(lines[flex].name), String(unit)))) return false;
+    }
+    if (!(await saveProducts())) return false;
+    await sleep(1200);
+    L('✅ المنتجات — إجمالي السلة ' + (await until(cartTotal, 5000, null)));
+    return true;
+  }
+  // 🚀 one press: new order → shipping → products → customer → payment → create → invoice → WhatsApp
   async function full(o) {
     keepT0 = true; T0 = Date.now();
     var marks = [], last = T0;
     function mark(n) { var now = Date.now(); marks.push(n + ' ' + ((now - last) / 1000).toFixed(1)); last = now; }
-    function stop(n) { L('⛔ وقف عند «' + n + '» — ما انعمل الطلب'); return false; }
+    function stop(n) { L('⛔ وقف عند «' + n + '» — ما انعمل الطلب'); Pilot.stopped(n); return false; }
     try {
-      L('🚀 طلب كامل: ' + o.p1 + ' ×2 + ' + o.p2 + ' بـ' + o.price2 + ' — ' + o.phone + ' — ' + (o.code ? o.code + ' شحن ' + o.ship : 'لا يتطلب شحن'));
-      if (!(await test(o.p1))) return stop('طلب جديد'); mark('طلب جديد');
-      if (!(await products(o.p2, o.price2))) return stop('المنتجات'); mark('المنتجات');
+      var lines = o.lines || [];
+      if (!lines.length) { L('⛔ ما فيه منتجات'); return false; }
+      var amt = o.amount === '' || o.amount == null ? -1 : parseFloat(o.amount);
+      var units = lines.reduce(function (u, l) { return u + Math.max(1, parseInt(l.qty) || 1); }, 0);
+      L('🚀 ' + lines.map(function (l) { return l.name + ' ×' + l.qty + (l.price ? ' بـ' + l.price : ''); }).join(' + ') + (amt >= 0 ? ' — المبلغ ' + amt : '') + ' — ' + o.phone + ' — ' + (o.code ? o.code : 'لا يتطلب شحن'));
+      if (!(await test(lines[0].name))) return stop('طلب جديد'); mark('طلب جديد');
+      if (!(await address(o.code ? 'ksa' : 'none', o.code, o.ship || '', amt, units))) return stop('العنوان'); mark('العنوان');
+      if (!(await setLines(lines, amt, window.__ship || 0))) return stop('المنتجات'); mark('المنتجات');
       if (!(await customer(o.phone))) return stop('العميل'); mark('العميل');
-      if (!(await address(o.code ? 'ksa' : 'none', o.code, o.ship))) return stop('العنوان'); mark('العنوان');
       if (!(await payment(o.receipt))) return stop('الدفع'); mark('الدفع');
       await sleep(800);
       if (!(await create())) return stop('إنشاء الطلب'); mark('إنشاء');
       L('🏁 ' + marks.join(' | ') + ' — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية (والفاتورة والواتساب بعدها)');
       return true;
-    } catch (e) { L('⛔ ' + e); return false; }
+    } catch (e) { L('⛔ ' + e); Pilot.stopped(String(e)); return false; }
     finally { keepT0 = false; }
   }
-
   var busy = false;
   function once(f) {
     return async function () {
