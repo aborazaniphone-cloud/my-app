@@ -58,16 +58,16 @@ final class Voice {
         return fill(tpl(c), o.name == null ? "" : o.name.trim(), o.sallaNo, o.total);
     }
 
-    /** For ElevenLabs: the number whole (it reads «302029621» naturally; spaced digits sound like a robot). */
+    /** For ElevenLabs: the number digit by digit, a light pause between each («3، 0، 2…»). */
     static String textNatural(Context c, Order o) {
         return fillNatural(tpl(c), o.name == null ? "" : o.name.trim(), o.sallaNo, o.total);
     }
 
     static String fillNatural(String tpl, String name, String no, String total) {
         return tpl.replace("{الاسم}", name == null ? "" : name)
-                .replace("{رقم_الطلب}", (no == null ? "" : no).replaceAll("\\D", ""))
+                .replace("{رقم_الطلب}", digitsSpaced(no).replace(" ", "، "))
                 .replace("{المبلغ}", total == null ? "" : total.trim())
-                .replaceAll("\\s+([،,.])", "$1").replaceAll("[ \\t]{2,}", " ").trim();
+                .replaceAll("[ \\t]{2,}", " ").trim();
     }
 
     static String fill(String tpl, String name, String no, String total) {
