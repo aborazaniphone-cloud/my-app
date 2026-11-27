@@ -45,10 +45,6 @@ final class Store {
         if (s.trim().isEmpty()) s = PAY_DEFAULT;
         return s.split(",");
     }
-    static int costLocal(Context c) { return p(c).getInt("costLocal", 30); }
-    static int costIntl(Context c) { return p(c).getInt("costIntl", 60); }
-    static boolean invoiceOn(Context c) { return p(c).getBoolean("invoiceOn", true); }
-    static boolean labelOn(Context c) { return p(c).getBoolean("labelOn", true); }
     /** The settings were filled at least once (the default product is the one thing that can't be guessed). */
     static boolean ready(Context c) { return p(c).getBoolean("storeDone", false) && !product(c).isEmpty(); }
 }

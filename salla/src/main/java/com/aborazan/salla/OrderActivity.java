@@ -129,10 +129,7 @@ public class OrderActivity extends Activity {
                 + "  •  الوزن " + p.getString("pWeight", "1") + "  •  التكلفة " + p.getString("pCost", "0"), 14, INK, false));
         col.addView(prod);
 
-        boolean hasSallaApp = sallaApp() != null;
-        if (hasSallaApp)
-            col.addView(button(this, "🤖 أضفه في تطبيق سلة تلقائي", TEAL, WHITE, v -> go(true)), full(this, 54, 10));
-        col.addView(button(this, "🌐 أضفه في لوحة سلة", hasSallaApp ? TEAL2 : TEAL, WHITE, v -> go(false)), full(this, 54, 8));
+        col.addView(button(this, "🚀 أضفه في سلة", TEAL, WHITE, v -> go(true)), full(this, 54, 10));
 
         LinearLayout row = new LinearLayout(this);
         row.addView(button(this, order.done ? "↩️ رجّعه غير مضاف" : "✅ تم إضافته", PALE, INK, v -> {
@@ -204,33 +201,6 @@ public class OrderActivity extends Activity {
             finish();
             return;
         }
-        if (false) {
-            if (!Bubble.on()) {
-                Toast.makeText(this, "شغّل الفقاعة أول من الإعدادات عشان تكتب في تطبيق سلة", Toast.LENGTH_LONG).show();
-                startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
-                return;
-            }
-            Intent i = getPackageManager().getLaunchIntentForPackage(sallaApp());
-            if (i != null) {
-                Bubble.autoStart = true;
-                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(i);
-                Toast.makeText(this, "🤖 أفتح سلة وأسوي الطلب… لا تلمس الشاشة", Toast.LENGTH_LONG).show();
-                finish();
-            }
-        } else {
-            startActivity(new Intent(this, SallaActivity.class).putExtra("id", order.id).putExtra("new", true));
-        }
-    }
-
-    /** The installed Salla merchant app, whatever its exact package name. */
-    private String sallaApp() {
-        try {
-            Intent q = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-            for (android.content.pm.ResolveInfo r : getPackageManager().queryIntentActivities(q, 0))
-                if (Bubble.isSalla(r.activityInfo.packageName)) return r.activityInfo.packageName;
-        } catch (Exception ignored) {}
-        return null;
     }
 
     @Override

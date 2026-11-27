@@ -45,7 +45,6 @@ public class ProductsActivity extends Activity {
         root.addView(header);
 
         LinearLayout top = column(this);
-        top.addView(button(this, "🔄 جيب منتجاتي من سلة", TEAL, WHITE, v -> sync()), full(this, 48, 4));
         TextView reset = tv(this, "🗑 صفّر منتجاتي", 14, RED, true);
         reset.setGravity(Gravity.CENTER);
         reset.setPadding(0, dp(this, 4), 0, dp(this, 4));
@@ -56,7 +55,7 @@ public class ProductsActivity extends Activity {
                     Catalog.clear(this);
                     all = Catalog.all(this);
                     render();
-                    Toast.makeText(this, "انمسحت المنتجات — اضغط «🔄 جيب منتجاتي من سلة»", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, "انمسحت المنتجات", Toast.LENGTH_LONG).show();
                 })
                 .setNegativeButton("لا", null).show());
         top.addView(reset);
@@ -78,23 +77,13 @@ public class ProductsActivity extends Activity {
 
     @Override protected void onResume() { super.onResume(); all = Catalog.all(this); render(); }
 
-    private void sync() {
-        if (!Bubble.on()) { Toast.makeText(this, "شغّل الفقاعة أول", Toast.LENGTH_LONG).show(); return; }
-        String pkg = QuickActivity.sallaApp(this);
-        Intent i = pkg == null ? null : getPackageManager().getLaunchIntentForPackage(pkg);
-        if (i == null) { Toast.makeText(this, "ما لقيت تطبيق سلة", Toast.LENGTH_LONG).show(); return; }
-        Bubble.syncProducts = true;
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        startActivity(i);
-        Toast.makeText(this, "🔄 أفتح سلة وأقرأ منتجاتك… لا تلمس الشاشة لين يخلص", Toast.LENGTH_LONG).show();
-    }
 
     private void render() {
         list.removeAllViews();
         String def = Store.product(this), intl = Order.prefs(this).getString("pIntl", "").trim();
         if (all.isEmpty()) {
             LinearLayout c = card(this);
-            c.addView(tv(this, "ما فيه منتجات للحين. اضغط «🔄 جيب منتجاتي من سلة» — يفتح سلة ويقرأ كل منتج باسمه وسعره وصورته.", 14, MUTED, false));
+            c.addView(tv(this, "ما فيه منتجات للحين — أضفها هنا باسمها كما هو في سلة.", 14, MUTED, false));
             list.addView(c);
             return;
         }

@@ -402,16 +402,6 @@ final class Order {
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("salla", Context.MODE_PRIVATE); }
 
-    /** The Salla wallet balance the merchant typed in the app (-1 = never set: no check). */
-    static float wallet(Context c) {
-        String s = latinDigits(prefs(c).getString("wallet", "")).replace(",", "").trim();
-        try { return s.isEmpty() ? -1 : Float.parseFloat(s); } catch (Exception e) { return -1; }
-    }
-    static void setWallet(Context c, float v) { prefs(c).edit().putString("wallet", String.format(Locale.US, "%.2f", v)).apply(); }
-    static String money(float v) { return v == Math.rint(v) ? String.valueOf((int) v) : String.format(Locale.US, "%.2f", v); }
-    /** What one shipping label takes from the wallet: SMSA inside the Kingdom 30, international 60. */
-    static int labelCost(Context c, Order o) { return o.intl() ? Store.costIntl(c) : Store.costLocal(c); }
-
     JSONObject json() {
         JSONObject j = new JSONObject();
         try {

@@ -18,8 +18,7 @@ import static com.aborazan.salla.Ui.*;
 
 /** إعدادات متجري: everything that differs from one Salla store to another. */
 public class StoreActivity extends Activity {
-    private EditText product, intl, price, weight, cost, carrier, bank, costLocal, costIntl, wbMsg;
-    private CheckBox invoice, label;
+    private EditText product, intl, price, weight, cost, carrier, bank;
     private final CheckBox[] pay = new CheckBox[Store.PAY_ALL.length];
 
     @Override
@@ -75,20 +74,6 @@ public class StoreActivity extends Activity {
         }
         col.addView(c2);
 
-        // ---- label & invoice
-        LinearLayout c3 = card(this);
-        c3.addView(tv(this, "🧾 الفاتورة والبوليصة", 17, INK, true));
-        invoice = check(c3, "أرسل فاتورة الطلب PDF مع رسالة التأكيد", Store.invoiceOn(this));
-        label = check(c3, "زر 📦 «إنشاء + بوليصة» للطلبات المدفوعة اللي تحتاج شحن", Store.labelOn(this));
-        costLocal = field(c3, "تكلفة البوليصة (داخلي) بالريال", String.valueOf(Store.costLocal(this)), "30",
-                "قبل البوليصة يتأكد إن رصيد المحفظة يكفي، وبعدها يخصمها منه.");
-        costIntl = field(c3, "تكلفة البوليصة (دولي) بالريال", String.valueOf(Store.costIntl(this)), "60", null);
-        costLocal.setInputType(InputType.TYPE_CLASS_NUMBER);
-        costIntl.setInputType(InputType.TYPE_CLASS_NUMBER);
-        wbMsg = field(c3, "رسالة البوليصة للعميل", p.getString("wbMsg", Bubble.DEFAULT_WB_MSG), "", "تنبدل: {الاسم} {رقم_الطلب}");
-        wbMsg.setMinLines(2);
-        col.addView(c3);
-
         col.addView(button(this, "💾 حفظ", TEAL, WHITE, v -> save()), full(this, 50, 12));
         setContentView(root);
     }
@@ -127,7 +112,6 @@ public class StoreActivity extends Activity {
         StringBuilder methods = new StringBuilder();
         for (int i = 0; i < pay.length; i++) if (pay[i].isChecked()) methods.append(methods.length() == 0 ? "" : ",").append(Store.PAY_ALL[i]);
         if (methods.length() == 0) { Toast.makeText(this, "اختر طريقة دفع وحدة على الأقل", Toast.LENGTH_LONG).show(); return; }
-        String wb = wbMsg.getText().toString().trim();
         Order.prefs(this).edit()
                 .putString("pName", name)
                 .putString("pIntl", intl.getText().toString().trim())
@@ -137,11 +121,6 @@ public class StoreActivity extends Activity {
                 .putString("carrier", carrier.getText().toString().trim())
                 .putString("bankName", bank.getText().toString().trim())
                 .putString("payMethods", methods.toString())
-                .putBoolean("invoiceOn", invoice.isChecked())
-                .putBoolean("labelOn", label.isChecked())
-                .putInt("costLocal", num(costLocal, 30))
-                .putInt("costIntl", num(costIntl, 60))
-                .putString("wbMsg", wb.isEmpty() ? Bubble.DEFAULT_WB_MSG : wb)
                 .putBoolean("storeDone", true)
                 .apply();
         Toast.makeText(this, "✅ انحفظت إعدادات متجرك", Toast.LENGTH_SHORT).show();

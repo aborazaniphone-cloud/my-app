@@ -320,14 +320,4 @@ public class QuickActivity extends Activity {
         Toast.makeText(a, withLabel ? "🚀📦 أسوي الطلب والبوليصة في سلة داخل التطبيق…" : "🚀 أسوي الطلب في سلة داخل التطبيق…", Toast.LENGTH_LONG).show();
         return true;
     }
-
-    /** The installed Salla merchant app, whatever its exact package name. */
-    static String sallaApp(Context c) {
-        try {
-            Intent q = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-            for (android.content.pm.ResolveInfo r : c.getPackageManager().queryIntentActivities(q, 0))
-                if (Bubble.isSalla(r.activityInfo.packageName)) return r.activityInfo.packageName;
-        } catch (Exception ignored) {}
-        return null;
-    }
 }

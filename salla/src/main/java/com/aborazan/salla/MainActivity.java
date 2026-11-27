@@ -126,19 +126,17 @@ public class MainActivity extends Activity {
     /** First run: what's needed before the first order, with a ✓ for each. */
     private void onboarding() {
         boolean acc = Bubble.on();
-        boolean salla = QuickActivity.sallaApp(this) != null;
         boolean wa = installed(Bubble.WA) || installed(Bubble.WAB);
         boolean store = Store.ready(this);
-        if (acc && salla && wa && store) return;
+        if (acc && wa && store) return;
         LinearLayout c = card(this);
         c.addView(tv(this, "👋 أهلًا في مساعد الطلبات", 18, TEAL, true));
-        c.addView(tv(this, "يشتغل على جوالات أندرويد، ويحتاج تطبيق سلة والواتساب على نفس الجوال. كمّل الخطوات:", 13, MUTED, false));
-        step(c, salla, "١. تطبيق سلة منزّل", null, null);
-        step(c, wa, "٢. الواتساب (العادي أو الأعمال) منزّل", null, null);
-        step(c, acc, "٣. تشغيل الفقاعة (إمكانية الوصول)", "شغّل", v -> {
+        c.addView(tv(this, "يشتغل على جوالات أندرويد مع الواتساب، والطلبات تنعمل في سلة داخل التطبيق. كمّل الخطوات:", 13, MUTED, false));
+        step(c, wa, "١. الواتساب (العادي أو الأعمال) منزّل", null, null);
+        step(c, acc, "٢. تشغيل الفقاعة (إمكانية الوصول)", "شغّل", v -> {
             try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Exception e) { toast("افتح إعدادات تسهيل الاستخدام"); }
         });
-        step(c, store, "٤. إعدادات متجري (المنتج، الشحن، الدفع)", "افتح", v -> startActivity(new Intent(this, StoreActivity.class)));
+        step(c, store, "٣. إعدادات متجري (المنتج، الشحن، الدفع)", "افتح", v -> startActivity(new Intent(this, StoreActivity.class)));
         list.addView(c);
     }
 
@@ -168,7 +166,7 @@ public class MainActivity extends Activity {
         LinearLayout setup = card(this);
         setup.addView(tv(this, "⚙️ التشغيل", 17, INK, true));
         boolean on = Bubble.on();
-        setup.addView(tv(this, on ? "✅ الفقاعة شغالة: تطلع في الواتساب وفي تطبيق سلة."
+        setup.addView(tv(this, on ? "✅ الفقاعة شغالة: تطلع في الواتساب لما تنسخ رسالة."
                 : "الفقاعة مطفية. شغّلها من إعدادات تسهيل الاستخدام ← التطبيقات المثبتة ← فقاعة مساعد الطلبات.", 14, on ? OK : MUTED, false));
         if (!on) setup.addView(button(this, "شغّل الفقاعة", TEAL, WHITE, v -> {
             try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Exception e) { toast("افتح إعدادات تسهيل الاستخدام"); }
@@ -179,9 +177,6 @@ public class MainActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.addView(button(this, "📋 طلب من المنسوخ", GOLD, INK, v -> startActivity(new Intent(this, OrderActivity.class).putExtra("clip", true))),
                 new LinearLayout.LayoutParams(0, dp(this, 46), 1));
-        LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(0, dp(this, 46), 1);
-        p2.setMarginStart(dp(this, 8));
-        row.addView(button(this, "🌐 لوحة سلة", TEAL, WHITE, v -> startActivity(new Intent(this, SallaActivity.class))), p2);
         LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
         rp.topMargin = dp(this, 10);
         setup.addView(row, rp);
@@ -189,11 +184,9 @@ public class MainActivity extends Activity {
                 v -> startActivity(new Intent(this, OrderActivity.class).putExtra("manual", true))), full(this, 46, 8));
         boolean msgOn = Order.prefs(this).getBoolean("msgOn", true);
         setup.addView(button(this, "📩 رسالة تأكيد للعميل بعد الطلب: " + (msgOn ? "شغّالة ✅" : "موقفة"), PALE, INK, v -> editMessage()), full(this, 44, 8));
-        float wal = Order.wallet(this);
-        setup.addView(button(this, "💰 رصيد محفظة سلة: " + (wal < 0 ? "ما انكتب" : Order.money(wal) + " ريال"), wal >= 0 && wal < 30 ? 0xFFF6D5D0 : PALE, INK, v -> editWallet()), full(this, 44, 8));
         setup.addView(button(this, "⚙️ إعدادات متجري" + (Store.ready(this) ? " — المنتج: " + Store.product(this) : " (ما اكتملت)"), Store.ready(this) ? PALE : 0xFFF6D5D0, INK,
                 v -> startActivity(new Intent(this, StoreActivity.class))), full(this, 44, 8));
-        setup.addView(button(this, "🌐 سلة (متصفح) — تجربة", PALE, INK, v -> startActivity(new Intent(this, SallaWebActivity.class))), full(this, 44, 8));
+        setup.addView(button(this, "🌐 سلة (متصفح)", PALE, INK, v -> startActivity(new Intent(this, SallaWebActivity.class))), full(this, 44, 8));
         setup.addView(button(this, "📨 وش يوصل للعميل", PALE, INK, v -> sendsDialog()), full(this, 44, 8));
         sendsNote = tv(this, Bubble.sendsSummary(this), 13, MUTED, false);
         setup.addView(sendsNote);
@@ -228,26 +221,6 @@ public class MainActivity extends Activity {
             c.setOnClickListener(v -> startActivity(new Intent(this, OrderActivity.class).putExtra("id", o.id)));
             list.addView(c);
         }
-    }
-
-    private void editWallet() {
-        float w = Order.wallet(this);
-        LinearLayout box = column(this);
-        box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        EditText in = input(this, w < 0 ? "" : Order.money(w), "الرصيد بالريال", false);
-        in.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        box.addView(in, full(this, 48, 2));
-        TextView note = tv(this, "قبل أي بوليصة أشيّك عليه: الداخلي يحتاج " + Store.costLocal(this) + " ريال، والدولي " + Store.costIntl(this) + ". وبعد كل بوليصة أخصم منه لحالي. عدّله كل ما تشحن المحفظة.", 12, MUTED, false);
-        note.setPadding(0, dp(this, 10), 0, 0);
-        box.addView(note);
-        new AlertDialog.Builder(this).setTitle("💰 رصيد محفظة سلة").setView(box)
-                .setPositiveButton("حفظ", (d, x) -> {
-                    String t = Order.latinDigits(in.getText().toString()).replace(",", "").trim();
-                    if (t.isEmpty()) Order.prefs(this).edit().remove("wallet").apply();
-                    else try { Order.setWallet(this, Float.parseFloat(t)); } catch (Exception e) { android.widget.Toast.makeText(this, "اكتب رقم", android.widget.Toast.LENGTH_SHORT).show(); }
-                    render();
-                })
-                .setNegativeButton("إلغاء", null).show();
     }
 
     private void editProduct() {

@@ -10,7 +10,7 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** A notice that stays on screen until it's closed (e.g. the Salla wallet can't pay for a label). */
+/** A notice that stays on screen until it's closed (e.g. an order that stopped). */
 public class NoticeActivity extends Activity {
     static void show(Context c, String title, String msg) {
         c.startActivity(new Intent(c, NoticeActivity.class).putExtra("t", title).putExtra("m", msg)
