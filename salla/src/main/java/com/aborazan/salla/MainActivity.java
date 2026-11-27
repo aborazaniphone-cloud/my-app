@@ -179,6 +179,12 @@ public class MainActivity extends Activity {
         setup.addView(button(this, "📨 وش يوصل للعميل", PALE, INK, v -> sendsDialog()), full(this, 44, 8));
         sendsNote = tv(this, Bubble.sendsSummary(this), 13, MUTED, false);
         setup.addView(sendsNote);
+        android.widget.CheckBox floatOn = new android.widget.CheckBox(this);
+        floatOn.setText("🪟 يكمل الطلب وأنا برا التطبيق");
+        floatOn.setTextSize(14);
+        floatOn.setChecked(Order.prefs(this).getBoolean("floatOn", true));
+        floatOn.setOnCheckedChangeListener((b, yes) -> Order.prefs(this).edit().putBoolean("floatOn", yes).apply());
+        setup.addView(floatOn);
         setup.addView(button(this, "🎙️ الرسالة الصوتية للعميل", PALE, INK, v -> startActivity(new Intent(this, VoiceActivity.class))), full(this, 44, 8));
         android.widget.CheckBox noDup = new android.widget.CheckBox(this);
         noDup.setText("🛡️ منع تكرار الطلب (نفس الرسالة ما تنضاف مرتين)");

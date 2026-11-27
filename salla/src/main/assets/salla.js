@@ -24,6 +24,11 @@
     try {
       if (navigator.clipboard) {
         var wt = navigator.clipboard.writeText ? navigator.clipboard.writeText.bind(navigator.clipboard) : null;
+        var wr = navigator.clipboard.write ? navigator.clipboard.write.bind(navigator.clipboard) : null;
+        navigator.clipboard.write = function (items) {
+          try { (items || []).forEach(function (it) { if (it && it.getType) it.getType('text/plain').then(function (bl) { return bl.text(); }).then(copied).catch(function () {}); }); } catch (e) {}
+          try { return wr ? wr(items).catch(function () {}) : Promise.resolve(); } catch (e) { return Promise.resolve(); }
+        };
         navigator.clipboard.writeText = function (t) { copied(t); try { return wt ? wt(t).catch(function () {}) : Promise.resolve(); } catch (e) { return Promise.resolve(); } };
       }
     } catch (e) {}
@@ -242,9 +247,22 @@
     })[0];
   }
   // the «ملخص سعر الطلب» panel's text, shadow roots included, digits made plain, direction marks removed
+  // all the text under a node, shadow roots included, in reading order
+  function deepTxt(n) {
+    var out = [];
+    (function walk(x) {
+      if (!x) return;
+      if (x.nodeType == 3) { out.push(x.nodeValue); return; }
+      if (x.nodeType != 1 && x.nodeType != 11) return;
+      if (x.nodeType == 1 && /^(STYLE|SCRIPT)$/.test(x.tagName)) return;
+      if (x.shadowRoot) walk(x.shadowRoot);
+      for (var c = x.firstChild; c; c = c.nextSibling) walk(c);
+    })(n);
+    return out.join(' ');
+  }
   function sumText() {
     var box = [].slice.call(document.querySelectorAll('s-panel')).filter(function (p) { var h = p.querySelector('s-panel-head'); return h && clean(h.textContent).indexOf('ملخص سعر الطلب') >= 0; }).pop();
-    var t = box ? all(box).filter(function (e) { return !e.children || !e.children.length; }).map(function (e) { return e.textContent; }).join(' ') : '';
+    var t = box ? deepTxt(box) : '';
     if (!/[0-9\u0660-\u0669\u06F0-\u06F9]|\uD835/.test(t)) t = (box ? box.innerText : '') + ' ' + document.body.innerText;
     return clean(digits(t).replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\u00A0\u061C]/g, ' '));
   }
@@ -904,24 +922,27 @@
     } catch (e) { L('⛔ ' + e); }
   }
 
-  // «ارسال رابط الدفع» copies the order's payment link: catch it
+  // the bar's «إرسال رابط الدفع» (inside this order) opens a window: «نسخ رابط الدفع» copies the link — catch it
   async function payLink(no) {
     window.__copied = '';
+    var view = function () { return orderView(no) || orderView(); };
     var b = await until(function () {
-      var v = orderView(no) || document;
-      return buttons('ارسال رابط الدفع').filter(function (e) { return v.contains(e) && !e.disabled && !e.hasAttribute('disabled'); })[0] || buttons('إرسال رابط الدفع')[0] || null;
-    }, 10000, 'زر ارسال رابط الدفع');
+      var v = view(); if (!v) return null;
+      return buttons('إرسال رابط الدفع').filter(function (e) { return v.contains(e) && !e.disabled && !e.hasAttribute('disabled'); }).pop() || null;
+    }, 10000, 'زر «إرسال رابط الدفع» في الطلب');
     if (!b) return '';
-    await press(b, 'ارسال رابط الدفع');
-    var link = await until(function () { var m = String(window.__copied || '').match(/https?:\/\/\S+/); return m ? m[0] : null; }, 8000, 'رابط الدفع');
+    await press(b, 'إرسال رابط الدفع');
+    var cp = await until(function () { var d = dialogWith('نسخ رابط الدفع'); return d ? inside(d, 'نسخ رابط الدفع') : null; }, 8000, 'نافذة «نسخ رابط الدفع»');
+    if (!cp) return '';
+    await sleep(400);
+    await press(cp, 'نسخ رابط الدفع');
+    var link = await until(function () { var m = String(window.__copied || '').match(/https?:\/\/\S+/); return m ? m[0] : null; }, 4000, null);
     if (!link) {
-      // a window may show it instead: take the link from there
-      var d = dialogWith('رابط'); var m2 = d && clean(d.innerText).match(/https?:\/\/\S+/);
-      var inp = d && all(d).filter(function (e) { return e.tagName == 'INPUT' && /https?:/.test(e.value || ''); })[0];
-      link = m2 ? m2[0] : inp ? inp.value : '';
+      // the phone's clipboard (readable while the app is on screen)
+      try { var c = String(Pilot.clip() || ''); var m = c.match(/https?:\/\/\S+/); if (m) { link = m[0]; L('📋 الرابط من حافظة الجوال'); } } catch (e) {}
     }
     L(link ? '✅ رابط الدفع: ' + link : '⚠️ ما مسك رابط الدفع — الرسالة تروح بدونه');
-    var cl = dialogWith('رابط'); if (cl) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    if (dialogWith('نسخ رابط الدفع')) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     return link || '';
   }
 

@@ -256,6 +256,18 @@ public class SallaWebActivity extends Activity {
         @JavascriptInterface public void log(String s) { runOnUiThread(() -> note(s)); }
         @JavascriptInterface public void page(String s) { runOnUiThread(() -> copy("شكل الصفحة", s)); }
         @JavascriptInterface public void invoice(String no, String id, String info) { runOnUiThread(() -> { invInfo = info; markDone(no); makeInvoice(no, id); }); }
+        /** The phone's clipboard text (Android lets the app read it only while it's on screen). */
+        @JavascriptInterface public String clip() {
+            java.util.concurrent.FutureTask<String> t = new java.util.concurrent.FutureTask<>(() -> {
+                try {
+                    ClipboardManager cb = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    ClipData d = cb.getPrimaryClip();
+                    return d != null && d.getItemCount() > 0 ? String.valueOf(d.getItemAt(0).coerceToText(SallaWebActivity.this)) : "";
+                } catch (Exception e) { return ""; }
+            });
+            runOnUiThread(t);
+            try { return t.get(2, java.util.concurrent.TimeUnit.SECONDS); } catch (Exception e) { return ""; }
+        }
         @JavascriptInterface public void fileUrl(String url) { runOnUiThread(() -> SallaWebActivity.this.fileUrl(url)); }
         @JavascriptInterface public void fileData(String b64, String mime) { runOnUiThread(() -> SallaWebActivity.this.fileData(b64, mime)); }
         @JavascriptInterface public void labelArm(String no) { runOnUiThread(() -> { labelArmedNo = no; lastLabelNo = no; labelArmedAt = System.currentTimeMillis(); note("📦 ينتظر ملف البوليصة…"); root.postDelayed(() -> { if (labelArmedNo != null && System.currentTimeMillis() - labelArmedAt >= 29000) fileFailed("ملف البوليصة ما وصل خلال 30 ثانية"); }, 30000); }); }
@@ -655,7 +667,7 @@ public class SallaWebActivity extends Activity {
 
     /** He left the app mid-order: the whole page moves into an invisible window above the other apps, so it keeps going. */
     private void floatOut() {
-        if (floating || !running) return;
+        if (floating || !running || !Order.prefs(this).getBoolean("floatOn", true)) return;
         android.view.ViewGroup parent = (android.view.ViewGroup) root.getParent();
         if (parent == null) return;
         parent.removeView(root);
