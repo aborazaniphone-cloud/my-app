@@ -43,6 +43,23 @@ public class Bubble extends AccessibilityService {
 
     static boolean on() { return instance != null; }
 
+    /** Holds a view in a window above every app — see-through and untouchable — so Android keeps it running at full speed. */
+    static boolean hold(View v) {
+        Bubble b = instance;
+        if (b == null || b.wm == null) return false;
+        WindowManager.LayoutParams p = new WindowManager.LayoutParams(-1, -1, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT);
+        p.alpha = 0.02f;
+        try { b.wm.addView(v, p); return true; } catch (Exception e) { Pilot.note("float failed: " + e); return false; }
+    }
+
+    static void release(View v) {
+        Bubble b = instance;
+        if (b == null || b.wm == null) return;
+        try { b.wm.removeViewImmediate(v); } catch (Exception ignored) {}
+    }
+
 
     @Override
     protected void onServiceConnected() { wm = (WindowManager) getSystemService(WINDOW_SERVICE); instance = this; }

@@ -636,6 +636,7 @@ public class SallaWebActivity extends Activity {
     // ------------------------------------------------------------------ a run keeps going outside the app
 
     private void startRun() {
+        running = true;
         RunService.start(this, "يكمل حتى لو طلعت من التطبيق — لا تقفله");
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 9);
@@ -643,7 +644,34 @@ public class SallaWebActivity extends Activity {
         root.postDelayed(endRunLater, 5 * 60_000L);
     }
     private final Runnable endRunLater = this::endRun;
-    private void endRun() { RunService.stop(this); }
+    private boolean running, floating;
+    private void endRun() {
+        running = false;
+        RunService.stop(this);
+        // the page stays up a minute more (the invoice and label are still being made), then back to its screen
+        if (floating) { root.removeCallbacks(unfloatLater); root.postDelayed(unfloatLater, 60_000L); }
+    }
+    private final Runnable unfloatLater = () -> unfloat();
+
+    /** He left the app mid-order: the whole page moves into an invisible window above the other apps, so it keeps going. */
+    private void floatOut() {
+        if (floating || !running) return;
+        android.view.ViewGroup parent = (android.view.ViewGroup) root.getParent();
+        if (parent == null) return;
+        parent.removeView(root);
+        if (Bubble.hold(root)) { floating = true; note("🪟 طلعت من التطبيق — سلة تكمل في الخلفية"); }
+        else { setContentView(root); note("⚠️ الفقاعة مطفية — ما أقدر أكمل وأنت برا التطبيق بسرعة"); }
+    }
+
+    private void unfloat() {
+        if (!floating) return;
+        floating = false;
+        Bubble.release(root);
+        try { setContentView(root); } catch (Exception ignored) {}
+    }
+
+    @Override protected void onStop() { super.onStop(); floatOut(); }
+    @Override protected void onStart() { super.onStart(); root.removeCallbacks(unfloatLater); unfloat(); }
 
     private void sendInvoice(java.io.File f) {
         endRun();

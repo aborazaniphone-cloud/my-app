@@ -155,16 +155,22 @@
     name = clean(name);
     try {
       if (location.href.indexOf('/orders') < 0) { L('افتح صفحة الطلبات أول (🔄)'); return; }
-      for (var round = 0; round < 2; round++) {
+      for (var round = 0; round < 4; round++) {
         var add = await until(function () { var a = document.querySelector('#add-new'); return a && vis(a) ? a : null; }, 8000, 'زر طلب جديد');
         if (!add) return;
-        add.click(); L('ضغط طلب جديد');
+        add.click(); L('ضغط طلب جديد' + (round ? ' (مرة ' + (round + 1) + ')' : ''));
         var what = await until(function () { return productList() ? 'list' : (draftOpen() ? 'draft' : null); }, 12000, 'قائمة المنتجات');
         if (!what) return;
         if (what == 'list') break;
+        if (round == 3) { L('⛔ المسودة القديمة رجعت ٣ مرات'); return; }
         L('طلعت مسودة قديمة بدل القائمة');
-        if (!(await clearDraft())) { L('⛔ ما قدرت أمسح المسودة'); return; }
-        if (round == 1) { L('⛔ رجعت المسودة مرة ثانية'); return; }
+        if (!(await clearDraft())) {
+          // the delete may just be slow: give it longer, close what's left, and try «طلب جديد» again
+          L('المسح تأخر — أنتظر وأعيد');
+          await until(function () { return !draftOpen() && !dialogWith('مسح هذه المسودة') ? 1 : null; }, 10000, null);
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+          await sleep(1200);
+        }
       }
       L('قائمة المنتجات ظهرت');
       var h = productHead(name);
