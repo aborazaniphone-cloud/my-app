@@ -249,7 +249,7 @@ public class SallaWebActivity extends Activity {
         @JavascriptInterface public void invoice(String no, String id, String info) { runOnUiThread(() -> { invInfo = info; markDone(no); makeInvoice(no, id); }); }
         @JavascriptInterface public void fileUrl(String url) { runOnUiThread(() -> SallaWebActivity.this.fileUrl(url)); }
         @JavascriptInterface public void fileData(String b64, String mime) { runOnUiThread(() -> SallaWebActivity.this.fileData(b64, mime)); }
-        @JavascriptInterface public void labelArm(String no) { runOnUiThread(() -> { labelArmedNo = no; labelArmedAt = System.currentTimeMillis(); note("📦 ينتظر ملف البوليصة…"); root.postDelayed(() -> { if (labelArmedNo != null && System.currentTimeMillis() - labelArmedAt >= 29000) labelFailed("ملف البوليصة ما وصل خلال 30 ثانية"); }, 30000); }); }
+        @JavascriptInterface public void labelArm(String no) { runOnUiThread(() -> { labelArmedNo = no; lastLabelNo = no; labelArmedAt = System.currentTimeMillis(); note("📦 ينتظر ملف البوليصة…"); root.postDelayed(() -> { if (labelArmedNo != null && System.currentTimeMillis() - labelArmedAt >= 29000) fileFailed("ملف البوليصة ما وصل خلال 30 ثانية"); }, 30000); }); }
         @JavascriptInterface public void labelFailed(String why) { runOnUiThread(() -> SallaWebActivity.this.labelFailed(why)); }
         @JavascriptInterface public void stopped(String where) {
             runOnUiThread(() -> { if (orderId != 0) { NoticeActivity.show(SallaWebActivity.this, "⛔ الطلب وقف", "وقف عند «" + where + "» وما انعمل الطلب. شوف السجل في سلة داخل التطبيق."); orderId = 0; } });
@@ -500,8 +500,24 @@ public class SallaWebActivity extends Activity {
     private String labelArmedNo;
     private long labelArmedAt;
 
+    private String lastLabelNo;
+    private int labelRetries;
+
     private void resetLabel(boolean wanted) {
-        labelWanted = wanted; labelDone = false; labelFile = null; heldInvoice = null; labelArmedNo = null;
+        labelWanted = wanted; labelDone = false; labelFile = null; heldInvoice = null; labelArmedNo = null; labelRetries = 0;
+    }
+
+    /** The label was issued but its file didn't come: print once more before giving up. */
+    private void fileFailed(String why) {
+        if (labelWanted && !labelDone && labelRetries == 0 && lastLabelNo != null) {
+            labelRetries++;
+            labelArmedNo = null;
+            note("⚠️ " + why + " — يضغط الطباعة مرة ثانية بعد 3 ثواني");
+            final String no = lastLabelNo;
+            root.postDelayed(() -> run("SP.reprint(" + org.json.JSONObject.quote(no) + ")"), 3000);
+            return;
+        }
+        labelFailed(why);
     }
 
     private void labelFailed(String why) {
@@ -558,8 +574,8 @@ public class SallaWebActivity extends Activity {
                     runOnUiThread(() -> labelReady(out));
                 } else if (code < 400 && type.contains("html")) {
                     runOnUiThread(() -> pageToPdf(url, out));
-                } else runOnUiThread(() -> labelFailed("الملف ما هو PDF (" + code + " " + type + ")"));
-            } catch (Exception e) { runOnUiThread(() -> labelFailed("ما قدر يحمّل الملف: " + e.getMessage())); }
+                } else runOnUiThread(() -> fileFailed("الملف ما هو PDF (" + code + " " + type + ")"));
+            } catch (Exception e) { runOnUiThread(() -> fileFailed("ما قدر يحمّل الملف: " + e.getMessage())); }
         }).start();
     }
 
@@ -567,7 +583,7 @@ public class SallaWebActivity extends Activity {
         try {
             byte[] b = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
             boolean pdf = b.length > 4 && b[0] == '%' && b[1] == 'P' && b[2] == 'D' && b[3] == 'F';
-            if (!pdf) { labelFailed("الملف ما هو PDF (" + mime + ")"); return; }
+            if (!pdf) { fileFailed("الملف ما هو PDF (" + mime + ")"); return; }
             java.io.File out = new java.io.File(Waybill.dir(this), fileName());
             try (java.io.FileOutputStream fo = new java.io.FileOutputStream(out)) { fo.write(b); }
             labelReady(out);
@@ -598,9 +614,9 @@ public class SallaWebActivity extends Activity {
                         android.print.PdfPrint.write(v.createPrintDocumentAdapter("label"), a, out, new android.print.PdfPrint.Done() {
                             @Override public void stage(String st) {}
                             @Override public void ok(java.io.File f) { runOnUiThread(() -> labelReady(f)); }
-                            @Override public void fail(String why) { runOnUiThread(() -> labelFailed("طباعة البوليصة فشلت: " + why)); }
+                            @Override public void fail(String why) { runOnUiThread(() -> fileFailed("طباعة البوليصة فشلت: " + why)); }
                         });
-                    } catch (Throwable e) { labelFailed("طباعة البوليصة فشلت: " + e); }
+                    } catch (Throwable e) { fileFailed("طباعة البوليصة فشلت: " + e); }
                 }, 2000);
             }
         });

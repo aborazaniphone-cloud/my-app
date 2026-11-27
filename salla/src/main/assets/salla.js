@@ -547,7 +547,14 @@
       if (!box) return;
       typeInto(box, phone); L('كتب ' + phone);
       // found = Salla shows the customer's picture with their name (the save button alone opens too early)
-      var name = await until(custName, 8000, null);
+      // an existing customer shows in a second or three; a new number shows nothing (or «no results»): stop waiting early
+      var name = null, w0 = Date.now(), cap = SLOW >= 2.5 ? 8000 : 6000;
+      while (Date.now() - w0 < cap) {
+        name = custName(); if (name) break;
+        var cp = custPanel(), ct = cp ? clean(cp.innerText) : '';
+        if (/لا توجد نتائج|لا يوجد نتائج|لا يوجد عملاء|لم يتم العثور|لا توجد بيانات/.test(ct)) { await sleep(400); name = custName(); if (!name) L('سلة: ما فيه نتائج'); break; }
+        await sleep(150);
+      }
       var fresh = false;
       if (!name) {
         L('ما طلع عميل بهالرقم — أضيفه عميل جديد');
@@ -883,6 +890,14 @@
     await press(pb, 'طباعة بوليصة الشحن');
     return true;
   }
+  // the label file didn't come: press «طباعة بوليصة الشحن» once more (printing again costs nothing)
+  async function reprint(no) {
+    var pb = await until(function () { return inside(shipPanel(no), 'طباعة بوليصة الشحن'); }, 8000, 'زر طباعة البوليصة');
+    if (!pb) { Pilot.labelFailed('ما لقيت زر «طباعة بوليصة الشحن»'); return false; }
+    Pilot.labelArm(no || orderNo());
+    await press(pb, 'طباعة بوليصة الشحن (مرة ثانية)');
+    return true;
+  }
   // an order made before: find it by its number, issue its label, then its invoice (and WhatsApp)
   async function labelOnly(no) {
     keepT0 = true; T0 = Date.now();
@@ -976,5 +991,5 @@
       try { await f.apply(null, arguments); } finally { window.__spBusy = false; }
     };
   }
-  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly) };
+  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), reprint: reprint };
 })();
