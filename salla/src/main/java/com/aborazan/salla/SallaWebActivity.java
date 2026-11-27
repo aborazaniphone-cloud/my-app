@@ -41,6 +41,7 @@ public class SallaWebActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        live = this;
         getWindow().setStatusBarColor(TEAL);
         WebView.enableSlowWholeDocumentDraw();
         root = new LinearLayout(this);
@@ -142,6 +143,39 @@ public class SallaWebActivity extends Activity {
 
     private long orderId;          // the order being made from a copied message
     private String pending;        // its SP.full(...) call, waiting for the page
+    private String lastCall;       // the call that ran (for one retry if the orders page wasn't up)
+    private boolean pageRetried, aborted;
+    private static SallaWebActivity live;
+
+    @Override protected void onDestroy() { if (live == this) live = null; super.onDestroy(); }
+
+    /** ⏹ on the progress chip: the order stops where it is; no invoice, nothing sent. */
+    static void cancelRun() {
+        SallaWebActivity a = live;
+        if (a == null) return;
+        a.runOnUiThread(() -> {
+            a.aborted = true;
+            a.pending = null;
+            a.orderId = 0;
+            a.invDone = true;
+            a.labelArmedNo = null;
+            a.run("window.__abort=1");
+            a.note("⏹ أوقفت التنفيذ من الشريط");
+            a.endRun();
+        });
+    }
+
+    /** Is the page the orders list / an order (not the home page, products, …)? */
+    private static boolean ordersPage(String u) {
+        return u != null && u.matches("https://s\\.salla\\.sa/orders(/[0-9]+)?/?([?#].*)?");
+    }
+
+    /** A fresh orders page for the order, whatever page the in-app browser was left on. */
+    private void freshOrders() {
+        String u = web.getUrl();
+        if (u != null && ordersPage(u) && web.getProgress() < 100) return; // already on its way
+        web.loadUrl(HOME);
+    }
 
     private void takeOrder(Intent i) {
         String lno = i == null ? null : i.getStringExtra("labelNo");
@@ -153,7 +187,8 @@ public class SallaWebActivity extends Activity {
             if (i.getBooleanExtra("bg", false)) { i.removeExtra("bg"); goBack(); }
             lines.setLength(0);
             note("📦 بوليصة لطلب سابق #" + lno);
-            if (web.getUrl() != null && web.getUrl().contains("s.salla.sa/orders") && web.getProgress() == 100) web.loadUrl(HOME);
+            aborted = false; pageRetried = false;
+            freshOrders();
             return;
         }
         long id = i == null ? 0 : i.getLongExtra("orderId", 0);
@@ -174,14 +209,16 @@ public class SallaWebActivity extends Activity {
             pending = "SP.full(" + oj.toString() + ")";
             lines.setLength(0);
             note("🚀 طلب من الواتساب: " + o.title() + (withLabel ? " + 📦 بوليصة" : ""));
-            if (web.getUrl() != null && web.getUrl().contains("s.salla.sa/orders") && web.getProgress() == 100) web.loadUrl(HOME); // a fresh page first
+            aborted = false; pageRetried = false;
+            freshOrders(); // a fresh orders page first, whatever page he left it on
         } catch (Exception e) { note("⛔ " + e); }
     }
 
     private void maybeRunPending(String url) {
-        if (pending == null || url == null || !url.contains("s.salla.sa/orders")) return;
+        if (pending == null || !ordersPage(url)) return;
         String call = pending;
         pending = null;
+        lastCall = call;
         startRun();
         web.postDelayed(() -> run(call), 1500);
     }
@@ -276,6 +313,12 @@ public class SallaWebActivity extends Activity {
         @JavascriptInterface public void labelArm(String no) { runOnUiThread(() -> { labelArmedNo = no; lastLabelNo = no; labelArmedAt = System.currentTimeMillis(); note("📦 ينتظر ملف البوليصة…"); root.postDelayed(() -> { if (labelArmedNo != null && System.currentTimeMillis() - labelArmedAt >= 29000) fileFailed("ملف البوليصة ما وصل خلال 30 ثانية"); }, 30000); }); }
         @JavascriptInterface public void labelFailed(String why) { runOnUiThread(() -> SallaWebActivity.this.labelFailed(why)); }
         @JavascriptInterface public void stopped(String where) {
+            if (aborted) return; // ⏹ pressed: the chip already says so
+            if ("صفحة الطلبات".equals(where) && !pageRetried && lastCall != null) {
+                // the orders page wasn't up: load it once more and run again
+                runOnUiThread(() -> { pageRetried = true; pending = lastCall; note("🔄 صفحة الطلبات ما كانت جاهزة — أفتحها وأعيد"); web.loadUrl(HOME); });
+                return;
+            }
             Bubble.progress(-1, where);
             runOnUiThread(() -> { endRun(); if (orderId != 0) { NoticeActivity.show(SallaWebActivity.this, "⛔ الطلب وقف", "وقف عند «" + where + "» وما انعمل الطلب. شوف السجل في سلة داخل التطبيق."); orderId = 0; } });
         }
@@ -412,6 +455,7 @@ public class SallaWebActivity extends Activity {
 
     /** Opens the order's invoice page in a hidden browser (same login) and prints it straight to a PDF. */
     private void makeInvoice(String no, String id) {
+        if (aborted) return;
         Bubble.progress(92, "الفاتورة والإرسال");
         final long t0 = System.currentTimeMillis();
         if (invWeb != null) { root.removeView(invWeb); invWeb.destroy(); }
@@ -655,12 +699,14 @@ public class SallaWebActivity extends Activity {
     /** Started from the bubble with «keep going outside»: back to WhatsApp at once, the page runs in the see-through window. */
     private void goBack() {
         running = true;
+        Bubble.halt = false;
         Bubble.progress(0, "يفتح سلة");
         root.postDelayed(() -> { try { moveTaskToBack(true); } catch (Exception ignored) {} }, 350);
     }
 
     private void startRun() {
         running = true;
+        Bubble.halt = false;
         RunService.start(this, "يكمل حتى لو طلعت من التطبيق — لا تقفله");
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 9);
@@ -699,6 +745,7 @@ public class SallaWebActivity extends Activity {
 
     private void sendInvoice(java.io.File f) {
         endRun();
+        if (aborted) { note("⏹ موقوف — ما أرسلت شيء"); return; }
         try { Bubble.progress(100, "#" + new org.json.JSONObject(invInfo == null ? "{}" : invInfo).optString("no")); } catch (Exception e) { Bubble.progress(100, ""); }
         String name = "", phone = "", total = "", no = "", link = "";
         boolean paid = true, cod = false;

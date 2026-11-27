@@ -58,7 +58,8 @@
     };
   })();
   function L(s) { Pilot.log(((Date.now() - T0) / 1000).toFixed(1) + 's ' + s); }
-  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  // ⏹ on the chip sets window.__abort: every wait then throws, so the order stops where it is
+  function sleep(ms) { return new Promise(function (r, j) { setTimeout(function () { if (window.__abort) j('⏹ أوقفته'); else r(); }, ms); }); }
   function clean(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
 
   // every element, shadow roots included
@@ -101,7 +102,7 @@
   async function until(f, ms, what) {
     var t = Date.now();
     ms = ms * SLOW;
-    while (Date.now() - t < ms) { var x = f(); if (x) return x; await sleep(150); }
+    while (Date.now() - t < ms) { if (window.__abort) throw '⏹ أوقفته'; var x = f(); if (x) return x; await sleep(150); }
     if (what) L('⛔ ما طلع: ' + what);
     return null;
   }
@@ -121,6 +122,11 @@
 
   function draftOpen() { return hasText('تفاصيل الطلب') && buttons('مسح المسودة').length > 0; }
   function productList() { return location.href.indexOf('/orders/new') >= 0 && document.querySelector('button h2') ? 1 : null; }
+  // the product's button says «نفدت الكمية» (or is shut): pressing it does nothing
+  function soldOut(h) {
+    var b = h.closest('button');
+    return !!b && (b.disabled || b.hasAttribute('disabled') || clean(b.innerText).indexOf('نفدت الكمية') >= 0);
+  }
   function productHead(name) {
     var h = null;
     document.querySelectorAll('h2,h3').forEach(function (e) { if (clean(e.innerText) == name) h = e; });
@@ -181,6 +187,7 @@
       var h = productHead(name);
       for (var k = 0; k < 12 && !h; k++) { window.scrollBy(0, innerHeight * 0.7); await sleep(400); h = productHead(name); }
       if (!h) { L('⛔ ما لقيت «' + name + '» في القائمة'); return; }
+      if (soldOut(h)) { L('⛔ «' + name + '» نفدت كميته في سلة'); window.__why = '«' + name + '» نفدت كميته في سلة'; return; }
       await press(h.closest('button') || h, 'اختار «' + name + '»');
       var d = await until(function () { return hasText('تفاصيل الطلب') && hasText('مسح المسودة') ? 1 : null; }, 15000, 'المسودة');
       if (d) { L('✅ المسودة مفتوحة — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية'); return true; }
@@ -358,6 +365,7 @@
       else L('⛔ ما طلعت قائمة الإضافة');
     }
     if (!h) return false;
+    if (soldOut(h)) { L('⛔ «' + name + '» نفدت كميته في سلة'); window.__why = '«' + name + '» نفدت كميته في سلة'; return false; }
     await press(h.closest('button'), 'اختار «' + name + '»');
     return !!(await readyRow(name));
   }
@@ -524,7 +532,7 @@
         tapEvents(real); real.click();
         L(label + ' — مرة ' + tries);
       }
-      ok = await until(function () { return saved() ? 'done' : confirmBtn(); }, 3000, null);
+      ok = await until(function () { return saved() ? 'done' : confirmBtn(); }, tries == 1 ? 1800 : 3000, null);
     }
     if (ok == 'done') { L('✅ انحفظ بدون تأكيد'); return true; }
     if (!ok) L('⛔ ما طلع: تأكيد الحفظ');
@@ -992,13 +1000,15 @@
     if (!changed) { L('المنتجات زي ما هي — ما يحتاج حفظ'); return true; }
     if (!(await saveProducts())) return false;
     await sleep(1200);
-    L('✅ المنتجات — إجمالي السلة ' + ((await brief(cartTotal, 3000)) || 'ما انقرى'));
+    L('✅ المنتجات' + (cartTotal() ? ' — إجمالي السلة ' + cartTotal() : ''));
     // the store may make shipping free over an amount: then the total drifts from what the customer paid
     if (flex >= 0 && amt >= 0) {
       await brief(function () { return panel() ? null : 1; }, 4000);
       var sp = [].slice.call(document.querySelectorAll('s-panel')).filter(function (p) { var h = p.querySelector('s-panel-head'); return h && clean(h.textContent).indexOf('ملخص سعر الطلب') >= 0; }).pop();
       if (sp && !onScreen(sp)) { try { sp.scrollIntoView({ block: 'center' }); } catch (x) {} }
-      var sum = await brief(orderSum, 4000);
+      // no summary on the page at all: don't sit waiting for it
+      var hasSum = await brief(function () { return [].slice.call(document.querySelectorAll('s-panel')).some(function (p) { var h = p.querySelector('s-panel-head'); return h && clean(h.textContent).indexOf('ملخص سعر الطلب') >= 0; }) || hasText('إجمالي السلة') ? 1 : null; }, 1500);
+      var sum = hasSum ? await brief(orderSum, 3000) : null;
       if (!sum) {
         var sps = [].slice.call(document.querySelectorAll('s-panel')).filter(function (p) { var h = p.querySelector('s-panel-head'); return h && clean(h.textContent).indexOf('ملخص سعر الطلب') >= 0; });
         var st = sumText(), si = st.indexOf('إجمالي السلة');
@@ -1123,6 +1133,7 @@
   // an order made before: find it by its number, issue its label, then its invoice (and WhatsApp)
   async function labelOnly(no) {
     keepT0 = true; T0 = Date.now();
+    window.__abort = 0; window.__why = '';
     try {
       L('📦 بوليصة للطلب #' + no);
       try { Pilot.progress(5, 'يفتح الطلب'); } catch (e) {}
@@ -1170,6 +1181,7 @@
   // 🚀 one press: new order → shipping → products → customer → payment → create → invoice → WhatsApp
   async function full(o) {
     keepT0 = true; T0 = Date.now();
+    window.__abort = 0; window.__why = '';
     var marks = [], last = T0;
     var PCT = { 'طلب جديد': 10, 'العنوان': 25, 'المنتجات': 40, 'العميل': 55, 'الدفع': 70, 'إنشاء': 80, 'البوليصة': 90, 'البوليصة ⛔': 90 };
     var NEXT = { 'طلب جديد': 'العنوان', 'العنوان': 'المنتجات', 'المنتجات': 'العميل', 'العميل': 'الدفع', 'الدفع': 'إنشاء الطلب', 'إنشاء': o.label ? 'البوليصة' : 'الفاتورة', 'البوليصة': 'الفاتورة', 'البوليصة ⛔': 'الفاتورة' };
@@ -1179,7 +1191,7 @@
       marks.push(n + ' ' + took.toFixed(1)); last = now;
       if (took > 20 * SLOW && SLOW < 3) { SLOW = Math.min(3, SLOW + 0.5); L('🐢 «' + n + '» أخذت ' + took.toFixed(0) + ' ث — الانتظار صار ×' + SLOW); }
     }
-    function stop(n) { L('⛔ وقف عند «' + n + '» — ما انعمل الطلب'); Pilot.stopped(n); return false; }
+    function stop(n) { if (window.__why) n = window.__why; L('⛔ وقف عند «' + n + '» — ما انعمل الطلب'); Pilot.stopped(n); return false; }
     try {
       try { Pilot.progress(1, 'طلب جديد'); } catch (e) {}
       var lines = o.lines || [];
@@ -1193,8 +1205,8 @@
       L('🌐 النت ' + (SLOW == 1 ? 'سريع' : SLOW == 1.5 ? 'متوسط' : 'بطيء') + ' (' + net + ' ms) — الانتظار ×' + SLOW);
       // the old dashboard has none of what this works with: stop before touching anything
       if (!(await until(function () { return document.querySelector('#add-new') ? 1 : null; }, 6000, null))) {
-        L('⛔ اللوحة القديمة مفتوحة (أو الصفحة ما حمّلت) — ارجع للجديدة من 🏠 الرئيسية');
-        return stop('اللوحة القديمة');
+        L('⛔ صفحة الطلبات ما حمّلت (ما فيه زر «طلب جديد») — ' + location.pathname);
+        return stop('صفحة الطلبات');
       }
       if (!(await test(lines[0].name))) return stop('طلب جديد'); mark('طلب جديد');
       await settle();

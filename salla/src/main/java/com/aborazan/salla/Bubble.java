@@ -56,7 +56,10 @@ public class Bubble extends AccessibilityService {
 
     // ------------------------------------------------------------------ progress of an order, above the bubble (in any app)
 
-    private TextView chip;
+    private TextView chip, chipStop;
+    private android.widget.LinearLayout chipBox;
+    /** ⏹ pressed: whatever is still to go to the customer is dropped. */
+    static volatile boolean halt;
     private int chipPct, chipCap;
     private String chipNext = "";
     private final Runnable creep = new Runnable() {
@@ -81,20 +84,47 @@ public class Bubble extends AccessibilityService {
             chip.setTextSize(13);
             chip.setTextColor(WHITE);
             chip.setPadding(px(12), px(6), px(12), px(6));
-            chip.setElevation(px(8));
             chip.setOnClickListener(v -> {
                 try { startActivity(new Intent(this, SallaWebActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)); } catch (Exception ignored) {}
             });
+            // ⏹ beside it: stops the order where it is (and anything still to go on WhatsApp)
+            chipStop = new TextView(this);
+            chipStop.setText("⏹");
+            chipStop.setTextSize(18);
+            chipStop.setTextColor(WHITE);
+            chipStop.setGravity(Gravity.CENTER);
+            chipStop.setPadding(px(10), px(2), px(10), px(2));
+            chipStop.setBackground(round(this, 0xFFC0392B, 16));
+            chipStop.setOnClickListener(v -> {
+                halt = true;
+                confirm = null;
+                SallaWebActivity.cancelRun();
+                chipStop.setVisibility(View.GONE);
+                h.removeCallbacks(creep);
+                chip.setBackground(round(this, 0xFF7F8C8D, 16));
+                chip.setText("⏹ أوقفت التنفيذ");
+                h.removeCallbacks(hideChip);
+                h.postDelayed(hideChip, 6000);
+            });
+            chipBox = new android.widget.LinearLayout(this);
+            chipBox.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            chipBox.setElevation(px(8));
+            android.widget.LinearLayout.LayoutParams sp = new android.widget.LinearLayout.LayoutParams(-2, -1);
+            sp.setMarginStart(px(6));
+            chipBox.addView(chip);
+            chipBox.addView(chipStop, sp);
             WindowManager.LayoutParams p = new WindowManager.LayoutParams(-2, -2, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT);
             p.gravity = Gravity.TOP | Gravity.START;
             p.x = Order.prefs(this).getInt("bx", px(10));
-            p.y = Math.max(px(30), Order.prefs(this).getInt("by", px(220)) - px(40));
-            try { wm.addView(chip, p); } catch (Exception e) { chip = null; return; }
+            p.y = Math.max(px(30), Order.prefs(this).getInt("by", px(220)) - px(44));
+            try { wm.addView(chipBox, p); } catch (Exception e) { chip = null; chipBox = null; return; }
             chipPct = 0;
             h.removeCallbacks(creep);
             h.postDelayed(creep, 700);
         }
+        if (pct == 0 || pct == 1) halt = false; // a new order
+        chipStop.setVisibility(pct < 0 ? View.GONE : View.VISIBLE);
         h.removeCallbacks(hideChip);
         if (pct < 0) { // stopped
             h.removeCallbacks(creep);
@@ -124,7 +154,8 @@ public class Bubble extends AccessibilityService {
 
     private final Runnable hideChip = () -> {
         h.removeCallbacks(creep);
-        if (chip != null) { try { wm.removeView(chip); } catch (Exception ignored) {} chip = null; }
+        if (chipBox != null) { try { wm.removeView(chipBox); } catch (Exception ignored) {} }
+        chip = null; chipBox = null; chipStop = null;
     };
 
     static void release(View v) {
@@ -360,6 +391,7 @@ public class Bubble extends AccessibilityService {
         final long since = System.currentTimeMillis();
         Runnable[] wait = new Runnable[1];
         wait[0] = () -> {
+            if (halt) return;
             if (voice[0] != null) b.sendAudio(o, voice[0]);
             else if (!voiceDone[0] && System.currentTimeMillis() - since < 25000) b.h.postDelayed(wait[0], 500);
             else if (!voiceDone[0]) Pilot.note("🔊 voice took too long — not sent");
@@ -370,7 +402,8 @@ public class Bubble extends AccessibilityService {
         // 📩 thanks → 🧾 invoice → 📦 label → 🔊 voice (each only if on / there)
         Runnable labelStep = label != null ? () -> b.sendPdf(o, label, "📦", sendVoice) : () -> wait[0].run();
         Runnable invStep = pdf != null && inv ? () -> b.sendPdf(o, pdf, "🧾", () -> b.h.postDelayed(labelStep, 2500)) : labelStep;
-        if (conf) b.h.post(() -> b.sendConfirm(o, () -> b.h.postDelayed(invStep, 2500)));
+        if (halt) { Pilot.note("⏹ stopped — nothing sent"); return true; }
+        if (conf) b.h.post(() -> b.sendConfirm(o, () -> { if (!halt) b.h.postDelayed(invStep, 2500); }));
         else b.h.post(invStep);
         return true;
     }
@@ -379,6 +412,7 @@ public class Bubble extends AccessibilityService {
 
     /** A PDF (📦 label / 🧾 invoice) to the customer's chat — WhatsApp asks «إرسال؟», pressed for him — then «after». */
     private void sendPdf(Order o, java.io.File f, String tag, Runnable after) {
+        if (halt) { Pilot.note(tag + " not sent — ⏹ stopped"); return; }
         boolean hasPhone = o.phone9().length() >= (o.dial.isEmpty() ? 9 : 7);
         boolean invoice = tag.equals("🧾");
         String pkg = Order.prefs(this).getString("waPkg", WA);
@@ -494,6 +528,7 @@ public class Bubble extends AccessibilityService {
         final String[] seenPkg = {""};
         confirm = () -> {
             if (sent[0]) return;
+            if (halt) { confirm = null; return; }
             if (System.currentTimeMillis() > until) { confirm = null; Pilot.note(tag + " FAILED: no send button within 15 s — screen: " + seenPkg[0]); toast("ما قدرت أضغط إرسال في الواتساب. أرسل بيدك"); if (afterAnyway && after != null) h.postDelayed(after, 1500); return; }
             AccessibilityNodeInfo root = getRootInActiveWindow();
             if (root == null || root.getPackageName() == null) return;

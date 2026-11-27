@@ -10,8 +10,8 @@ android {
         applicationId 'com.aborazan.salla'
         minSdk 29
         targetSdk 34
-        versionCode 167
-        versionName '13.80'
+        versionCode 168
+        versionName '13.90'
     }
 
     signingConfigs {
