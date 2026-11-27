@@ -472,7 +472,17 @@
     inp.files = dt.files;
     inp.dispatchEvent(new Event('change', { bubbles: true }));
     L('أعطى سلة صورة الإيصال');
-    return !!(await until(function () { return deepText('Upload complete') || deepText('اكتمل') ? 1 : null; }, 20000, 'اكتمال رفع الإيصال'));
+    if (!(await until(function () { return deepText('Upload complete') || deepText('اكتمل') ? 1 : null; }, 20000, 'اكتمال رفع الإيصال'))) return false;
+    // the form only takes it once the server path is written in: wait for it
+    var path = await until(function () { return all().filter(function (e) { return e.tagName == 'INPUT' && e.type == 'hidden' && /^https?:\/\/.*salla/.test(e.value || ''); })[0]; }, 6000, null);
+    if (!path) L('⚠️ مسار الإيصال ما انكتب في النموذج');
+    return true;
+  }
+  // Salla said the receipt is missing (its path didn't register): take it off and upload it again
+  async function reupload(b64) {
+    var rm = all().filter(function (e) { return e.tagName == 'BUTTON' && /^remove$/i.test(clean(e.innerText || e.textContent)) && vis(e); })[0];
+    if (rm) { rm.click(); await sleep(800); }
+    return await uploadReceipt(b64);
   }
   async function saveTab(label, panelSel) {
     var s = await until(function () { var b = buttons(label)[0]; return b && !b.disabled && !b.hasAttribute('disabled') ? b : null; }, 6000, 'زر ' + label);
@@ -602,7 +612,13 @@
       L('الإيصال انرفع');
       var bs = payPanel() && payPanel().querySelector('s-select');
       if (bs && bankLabel(bs).indexOf('الراجحي') < 0) { L('⛔ البنك راح قبل الحفظ (' + bankLabel(bs) + ')'); return; }
-      if (!(await saveTab('حفظ تعديلات الدفع', '#mobile-edit-panel-payment'))) return;
+      if (!(await saveTab('حفظ تعديلات الدفع', '#mobile-edit-panel-payment'))) {
+        if (!(deepText('receipt') || deepText('الإيصال') || deepText('صورة التحويل'))) return;
+        L('سلة تقول الإيصال ناقص — أرفعه مرة ثانية');
+        await sleep(1000);
+        if (!(await reupload(b64))) return;
+        if (!(await saveTab('حفظ تعديلات الدفع', '#mobile-edit-panel-payment'))) return;
+      }
       await until(function () { return hasText('الطلب مدفوع') ? 1 : null; }, 3000, null);
       L('✅ انحفظ الدفع' + (hasText('الطلب مدفوع') ? ' — «الطلب مدفوع»' : '') + ' — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية');
       return true;

@@ -7,6 +7,7 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.webkit.CookieManager;
@@ -85,6 +86,8 @@ public class SallaWebActivity extends Activity {
         cm.setAcceptCookie(true);
         cm.setAcceptThirdPartyCookies(web, true);
         web.addJavascriptInterface(new Bridge(), "Pilot");
+        // keep the Salla page at full priority even when he switches to another app during an order
+        if (Build.VERSION.SDK_INT >= 26) web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
         s.setSupportMultipleWindows(true);
         s.setJavaScriptCanOpenWindowsAutomatically(true);
         web.setWebChromeClient(new WebChromeClient() {
@@ -177,6 +180,7 @@ public class SallaWebActivity extends Activity {
         if (pending == null || url == null || !url.contains("s.salla.sa/orders")) return;
         String call = pending;
         pending = null;
+        startRun();
         web.postDelayed(() -> run(call), 1500);
     }
 
@@ -257,7 +261,7 @@ public class SallaWebActivity extends Activity {
         @JavascriptInterface public void labelArm(String no) { runOnUiThread(() -> { labelArmedNo = no; lastLabelNo = no; labelArmedAt = System.currentTimeMillis(); note("📦 ينتظر ملف البوليصة…"); root.postDelayed(() -> { if (labelArmedNo != null && System.currentTimeMillis() - labelArmedAt >= 29000) fileFailed("ملف البوليصة ما وصل خلال 30 ثانية"); }, 30000); }); }
         @JavascriptInterface public void labelFailed(String why) { runOnUiThread(() -> SallaWebActivity.this.labelFailed(why)); }
         @JavascriptInterface public void stopped(String where) {
-            runOnUiThread(() -> { if (orderId != 0) { NoticeActivity.show(SallaWebActivity.this, "⛔ الطلب وقف", "وقف عند «" + where + "» وما انعمل الطلب. شوف السجل في سلة داخل التطبيق."); orderId = 0; } });
+            runOnUiThread(() -> { endRun(); if (orderId != 0) { NoticeActivity.show(SallaWebActivity.this, "⛔ الطلب وقف", "وقف عند «" + where + "» وما انعمل الطلب. شوف السجل في سلة داخل التطبيق."); orderId = 0; } });
         }
     }
 
@@ -528,7 +532,7 @@ public class SallaWebActivity extends Activity {
     private void labelFailed(String why) {
         if (labelDone && labelFile != null) return;
         labelArmedNo = null;
-        if (!labelWanted) { note("⛔ " + why); return; }
+        if (!labelWanted) { note("⛔ " + why); endRun(); return; }
         labelDone = true;
         note("⛔ البوليصة: " + why);
         NoticeActivity.show(this, "📦 البوليصة ما انعملت", why + "\n\nالطلب نفسه سليم" + (heldInvoice != null ? "، والفاتورة بترسل للعميل بدون البوليصة." : "."));
@@ -629,7 +633,20 @@ public class SallaWebActivity extends Activity {
     }
 
     /** «تم إضافة طلبك…» then the invoice PDF to the customer, sent on their own (WhatsApp's send pressed by the bubble service). */
+    // ------------------------------------------------------------------ a run keeps going outside the app
+
+    private void startRun() {
+        RunService.start(this, "يكمل حتى لو طلعت من التطبيق — لا تقفله");
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 9);
+        root.removeCallbacks(endRunLater);
+        root.postDelayed(endRunLater, 5 * 60_000L);
+    }
+    private final Runnable endRunLater = this::endRun;
+    private void endRun() { RunService.stop(this); }
+
     private void sendInvoice(java.io.File f) {
+        endRun();
         String name = "", phone = "", total = "", no = "", link = "";
         boolean paid = true, cod = false;
         try {
