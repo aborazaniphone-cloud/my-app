@@ -501,8 +501,30 @@
     var sel = await until(function () { var p = payPanel(); var x = p && p.querySelector('s-select'); return x && vis(x) ? x : null; }, 6000, 'قائمة اختر البنك');
     if (!sel) return false;
     var root = sel.shadowRoot || sel;
-    var s2 = await until(function () { var x = all(root).filter(function (e) { return e.tagName == 'SELECT'; })[0]; return x && [].slice.call(x.options).some(function (o) { return o.value || o.id; }) ? x : null; }, 6000, 'حسابات البنك');
-    if (!s2) return false;
+    function accounts() { var x = all(root).filter(function (e) { return e.tagName == 'SELECT'; })[0]; return x && [].slice.call(x.options).some(function (o) { return o.value || o.id; }) ? x : null; }
+    function opener0() { return all(root).filter(function (e) { return e.getAttribute && e.getAttribute('role') == 'button' && vis(e); })[0]; }
+    // the first account in the opened list (when Salla only loads them once the list is opened)
+    function firstItem() {
+      var li = all(root).filter(function (e) { return /^o-/.test(e.id || '') && vis(e); })[0];
+      return li ? (all(li).filter(function (e) { return e.getAttribute && e.getAttribute('role') == 'menuitem'; })[0] || li) : null;
+    }
+    var s2 = await until(accounts, 2000, null);
+    for (var k = 0; k < 2 && !s2; k++) {
+      // Salla loads the accounts late: open the list so it fetches them
+      var op = opener0();
+      if (!op) break;
+      if (!onScreen(op)) { op.scrollIntoView({ block: 'center' }); await sleep(400); }
+      tapEvents(op); L('الحسابات ما طلعت — فتحت قائمة البنك' + (k ? ' (مرة 2)' : ''));
+      var it0 = await until(firstItem, 5000, null);
+      if (it0) {
+        var nm = clean(it0.innerText || it0.textContent);
+        tapEvents(it0); L('اختار «' + nm + '» (أول حساب)');
+        await until(function () { return nm && bankLabel(sel).indexOf(nm) >= 0 ? 1 : null; }, 2000, null);
+        if (nm && bankLabel(sel).indexOf(nm) >= 0) { L('البنك ثابت: ' + bankLabel(sel)); return true; }
+      }
+      s2 = await until(accounts, 2000, null);
+    }
+    if (!s2) { L('⛔ ما طلع: حسابات البنك'); return false; }
     var first = [].slice.call(s2.options).filter(function (o) { return o.value || o.id; })[0];
     var id = first.id || first.value, name = clean(first.text);
     for (var tries = 1; tries <= 3; tries++) {
@@ -1085,6 +1107,7 @@
     if (!c) return null;
     var sh = t.match(/تكلفة الشحن[^0-9]{0,20}([0-9][0-9.,]*)/);
     var free = [].slice.call(document.querySelectorAll('s-panel')).some(function (p) { var h = p.querySelector('s-panel-head'); return h && clean(h.innerText).indexOf('شركة التوصيل') == 0 && clean(p.innerText).indexOf('مجاني') >= 0; });
+    if (!sh && /تكلفة الشحن\s*-/.test(t)) free = true; // no shipping (pickup): «-»
     if (!sh && !free) return null; // shipping not shown yet: don't guess
     var cart = parseFloat(c[1].replace(/,/g, '')), ship = sh ? parseFloat(sh[1].replace(/,/g, '')) : 0;
     return { cart: cart, ship: ship, total: Math.round((cart + ship) * 100) / 100 };
