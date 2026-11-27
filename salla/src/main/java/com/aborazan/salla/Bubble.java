@@ -280,7 +280,7 @@ public class Bubble extends AccessibilityService {
                     return false;
                 case MotionEvent.ACTION_MOVE:
                     float dx = ev.getRawX() - d[0], dy = ev.getRawY() - d[1];
-                    if (Math.abs(dx) + Math.abs(dy) > px(8)) { if (!moved[0]) { dragging = true; showDrop(); } moved[0] = true; }
+                    if (Math.abs(dx) + Math.abs(dy) > px(8)) { if (!moved[0]) { dragging = true; v.cancelLongPress(); showDrop(); } moved[0] = true; }
                     if (moved[0]) {
                         lp.x = (int) (d[2] + dx); lp.y = (int) (d[3] + dy);
                         try { wm.updateViewLayout(bubble, lp); } catch (Exception ignored) {}
@@ -329,6 +329,7 @@ public class Bubble extends AccessibilityService {
             }
         });
         bubble.setOnLongClickListener(v -> {
+            if (moved[0] || dragging) return true; // a drag, not a long press
             hiddenForNow = true;
             hideAll();
             toast("خفيت الفقاعة، ترجع لما تفتح التطبيق مرة ثانية");

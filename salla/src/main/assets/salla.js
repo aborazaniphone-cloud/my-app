@@ -900,8 +900,15 @@
     var phone = cp ? ([].slice.call(cp.querySelectorAll('s-button')).filter(function (e) { return /^\+\d{8,}$/.test(clean(e.innerText)); })[0] || {}).innerText || '' : '';
     var name = cp && cp.querySelector('a') ? clean(cp.querySelector('a').innerText) : '';
     var total = '';
-    var g = t.match(/(?:الإجمالي|المجموع)(?:\s*الكلي)?[^0-9]{0,8}([0-9][0-9.,]*)/);
+    // the summary's grand total (cash-on-delivery fee included), read through its shadow digits
+    var gt = null; try { gt = grandTotal(); } catch (e) {}
+    if (gt != null) total = String(gt);
+    var g = total ? null : t.match(/(?:الإجمالي|المجموع)(?:\s*الكلي)?[^0-9]{0,8}([0-9][0-9.,]*)/);
     if (g && t.indexOf('إجمالي السلة ' + g[1]) < 0) total = g[1];
+    // the amount written in his message is what the customer pays
+    var want = window.__amt;
+    if (want >= 0 && total && Math.abs(parseFloat(total.replace(/,/g, '')) - want) > 0.5) { L('⚠️ الإجمالي في الصفحة ' + total + ' — في الرسالة أكتب ' + want); total = String(want); }
+    if (want >= 0 && !total) total = String(want);
     if (!total) {
       var c = t.match(/إجمالي السلة[^0-9]{0,8}([0-9][0-9.,]*)/), sh = t.match(/تكلفة الشحن[^0-9]{0,8}([0-9][0-9.,]*)/);
       var sum = (c ? parseFloat(c[1].replace(/,/g, '')) : 0) + (sh ? parseFloat(sh[1].replace(/,/g, '')) : 0);
@@ -1144,7 +1151,7 @@
   // an order made before: find it by its number, issue its label, then its invoice (and WhatsApp)
   async function labelOnly(no) {
     keepT0 = true; T0 = Date.now();
-    window.__abort = 0; window.__why = '';
+    window.__abort = 0; window.__why = ''; window.__amt = -1;
     try {
       L('📦 بوليصة للطلب #' + no);
       try { Pilot.progress(5, 'يفتح الطلب'); } catch (e) {}
@@ -1193,6 +1200,7 @@
   async function full(o) {
     keepT0 = true; T0 = Date.now();
     window.__abort = 0; window.__why = '';
+    window.__amt = o.amount === '' || o.amount == null ? -1 : parseFloat(o.amount);
     var marks = [], last = T0;
     var PCT = { 'طلب جديد': 10, 'العنوان': 25, 'المنتجات': 40, 'العميل': 55, 'الدفع': 70, 'إنشاء': 80, 'البوليصة': 90, 'البوليصة ⛔': 90 };
     var NEXT = { 'طلب جديد': 'العنوان', 'العنوان': 'المنتجات', 'المنتجات': 'العميل', 'العميل': 'الدفع', 'الدفع': 'إنشاء الطلب', 'إنشاء': o.label ? 'البوليصة' : 'الفاتورة', 'البوليصة': 'الفاتورة', 'البوليصة ⛔': 'الفاتورة' };
