@@ -283,14 +283,42 @@
     while (Date.now() - t < ms) { var x = f(); if (x) return x; await sleep(150); }
     return null;
   }
+  // an edit pencil the usual look-up can't see (off screen, not laid out yet): found by its aria-label anywhere, its panel brought into view
+  var PEN_PANEL = { 'تعديل عنوان التوصيل': 'عنوان التوصيل', 'تعديل العميل': 'العميل', 'تعديل الدفع': 'الدفع', 'تعديل المنتجات': 'المنتجات', 'تعديل شركة التوصيل': 'شركة التوصيل' };
+  function penAnywhere(pencil) {
+    var b = all().filter(function (e) {
+      if (String(e.tagName).toLowerCase() != 's-button') return false;
+      return clean(e.getAttribute && e.getAttribute('aria-label')) == pencil || clean(e.innerText) == pencil;
+    });
+    return b.filter(vis)[0] || b[0] || null;
+  }
+  async function bringPen(pencil) {
+    var b = penAnywhere(pencil);
+    var head = PEN_PANEL[pencil], pn = null;
+    if (head) pn = [].slice.call(document.querySelectorAll('s-panel')).filter(function (x) { var h = x.querySelector('s-panel-head'); return h && clean(h.textContent).indexOf(head) == 0; })[0];
+    var target = (b && vis(b)) ? b : pn || b;
+    if (!target) return null;
+    try { target.scrollIntoView({ block: 'center' }); } catch (e) {}
+    await sleep(600);
+    b = penAnywhere(pencil);
+    return b && vis(b) ? b : null;
+  }
+  // what the page had when a pencil wasn't found (for the log)
+  function penWhy(pencil) {
+    var heads = [].slice.call(document.querySelectorAll('s-panel-head')).map(function (h) { return clean(h.textContent).slice(0, 14); }).slice(0, 10).join('، ');
+    var n = all().filter(function (e) { return clean(e.getAttribute && e.getAttribute('aria-label')) == pencil; }).length;
+    return 'أزرار بنفس الاسم: ' + n + ' — اللوحات: ' + (heads || 'ولا وحدة') + ' — ' + location.pathname;
+  }
   async function openProducts() {
     if (panel() && !dialogClosing()) return true;
     for (var tries = 1; tries <= 3; tries++) {
       await until(function () { return dialogClosing() ? null : 1; }, 4000, null); // the last window must be gone first
       await sleep(300);
       if (panel() && !dialogClosing()) return true;
-      var pb = await until(function () { var b = buttons('تعديل المنتجات'); return b.length ? b[0] : null; }, 8000, null);
-      if (!pb) { L('⛔ ما لقيت «تعديل المنتجات» — افتح المسودة أول'); return false; }
+      var pb = await until(function () { var b = buttons('تعديل المنتجات'); return b.length ? b[0] : null; }, 3000, null);
+      if (!pb) pb = await bringPen('تعديل المنتجات');
+      if (!pb) pb = await until(function () { var b = buttons('تعديل المنتجات'); return b.length ? b[0] : null; }, 5000, null);
+      if (!pb) { L('⛔ ما لقيت «تعديل المنتجات» — ' + penWhy('تعديل المنتجات')); return false; }
       await press(pb, 'فتح تعديل المنتجات' + (tries > 1 ? ' (مرة ' + tries + ')' : ''));
       if (await until(panel, 6000, null)) {
         await sleep(500); // a window that was only passing through closes again: it must stay
@@ -422,12 +450,15 @@
     for (var tries = 1; tries <= 3; tries++) {
       await until(function () { return dialogClosing() ? null : 1; }, 4000, null);
       await sleep(300);
-      var got = await until(function () {
+      function look() {
         var t = document.querySelector('#mobile-edit-tab-' + which);
         if (t && vis(t) && !dialogClosing()) return { tab: t };
         var b = buttons(pencil); return b.length ? { pen: b[0] } : null;
-      }, 8000, null);
-      if (!got) { L('⛔ ما لقيت «' + pencil + '»'); return false; }
+      }
+      var got = await until(look, 3000, null);
+      if (!got) { var bp = await bringPen(pencil); if (bp) { L('لقيت «' + pencil + '» تحت — نزلت له'); got = { pen: bp }; } }
+      if (!got) got = await until(look, 5000, null);
+      if (!got) { L('⛔ ما لقيت «' + pencil + '» — ' + penWhy(pencil)); return false; }
       if (got.tab) await press(got.tab, 'تبويب ' + which + (tries > 1 ? ' (مرة ' + tries + ')' : ''));
       else await press(got.pen, pencil + (tries > 1 ? ' (مرة ' + tries + ')' : ''));
       if (await until(open, 3500, null)) return true;
