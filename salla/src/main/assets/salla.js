@@ -563,10 +563,17 @@
   }
   // the order's grand total (after shipping and any cash-on-delivery fee)
   function grandTotal() {
-    var t = digits(clean(document.body.innerText));
+    // the summary's own digits sit in shadow roots in a special font: read them as orderSum does
+    var t = sumText();
     var re = /(?:^|[^ل])(?:الإجمالي|الاجمالي)(?!\s*السلة)[^0-9]{0,12}([0-9][0-9.,]*)/g, m, last = null;
     while ((m = re.exec(t))) last = m[1];
-    return last ? parseFloat(last.replace(/,/g, '')) : null;
+    if (last) return parseFloat(last.replace(/,/g, ''));
+    // no «الإجمالي» line: cart + shipping + the cash-on-delivery fee
+    var sum = orderSum();
+    if (!sum) return null;
+    var fee = t.match(/رسوم الدفع عند الاستلام[^0-9]{0,20}([0-9][0-9.,]*)/);
+    if (!fee && t.indexOf('رسوم الدفع') >= 0) return null; // the fee is there but not readable yet
+    return Math.round((sum.total + (fee ? parseFloat(fee[1].replace(/,/g, '')) : 0)) * 100) / 100;
   }
   // a fee (cash on delivery) pushed the total over what the customer pays: take it off the flexible product
   async function fixTotal(lines, amt) {
@@ -575,7 +582,7 @@
     for (var k = 0; k < lines.length; k++) if (!lines[k].price) flex = k;
     if (flex < 0) flex = lines.length - 1;
     var tot = await until(grandTotal, 5000, null);
-    if (tot == null) { L('⚠️ ما قريت الإجمالي — ما عدّلت'); return true; }
+    if (tot == null) { L('⛔ ما قريت الإجمالي (مع رسوم الدفع عند الاستلام) — ما أنشئ الطلب بمبلغ غلط'); window.__why = 'ما قريت إجمالي الدفع عند الاستلام'; return false; }
     if (Math.abs(tot - amt) <= 0.5) { L('الإجمالي ' + tot + ' ✓'); return true; }
     var fq = Math.max(1, parseInt(lines[flex].qty) || 1);
     if (!(await openProducts())) return false;
@@ -586,6 +593,10 @@
     L('الإجمالي ' + tot + ' بدل ' + amt + ' (رسوم) — السعر ' + cur + ' ← ' + nu);
     var r = await setPrice(clean(lines[flex].name), String(nu));
     if (r && r !== 'same') { if (!(await saveProducts())) return false; await sleep(800); await settle(); }
+    // check it came out right before the order is made
+    var t2 = await until(function () { var g = grandTotal(); return g != null && Math.abs(g - amt) <= 0.5 ? g : null; }, 6000, null);
+    if (t2 == null) { var g2 = grandTotal(); L('⛔ الإجمالي بعد التعديل ' + (g2 == null ? 'ما انقرى' : g2) + ' مو ' + amt); window.__why = 'الإجمالي ما طابق ' + amt; return false; }
+    L('✅ الإجمالي ' + t2 + ' ✓');
     return true;
   }
   // waiting for payment: «غير مدفوع», and the payment methods he ticked in «إعدادات متجري»
