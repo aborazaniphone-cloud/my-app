@@ -108,7 +108,7 @@ public class QuickActivity extends Activity {
         int size = dp(this, 50), gap = dp(this, 8);
         int colX = bx + (bw - size) / 2;
         boolean ok0 = o.missing().isEmpty();
-        boolean labelChoice = true; // 📦: create + issue the shipping label in the in-app browser
+        boolean labelChoice = o.paid() && o.needsShipping(); // 📦: create + issue the shipping label — never for an unpaid order
         int colH = size * (labelChoice ? 3 : 2) + gap * (labelChoice ? 2 : 1);
         int top = by + bh + gap;
         if (top + colH > root.getHeight() - gap) top = Math.max(gap, by - gap - colH); // no room under it: above
@@ -170,7 +170,7 @@ public class QuickActivity extends Activity {
         if (sumOff != null) card.addView(tv(this, "⚠️ " + sumOff, 13, RED, true));
         if (dup != null) card.addView(tv(this, "⚠️ هذا الطلب انضاف من قبل #" + dup.sallaNo + " يوم " + new java.text.SimpleDateFormat("d/M h:mm a", new java.util.Locale("ar")).format(new java.util.Date(dup.at)), 13, RED, true));
         card.addView(tv(this, !ok ? "⛔ ناقص " + String.join(" و", o.missing())
-                : labelChoice ? "🤖 إنشاء بس   📦 إنشاء + بوليصة   📋 افتح" : "🤖 تنفيذ مباشر   📋 افتح في التطبيق", 12, ok ? MUTED : RED, !ok));
+                : labelChoice ? "🤖 إنشاء بس   📦 إنشاء + بوليصة   📋 افتح" : !o.paid() ? "🤖 إنشاء (بدون بوليصة — غير مدفوع)   📋 افتح" : "🤖 تنفيذ مباشر   📋 افتح في التطبيق", 12, ok ? MUTED : RED, !ok));
         boolean rightSide = colX + size / 2 < dm.widthPixels / 2;
         int cardW = rightSide ? root.getWidth() - (colX + size + gap) - gap : colX - gap * 2;
         cardW = Math.max(dp(this, 150), Math.min(cardW, dp(this, 290)));
@@ -307,7 +307,7 @@ public class QuickActivity extends Activity {
             a.startActivity(new Intent(a, StoreActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return false;
         }
-        if (withLabel && !o.paid()) { Toast.makeText(a, "📦 الطلب غير مدفوع — ينعمل بدون بوليصة (ما تنصدر قبل الدفع)", Toast.LENGTH_LONG).show(); withLabel = false; }
+        if (withLabel && !o.paid()) { Toast.makeText(a, "⛔ الطلب غير مدفوع، ما تنطلع له بوليصة — ما سويت شي", Toast.LENGTH_LONG).show(); return false; }
         o.save(a);
         Order.setCurrent(a, o.id);
         String why = SallaWebActivity.unsupported(o);

@@ -235,9 +235,22 @@
       var a = clean(e.getAttribute('aria-label')); return a == ariaOrId || (e.id || '').indexOf(ariaOrId) == 0;
     })[0];
   }
+  // the «ملخص سعر الطلب» panel's text, shadow roots included, digits made plain, direction marks removed
+  function sumText() {
+    var box = [].slice.call(document.querySelectorAll('s-panel')).filter(function (p) { var h = p.querySelector('s-panel-head'); return h && clean(h.textContent).indexOf('ملخص سعر الطلب') >= 0; }).pop();
+    var t = box ? all(box).filter(function (e) { return !e.children || !e.children.length; }).map(function (e) { return e.textContent; }).join(' ') : '';
+    if (!/[0-9\u0660-\u0669\u06F0-\u06F9]|\uD835/.test(t)) t = (box ? box.innerText : '') + ' ' + document.body.innerText;
+    return clean(digits(t).replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\u00A0\u061C]/g, ' '));
+  }
   function cartTotal() {
-    var m = digits(document.body.innerText).match(/إجمالي السلة[^0-9]{0,8}([0-9][0-9.,]*)/);
+    var m = sumText().match(/إجمالي السلة[^0-9]{0,20}([0-9][0-9.,]*)/);
     return m ? m[1] : null;
+  }
+  // a short wait that the slow-net stretch doesn't blow up (for checks we can carry on without)
+  async function brief(f, ms) {
+    var t = Date.now();
+    while (Date.now() - t < ms) { var x = f(); if (x) return x; await sleep(150); }
+    return null;
   }
   async function openProducts() {
     if (panel() && !dialogClosing()) return true;
@@ -476,16 +489,26 @@
         if (!(await until(function () { var x = byIdDeep('option_pending_payment'); return x && x.checked ? 1 : null; }, 4000, 'تأشير غير مدفوع'))) return;
       }
       L('غير مدفوع');
-      await sleep(600);
       var want = (methods || []).map(String);
-      var boxes = all().filter(function (e) { return e.tagName == 'INPUT' && e.type == 'checkbox' && /^option_\d+$/.test(e.id) && e.value && e.value != 'undefined'; });
-      if (!boxes.length) { L('⛔ ما لقيت مربعات طرق الدفع'); return; }
+      function payBoxes() {
+        var p = payPanel(); if (!p) return [];
+        return all(p).filter(function (e) { return e.tagName == 'INPUT' && e.type == 'checkbox' && e.value && e.value != 'undefined' && e.value != 'on'; });
+      }
+      var boxes = await until(function () { var b = payBoxes(); return b.length ? b : null; }, 8000, null);
+      if (!boxes) {
+        // reopen «غير مدفوع» once: Salla sometimes draws the methods only after the choice is clicked again
+        var lab2 = all().filter(function (e) { return e.tagName == 'LABEL' && clean(e.innerText) == 'غير مدفوع' && vis(e); })[0];
+        if (lab2) { lab2.click(); boxes = await until(function () { var b = payBoxes(); return b.length ? b : null; }, 6000, null); }
+      }
+      if (!boxes) { L('⛔ ما لقيت مربعات طرق الدفع'); return; }
+      L('مربعات الدفع: ' + boxes.map(function (b) { return b.value; }).join('، '));
       var done = [];
       for (var i = 0; i < boxes.length; i++) {
         var b = boxes[i], on = want.indexOf(b.value) >= 0;
         if (b.disabled) continue;
         if (b.checked != on) {
           var root = b.getRootNode(), lb = root && root.querySelector && root.querySelector('label[for="' + b.id + '"]');
+          if (!lb) { var host = root && root.host; lb = host && all(host.shadowRoot || host).filter(function (e) { return e.tagName == 'LABEL' && vis(e); })[0]; }
           (lb || b).click();
           await until(function () { return b.checked == on ? 1 : null; }, 2000, null);
           if (b.checked != on) { b.click(); await sleep(300); }
@@ -849,12 +872,13 @@
     if (!changed) { L('المنتجات زي ما هي — ما يحتاج حفظ'); return true; }
     if (!(await saveProducts())) return false;
     await sleep(1200);
-    L('✅ المنتجات — إجمالي السلة ' + (await until(cartTotal, 5000, null)));
+    L('✅ المنتجات — إجمالي السلة ' + ((await brief(cartTotal, 3000)) || 'ما انقرى'));
     // the store may make shipping free over an amount: then the total drifts from what the customer paid
     if (flex >= 0 && amt >= 0) {
-      await until(function () { return panel() ? null : 1; }, 4000, null);
-      await sleep(800);
-      var sum = await until(orderSum, 6000, null);
+      await brief(function () { return panel() ? null : 1; }, 4000);
+      var sp = [].slice.call(document.querySelectorAll('s-panel')).filter(function (p) { var h = p.querySelector('s-panel-head'); return h && clean(h.textContent).indexOf('ملخص سعر الطلب') >= 0; }).pop();
+      if (sp && !onScreen(sp)) { try { sp.scrollIntoView({ block: 'center' }); } catch (x) {} }
+      var sum = await brief(orderSum, 4000);
       L(sum ? 'الملخص: السلة ' + sum.cart + ' + الشحن ' + sum.ship + ' = ' + sum.total : '⚠️ ما قدر يقرأ ملخص سعر الطلب');
       if (sum && Math.abs(sum.total - amt) > 0.5) {
         var fq2 = Math.max(1, parseInt(lines[flex].qty) || 1);
@@ -873,10 +897,10 @@
   }
   // the order summary: cart + shipping (free = 0)
   function orderSum() {
-    var t = digits(clean(document.body.innerText));
-    var c = t.match(/إجمالي السلة[^0-9]{0,8}([0-9][0-9.,]*)/);
+    var t = sumText();
+    var c = t.match(/إجمالي السلة[^0-9]{0,20}([0-9][0-9.,]*)/);
     if (!c) return null;
-    var sh = t.match(/تكلفة الشحن\s*([0-9][0-9.,]*)/);
+    var sh = t.match(/تكلفة الشحن[^0-9]{0,20}([0-9][0-9.,]*)/);
     var free = [].slice.call(document.querySelectorAll('s-panel')).some(function (p) { var h = p.querySelector('s-panel-head'); return h && clean(h.innerText).indexOf('شركة التوصيل') == 0 && clean(p.innerText).indexOf('مجاني') >= 0; });
     if (!sh && !free) return null; // shipping not shown yet: don't guess
     var cart = parseFloat(c[1].replace(/,/g, '')), ship = sh ? parseFloat(sh[1].replace(/,/g, '')) : 0;
