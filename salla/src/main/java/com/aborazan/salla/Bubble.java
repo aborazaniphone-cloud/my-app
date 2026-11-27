@@ -237,6 +237,10 @@ public class Bubble extends AccessibilityService {
 
     /** label: the shipping label PDF, sent on its own right after the invoice (always, when there is one). */
     static boolean sendOrderToCustomer(String name, String phoneDigits, String no, String total, boolean paid, java.io.File pdf, java.io.File label) {
+        return sendOrderToCustomer(name, phoneDigits, no, total, paid, pdf, label, "");
+    }
+
+    static boolean sendOrderToCustomer(String name, String phoneDigits, String no, String total, boolean paid, java.io.File pdf, java.io.File label, String payLink) {
         final Bubble b = instance;
         if (b == null) return false;
         final Order o = new Order();
@@ -248,6 +252,7 @@ public class Bubble extends AccessibilityService {
         o.sallaNo = no == null ? "" : no;
         o.total = total == null ? "" : total;
         o.pay = paid ? "paid" : "unpaid";
+        o.payLink = payLink == null ? "" : payLink;
         // the spoken message is made while the text and the invoice go; sent last if it's ready
         final java.io.File[] voice = {null};
         final boolean[] voiceDone = {!Order.prefs(b).getBoolean("voiceOn", true)};
@@ -323,11 +328,16 @@ public class Bubble extends AccessibilityService {
 
     static final String DEFAULT_MSG = "السلام عليكم {الاسم} 🌹\nتم إضافة طلبك في نظامنا برقم {رقم_الطلب} ✅\nالمبلغ: {المبلغ} ريال\nشاكرين لك ثقتك 🙏";
 
-    static final String DEFAULT_MSG_UNPAID = "السلام عليكم {الاسم} 🌹\nتم إضافة طلبك في نظامنا برقم {رقم_الطلب} ✅\nالمبلغ: {المبلغ} ريال\n⏳ الطلب غير مدفوع حتى الآن\n\n💳 طرق الدفع المتوفرة:\n• البطاقة الائتمانية\n• مدى\n• أبل باي\n• تحويل بنكي\n\nللدفع اضغط على الرابط:\n{رابط_الدفع}\n\nشاكرين لك ثقتك 🙏";
+    static final String OLD_MSG_UNPAID = "السلام عليكم {الاسم} 🌹\nتم إضافة طلبك في نظامنا برقم {رقم_الطلب} ✅\nالمبلغ: {المبلغ} ريال\n⏳ الطلب غير مدفوع حتى الآن\n\n💳 طرق الدفع المتوفرة:\n• البطاقة الائتمانية\n• مدى\n• أبل باي\n• تحويل بنكي\n\nللدفع اضغط على الرابط:\n{رابط_الدفع}\n\nشاكرين لك ثقتك 🙏";
+    static final String DEFAULT_MSG_UNPAID = "السلام عليكم {الاسم} 🌹\nتم إضافة طلبك في نظامنا برقم {رقم_الطلب} ✅\nالمبلغ: {المبلغ} ريال\n⏳ الطلب غير مدفوع حتى الآن\n\n💳 طرق الدفع المتوفرة:\n{طرق_الدفع}\n\nللدفع اضغط على الرابط:\n{رابط_الدفع}\n\nشاكرين لك ثقتك 🙏";
 
     static String confirmText(android.content.Context c, Order o) {
         boolean paid = o.paid();
         String t = paid ? Order.prefs(c).getString("msgTpl", DEFAULT_MSG) : Order.prefs(c).getString("msgTplUnpaid", DEFAULT_MSG_UNPAID);
+        if (t.equals(OLD_MSG_UNPAID)) t = DEFAULT_MSG_UNPAID; // the old fixed list → his own methods
+        StringBuilder ms = new StringBuilder();
+        for (String m : Store.payMethods(c)) if (!m.trim().isEmpty()) ms.append(ms.length() == 0 ? "" : "\n").append("• ").append(m.trim());
+        t = t.replace("{طرق_الدفع}", ms.toString());
         String link = paid ? "" : o.payLink;
         if (link.isEmpty()) {
             // no link: drop its line, and the "اضغط على الرابط:" line right above it

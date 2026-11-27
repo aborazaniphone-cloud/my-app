@@ -19,6 +19,23 @@
         }).catch(function (e) { Pilot.log('⛔ ما قدرت أقرأ الملف: ' + e); });
       } else Pilot.fileUrl(new URL(u, location.href).href);
     }
+    window.__copied = '';
+    function copied(t) { t = String(t || ''); if (t) { window.__copied = t; Pilot.log('📋 سلة نسخت: ' + (t.length > 80 ? t.slice(0, 80) + '…' : t)); } }
+    try {
+      if (navigator.clipboard) {
+        var wt = navigator.clipboard.writeText ? navigator.clipboard.writeText.bind(navigator.clipboard) : null;
+        navigator.clipboard.writeText = function (t) { copied(t); try { return wt ? wt(t).catch(function () {}) : Promise.resolve(); } catch (e) { return Promise.resolve(); } };
+      }
+    } catch (e) {}
+    var ex = document.execCommand.bind(document);
+    document.execCommand = function (cmd) {
+      if (String(cmd).toLowerCase() == 'copy') {
+        var a = document.activeElement, t = a && (a.value != null) ? a.value.slice(a.selectionStart || 0, a.selectionEnd || a.value.length) : '';
+        copied(t || String(window.getSelection ? window.getSelection() : ''));
+      }
+      return ex.apply(document, arguments);
+    };
+    document.addEventListener('copy', function (e) { try { var t = e.clipboardData && e.clipboardData.getData('text/plain'); if (t) copied(t); } catch (x) {} }, true);
     var real = window.open;
     window.open = function (u) {
       if (u) { give(u); }
@@ -447,6 +464,41 @@
     return !!(await until(function () { var p = document.querySelector(panelSel); return !p || !vis(p) || hasText('تم الحفظ بنجاح') ? 1 : null; }, 10000, 'انحفظ'));
   }
   // test 3: paid in full, bank transfer, the first bank account, a receipt, save
+  // waiting for payment: «غير مدفوع», and the payment methods he ticked in «إعدادات متجري»
+  async function paymentUnpaid(methods) {
+    if (!keepT0) T0 = Date.now();
+    try {
+      if (!(await openTab('payment', 'تعديل الدفع'))) return;
+      var r = await until(function () { return byIdDeep('option_pending_payment'); }, 6000, 'خيار غير مدفوع'); if (!r) return;
+      if (!r.checked) {
+        var lab = all().filter(function (e) { return e.tagName == 'LABEL' && clean(e.innerText) == 'غير مدفوع' && vis(e); })[0];
+        (lab || r).click();
+        if (!(await until(function () { var x = byIdDeep('option_pending_payment'); return x && x.checked ? 1 : null; }, 4000, 'تأشير غير مدفوع'))) return;
+      }
+      L('غير مدفوع');
+      await sleep(600);
+      var want = (methods || []).map(String);
+      var boxes = all().filter(function (e) { return e.tagName == 'INPUT' && e.type == 'checkbox' && /^option_\d+$/.test(e.id) && e.value && e.value != 'undefined'; });
+      if (!boxes.length) { L('⛔ ما لقيت مربعات طرق الدفع'); return; }
+      var done = [];
+      for (var i = 0; i < boxes.length; i++) {
+        var b = boxes[i], on = want.indexOf(b.value) >= 0;
+        if (b.disabled) continue;
+        if (b.checked != on) {
+          var root = b.getRootNode(), lb = root && root.querySelector && root.querySelector('label[for="' + b.id + '"]');
+          (lb || b).click();
+          await until(function () { return b.checked == on ? 1 : null; }, 2000, null);
+          if (b.checked != on) { b.click(); await sleep(300); }
+        }
+        if (b.checked) done.push(b.value);
+      }
+      L('طرق الدفع: ' + (done.join('، ') || 'ولا وحدة'));
+      if (!(await saveTab('حفظ تعديلات الدفع', '#mobile-edit-panel-payment'))) return;
+      await sleep(800);
+      L('✅ انحفظ الدفع — غير مدفوع — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية');
+      return true;
+    } catch (e) { L('⛔ ' + e); }
+  }
   async function payment(b64) {
     if (!keepT0) T0 = Date.now();
     try {
@@ -730,10 +782,32 @@
       var id = orderId();
       if (!id) { L('⛔ ما لقيت الرقم الداخلي في الرابط: ' + location.pathname); return; }
       var info = orderInfo();
-      L('الفاتورة: order_id=' + id + ' — ' + info.name + ' ' + info.phone + ' — ' + info.total + ' ريال');
+      if (!info.paid) info.link = await payLink(no);
+      L('الفاتورة: order_id=' + id + ' — ' + info.name + ' ' + info.phone + ' — ' + info.total + ' ريال' + (info.paid ? '' : ' — غير مدفوع' + (info.link ? ' + الرابط' : ' (بدون رابط)')));
       Pilot.invoice(no || id, id, JSON.stringify(info));
       return true;
     } catch (e) { L('⛔ ' + e); }
+  }
+
+  // «ارسال رابط الدفع» copies the order's payment link: catch it
+  async function payLink(no) {
+    window.__copied = '';
+    var b = await until(function () {
+      var v = orderView(no) || document;
+      return buttons('ارسال رابط الدفع').filter(function (e) { return v.contains(e) && !e.disabled && !e.hasAttribute('disabled'); })[0] || buttons('إرسال رابط الدفع')[0] || null;
+    }, 10000, 'زر ارسال رابط الدفع');
+    if (!b) return '';
+    await press(b, 'ارسال رابط الدفع');
+    var link = await until(function () { var m = String(window.__copied || '').match(/https?:\/\/\S+/); return m ? m[0] : null; }, 8000, 'رابط الدفع');
+    if (!link) {
+      // a window may show it instead: take the link from there
+      var d = dialogWith('رابط'); var m2 = d && clean(d.innerText).match(/https?:\/\/\S+/);
+      var inp = d && all(d).filter(function (e) { return e.tagName == 'INPUT' && /https?:/.test(e.value || ''); })[0];
+      link = m2 ? m2[0] : inp ? inp.value : '';
+    }
+    L(link ? '✅ رابط الدفع: ' + link : '⚠️ ما مسك رابط الدفع — الرسالة تروح بدونه');
+    var cl = dialogWith('رابط'); if (cl) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    return link || '';
   }
 
   // the order's products: rows, quantities, prices; the line without a price takes what's left of the amount
@@ -920,6 +994,7 @@
         if (!(await until(function () { return orderView(no); }, 15000, 'صفحة الطلب'))) { Pilot.labelFailed('صفحة الطلب ما فتحت'); return false; }
         await sleep(800);
       }
+      if (!hasText('الطلب مدفوع')) { Pilot.labelFailed('الطلب غير مدفوع — ما تنصدر بوليصة قبل الدفع'); return false; }
       if (!(await waybill(no))) return false;
       var id = orderId();
       var info = orderInfo();
@@ -974,7 +1049,9 @@
       await settle();
       if (!(await customer(o.phone, o.name))) return stop('العميل'); mark('العميل');
       await settle();
-      if (!(await payment(o.receipt))) return stop('الدفع'); mark('الدفع');
+      if (o.paid === false) { if (!(await paymentUnpaid(o.methods))) return stop('الدفع'); }
+      else if (!(await payment(o.receipt))) return stop('الدفع');
+      mark('الدفع');
       await sleep(800);
       if (!(await create())) return stop('إنشاء الطلب'); mark('إنشاء');
       if (o.label) { await settle(); var lb = await waybill(orderNo()); mark(lb ? 'البوليصة' : 'البوليصة ⛔'); }

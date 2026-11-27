@@ -12,7 +12,17 @@ final class Store {
     static final String VERSION_URL = "https://github.com/aborazaniphone-cloud/my-app/releases/latest/download/salla-version.txt";
     /** The public repo with only the built app (the code repo is private, so the app can't read it). */
     static final String UPDATE_BASE = "https://github.com/aborazaniphone-cloud/salla-releases/releases/latest/download/";
-    static final String[] PAY_ALL = {"البطاقة الائتمانية", "مدى", "أبل باي", "أس تي سي باي", "تحويل بنكي"};
+    static final String[] PAY_ALL = {"البطاقة الائتمانية", "مدى", "أبل باي", "أس تي سي باي", "محفظة العميل محلي", "تحويل بنكي"};
+    /** The same, as Salla names them in an unpaid order's payment box. */
+    static final String[] PAY_SALLA = {"credit_card", "mada", "apple_pay", "stc_pay", "mahally_customer_wallet", "bank"};
+
+    /** The ticked methods as Salla's values. */
+    static org.json.JSONArray payValues(Context c) {
+        org.json.JSONArray a = new org.json.JSONArray();
+        java.util.List<String> on = java.util.Arrays.asList(payMethods(c));
+        for (int i = 0; i < PAY_ALL.length; i++) if (on.contains(PAY_ALL[i])) a.put(PAY_SALLA[i]);
+        return a;
+    }
     static final String PAY_DEFAULT = "البطاقة الائتمانية,مدى,أبل باي,تحويل بنكي";
 
     private static SharedPreferences p(Context c) { return Order.prefs(c); }

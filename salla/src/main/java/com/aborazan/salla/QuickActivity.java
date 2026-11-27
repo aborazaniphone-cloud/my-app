@@ -307,6 +307,7 @@ public class QuickActivity extends Activity {
             a.startActivity(new Intent(a, StoreActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return false;
         }
+        if (withLabel && !o.paid()) { Toast.makeText(a, "📦 الطلب غير مدفوع — ينعمل بدون بوليصة (ما تنصدر قبل الدفع)", Toast.LENGTH_LONG).show(); withLabel = false; }
         o.save(a);
         Order.setCurrent(a, o.id);
         String why = SallaWebActivity.unsupported(o);

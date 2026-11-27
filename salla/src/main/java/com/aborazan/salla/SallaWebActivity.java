@@ -157,12 +157,14 @@ public class SallaWebActivity extends Activity {
         i.removeExtra("orderId");
         boolean withLabel = i.getBooleanExtra("label", false);
         i.removeExtra("label");
+        Order oo = Order.get(this, id);
+        if (withLabel && oo != null && !oo.paid()) { withLabel = false; Toast.makeText(this, "📦 الطلب غير مدفوع — ما تنصدر بوليصة قبل الدفع", Toast.LENGTH_LONG).show(); }
         resetLabel(withLabel);
         Order o = Order.get(this, id);
         if (o == null) { note("⛔ ما لقيت الطلب"); return; }
         try {
             orderId = id;
-            org.json.JSONObject oj = orderJson(this, o, receiptB64(o));
+            org.json.JSONObject oj = orderJson(this, o, o.paid() ? receiptB64(o) : "");
             if (withLabel) oj.put("label", true);
             pending = "SP.full(" + oj.toString() + ")";
             lines.setLength(0);
@@ -181,7 +183,7 @@ public class SallaWebActivity extends Activity {
     /** Can the in-app browser make this order yet? null = yes, else why not. */
     static String unsupported(Order o) {
         if (o.intl()) return "الطلب دولي";
-        if (!o.paid()) return "الطلب غير مدفوع";
+        if (!o.payKnown()) return "ما عرفت الطلب مدفوع ولا غير مدفوع — اكتب «مدفوع» أو «غير مدفوع» في الرسالة";
         return null;
     }
 
@@ -208,7 +210,9 @@ public class SallaWebActivity extends Activity {
         j.put("name", o.name == null ? "" : o.name.trim());
         j.put("code", o.needsShipping() && o.hasShort() ? o.shortAddr.trim().toUpperCase() : "");
         j.put("ship", "");
-        j.put("receipt", receipt);
+        j.put("receipt", o.paid() ? receipt : "");
+        j.put("paid", o.paid());
+        j.put("methods", Store.payValues(c));
         return j;
     }
 
@@ -625,18 +629,18 @@ public class SallaWebActivity extends Activity {
 
     /** «تم إضافة طلبك…» then the invoice PDF to the customer, sent on their own (WhatsApp's send pressed by the bubble service). */
     private void sendInvoice(java.io.File f) {
-        String name = "", phone = "", total = "", no = "";
+        String name = "", phone = "", total = "", no = "", link = "";
         boolean paid = true;
         try {
             org.json.JSONObject j = new org.json.JSONObject(invInfo == null ? "{}" : invInfo);
-            name = j.optString("name"); phone = j.optString("phone").replaceAll("\\D", ""); total = j.optString("total"); no = j.optString("no"); paid = j.optBoolean("paid", true);
+            name = j.optString("name"); phone = j.optString("phone").replaceAll("\\D", ""); total = j.optString("total"); no = j.optString("no"); paid = j.optBoolean("paid", true); link = j.optString("link");
         } catch (Exception ignored) {}
         java.io.File label = labelFile;
         labelFile = null; labelWanted = false;
         if (!Bubble.sendsAnything(this) && label == null) { note("📨 الإرسال للعميل كله مطفي — الطلب انشأ والفاتورة محفوظة في الجوال"); return; }
         if (phone.length() < 8) { note("⛔ ما لقيت رقم العميل في الطلب — أفتح الفاتورة بس"); viewPdf(f); return; }
         if (total.isEmpty()) { note("⛔ ما انقرأ المبلغ — ما أرسلت شي للعميل (أفتح الفاتورة بس)"); viewPdf(f); return; }
-        if (Bubble.sendOrderToCustomer(name, phone, no, total, paid, f, label)) {
+        if (Bubble.sendOrderToCustomer(name, phone, no, total, paid, f, label, link)) {
             note("📤 يرسل للعميل +" + phone + (label != null ? " (مع البوليصة)" : "") + " (يضغط إرسال بنفسه)");
             return;
         }

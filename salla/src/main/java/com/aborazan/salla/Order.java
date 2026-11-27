@@ -24,6 +24,8 @@ final class Order {
     /** Shipping: chosen by hand, else yes when there is a national short address. */
     boolean needsShipping() { return "ship".equals(ship) || (!"pickup".equals(ship) && (hasShort() || intl())); }
     /** Payment: chosen by hand, else paid for pick-up at the warehouse, unpaid (bank transfer) when shipped. */
+    /** The message said «مدفوع» or «غير مدفوع» (or it's a pick-up, paid at the warehouse). */
+    boolean payKnown() { return !"auto".equals(pay) || !needsShipping(); }
     boolean paid() { return "paid".equals(pay) || (!"unpaid".equals(pay) && !needsShipping()); }
     /** The name was guessed from an unlabelled line (it may really be part of the address). */
     transient boolean nameGuessed;

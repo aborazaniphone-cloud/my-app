@@ -128,7 +128,7 @@ public class VoiceActivity extends Activity {
 
         // ---- what the phone says
         LinearLayout tc = card(this);
-        tc.addView(tv(this, "✍️ نص الرسالة الصوتية", 17, INK, true));
+        tc.addView(tv(this, "✍️ نص الرسالة الصوتية — الطلب المدفوع", 17, INK, true));
         tc.addView(tv(this, "اكتب اللي تبيه. {الاسم} و{رقم_الطلب} و{المبلغ} تتبدل بحق كل طلب.", 14, MUTED, false));
         tc.addView(tv(this, "💡 اكتبه بلهجتك مثل ما تتكلم. ومع ElevenLabs تقدر تحط مشاعر بين قوسين مربعة قبل الجملة، مثل:\n"
                 + "[warm] هلا والله {الاسم}… ← بدفا\n[cheerful] أبشر بسعدك ← بفرحة\n[laughs] ← ضحكة خفيفة\n"
@@ -159,6 +159,37 @@ public class VoiceActivity extends Activity {
         tr.addView(reset, rl);
         tc.addView(tr, wrap(8));
         col.addView(tc, wrap(12));
+
+        // ---- the text for an order waiting for payment
+        LinearLayout uc = card(this);
+        uc.addView(tv(this, "✍️ نص الرسالة الصوتية — الطلب الغير مدفوع", 17, INK, true));
+        uc.addView(tv(this, "اكتب اللي تبيه. {الاسم} و{رقم_الطلب} و{المبلغ} تتبدل بحق كل طلب.", 14, MUTED, false));
+        android.widget.EditText utpl = input(this, Order.prefs(this).getString("voiceTplUnpaid", Voice.DEFAULT_TPL_UNPAID), "نص الرسالة", true);
+        uc.addView(utpl, wrap(6));
+        LinearLayout ur = new LinearLayout(this);
+        Button usave = button(this, "💾 احفظ", TEAL, WHITE, v -> {
+            String t = utpl.getText().toString().trim();
+            Order.prefs(this).edit().putString("voiceTplUnpaid", t.isEmpty() ? Voice.DEFAULT_TPL_UNPAID : t).apply();
+            if (t.isEmpty()) utpl.setText(Voice.DEFAULT_TPL_UNPAID);
+            Toast.makeText(this, "انحفظ", Toast.LENGTH_SHORT).show();
+        });
+        ur.addView(usave, new LinearLayout.LayoutParams(0, dp(this, 44), 1));
+        Button uhear = button(this, "▶️ اسمعها", PALE, INK, v -> {
+            if (tts == null) return;
+            tts.setSpeechRate(0.95f);
+            android.speech.tts.Voice pv = Voice.pick(this, tts);
+            if (pv != null) tts.setVoice(pv);
+            tts.speak(Voice.fill(utpl.getText().toString(), "أحمد الزهراني", "302029621", "46"), android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "tpl");
+        });
+        LinearLayout.LayoutParams uhl = new LinearLayout.LayoutParams(0, dp(this, 44), 1);
+        uhl.setMarginStart(dp(this, 8));
+        ur.addView(uhear, uhl);
+        Button ureset = button(this, "↩️ الأصلي", PALE, INK, v -> utpl.setText(Voice.DEFAULT_TPL_UNPAID));
+        LinearLayout.LayoutParams url = new LinearLayout.LayoutParams(0, dp(this, 44), 1);
+        url.setMarginStart(dp(this, 8));
+        ur.addView(ureset, url);
+        uc.addView(ur, wrap(8));
+        col.addView(uc, wrap(12));
 
         col.addView(tv(this, "🎙️ تسجيلاتك (اختياري — لو موجودة تُستخدم بدل النص)", 17, INK, true), wrap(18));
         col.addView(tv(this, "سجّل الأربعة بصوتك مرة وحدة. والجوال يقول الاسم ورقم الطلب والمبلغ بينها:\n"
