@@ -346,14 +346,22 @@
     function open() { var p = document.querySelector(panelSel); return p && vis(p) && !dialogClosing() ? p : null; }
     await until(function () { return dialogClosing() ? null : 1; }, 4000, null); // a window still closing: let it go first
     if (open()) return true;
-    var got = await until(function () {
-      var t = document.querySelector('#mobile-edit-tab-' + which);
-      if (t && vis(t) && !dialogClosing()) return { tab: t };
-      var b = buttons(pencil); return b.length ? { pen: b[0] } : null;
-    }, 8000, null);
-    if (!got) { L('⛔ ما لقيت «' + pencil + '»'); return false; }
-    if (got.tab) await press(got.tab, 'تبويب ' + which); else await press(got.pen, pencil);
-    return !!(await until(open, 8000, 'تبويب ' + which));
+    // a tap while the last window is still sliding away is lost: look again and tap again (up to 3 times)
+    for (var tries = 1; tries <= 3; tries++) {
+      await until(function () { return dialogClosing() ? null : 1; }, 4000, null);
+      await sleep(300);
+      var got = await until(function () {
+        var t = document.querySelector('#mobile-edit-tab-' + which);
+        if (t && vis(t) && !dialogClosing()) return { tab: t };
+        var b = buttons(pencil); return b.length ? { pen: b[0] } : null;
+      }, 8000, null);
+      if (!got) { L('⛔ ما لقيت «' + pencil + '»'); return false; }
+      if (got.tab) await press(got.tab, 'تبويب ' + which + (tries > 1 ? ' (مرة ' + tries + ')' : ''));
+      else await press(got.pen, pencil + (tries > 1 ? ' (مرة ' + tries + ')' : ''));
+      if (await until(open, 3500, null)) return true;
+    }
+    L('⛔ ما طلع: تبويب ' + which);
+    return false;
   }
   function byIdDeep(id) { return all().filter(function (e) { return e.id == id; })[0]; }
   async function choosePaid() {
@@ -747,7 +755,7 @@
           var nu = Math.round((cur + (amt - sum.total) / fq2) * 100) / 100;
           L('الشحن صار ' + sum.ship + ' (مو ' + ship + ') — الإجمالي ' + sum.total + ' بدل ' + amt + ' — أعدّل السعر إلى ' + nu);
           var f2 = await setPrice(clean(lines[flex].name), String(nu));
-          if (f2 && f2 !== 'same') { if (!(await saveProducts())) return false; await sleep(1000); }
+          if (f2 && f2 !== 'same') { if (!(await saveProducts())) return false; await sleep(1000); await settle(); }
         }
       }
     }
