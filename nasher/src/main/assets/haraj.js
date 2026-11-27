@@ -1,0 +1,323 @@
+// ناشر — helpers that run inside the Haraj website (in the app's own browser).
+// Java calls: NS.fill(ad), NS.startAdd(), NS.put(text), NS.refresh(), NS.remove(), NS.market(), NS.myAds(), NS.dump()
+// Answers go back through the «Nasher» bridge. Nothing here ever presses Haraj's final publish button.
+(function () {
+  var T0 = Date.now();
+  function L(s) { try { Nasher.log(((Date.now() - T0) / 1000).toFixed(1) + 's ' + s); } catch (e) {} }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function clean(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
+  function digits(s) {
+    var o = '';
+    for (var ch of String(s)) {
+      var c = ch.codePointAt(0);
+      if (c >= 0x660 && c <= 0x669) o += String(c - 0x660);
+      else if (c >= 0x6F0 && c <= 0x6F9) o += String(c - 0x6F0);
+      else o += ch;
+    }
+    return o;
+  }
+
+  // every element, shadow roots included
+  function all(root, out) {
+    out = out || [];
+    (root || document).querySelectorAll('*').forEach(function (e) {
+      out.push(e);
+      if (e.shadowRoot) all(e.shadowRoot, out);
+    });
+    return out;
+  }
+  function rect(e) { try { return e.getBoundingClientRect(); } catch (x) { return { width: 0, height: 0, top: 0, bottom: 0 }; } }
+  function vis(e) { var r = rect(e); return r.width > 0 && r.height > 0; }
+  function label(e) { return clean(e.innerText || (e.getAttribute && (e.getAttribute('aria-label') || e.getAttribute('title'))) || ''); }
+  function clickable(e) {
+    var t = String(e.tagName || '').toLowerCase();
+    if (t == 'button' || t == 'a') return true;
+    if (!e.getAttribute) return false;
+    var r = e.getAttribute('role');
+    return r == 'button' || r == 'menuitem' || r == 'link' || e.hasAttribute('onclick');
+  }
+  // visible clickable things whose short text matches re (the innermost one wins)
+  function clicks(re, maxLen) {
+    maxLen = maxLen || 30;
+    var hits = all().filter(function (e) {
+      if (!clickable(e) || !vis(e)) return false;
+      var t = label(e);
+      return t.length > 0 && t.length <= maxLen && re.test(t);
+    });
+    return hits.filter(function (e) { return !hits.some(function (o) { return o !== e && e.contains(o); }); });
+  }
+  async function press(e, why) {
+    var r = rect(e);
+    if (r.top < 0 || r.bottom > innerHeight) { e.scrollIntoView({ block: 'center' }); await sleep(450); }
+    e.click();
+    L(why);
+  }
+  async function until(f, ms) {
+    var t = Date.now();
+    while (Date.now() - t < ms) { var x = f(); if (x) return x; await sleep(200); }
+    return null;
+  }
+  function pageText() { return document.body ? document.body.innerText : ''; }
+
+  // ---------------------------------------------------------------- writing into fields
+  function setVal(el, v) {
+    if (el.isContentEditable) {
+      el.focus();
+      document.execCommand('selectAll', false, null);
+      document.execCommand('insertText', false, v);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
+    var proto = el.tagName == 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    var d = Object.getOwnPropertyDescriptor(proto, 'value');
+    el.focus(); d.set.call(el, v);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    el.dispatchEvent(new Event('blur', { bubbles: true }));
+  }
+  function typable(e) {
+    var t = String(e.tagName || '').toLowerCase();
+    if (t == 'textarea') return true;
+    if (e.isContentEditable && t != 'body') return true;
+    if (t != 'input') return false;
+    var ty = String(e.type || 'text').toLowerCase();
+    return /^(text|search|number|tel|)$/.test(ty);
+  }
+  // what a field is called: placeholder, aria-label, name/id, its <label>, the text just before it
+  function nameOf(e) {
+    var bits = [e.placeholder, e.getAttribute && e.getAttribute('aria-label'), e.name, e.id,
+      e.getAttribute && e.getAttribute('data-placeholder')];
+    try {
+      if (e.id) { var lb = document.querySelector('label[for="' + e.id + '"]'); if (lb) bits.push(lb.innerText); }
+      var p = e.closest && e.closest('label'); if (p) bits.push(p.innerText);
+      var box = e.parentElement;
+      for (var i = 0; i < 3 && box; i++, box = box.parentElement) {
+        var t = clean(box.innerText);
+        if (t && t.length < 60) { bits.push(t); break; }
+      }
+    } catch (x) {}
+    return clean(bits.filter(Boolean).join(' | '));
+  }
+  var KIND = {
+    title: /عنوان|title|اسم السلعة|اسم المنتج/i,
+    body: /وصف|تفاصيل|نص الإعلان|نص الاعلان|محتوى|description|body|details/i,
+    price: /سعر|السعر|price|المبلغ/i
+  };
+  function fields() { return all().filter(function (e) { return typable(e) && vis(e) && !e.disabled && !e.readOnly; }); }
+  function field(kind) {
+    var fs = fields(), re = KIND[kind];
+    var named = fs.filter(function (e) { return re.test(nameOf(e)); });
+    if (kind == 'body') {
+      var ta = named.filter(function (e) { return e.tagName == 'TEXTAREA' || e.isContentEditable; });
+      if (ta.length) return ta[0];
+      var any = fs.filter(function (e) { return e.tagName == 'TEXTAREA' || e.isContentEditable; });
+      return named[0] || (any.length == 1 ? any[0] : null);
+    }
+    if (kind == 'price') {
+      if (named.length) return named[0];
+      var num = fs.filter(function (e) { return e.tagName == 'INPUT' && e.type == 'number'; });
+      return num.length == 1 ? num[0] : null;
+    }
+    // title: a one-line field, not the price/search box
+    var one = named.filter(function (e) { return e.tagName == 'INPUT' && !KIND.price.test(nameOf(e)) && !/بحث|search/i.test(nameOf(e)); });
+    return one[0] || null;
+  }
+  function filled(e) { return clean(e.isContentEditable ? e.innerText : e.value).length > 0; }
+
+  // the photos: one at a time from the app (as base64), handed to the page's file box
+  function fileBoxes() {
+    return all().filter(function (e) {
+      if (e.tagName != 'INPUT' || e.type != 'file' || e.disabled) return false;
+      var acc = String(e.accept || '');
+      return !acc || /image|jpg|jpeg|png|\*/i.test(acc);
+    });
+  }
+  function photoFile(i) {
+    var b64 = Nasher.photo(i);
+    if (!b64) return null;
+    var bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (var k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+    return new File([bytes], 'nasher_' + (i + 1) + '.jpg', { type: 'image/jpeg' });
+  }
+  async function uploadPhotos() {
+    var n = Nasher.photoCount();
+    if (!n) return 0;
+    var box = fileBoxes()[0];
+    if (!box) return -1;
+    if (box.getAttribute('data-nasher') == 'done') return -2;
+    var dt = new DataTransfer(), got = 0;
+    var many = box.multiple;
+    for (var i = 0; i < n; i++) {
+      var f = photoFile(i);
+      if (!f) continue;
+      dt.items.add(f); got++;
+      if (!many) break; // a single-file box: the rest go through the phone's picker («🖼 الصور»)
+    }
+    if (!got) return 0;
+    box.files = dt.files;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+    box.setAttribute('data-nasher', 'done');
+    return got;
+  }
+
+  // ---------------------------------------------------------------- publish (stops before the last button)
+  async function fill(ad) {
+    try {
+      var done = [], left = [];
+      var plan = [['title', ad.title, 'العنوان'], ['body', ad.body, 'الوصف'], ['price', ad.price, 'السعر']];
+      for (var i = 0; i < plan.length; i++) {
+        var k = plan[i];
+        if (!k[1]) continue;
+        var f = field(k[0]);
+        if (!f) { left.push(k[2]); continue; }
+        if (filled(f) && clean(f.value || f.innerText) == clean(k[1])) { done.push(k[2] + ' (موجود)'); continue; }
+        setVal(f, k[1]);
+        done.push(k[2]);
+        await sleep(250);
+      }
+      var up = await uploadPhotos();
+      if (up > 0) done.push(up + ' صورة');
+      else if (up == -1 && Nasher.photoCount() > 0) left.push('الصور (ما لقيت خانة الصور في هذي الصفحة)');
+      var msg = (done.length ? '✅ عبّيت: ' + done.join('، ') : 'ما لقيت خانات أعبّيها في هذي الصفحة')
+        + (left.length ? '\n⚠️ باقي: ' + left.join('، ') : '')
+        + '\n👆 اختر القسم والمدينة بنفسك، وراجع الإعلان، واضغط زر النشر في حراج.';
+      L(msg);
+      Nasher.filled(done.length, msg);
+    } catch (e) { L('⛔ ' + e); Nasher.filled(0, '⛔ ' + e); }
+  }
+
+  // from any Haraj page to the «add an ad» page
+  async function startAdd() {
+    var b = clicks(/^(\+\s*)?(أضف|اضف|إضافة|اضافة)\s*(إعلان|اعلان)|^(أعلن|اعلن)( الآن)?$|^إعلان جديد$/)[0];
+    if (!b) { L('ما لقيت زر «أضف إعلان» — اضغطه بنفسك، وبعدها «🤖 عبّي»'); Nasher.addOpened(false); return; }
+    await press(b, 'ضغط «' + label(b) + '»');
+    Nasher.addOpened(true);
+  }
+
+  // a chip in the app: write this into the field he is standing on
+  function put(text) {
+    var a = document.activeElement;
+    while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement;
+    if (!a || !typable(a)) { L('👆 اضغط على الخانة في الصفحة أول، بعدين الزر'); Nasher.toast('اضغط على الخانة في الصفحة أول'); return; }
+    setVal(a, text);
+    L('✍️ انكتب في «' + (nameOf(a).slice(0, 30) || 'الخانة') + '»');
+  }
+
+  // ---------------------------------------------------------------- refresh / delete one ad (its own page)
+  var OK_WORDS = /^(تحديث|حدث|حدّث|نعم|تأكيد|تاكيد|موافق|أوافق|اوافق|متابعة|تم)$/;
+  async function confirmIfAsked(re) {
+    var b = await until(function () {
+      var d = all().filter(function (e) {
+        var t = String(e.tagName || '').toLowerCase(), r = e.getAttribute && e.getAttribute('role');
+        return (t == 'dialog' || r == 'dialog' || r == 'alertdialog' || /modal|dialog|popup|sheet/i.test(String(e.className || ''))) && vis(e);
+      });
+      for (var i = d.length - 1; i >= 0; i--) {
+        var bs = clicks(re, 20).filter(function (x) { return d[i].contains(x); });
+        if (bs.length) return bs[bs.length - 1];
+      }
+      return null;
+    }, 3500);
+    if (b) { await press(b, 'أكّد «' + label(b) + '»'); return true; }
+    return false;
+  }
+  function verdict(words) {
+    var t = pageText();
+    if (words.test(t)) return 'ok';
+    var m = t.match(/[^\n]{0,60}(لا يمكن|لايمكن|يمكنك التحديث|بعد مرور|متبقي|انتظر|غير مسموح|تجاوزت)[^\n]{0,60}/);
+    return m ? 'wait:' + clean(m[0]) : '';
+  }
+  async function refresh() {
+    try {
+      var before = verdict(/تم التحديث|تم تحديث|تم رفع/);
+      var b = await until(function () { return clicks(/تحديث|حدّث الإعلان|حدث الإعلان|رفع الإعلان/, 25)[0]; }, 8000);
+      if (!b) {
+        // some pages keep it behind «⋯ / خيارات»
+        var more = clicks(/^(⋮|⋯|…|\.\.\.|خيارات|المزيد|إدارة الإعلان|ادارة الاعلان)$/, 20)[0];
+        if (more) { await press(more, 'فتح الخيارات'); await sleep(800); b = clicks(/تحديث|رفع الإعلان/, 25)[0]; }
+      }
+      if (!b) { Nasher.refreshed('none', 'ما لقيت زر «تحديث» في صفحة الإعلان (تأكد إنك داخل بحسابك)'); return; }
+      if (b.disabled || (b.getAttribute && b.getAttribute('aria-disabled') == 'true')) { Nasher.refreshed('wait', 'زر التحديث مقفل الحين: «' + label(b) + '»'); return; }
+      await press(b, 'ضغط «' + label(b) + '»');
+      await sleep(900);
+      await confirmIfAsked(OK_WORDS);
+      var v = await until(function () { var x = verdict(/تم التحديث|تم تحديث|تم رفع/); return x && x != before ? x : null; }, 6000);
+      if (v == 'ok') Nasher.refreshed('ok', 'تم التحديث');
+      else if (v && v.indexOf('wait:') == 0) Nasher.refreshed('wait', v.slice(5));
+      else Nasher.refreshed('pressed', 'ضغطت «تحديث» (حراج ما كتب رسالة تأكيد)');
+    } catch (e) { Nasher.refreshed('error', String(e)); }
+  }
+  async function remove() {
+    try {
+      var b = await until(function () { return clicks(/^(حذف|احذف|حذف الإعلان|حذف الاعلان|🗑)$/, 20)[0]; }, 8000);
+      if (!b) {
+        var more = clicks(/^(⋮|⋯|…|\.\.\.|خيارات|المزيد|إدارة الإعلان|ادارة الاعلان)$/, 20)[0];
+        if (more) { await press(more, 'فتح الخيارات'); await sleep(800); b = clicks(/^(حذف|احذف|حذف الإعلان|حذف الاعلان)$/, 20)[0]; }
+      }
+      if (!b) { Nasher.removed(false, 'ما لقيت زر «حذف» في صفحة الإعلان (تأكد إنك داخل بحسابك)'); return; }
+      await press(b, 'ضغط «' + label(b) + '»');
+      await sleep(900);
+      await confirmIfAsked(/^(حذف|احذف|نعم|تأكيد|تاكيد|موافق|تم البيع|تم بيعه|بيعت)$/);
+      var ok = await until(function () { return /تم الحذف|تم حذف|حذف الإعلان بنجاح|غير موجود|محذوف/.test(pageText()) ? 1 : null; }, 6000);
+      Nasher.removed(true, ok ? 'انحذف من حراج' : 'ضغطت «حذف» وأكدت — تأكد بعينك إنه انحذف');
+    } catch (e) { Nasher.removed(false, String(e)); }
+  }
+
+  // ---------------------------------------------------------------- read this page
+  // prices on a search page: «… ريال», «السعر: …»
+  function market() {
+    var t = digits(pageText()), out = [], m;
+    var re = /(\d{1,3}(?:[,٬]\d{3})+|\d{2,8})(?:\.\d+)?\s*(?:ريال|ر\.س|رس|﷼|sar)/gi;
+    while ((m = re.exec(t))) out.push(+m[1].replace(/[,٬]/g, ''));
+    var re2 = /(?:السعر|سعر|السوم)\s*[:：]?\s*(\d{1,3}(?:[,٬]\d{3})+|\d{2,8})/g;
+    while ((m = re2.exec(t))) out.push(+m[1].replace(/[,٬]/g, ''));
+    out = out.filter(function (x) { return x >= 5 && x <= 10000000; });
+    var ads = 0, seen = {};
+    document.querySelectorAll('a[href]').forEach(function (a) {
+      var k = String(a.getAttribute('href')).match(/^(?:https?:\/\/[^/]*haraj[^/]*)?\/(?:[a-z]{2}\/)?(\d{6,})/);
+      if (k && !seen[k[1]]) { seen[k[1]] = 1; ads++; }
+    });
+    Nasher.market(JSON.stringify({ prices: out, ads: ads, url: location.href }));
+  }
+  // the ad links on this page (his own page in Haraj): number + title
+  function myAds() {
+    var out = [], seen = {};
+    document.querySelectorAll('a[href]').forEach(function (a) {
+      var href = a.href || '';
+      var k = href.match(/haraj\.com(?:\.sa)?\/(?:[a-z]{2}\/)?(\d{6,})/);
+      if (!k || seen[k[1]]) return;
+      var t = clean(a.innerText || a.getAttribute('title') || '');
+      if (!t) { var h = a.querySelector('h1,h2,h3,h4,img[alt]'); t = h ? clean(h.innerText || h.alt) : ''; }
+      seen[k[1]] = 1;
+      out.push({ url: href.split('?')[0].split('#')[0], title: t.slice(0, 80) });
+    });
+    Nasher.myAds(JSON.stringify(out));
+  }
+  function dump() {
+    try {
+      var o = ['URL ' + location.href], seen = 0;
+      all().forEach(function (e) {
+        if (seen > 1200) return;
+        try {
+          var tg = String(e.tagName || '').toLowerCase();
+          var role = e.getAttribute && e.getAttribute('role');
+          var want = /^(button|a|input|textarea|select|label|h1|h2|h3)$/.test(tg) || role || e.isContentEditable;
+          if (!want) return;
+          var t = clean(e.innerText || e.value || (e.getAttribute && e.getAttribute('aria-label')) || e.placeholder || '').slice(0, 60);
+          var id = e.id ? '#' + e.id : '';
+          var nm = e.name ? ' name=' + e.name : '';
+          if (!t && !id && tg != 'input' && tg != 'textarea') return;
+          var r = rect(e);
+          var v = (r.width > 0 && r.height > 0) ? (r.top < innerHeight && r.bottom > 0 ? '👁' : '↕') : '∅';
+          var ty = (typeof e.type == 'string' && e.type) ? '[' + e.type + ']' : '';
+          var ph = e.placeholder ? ' ph=«' + clean(e.placeholder).slice(0, 30) + '»' : '';
+          o.push(v + ' ' + tg + id + nm + ty + (role ? '{' + role + '}' : '') + ' «' + t + '»' + ph);
+          seen++;
+        } catch (x) {}
+      });
+      Nasher.page(o.join('\n'));
+    } catch (e) { L('⛔ ' + e); }
+  }
+
+  window.NS = { fill: fill, startAdd: startAdd, put: put, refresh: refresh, remove: remove, market: market, myAds: myAds, dump: dump };
+})();

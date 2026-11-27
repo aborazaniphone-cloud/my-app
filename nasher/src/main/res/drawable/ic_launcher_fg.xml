@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- a white price tag with a gold hole and gold rays: an ad going out -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M34,40 L58,40 L74,54 L58,68 L34,68 Z" />
+    <path android:fillColor="#C9A24A"
+        android:pathData="M58,51 A3,3 0 1,1 57.99,51 Z" />
+    <path android:fillColor="#C9A24A"
+        android:pathData="M39,50 L52,50 L52,53 L39,53 Z M39,56 L49,56 L49,59 L39,59 Z" />
+    <path android:fillColor="#C9A24A"
+        android:pathData="M78,44 L84,40 L85,42 L79,46 Z M79,53 L86,53 L86,55 L79,55 Z M78,64 L79,62 L85,66 L84,68 Z" />
+</vector>

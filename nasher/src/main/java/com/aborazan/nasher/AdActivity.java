@@ -1,0 +1,365 @@
+package com.aborazan.nasher;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Matrix;
+import android.media.ExifInterface;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+
+import static com.aborazan.nasher.Ui.*;
+
+/** One ad: written once here, then «🚀 انشر» / «💰 سعر السوق» / «✅ انباع». */
+public class AdActivity extends Activity {
+    private static final int MAX_PHOTOS = 10;
+    private Ad ad;
+    private EditText words, extra, price, city, category, title, body, link;
+    private LinearLayout photos;
+    private TextView state;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        getWindow().setStatusBarColor(GREEN);
+        long id = getIntent().getLongExtra("id", 0);
+        ad = id == 0 ? null : Ad.get(this, id);
+        if (ad == null) { ad = new Ad(); ad.id = System.currentTimeMillis(); ad.city = Prefs.city(this); }
+
+        ScrollView sv = new ScrollView(this);
+        sv.setBackgroundColor(CREAM);
+        LinearLayout col = column(this);
+        col.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        sv.addView(col);
+
+        col.addView(tv(this, id == 0 ? "➕ إعلان جديد" : "📝 الإعلان", 22, GREEN, true));
+        state = tv(this, ad.statusText(), 13, MUTED, false);
+        col.addView(state);
+
+        // 1) a few words → the writer
+        LinearLayout c1 = card(this);
+        c1.addView(tv(this, "✍️ وش تبيع؟ (كلمتين تكفي)", 14, INK, true));
+        words = input(this, "", "مثل: دهن عود كمبودي ١٢ مل", false);
+        words.setLayoutParams(wrap(6));
+        c1.addView(words);
+        extra = input(this, "", "تفاصيل إضافية، كل سطر نقطة (اختياري)\nمثل: معتق ٣ سنوات\nالشحن متاح لكل المدن", true);
+        extra.setMinLines(3);
+        extra.setLayoutParams(wrap(6));
+        c1.addView(extra);
+        LinearLayout r1 = new LinearLayout(this);
+        r1.setOrientation(LinearLayout.HORIZONTAL);
+        price = input(this, ad.price, "السعر (ريال)", false);
+        price.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        city = input(this, ad.city, "المدينة", false);
+        LinearLayout.LayoutParams h1 = new LinearLayout.LayoutParams(0, -2, 1); h1.setMarginEnd(dp(this, 6));
+        r1.addView(price, h1);
+        r1.addView(city, new LinearLayout.LayoutParams(0, -2, 1));
+        r1.setLayoutParams(wrap(6));
+        c1.addView(r1);
+        LinearLayout r2 = new LinearLayout(this);
+        r2.setOrientation(LinearLayout.HORIZONTAL);
+        r2.setLayoutParams(wrap(8));
+        LinearLayout.LayoutParams h2 = new LinearLayout.LayoutParams(0, dp(this, 44), 1); h2.setMarginEnd(dp(this, 6));
+        r2.addView(button(this, "✍️ رتّب الإعلان", GOLD, INK, v -> write()), h2);
+        r2.addView(button(this, "💰 سعر السوق", PALE, INK, v -> market()), new LinearLayout.LayoutParams(0, dp(this, 44), 1));
+        c1.addView(r2);
+        col.addView(c1);
+
+        // 2) the ad as it goes to Haraj
+        LinearLayout c2 = card(this);
+        c2.addView(tv(this, "📣 الإعلان في حراج", 14, INK, true));
+        title = input(this, ad.title, "العنوان", false);
+        title.setLayoutParams(wrap(6));
+        c2.addView(title);
+        body = input(this, ad.body, "الوصف", true);
+        body.setMinLines(6);
+        body.setLayoutParams(wrap(6));
+        c2.addView(body);
+        category = input(this, ad.category, "القسم في حراج (لك أنت، تختاره هناك) مثل: عطور ← عود", false);
+        category.setLayoutParams(wrap(6));
+        c2.addView(category);
+        col.addView(c2);
+
+        // 3) photos
+        LinearLayout c3 = card(this);
+        c3.addView(tv(this, "🖼 الصور (حتى " + MAX_PHOTOS + ")", 14, INK, true));
+        photos = new LinearLayout(this);
+        photos.setOrientation(LinearLayout.HORIZONTAL);
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.addView(photos);
+        hs.setLayoutParams(wrap(6));
+        c3.addView(hs);
+        c3.addView(button(this, "➕ أضف صور", PALE, INK, v -> pickPhotos()), full(this, 42, 8));
+        col.addView(c3);
+
+        // 4) actions
+        LinearLayout c4 = card(this);
+        c4.addView(button(this, "🚀 انشر في حراج", GREEN, WHITE, v -> publish()), full(this, 50, 0));
+        c4.addView(tv(this, "يفتح «أضف إعلان» ويعبّي العنوان والوصف والسعر والصور، ويوقف قبل زر النشر عشان تراجع وتضغطه أنت.", 12, MUTED, false));
+        c4.addView(tv(this, "\n🔗 رابط الإعلان في حراج", 13, INK, true));
+        link = input(this, ad.harajUrl, "ينحفظ لحاله بعد النشر، أو الصقه هنا", false);
+        link.setLayoutParams(wrap(6));
+        c4.addView(link);
+        LinearLayout r4 = new LinearLayout(this);
+        r4.setOrientation(LinearLayout.HORIZONTAL);
+        r4.setLayoutParams(wrap(8));
+        LinearLayout.LayoutParams h4 = new LinearLayout.LayoutParams(0, dp(this, 44), 1); h4.setMarginEnd(dp(this, 6));
+        r4.addView(button(this, "✅ انباع", OK, WHITE, v -> sold()), h4);
+        LinearLayout.LayoutParams h5 = new LinearLayout.LayoutParams(0, dp(this, 44), 1); h5.setMarginEnd(dp(this, 6));
+        r4.addView(button(this, "📋 انسخ النص", PALE, INK, v -> copyAll()), h5);
+        r4.addView(button(this, "🗑 احذف", PALE, RED, v -> remove()), new LinearLayout.LayoutParams(0, dp(this, 44), 1));
+        c4.addView(r4);
+        col.addView(c4);
+
+        setContentView(sv);
+        showPhotos();
+    }
+
+    private LinearLayout.LayoutParams wrap(int top) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.setMargins(0, dp(this, top), 0, 0);
+        return p;
+    }
+
+    @Override protected void onPause() { super.onPause(); save(false); }
+
+    @Override protected void onResume() {
+        super.onResume();
+        // the browser may have changed it (link saved, price from the market, sold)
+        Ad fresh = Ad.get(this, ad.id);
+        if (fresh != null) {
+            ad = fresh;
+            if (!price.getText().toString().equals(ad.price)) price.setText(ad.price);
+            if (!link.getText().toString().equals(ad.harajUrl)) link.setText(ad.harajUrl);
+            state.setText(ad.statusText());
+        }
+    }
+
+    /** Fields → the ad. An empty new ad is not kept. */
+    private boolean save(boolean say) {
+        ad.title = title.getText().toString().trim();
+        ad.body = body.getText().toString().trim();
+        ad.price = price.getText().toString().trim();
+        ad.city = city.getText().toString().trim();
+        ad.category = category.getText().toString().trim();
+        String l = link.getText().toString().trim();
+        if (!l.equals(ad.harajUrl)) {
+            ad.harajUrl = l;
+            if (Ad.isAdUrl(l) && !ad.sold()) { ad.status = Ad.POSTED; if (ad.postedAt == 0) ad.postedAt = System.currentTimeMillis(); }
+        }
+        boolean empty = ad.title.isEmpty() && ad.body.isEmpty() && ad.photos.isEmpty() && ad.harajUrl.isEmpty();
+        if (empty && Ad.get(this, ad.id) == null) return false;
+        ad.save(this);
+        state.setText(ad.statusText());
+        if (say) Toast.makeText(this, "✅ انحفظ", Toast.LENGTH_SHORT).show();
+        return true;
+    }
+
+    private void write() {
+        String w = words.getText().toString().trim();
+        if (w.isEmpty()) w = title.getText().toString().trim();
+        if (w.isEmpty()) { Toast.makeText(this, "اكتب وش تبيع بكلمتين", Toast.LENGTH_LONG).show(); words.requestFocus(); return; }
+        Writer.Result r = Writer.write(this, w, extra.getText().toString(), price.getText().toString(), city.getText().toString());
+        Runnable apply = () -> { title.setText(r.title); body.setText(r.body); save(false); };
+        if (title.getText().length() > 0 || body.getText().length() > 0) {
+            new AlertDialog.Builder(this).setTitle("✍️ أبدّل العنوان والوصف؟")
+                    .setMessage(r.title + "\n\n" + r.body)
+                    .setPositiveButton("بدّل", (d, x) -> apply.run())
+                    .setNegativeButton("لا", null).show();
+        } else apply.run();
+    }
+
+    private void market() {
+        String q = words.getText().toString().trim();
+        if (q.isEmpty()) q = title.getText().toString().replaceFirst("^للبيع\\s*", "").trim();
+        EditText e = input(this, q, "وش أبحث عنه في حراج؟", false);
+        LinearLayout box = new LinearLayout(this);
+        box.setPadding(dp(this, 20), dp(this, 8), dp(this, 20), 0);
+        box.addView(e, new LinearLayout.LayoutParams(-1, -2));
+        new AlertDialog.Builder(this).setTitle("💰 سعر السوق في حراج")
+                .setMessage("يفتح بحث حراج ويقرأ الأسعار المكتوبة في الإعلانات.")
+                .setView(box)
+                .setPositiveButton("ابحث", (d, x) -> {
+                    String s = e.getText().toString().trim();
+                    if (s.isEmpty()) return;
+                    if (!save(false)) ad.save(this);
+                    startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_MARKET, s).putExtra(HarajActivity.EXTRA_AD, ad.id));
+                })
+                .setNegativeButton("إلغاء", null).show();
+    }
+
+    private void publish() {
+        save(false);
+        if (ad.title.isEmpty() || ad.body.isEmpty()) { Toast.makeText(this, "اكتب العنوان والوصف أول (أو «✍️ رتّب الإعلان»)", Toast.LENGTH_LONG).show(); return; }
+        if (ad.posted() && ad.hasUrl()) {
+            new AlertDialog.Builder(this).setTitle("🚀 الإعلان منشور من قبل")
+                    .setMessage("هذا الإعلان له رابط في حراج. تبي تنشره مرة ثانية كإعلان جديد؟\n\nحراج ما يحب الإعلانات المكررة — الأفضل «🔄 حدّث».")
+                    .setPositiveButton("انشر نسخة جديدة", (d, x) -> openPublish())
+                    .setNegativeButton("لا", null).show();
+            return;
+        }
+        if (ad.photos.isEmpty()) {
+            new AlertDialog.Builder(this).setTitle("🖼 بدون صور؟")
+                    .setMessage("الإعلانات اللي فيها صور تنشاف أكثر بكثير.")
+                    .setPositiveButton("انشر بدون صور", (d, x) -> openPublish())
+                    .setNegativeButton("أضيف صور", (d, x) -> pickPhotos()).show();
+            return;
+        }
+        openPublish();
+    }
+
+    private void openPublish() {
+        startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_PUBLISH, ad.id));
+    }
+
+    private void sold() {
+        save(false);
+        if (ad.sold()) { Toast.makeText(this, "مُعلّم مباع من قبل", Toast.LENGTH_SHORT).show(); return; }
+        AlertDialog.Builder d = new AlertDialog.Builder(this).setTitle("✅ انباع؟");
+        if (ad.hasUrl()) {
+            d.setMessage("أفتح الإعلان في حراج وأحذفه، وأعلّمه «مباع» هنا؟")
+                    .setPositiveButton("احذفه من حراج", (x, w) -> startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_SOLD, ad.id)))
+                    .setNeutralButton("علّمه مباع بس", (x, w) -> markSold());
+        } else {
+            d.setMessage("ما عندي رابطه في حراج، فأعلّمه «مباع» هنا بس.").setPositiveButton("علّمه مباع", (x, w) -> markSold());
+        }
+        d.setNegativeButton("إلغاء", null).show();
+    }
+
+    private void markSold() {
+        ad.status = Ad.SOLD;
+        ad.save(this);
+        state.setText(ad.statusText());
+    }
+
+    private void copyAll() {
+        save(false);
+        String t = ad.title + "\n\n" + ad.body;
+        ClipboardManager cb = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        cb.setPrimaryClip(ClipData.newPlainText("الإعلان", t));
+        Toast.makeText(this, "✅ نسخت العنوان والوصف", Toast.LENGTH_SHORT).show();
+    }
+
+    private void remove() {
+        new AlertDialog.Builder(this).setTitle("🗑 أحذف الإعلان من ناشر؟")
+                .setMessage("ينحذف من التطبيق بس، وما يتأثر إعلانك في حراج.")
+                .setPositiveButton("احذف", (d, w) -> { ad.delete(this); finish(); })
+                .setNegativeButton("إلغاء", null).show();
+    }
+
+    // ------------------------------------------------------------------ photos
+
+    private void pickPhotos() {
+        if (ad.photos.size() >= MAX_PHOTOS) { Toast.makeText(this, "وصلت " + MAX_PHOTOS + " صور", Toast.LENGTH_SHORT).show(); return; }
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
+                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        try { startActivityForResult(Intent.createChooser(i, "اختر الصور"), 5); }
+        catch (Exception e) { Toast.makeText(this, "ما لقيت تطبيق صور", Toast.LENGTH_SHORT).show(); }
+    }
+
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != 5 || res != RESULT_OK || data == null) return;
+        int added = 0;
+        if (data.getClipData() != null) {
+            ClipData cd = data.getClipData();
+            for (int i = 0; i < cd.getItemCount() && ad.photos.size() < MAX_PHOTOS; i++) if (copyPhoto(cd.getItemAt(i).getUri())) added++;
+        } else if (data.getData() != null && copyPhoto(data.getData())) added++;
+        if (added > 0) { ad.save(this); showPhotos(); }
+    }
+
+    /** A copy in the app's folder: max 1600 px, upright, JPEG — light enough for Haraj. */
+    private boolean copyPhoto(Uri u) {
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            try (InputStream in = getContentResolver().openInputStream(u)) { BitmapFactory.decodeStream(in, null, o); }
+            int big = Math.max(o.outWidth, o.outHeight), s = 1;
+            while (big / (s * 2) >= 1600) s *= 2;
+            BitmapFactory.Options o2 = new BitmapFactory.Options();
+            o2.inSampleSize = s;
+            Bitmap bm;
+            try (InputStream in = getContentResolver().openInputStream(u)) { bm = BitmapFactory.decodeStream(in, null, o2); }
+            if (bm == null) return false;
+            int rot = 0;
+            try (InputStream in = getContentResolver().openInputStream(u)) {
+                int or = new ExifInterface(in).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
+                rot = or == ExifInterface.ORIENTATION_ROTATE_90 ? 90 : or == ExifInterface.ORIENTATION_ROTATE_180 ? 180 : or == ExifInterface.ORIENTATION_ROTATE_270 ? 270 : 0;
+            } catch (Exception ignored) {}
+            float k = Math.min(1f, 1600f / Math.max(bm.getWidth(), bm.getHeight()));
+            Matrix m = new Matrix();
+            m.postScale(k, k);
+            m.postRotate(rot);
+            Bitmap out = Bitmap.createBitmap(bm, 0, 0, bm.getWidth(), bm.getHeight(), m, true);
+            File f = new File(ad.dir(this), "p" + System.currentTimeMillis() + "_" + ad.photos.size() + ".jpg");
+            try (FileOutputStream fo = new FileOutputStream(f)) { out.compress(Bitmap.CompressFormat.JPEG, 85, fo); }
+            ad.photos.add(f.getAbsolutePath());
+            return true;
+        } catch (Exception e) {
+            Toast.makeText(this, "⛔ صورة ما انفتحت", Toast.LENGTH_SHORT).show();
+            return false;
+        }
+    }
+
+    private void showPhotos() {
+        photos.removeAllViews();
+        if (ad.photos.isEmpty()) { photos.addView(tv(this, "ما فيه صور للحين", 13, MUTED, false)); return; }
+        for (int i = 0; i < ad.photos.size(); i++) {
+            final int at = i;
+            FrameLayout fr = new FrameLayout(this);
+            ImageView iv = new ImageView(this);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inSampleSize = 4;
+            iv.setImageBitmap(BitmapFactory.decodeFile(ad.photos.get(i), o));
+            iv.setBackground(round(this, PALE, 12));
+            iv.setClipToOutline(true);
+            fr.addView(iv, new FrameLayout.LayoutParams(dp(this, 86), dp(this, 86)));
+            TextView x = tv(this, i == 0 ? "⭐" : "✕", 13, WHITE, true);
+            x.setGravity(Gravity.CENTER);
+            x.setBackground(round(this, i == 0 ? GOLD : 0xAA000000, 12));
+            FrameLayout.LayoutParams xp = new FrameLayout.LayoutParams(dp(this, 24), dp(this, 24), Gravity.TOP | Gravity.END);
+            xp.setMargins(dp(this, 4), dp(this, 4), dp(this, 4), dp(this, 4));
+            fr.addView(x, xp);
+            fr.setOnClickListener(v -> photoMenu(at));
+            LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-2, -2);
+            fp.setMarginEnd(dp(this, 8));
+            photos.addView(fr, fp);
+        }
+    }
+
+    private void photoMenu(int i) {
+        String[] opts = i == 0 ? new String[]{"🗑 احذف الصورة"} : new String[]{"⭐ خلها الصورة الأولى", "🗑 احذف الصورة"};
+        new AlertDialog.Builder(this).setItems(opts, (d, w) -> {
+            boolean first = i != 0 && w == 0;
+            if (first) {
+                String p = ad.photos.remove(i);
+                ad.photos.add(0, p);
+            } else {
+                String p = ad.photos.remove(i);
+                new File(p).delete();
+            }
+            ad.save(this);
+            showPhotos();
+        }).show();
+    }
+}
