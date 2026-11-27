@@ -150,6 +150,7 @@ public class SallaWebActivity extends Activity {
             resetLabel(true);
             orderId = 0;
             pending = "SP.labelOnly(" + org.json.JSONObject.quote(lno) + ")";
+            if (i.getBooleanExtra("bg", false)) { i.removeExtra("bg"); goBack(); }
             lines.setLength(0);
             note("📦 بوليصة لطلب سابق #" + lno);
             if (web.getUrl() != null && web.getUrl().contains("s.salla.sa/orders") && web.getProgress() == 100) web.loadUrl(HOME);
@@ -160,6 +161,7 @@ public class SallaWebActivity extends Activity {
         i.removeExtra("orderId");
         boolean withLabel = i.getBooleanExtra("label", false);
         i.removeExtra("label");
+        if (i.getBooleanExtra("bg", false)) { i.removeExtra("bg"); goBack(); }
         Order oo = Order.get(this, id);
         if (withLabel && oo != null && !oo.paid() && !oo.cod()) { withLabel = false; Toast.makeText(this, "📦 الطلب غير مدفوع — ما تنصدر بوليصة قبل الدفع", Toast.LENGTH_LONG).show(); }
         resetLabel(withLabel);
@@ -268,11 +270,13 @@ public class SallaWebActivity extends Activity {
             runOnUiThread(t);
             try { return t.get(2, java.util.concurrent.TimeUnit.SECONDS); } catch (Exception e) { return ""; }
         }
+        @JavascriptInterface public void progress(int pct, String next) { Bubble.progress(pct, next); }
         @JavascriptInterface public void fileUrl(String url) { runOnUiThread(() -> SallaWebActivity.this.fileUrl(url)); }
         @JavascriptInterface public void fileData(String b64, String mime) { runOnUiThread(() -> SallaWebActivity.this.fileData(b64, mime)); }
         @JavascriptInterface public void labelArm(String no) { runOnUiThread(() -> { labelArmedNo = no; lastLabelNo = no; labelArmedAt = System.currentTimeMillis(); note("📦 ينتظر ملف البوليصة…"); root.postDelayed(() -> { if (labelArmedNo != null && System.currentTimeMillis() - labelArmedAt >= 29000) fileFailed("ملف البوليصة ما وصل خلال 30 ثانية"); }, 30000); }); }
         @JavascriptInterface public void labelFailed(String why) { runOnUiThread(() -> SallaWebActivity.this.labelFailed(why)); }
         @JavascriptInterface public void stopped(String where) {
+            Bubble.progress(-1, where);
             runOnUiThread(() -> { endRun(); if (orderId != 0) { NoticeActivity.show(SallaWebActivity.this, "⛔ الطلب وقف", "وقف عند «" + where + "» وما انعمل الطلب. شوف السجل في سلة داخل التطبيق."); orderId = 0; } });
         }
     }
@@ -408,6 +412,7 @@ public class SallaWebActivity extends Activity {
 
     /** Opens the order's invoice page in a hidden browser (same login) and prints it straight to a PDF. */
     private void makeInvoice(String no, String id) {
+        Bubble.progress(92, "الفاتورة والإرسال");
         final long t0 = System.currentTimeMillis();
         if (invWeb != null) { root.removeView(invWeb); invWeb.destroy(); }
         invDone = false;
@@ -544,7 +549,7 @@ public class SallaWebActivity extends Activity {
     private void labelFailed(String why) {
         if (labelDone && labelFile != null) return;
         labelArmedNo = null;
-        if (!labelWanted) { note("⛔ " + why); endRun(); return; }
+        if (!labelWanted) { note("⛔ " + why); endRun(); Bubble.progress(-1, "البوليصة"); return; }
         labelDone = true;
         note("⛔ البوليصة: " + why);
         NoticeActivity.show(this, "📦 البوليصة ما انعملت", why + "\n\nالطلب نفسه سليم" + (heldInvoice != null ? "، والفاتورة بترسل للعميل بدون البوليصة." : "."));
@@ -647,6 +652,13 @@ public class SallaWebActivity extends Activity {
     /** «تم إضافة طلبك…» then the invoice PDF to the customer, sent on their own (WhatsApp's send pressed by the bubble service). */
     // ------------------------------------------------------------------ a run keeps going outside the app
 
+    /** Started from the bubble with «keep going outside»: back to WhatsApp at once, the page runs in the see-through window. */
+    private void goBack() {
+        running = true;
+        Bubble.progress(0, "يفتح سلة");
+        root.postDelayed(() -> { try { moveTaskToBack(true); } catch (Exception ignored) {} }, 350);
+    }
+
     private void startRun() {
         running = true;
         RunService.start(this, "يكمل حتى لو طلعت من التطبيق — لا تقفله");
@@ -687,6 +699,7 @@ public class SallaWebActivity extends Activity {
 
     private void sendInvoice(java.io.File f) {
         endRun();
+        try { Bubble.progress(100, "#" + new org.json.JSONObject(invInfo == null ? "{}" : invInfo).optString("no")); } catch (Exception e) { Bubble.progress(100, ""); }
         String name = "", phone = "", total = "", no = "", link = "";
         boolean paid = true, cod = false;
         try {

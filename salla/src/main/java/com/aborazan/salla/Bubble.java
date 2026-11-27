@@ -54,6 +54,79 @@ public class Bubble extends AccessibilityService {
         try { b.wm.addView(v, p); return true; } catch (Exception e) { Pilot.note("float failed: " + e); return false; }
     }
 
+    // ------------------------------------------------------------------ progress of an order, above the bubble (in any app)
+
+    private TextView chip;
+    private int chipPct, chipCap;
+    private String chipNext = "";
+    private final Runnable creep = new Runnable() {
+        @Override public void run() {
+            if (chip == null) return;
+            if (chipPct < chipCap) { chipPct++; paintChip(); }
+            h.postDelayed(this, 700);
+        }
+    };
+
+    /** pct = done so far; next = the step under way. pct 100 → done (no = order number); pct < 0 → stopped there. */
+    static void progress(int pct, String next) {
+        Bubble b = instance;
+        if (b == null) return;
+        b.h.post(() -> b.showProgress(pct, next));
+    }
+
+    private void showProgress(int pct, String next) {
+        if (wm == null) return;
+        if (chip == null) {
+            chip = new TextView(this);
+            chip.setTextSize(13);
+            chip.setTextColor(WHITE);
+            chip.setPadding(px(12), px(6), px(12), px(6));
+            chip.setElevation(px(8));
+            chip.setOnClickListener(v -> {
+                try { startActivity(new Intent(this, SallaWebActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)); } catch (Exception ignored) {}
+            });
+            WindowManager.LayoutParams p = new WindowManager.LayoutParams(-2, -2, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT);
+            p.gravity = Gravity.TOP | Gravity.START;
+            p.x = Order.prefs(this).getInt("bx", px(10));
+            p.y = Math.max(px(30), Order.prefs(this).getInt("by", px(220)) - px(40));
+            try { wm.addView(chip, p); } catch (Exception e) { chip = null; return; }
+            chipPct = 0;
+            h.removeCallbacks(creep);
+            h.postDelayed(creep, 700);
+        }
+        h.removeCallbacks(hideChip);
+        if (pct < 0) { // stopped
+            h.removeCallbacks(creep);
+            chip.setBackground(round(this, 0xFFC0392B, 16));
+            chip.setText("⛔ وقف عند " + next + " — اضغط للسجل");
+            h.postDelayed(hideChip, 60_000);
+            return;
+        }
+        if (pct >= 100) {
+            h.removeCallbacks(creep);
+            chip.setBackground(round(this, 0xFF2E7D5B, 16));
+            chip.setText("✅ تم" + (next == null || next.isEmpty() ? "" : " " + next));
+            h.postDelayed(hideChip, 8000);
+            return;
+        }
+        chipPct = Math.max(chipPct, pct);
+        chipCap = Math.min(99, pct + 12); // creeps on a little while the next step runs
+        chipNext = next == null ? "" : next;
+        paintChip();
+    }
+
+    private void paintChip() {
+        if (chip == null) return;
+        chip.setBackground(round(this, TEAL, 16));
+        chip.setText("⏳ " + chipPct + "٪" + (chipNext.isEmpty() ? "" : " — " + chipNext));
+    }
+
+    private final Runnable hideChip = () -> {
+        h.removeCallbacks(creep);
+        if (chip != null) { try { wm.removeView(chip); } catch (Exception ignored) {} chip = null; }
+    };
+
     static void release(View v) {
         Bubble b = instance;
         if (b == null || b.wm == null) return;

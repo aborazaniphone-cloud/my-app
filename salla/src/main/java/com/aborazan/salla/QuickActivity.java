@@ -252,7 +252,7 @@ public class QuickActivity extends Activity {
     }
 
     static boolean startWaybill(Activity a, String no, String name) {
-        a.startActivity(new Intent(a, SallaWebActivity.class).putExtra("labelNo", no)
+        a.startActivity(new Intent(a, SallaWebActivity.class).putExtra("labelNo", no).putExtra("bg", Order.prefs(a).getBoolean("floatOn", true) && Bubble.on())
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
         Toast.makeText(a, "📦 أصدر بوليصة الطلب #" + no + " في سلة داخل التطبيق…", Toast.LENGTH_LONG).show();
         return true;
@@ -316,9 +316,11 @@ public class QuickActivity extends Activity {
             return false;
         }
         // the order is made in Salla inside this app (the Salla app isn't used any more)
-        a.startActivity(new Intent(a, SallaWebActivity.class).putExtra("orderId", o.id).putExtra("label", withLabel)
+        boolean bg = Order.prefs(a).getBoolean("floatOn", true) && Bubble.on();
+        a.startActivity(new Intent(a, SallaWebActivity.class).putExtra("orderId", o.id).putExtra("label", withLabel).putExtra("bg", bg)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
-        Toast.makeText(a, withLabel ? "🚀📦 أسوي الطلب والبوليصة في سلة داخل التطبيق…" : "🚀 أسوي الطلب في سلة داخل التطبيق…", Toast.LENGTH_LONG).show();
+        Toast.makeText(a, bg ? (withLabel ? "🚀📦 بدأ الطلب والبوليصة — كمّل شغلك، التقدم فوق الفقاعة" : "🚀 بدأ الطلب — كمّل شغلك، التقدم فوق الفقاعة")
+                : withLabel ? "🚀📦 أسوي الطلب والبوليصة في سلة داخل التطبيق…" : "🚀 أسوي الطلب في سلة داخل التطبيق…", Toast.LENGTH_LONG).show();
         return true;
     }
 }

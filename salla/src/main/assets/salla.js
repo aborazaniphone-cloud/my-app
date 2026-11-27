@@ -1125,6 +1125,7 @@
     keepT0 = true; T0 = Date.now();
     try {
       L('📦 بوليصة للطلب #' + no);
+      try { Pilot.progress(5, 'يفتح الطلب'); } catch (e) {}
       var net = await netCheck();
       if (net < 0) { L('⛔ النت مقطوع'); Pilot.labelFailed('النت مقطوع'); return false; }
       SLOW = net < 500 ? 1 : net < 2000 ? 1.5 : 2.5;
@@ -1143,7 +1144,9 @@
         await sleep(800);
       }
       if (!hasText('الطلب مدفوع') && !hasText('عند الاستلام')) { Pilot.labelFailed('الطلب غير مدفوع — ما تنصدر بوليصة قبل الدفع'); return false; }
+      try { Pilot.progress(40, 'البوليصة'); } catch (e) {}
       if (!(await waybill(no))) return false;
+      try { Pilot.progress(80, 'الفاتورة'); } catch (e) {}
       var id = orderId();
       var info = orderInfo();
       if (!info.no) info.no = no;
@@ -1168,13 +1171,17 @@
   async function full(o) {
     keepT0 = true; T0 = Date.now();
     var marks = [], last = T0;
+    var PCT = { 'طلب جديد': 10, 'العنوان': 25, 'المنتجات': 40, 'العميل': 55, 'الدفع': 70, 'إنشاء': 80, 'البوليصة': 90, 'البوليصة ⛔': 90 };
+    var NEXT = { 'طلب جديد': 'العنوان', 'العنوان': 'المنتجات', 'المنتجات': 'العميل', 'العميل': 'الدفع', 'الدفع': 'إنشاء الطلب', 'إنشاء': o.label ? 'البوليصة' : 'الفاتورة', 'البوليصة': 'الفاتورة', 'البوليصة ⛔': 'الفاتورة' };
     function mark(n) {
+      try { Pilot.progress(PCT[n] || 0, NEXT[n] || ''); } catch (e) {}
       var now = Date.now(), took = (now - last) / 1000;
       marks.push(n + ' ' + took.toFixed(1)); last = now;
       if (took > 20 * SLOW && SLOW < 3) { SLOW = Math.min(3, SLOW + 0.5); L('🐢 «' + n + '» أخذت ' + took.toFixed(0) + ' ث — الانتظار صار ×' + SLOW); }
     }
     function stop(n) { L('⛔ وقف عند «' + n + '» — ما انعمل الطلب'); Pilot.stopped(n); return false; }
     try {
+      try { Pilot.progress(1, 'طلب جديد'); } catch (e) {}
       var lines = o.lines || [];
       if (!lines.length) { L('⛔ ما فيه منتجات'); return false; }
       var amt = o.amount === '' || o.amount == null ? -1 : parseFloat(o.amount);
