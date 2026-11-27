@@ -39,6 +39,7 @@ public class Bubble extends AccessibilityService {
     private WindowManager.LayoutParams lp;
     private String where = "";
     private boolean hiddenForNow;
+    private boolean dropHidden; // thrown on the ✕: back with the next copied message
     private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
 
     static boolean on() { return instance != null; }
@@ -58,6 +59,7 @@ public class Bubble extends AccessibilityService {
 
     private TextView chip, chipStop;
     private android.widget.LinearLayout chipBox;
+    private WindowManager.LayoutParams chipLp;
     /** ⏹ pressed: whatever is still to go to the customer is dropped. */
     static volatile boolean halt;
     private int chipPct, chipCap;
@@ -116,8 +118,33 @@ public class Bubble extends AccessibilityService {
             WindowManager.LayoutParams p = new WindowManager.LayoutParams(-2, -2, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT);
             p.gravity = Gravity.TOP | Gravity.START;
-            p.x = Order.prefs(this).getInt("bx", px(10));
-            p.y = Math.max(px(30), Order.prefs(this).getInt("by", px(220)) - px(44));
+            // its own place once he has moved it; above the bubble till then
+            p.x = Order.prefs(this).getInt("cx", Order.prefs(this).getInt("bx", px(10)));
+            p.y = Order.prefs(this).getInt("cy", Math.max(px(30), Order.prefs(this).getInt("by", px(220)) - px(44)));
+            chipLp = p;
+            final float[] cd = new float[4];
+            final boolean[] cm = {false};
+            View.OnTouchListener drag = (v, ev) -> {
+                switch (ev.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        cd[0] = ev.getRawX(); cd[1] = ev.getRawY(); cd[2] = chipLp.x; cd[3] = chipLp.y; cm[0] = false;
+                        return false;
+                    case MotionEvent.ACTION_MOVE:
+                        float dx = ev.getRawX() - cd[0], dy = ev.getRawY() - cd[1];
+                        if (Math.abs(dx) + Math.abs(dy) > px(8)) cm[0] = true;
+                        if (cm[0] && chipBox != null) {
+                            chipLp.x = (int) (cd[2] + dx); chipLp.y = (int) (cd[3] + dy);
+                            try { wm.updateViewLayout(chipBox, chipLp); } catch (Exception ignored) {}
+                        }
+                        return cm[0];
+                    case MotionEvent.ACTION_UP:
+                        if (cm[0]) Order.prefs(this).edit().putInt("cx", chipLp.x).putInt("cy", chipLp.y).apply();
+                        return cm[0];
+                    default:
+                        return cm[0];
+                }
+            };
+            chip.setOnTouchListener(drag);
             try { wm.addView(chipBox, p); } catch (Exception e) { chip = null; chipBox = null; return; }
             chipPct = 0;
             h.removeCallbacks(creep);
@@ -183,6 +210,7 @@ public class Bubble extends AccessibilityService {
             if (why != null) { // a message was copied: show the bubble for 30 s
                 Pilot.note("🧾 copy seen in WhatsApp (" + why + ") — bubble for 30 s");
                 copyUntil = System.currentTimeMillis() + 30_000;
+                if (dropHidden) { dropHidden = false; hiddenForNow = false; }
                 h.removeCallbacks(waUpdate);
                 h.postDelayed(waUpdate, 30_200);
                 updateWa();
@@ -251,14 +279,26 @@ public class Bubble extends AccessibilityService {
                     return false;
                 case MotionEvent.ACTION_MOVE:
                     float dx = ev.getRawX() - d[0], dy = ev.getRawY() - d[1];
-                    if (Math.abs(dx) + Math.abs(dy) > px(8)) moved[0] = true;
+                    if (Math.abs(dx) + Math.abs(dy) > px(8)) { if (!moved[0]) showDrop(); moved[0] = true; }
                     if (moved[0]) {
                         lp.x = (int) (d[2] + dx); lp.y = (int) (d[3] + dy);
                         try { wm.updateViewLayout(bubble, lp); } catch (Exception ignored) {}
+                        markDrop(overDrop(ev.getRawX(), ev.getRawY()));
                     }
                     return moved[0];
                 case MotionEvent.ACTION_UP:
-                    if (moved[0]) Order.prefs(this).edit().putInt("bx", lp.x).putInt("by", lp.y).apply();
+                case MotionEvent.ACTION_CANCEL:
+                    if (moved[0]) {
+                        boolean drop = overDrop(ev.getRawX(), ev.getRawY());
+                        hideDrop();
+                        if (drop) {
+                            // on the ✕: gone until the next copied message, and back where it was
+                            lp.x = (int) d[2]; lp.y = (int) d[3];
+                            dropHidden = true; hiddenForNow = true;
+                            hideAll();
+                            toast("خفيت الفقاعة — ترجع أول ما تنسخ طلب");
+                        } else Order.prefs(this).edit().putInt("bx", lp.x).putInt("by", lp.y).apply();
+                    }
                     return moved[0];
                 default:
                     return moved[0];
@@ -317,6 +357,38 @@ public class Bubble extends AccessibilityService {
         try { AccessibilityNodeInfo src = e.getSource(); if (src != null && src.getViewIdResourceName() != null) id = src.getViewIdResourceName(); } catch (Exception ignored) {}
         if (t.equals("copy") || t.equals("نسخ") || t.equals("نسخ الرسالة") || t.equals("copy message") || id.contains("copy")) return "button «" + t + "» " + id; // only copy taps are logged (by the caller) — no names, no other taps
         return null;
+    }
+
+    // the ✕ at the top while the bubble is dragged: dropped on it, the bubble goes
+    private TextView drop;
+    private void showDrop() {
+        if (drop != null || wm == null) return;
+        drop = new TextView(this);
+        drop.setText("✕");
+        drop.setTextSize(24);
+        drop.setTextColor(WHITE);
+        drop.setGravity(Gravity.CENTER);
+        drop.setBackground(round(this, 0xAA000000, 32));
+        WindowManager.LayoutParams p = new WindowManager.LayoutParams(px(64), px(64), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT);
+        p.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        p.y = px(60);
+        try { wm.addView(drop, p); } catch (Exception e) { drop = null; }
+    }
+    private boolean dropHot;
+    private void markDrop(boolean hot) {
+        if (drop == null || hot == dropHot) return;
+        dropHot = hot;
+        drop.setBackground(round(this, hot ? 0xFFC0392B : 0xAA000000, 32));
+        drop.setScaleX(hot ? 1.25f : 1f); drop.setScaleY(hot ? 1.25f : 1f);
+    }
+    private boolean overDrop(float x, float y) {
+        int w = getResources().getDisplayMetrics().widthPixels;
+        return y < px(170) && Math.abs(x - w / 2f) < px(90);
+    }
+    private void hideDrop() {
+        dropHot = false;
+        if (drop != null) { try { wm.removeView(drop); } catch (Exception ignored) {} drop = null; }
     }
 
     private void hideAll() {
