@@ -44,7 +44,7 @@ import static com.aborazan.nasher.Ui.*;
 public class HarajActivity extends Activity {
     static final String HOME = "https://haraj.com.sa/";
     static final String EXTRA_PUBLISH = "publish", EXTRA_REFRESH_ALL = "refreshAll", EXTRA_SOLD = "sold",
-            EXTRA_MARKET = "market", EXTRA_AD = "ad";
+            EXTRA_MARKET = "market", EXTRA_AD = "ad", EXTRA_TEACH = "teach";
 
     private WebView web;
     private TextView status, log;
@@ -135,11 +135,12 @@ public class HarajActivity extends Activity {
 
     private void take(Intent i) {
         if (i == null) { buildChips(); return; }
-        long pub = i.getLongExtra(EXTRA_PUBLISH, 0), sold = i.getLongExtra(EXTRA_SOLD, 0);
+        long pub = i.getLongExtra(EXTRA_PUBLISH, 0), sold = i.getLongExtra(EXTRA_SOLD, 0), teach = i.getLongExtra(EXTRA_TEACH, 0);
         String q = i.getStringExtra(EXTRA_MARKET);
         boolean all = i.getBooleanExtra(EXTRA_REFRESH_ALL, false);
-        i.removeExtra(EXTRA_PUBLISH); i.removeExtra(EXTRA_SOLD); i.removeExtra(EXTRA_MARKET); i.removeExtra(EXTRA_REFRESH_ALL);
-        if (pub != 0) startPublish(pub);
+        i.removeExtra(EXTRA_PUBLISH); i.removeExtra(EXTRA_SOLD); i.removeExtra(EXTRA_TEACH); i.removeExtra(EXTRA_MARKET); i.removeExtra(EXTRA_REFRESH_ALL);
+        if (teach != 0) startTeach(teach);
+        else if (pub != 0) startPublish(pub);
         else if (sold != 0) startSold(sold);
         else if (q != null) startMarket(i.getLongExtra(EXTRA_AD, 0), q);
         else if (all) web.postDelayed(this::startRefreshAll, 1200);
@@ -149,8 +150,13 @@ public class HarajActivity extends Activity {
     private void buildChips() {
         chips.removeAllViews();
         Ad a = adId == 0 ? null : Ad.get(this, adId);
-        if (a != null && "publish".equals(job)) {
-            chips.addView(chip("🤖 عبّي الإعلان", GOLD, v -> fill()));
+        if (recording) {
+            chips.addView(chip("⏹ خلصت — احفظ الخطوات (" + recSteps.size() + ")", GOLD, v -> finishTeach(null)));
+            chips.addView(chip("✕ إلغاء التعليم", PALE, v -> { recording = false; job = ""; note("✕ ألغيت التعليم"); buildChips(); }));
+        }
+        if (playing) chips.addView(chip("⏹ وقّف النشر", RED, v -> { stopPlay(); note("⏹ وقّفت النشر — كمّل أنت"); buildChips(); }));
+        if (a != null && ("publish".equals(job) || "teach".equals(job))) {
+            if (!recording) chips.addView(chip("🤖 عبّي الإعلان", GOLD, v -> fill()));
             if (!a.title.isEmpty()) chips.addView(chip("📝 العنوان", PALE, v -> put(a.title)));
             if (!a.body.isEmpty()) chips.addView(chip("📄 الوصف", PALE, v -> put(a.body)));
             if (!a.price.isEmpty()) chips.addView(chip("💰 السعر", PALE, v -> put(a.price)));
@@ -184,6 +190,15 @@ public class HarajActivity extends Activity {
         if (a == null) return;
         adId = id; job = "publish"; filledOnce = false; photoArmed = false;
         lines.setLength(0);
+        JSONArray steps = Recipes.get(this, a.recipe);
+        if (steps != null && steps.length() > 0) {
+            playSteps = steps; playNext = 0; playing = true; photosGiven = false; published = false;
+            note("🚀 نشر تلقائي: " + a.title + " — بخطوات «" + a.recipe + "» (" + steps.length() + " خطوة)");
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            armTimeout(60_000, () -> playStopped(playNext, "حراج ما فتح خلال دقيقة"));
+            web.loadUrl(HOME);
+            return;
+        }
         note("🚀 نشر: " + a.title);
         note("١) يفتح «أضف إعلان»  ٢) اختر القسم إذا سألك  ٣) اضغط «🤖 عبّي الإعلان»");
         pendingAdd = true;
@@ -209,6 +224,14 @@ public class HarajActivity extends Activity {
     private void watchUrl(String url) {
         if (url == null || url.equals(lastUrl)) return;
         lastUrl = url;
+        if (recording && Ad.isAdUrl(url) && !Ad.known(this, url) && published) {
+            web.postDelayed(() -> finishTeach(url), 1500);
+            return;
+        }
+        if ("publish".equals(job) && published && Ad.isAdUrl(url) && !Ad.known(this, url)) {
+            web.postDelayed(() -> keepLink(url), 1200);
+            return;
+        }
         if ("publish".equals(job) && filledOnce && Ad.isAdUrl(url) && !Ad.known(this, url)) {
             web.postDelayed(() -> saveLink(url, false), 1500);
         }
@@ -242,7 +265,8 @@ public class HarajActivity extends Activity {
 
     private boolean chooseFiles(ValueCallback<Uri[]> cb, WebChromeClient.FileChooserParams p) {
         Ad a = adId == 0 ? null : Ad.get(this, adId);
-        if (a != null && "publish".equals(job) && !a.photos.isEmpty() && (photoArmed || filledOnce)) {
+        if (a != null && ("publish".equals(job) || "teach".equals(job)) && !a.photos.isEmpty() && (photoArmed || filledOnce || recording || playing)) {
+            photosGiven = true;
             boolean many = p.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE;
             List<Uri> out = new ArrayList<>();
             if (many) { for (String f : a.photos) out.add(Uri.fromFile(new File(f))); photoNext = a.photos.size(); }
@@ -467,10 +491,172 @@ public class HarajActivity extends Activity {
         } catch (Exception e) { note("⛔ " + e); }
     }
 
+    // ------------------------------------------------------------------ 🎓 learn the steps once
+
+    private boolean recording, published;
+    private final List<JSONObject> recSteps = new ArrayList<>();
+
+    private void startTeach(long id) {
+        Ad a = Ad.get(this, id);
+        if (a == null) return;
+        adId = id; job = "teach"; recording = true; published = false; filledOnce = false; photoArmed = false;
+        recSteps.clear();
+        lines.setLength(0);
+        note("🎓 انشر الإعلان بنفسك من «أضف إعلان» إلى زر النشر. أنا أسجّل كل زر تضغطه.");
+        note("✍️ للعنوان والوصف والسعر: اضغط على الخانة، وبعدها الزر فوق (📝 📄 💰).");
+        new AlertDialog.Builder(this).setTitle("🎓 علّمني الخطوات")
+                .setMessage("انشر «" + a.title + "» بنفسك هنا مرة وحدة:\n\n١) اضغط «أضف إعلان»\n٢) اختر القسم والمدينة وكل اللي يطلبه حراج\n٣) اكتب العنوان والوصف والسعر (أو اضغط الخانة وبعدها الأزرار فوق)\n٤) حط الصور\n٥) اضغط زر النشر\n\nأسجّل كل خطوة، والمرة الجاية أسويها كلها بدالك.")
+                .setPositiveButton("ابدأ", null).show();
+        web.loadUrl(HOME);
+    }
+
+    private void addRecStep(String json) {
+        if (!recording) return;
+        try {
+            JSONObject s = new JSONObject(json);
+            if ("click".equals(s.optString("kind"))) {
+                String t = s.optString("text");
+                // the app's own chips are not on the page, so every tap here is his
+                if (t.matches("^(نشر|انشر|أنشر|نشر الإعلان|نشر الاعلان|إرسال|ارسال|إضافة الإعلان|أضف الإعلان|تأكيد النشر)$")) published = true;
+            }
+            recSteps.add(s);
+            String k = s.optString("kind");
+            note("🎓 " + (recSteps.size()) + ") " + ("click".equals(k) ? "👆 «" + s.optString("text") + "»" : "field".equals(k) ? "✍️ خانة" : "select".equals(k) ? "📋 «" + s.optString("text") + "»" : "🖼 صور"));
+            buildChips();
+        } catch (Exception ignored) {}
+    }
+
+    /** Learning done (he pressed ⏹, or his ad's page opened after «نشر»): show the steps, name them, keep them. */
+    private void finishTeach(String adUrl) {
+        if (!recording) return;
+        recording = false;
+        Ad a = Ad.get(this, adId);
+        if (a == null) { job = ""; buildChips(); return; }
+        if (adUrl != null) {
+            a.harajUrl = adUrl.split("\\?")[0];
+            a.status = Ad.POSTED;
+            if (a.postedAt == 0) a.postedAt = System.currentTimeMillis();
+            a.save(this);
+            note("✅ انحفظ رابط الإعلان");
+        }
+        JSONArray steps = Recipes.tidy(recSteps, a);
+        if (steps.length() == 0) { note("⚠️ ما سجّلت أي خطوة"); job = ""; buildChips(); return; }
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(this, 20), dp(this, 8), dp(this, 20), 0);
+        android.widget.EditText name = input(this, a.category.isEmpty() ? "قسم " + (Recipes.names(this).size() + 1) : a.category, "اسم الخطوات، مثل: قسم العود", false);
+        box.addView(name);
+        TextView list = tv(this, "\n" + Recipes.describe(steps) + (Recipes.hasPublish(steps) ? "" : "\n\n⚠️ ما عرفت زر النشر — بيوقف في الآخر وتضغطه أنت."), 13, INK, false);
+        box.addView(list);
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(box);
+        new AlertDialog.Builder(this).setTitle("🎓 سجّلت " + steps.length() + " خطوة" + (adUrl != null ? " وانحفظ إعلانك" : ""))
+                .setView(sv)
+                .setCancelable(false)
+                .setPositiveButton("احفظ الخطوات", (d, w) -> {
+                    String n = name.getText().toString().trim();
+                    if (n.isEmpty()) n = "قسم " + (Recipes.names(this).size() + 1);
+                    Recipes.put(this, n, steps);
+                    Ad x = Ad.get(this, adId);
+                    if (x != null) { x.recipe = n; if (x.category.isEmpty()) x.category = n; x.save(this); }
+                    note("✅ حفظت «" + n + "» — المرة الجاية «🚀 انشر» يسويها كلها");
+                    job = ""; adId = 0;
+                    buildChips();
+                })
+                .setNegativeButton("لا تحفظ", (d, w) -> { job = ""; buildChips(); })
+                .show();
+        buildChips();
+    }
+
+    // ------------------------------------------------------------------ ▶ replay the steps
+
+    private JSONArray playSteps;
+    private int playNext;
+    private boolean playing, photosGiven;
+
+    private void playFrom() {
+        if (!playing || playSteps == null) return;
+        Ad a = Ad.get(this, adId);
+        if (a == null) { stopPlay(); return; }
+        if (playNext >= playSteps.length()) { playEnded(); return; }
+        try {
+            JSONObject ad = new JSONObject().put("title", a.title).put("body", a.body).put("price", a.price).put("city", a.city);
+            run("NS.play(" + playSteps + "," + ad + "," + playNext + ",false)");
+        } catch (Exception e) { playStopped(playNext, String.valueOf(e)); }
+    }
+
+    private void askPublish(int i) {
+        if (!playing) return;
+        cancelTimeout();
+        Runnable go = () -> {
+            playNext = i + 1; // a page change after the tap must not tap «نشر» again
+            published = true;
+            try {
+                Ad a = Ad.get(this, adId);
+                JSONObject ad = new JSONObject().put("title", a.title).put("body", a.body).put("price", a.price).put("city", a.city);
+                run("NS.play(" + playSteps + "," + ad + "," + i + ",true)");
+            } catch (Exception e) { playStopped(i, String.valueOf(e)); }
+        };
+        if (Prefs.autoPublish(this)) { go.run(); return; }
+        status.setText("✋ جاهز للنشر");
+        new AlertDialog.Builder(this).setTitle("🚀 جاهز، أنشر؟")
+                .setMessage("عبّيت كل شيء. راجع الإعلان في الصفحة لو تبي، وبعدها «انشر».")
+                .setCancelable(false)
+                .setPositiveButton("انشر", (d, w) -> go.run())
+                .setNegativeButton("أراجع وأنشر بنفسي", (d, w) -> { stopPlay(); filledOnce = true; note("✋ وقفت قبل النشر — اضغط زر النشر بنفسك"); buildChips(); })
+                .show();
+    }
+
+    private void playStopped(int i, String why) {
+        if (!playing) return;
+        stopPlay();
+        String step = "";
+        try { step = Recipes.describe(new JSONArray().put(playSteps.getJSONObject(Math.min(i, playSteps.length() - 1)))).replaceFirst("^1\\) ", ""); } catch (Exception ignored) {}
+        note("⛔ وقف عند " + step + ": " + why);
+        new AlertDialog.Builder(this).setTitle("⛔ النشر وقف")
+                .setMessage("وقف عند الخطوة " + (i + 1) + ": " + step + "\n" + why + "\n\nكمّل أنت من الصفحة، أو علّمني الخطوات من جديد (يمكن حراج غيّر شكله).")
+                .setPositiveButton("أكمل أنا", (d, w) -> { filledOnce = true; buildChips(); })
+                .setNeutralButton("🎓 علّمني من جديد", (d, w) -> startTeach(adId))
+                .show();
+        buildChips();
+    }
+
+    private void playEnded() {
+        if (!playing) return;
+        stopPlay();
+        note("✅ خلصت الخطوات");
+        if (!published) { filledOnce = true; note("👆 اضغط زر النشر في حراج"); }
+        buildChips();
+    }
+
+    private void stopPlay() {
+        playing = false;
+        cancelTimeout();
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    /** After a replayed «نشر»: the ad's page opened — keep its link without asking. */
+    private void keepLink(String url) {
+        Ad a = Ad.get(this, adId);
+        if (a == null) return;
+        a.harajUrl = url.split("\\?")[0];
+        a.status = Ad.POSTED;
+        if (a.postedAt == 0) a.postedAt = System.currentTimeMillis();
+        a.save(this);
+        stopPlay();
+        status.setText("✅ انشر الإعلان وانحفظ رابطه");
+        note("✅ انشر «" + a.title + "» وانحفظ رابطه");
+        Toast.makeText(this, "✅ انشر الإعلان", Toast.LENGTH_LONG).show();
+        job = ""; adId = 0; published = false;
+        buildChips();
+    }
+
     // ------------------------------------------------------------------ page events
 
     private void pageReady(String url) {
         if (url == null) return;
+        if (recording) { web.postDelayed(() -> run("NS.rec()"), 700); return; }
+        if (playing) { web.postDelayed(this::playFrom, 1500); return; }
         if (pendingAdd && "publish".equals(job)) {
             pendingAdd = false;
             web.postDelayed(() -> run("NS.startAdd()"), 1500);
@@ -546,6 +732,12 @@ public class HarajActivity extends Activity {
                 job = ""; adId = 0;
             });
         }
+        @JavascriptInterface public void recStep(String json) { runOnUiThread(() -> addRecStep(json)); }
+        @JavascriptInterface public void stepStart(int i) { runOnUiThread(() -> { playNext = i + 1; armTimeout(40_000, () -> playStopped(i, "وقفت الصفحة عند هذي الخطوة")); status.setText("▶ خطوة " + (i + 1) + " من " + (playSteps == null ? 0 : playSteps.length())); }); }
+        @JavascriptInterface public void askPublish(int i) { runOnUiThread(() -> HarajActivity.this.askPublish(i)); }
+        @JavascriptInterface public void playStopped(int i, String why) { runOnUiThread(() -> HarajActivity.this.playStopped(i, why)); }
+        @JavascriptInterface public void playEnded() { runOnUiThread(() -> HarajActivity.this.playEnded()); }
+        @JavascriptInterface public boolean photosGiven() { return photosGiven; }
         @JavascriptInterface public void market(String json) { runOnUiThread(() -> showMarket(json)); }
         @JavascriptInterface public void myAds(String json) { runOnUiThread(() -> takeMyAds(json)); }
         @JavascriptInterface public int photoCount() {

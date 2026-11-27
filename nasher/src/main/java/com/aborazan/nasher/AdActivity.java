@@ -36,6 +36,7 @@ public class AdActivity extends Activity {
     private EditText words, extra, price, city, category, title, body, link;
     private LinearLayout photos;
     private TextView state;
+    private android.widget.Button steps;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -113,8 +114,10 @@ public class AdActivity extends Activity {
 
         // 4) actions
         LinearLayout c4 = card(this);
-        c4.addView(button(this, "🚀 انشر في حراج", GREEN, WHITE, v -> publish()), full(this, 50, 0));
-        c4.addView(tv(this, "يفتح «أضف إعلان» ويعبّي العنوان والوصف والسعر والصور، ويوقف قبل زر النشر عشان تراجع وتضغطه أنت.", 12, MUTED, false));
+        steps = button(this, "", PALE, INK, v -> chooseSteps(false));
+        c4.addView(steps, full(this, 42, 0));
+        c4.addView(button(this, "🚀 انشر في حراج", GREEN, WHITE, v -> publish()), full(this, 50, 8));
+        c4.addView(tv(this, "بخطوات محفوظة: يفتح «أضف إعلان» ويختار القسم والمدينة ويكتب ويحط الصور، ويسألك «أنشر؟» قبل الزر الأخير.\nأول مرة: تنشره أنت وهو يتعلم الخطوات.", 12, MUTED, false));
         c4.addView(tv(this, "\n🔗 رابط الإعلان في حراج", 13, INK, true));
         link = input(this, ad.harajUrl, "ينحفظ لحاله بعد النشر، أو الصقه هنا", false);
         link.setLayoutParams(wrap(6));
@@ -132,6 +135,7 @@ public class AdActivity extends Activity {
 
         setContentView(sv);
         showPhotos();
+        showSteps();
     }
 
     private LinearLayout.LayoutParams wrap(int top) {
@@ -151,6 +155,7 @@ public class AdActivity extends Activity {
             if (!price.getText().toString().equals(ad.price)) price.setText(ad.price);
             if (!link.getText().toString().equals(ad.harajUrl)) link.setText(ad.harajUrl);
             state.setText(ad.statusText());
+            showSteps();
         }
     }
 
@@ -228,7 +233,41 @@ public class AdActivity extends Activity {
     }
 
     private void openPublish() {
+        if (Recipes.get(this, ad.recipe) == null) { chooseSteps(true); return; }
         startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_PUBLISH, ad.id));
+    }
+
+    private void showSteps() {
+        boolean has = Recipes.get(this, ad.recipe) != null;
+        steps.setText(has ? "🧭 خطوات النشر: «" + ad.recipe + "»" : "🧭 خطوات النشر: ما اخترت");
+    }
+
+    /** Which learnt steps this ad uses; or learn new ones; or fill only. go = publish right after. */
+    private void chooseSteps(boolean go) {
+        java.util.List<String> names = Recipes.names(this);
+        java.util.List<String> opts = new java.util.ArrayList<>();
+        for (String n : names) opts.add("🧭 " + n);
+        opts.add("🎓 علّمني خطوات جديدة (أنشره أنا مرة)");
+        opts.add("✍️ بدون خطوات (يعبّي بس، والباقي علي)");
+        new AlertDialog.Builder(this)
+                .setTitle(names.isEmpty() ? "🧭 أول مرة: علّمني الخطوات" : "🧭 أي خطوات للنشر؟")
+                .setItems(opts.toArray(new String[0]), (d, w) -> {
+                    if (w < names.size()) {
+                        ad.recipe = names.get(w);
+                        ad.save(this);
+                        showSteps();
+                        if (go) startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_PUBLISH, ad.id));
+                    } else if (w == names.size()) {
+                        save(false); ad.save(this);
+                        startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_TEACH, ad.id));
+                    } else {
+                        ad.recipe = "";
+                        ad.save(this);
+                        showSteps();
+                        if (go) startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_PUBLISH, ad.id));
+                    }
+                })
+                .show();
     }
 
     private void sold() {

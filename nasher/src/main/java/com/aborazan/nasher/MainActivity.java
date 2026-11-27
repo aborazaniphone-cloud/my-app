@@ -139,6 +139,27 @@ public class MainActivity extends Activity {
         return BitmapFactory.decodeFile(path, o);
     }
 
+    /** The learnt steps: see them, delete one. */
+    private void manageSteps() {
+        java.util.List<String> names = Recipes.names(this);
+        if (names.isEmpty()) {
+            new AlertDialog.Builder(this).setTitle("🧭 خطوات النشر")
+                    .setMessage("ما فيه خطوات محفوظة للحين.\n\nافتح إعلان ← «🚀 انشر في حراج» ← «🎓 علّمني خطوات جديدة»، وانشره بنفسك مرة وحدة.")
+                    .setPositiveButton("تمام", null).show();
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle("🧭 خطوات النشر")
+                .setItems(names.toArray(new String[0]), (d, w) -> {
+                    String n = names.get(w);
+                    new AlertDialog.Builder(this).setTitle("🧭 " + n)
+                            .setMessage(Recipes.describe(Recipes.get(this, n)))
+                            .setPositiveButton("تمام", null)
+                            .setNegativeButton("🗑 احذفها", (x, y) -> { Recipes.delete(this, n); fillList(); })
+                            .show();
+                })
+                .setNegativeButton("إغلاق", null).show();
+    }
+
     private void settings() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -167,6 +188,13 @@ public class MainActivity extends Activity {
             time.setText(String.format(java.util.Locale.US, "الوقت: %02d:%02d", h, m));
         }, hm[0], hm[1], false).show());
         box.addView(time, full(this, 44, 8));
+        Switch auto = new Switch(this);
+        auto.setText("🚀 انشر بدون ما تسألني «أنشر؟»");
+        auto.setChecked(Prefs.autoPublish(this));
+        auto.setPadding(0, dp(this, 16), 0, 0);
+        box.addView(auto);
+        int nSteps = Recipes.names(this).size();
+        box.addView(button(this, "🧭 خطوات النشر المحفوظة (" + nSteps + ")", PALE, INK, v -> manageSteps()), full(this, 44, 12));
         ScrollView sv = new ScrollView(this);
         sv.addView(box);
         new AlertDialog.Builder(this)
@@ -177,6 +205,7 @@ public class MainActivity extends Activity {
                     Prefs.signature(this, sig.getText().toString());
                     try { Prefs.gap(this, Integer.parseInt(gap.getText().toString().trim())); } catch (Exception ignored) {}
                     Prefs.remind(this, on.isChecked(), hm[0], hm[1]);
+                    Prefs.autoPublish(this, auto.isChecked());
                     if (on.isChecked() && Build.VERSION.SDK_INT >= 33
                             && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
                         requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);

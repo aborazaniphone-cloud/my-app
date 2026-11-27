@@ -319,5 +319,135 @@
     } catch (e) { L('⛔ ' + e); }
   }
 
-  window.NS = { fill: fill, startAdd: startAdd, put: put, refresh: refresh, remove: remove, market: market, myAds: myAds, dump: dump };
+  // ---------------------------------------------------------------- 🎓 learn the steps once (he publishes by hand, this watches)
+  // the thing he really pressed: the nearest clickable parent, else the element itself if it has short text
+  function target(e) {
+    var x = e, i = 0;
+    while (x && i < 6) {
+      if (x.nodeType == 1 && clickable(x)) return x;
+      x = x.parentElement || (x.getRootNode && x.getRootNode().host); i++;
+    }
+    return e && e.nodeType == 1 ? e : null;
+  }
+  function stepText(e) {
+    var t = label(e);
+    if (t.length > 40) {
+      // a big card: its first line is how it is named
+      t = clean(String(e.innerText || '').split('\n').filter(function (s) { return clean(s); })[0] || '');
+    }
+    return t.slice(0, 40);
+  }
+  function rec() {
+    if (window.__nsRec) return;
+    window.__nsRec = true;
+    document.addEventListener('click', function (ev) {
+      try {
+        var e = target(ev.composedPath ? ev.composedPath()[0] : ev.target);
+        if (!e) return;
+        if (e.tagName == 'INPUT' && /^(file)$/i.test(e.type)) return;
+        if (typable(e)) return; // tapping into a field: the typing is what counts
+        var t = stepText(e);
+        if (!t) return;
+        Nasher.recStep(JSON.stringify({ kind: 'click', text: t }));
+      } catch (x) {}
+    }, true);
+    document.addEventListener('change', function (ev) {
+      try {
+        var e = ev.composedPath ? ev.composedPath()[0] : ev.target;
+        if (!e || !e.tagName) return;
+        if (e.tagName == 'SELECT') {
+          var o = e.options[e.selectedIndex];
+          Nasher.recStep(JSON.stringify({ kind: 'select', name: nameOf(e).slice(0, 60), text: clean(o ? o.text : '') }));
+          return;
+        }
+        if (e.tagName == 'INPUT' && e.type == 'file') { Nasher.recStep(JSON.stringify({ kind: 'photos' })); return; }
+        if (typable(e)) Nasher.recStep(JSON.stringify({ kind: 'field', name: nameOf(e).slice(0, 60), value: e.isContentEditable ? e.innerText : e.value }));
+      } catch (x) {}
+    }, true);
+    L('🎓 أسجّل خطواتك…');
+  }
+
+  // ---------------------------------------------------------------- ▶ replay the steps
+  // visible elements whose own text is exactly t (or starts with it); the deepest one wins
+  function byText(t) {
+    var exact = [], near = [];
+    all().forEach(function (e) {
+      if (!vis(e) || !e.innerText) return;
+      var s = clean(e.innerText);
+      if (s.length > 80) return;
+      if (s == t || clean(e.getAttribute && e.getAttribute('aria-label')) == t) exact.push(e);
+      else if (t.length >= 3 && s.indexOf(t) == 0 && s.length <= t.length + 25) near.push(e);
+    });
+    function deepest(a) { return a.filter(function (e) { return !a.some(function (o) { return o !== e && e.contains(o); }); }); }
+    var x = deepest(exact);
+    if (x.length) return x;
+    return deepest(near);
+  }
+  function fieldNamed(name) {
+    var fs = fields();
+    var same = fs.filter(function (e) { return nameOf(e).slice(0, 60) == name; });
+    if (same.length) return same[0];
+    var head = name.split('|')[0].trim();
+    if (head) { var part = fs.filter(function (e) { return nameOf(e).indexOf(head) >= 0; }); if (part.length) return part[0]; }
+    return null;
+  }
+  async function doStep(s, ad) {
+    if (s.kind == 'click' || s.kind == 'publish') {
+      var e = await until(function () { return byText(s.text)[0]; }, 15000);
+      if (!e) return 'ما لقيت «' + s.text + '»';
+      await press(e, '▶ «' + s.text + '»');
+      return '';
+    }
+    if (s.kind == 'field') {
+      var v = s.what == 'title' ? ad.title : s.what == 'body' ? ad.body : s.what == 'price' ? ad.price : s.what == 'city' ? ad.city : s.value;
+      if (v == null || v === '') return '';
+      var f = await until(function () { return fieldNamed(s.name) || (['title', 'body', 'price'].indexOf(s.what) >= 0 ? field(s.what) : null); }, 12000);
+      if (!f) return 'ما لقيت خانة «' + (s.name.split('|')[0] || s.what) + '»';
+      setVal(f, v);
+      L('✍️ ' + (s.what || 'خانة') + ' ← ' + String(v).slice(0, 25));
+      await sleep(300);
+      return '';
+    }
+    if (s.kind == 'select') {
+      var sel = await until(function () {
+        return all().filter(function (e) { return e.tagName == 'SELECT' && vis(e) && (nameOf(e).slice(0, 60) == s.name || [].some.call(e.options, function (o) { return clean(o.text) == s.text; })); })[0];
+      }, 12000);
+      if (!sel) return 'ما لقيت قائمة «' + s.text + '»';
+      var opt = [].filter.call(sel.options, function (o) { return clean(o.text) == s.text; })[0];
+      if (!opt) return 'ما لقيت «' + s.text + '» في القائمة';
+      sel.value = opt.value;
+      sel.dispatchEvent(new Event('input', { bubbles: true }));
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      L('▶ اختار «' + s.text + '»');
+      return '';
+    }
+    if (s.kind == 'photos') {
+      if (Nasher.photosGiven()) return '';
+      var up = await uploadPhotos();
+      if (up > 0) { L('🖼 ' + up + ' صورة'); await sleep(1500); }
+      return '';
+    }
+    return '';
+  }
+  // runs from step «from»; a page reload ends this script, and the app starts it again at the next step
+  async function play(steps, ad, from, publishNow) {
+    if (window.__nsPlay) return;
+    window.__nsPlay = true;
+    try {
+      await sleep(800);
+      for (var i = from; i < steps.length; i++) {
+        var s = steps[i];
+        if (s.kind == 'publish' && !publishNow) { Nasher.askPublish(i); return; }
+        publishNow = false;
+        Nasher.stepStart(i); // the app moves on first: if this tap changes the page, the next page starts at i+1
+        var bad = await doStep(s, ad);
+        if (bad) { Nasher.playStopped(i, bad); return; }
+        await sleep(700 + Math.random() * 600);
+      }
+      Nasher.playEnded();
+    } catch (e) { Nasher.playStopped(from, String(e)); }
+    finally { window.__nsPlay = false; }
+  }
+
+  window.NS = { fill: fill, startAdd: startAdd, put: put, refresh: refresh, remove: remove, market: market, myAds: myAds, dump: dump, rec: rec, play: play };
 })();

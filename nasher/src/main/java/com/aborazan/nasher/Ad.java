@@ -17,6 +17,7 @@ final class Ad {
     long id;
     String title = "", body = "", price = "", city = "", category = "";
     String harajUrl = "";
+    String recipe = "";      // the learnt publishing steps it uses (Recipes)
     String status = DRAFT;
     long postedAt, refreshedAt;
     final List<String> photos = new ArrayList<>();
@@ -41,7 +42,7 @@ final class Ad {
         JSONObject j = new JSONObject();
         try {
             j.put("id", id).put("title", title).put("body", body).put("price", price).put("city", city)
-                    .put("category", category).put("harajUrl", harajUrl).put("status", status)
+                    .put("category", category).put("recipe", recipe).put("harajUrl", harajUrl).put("status", status)
                     .put("postedAt", postedAt).put("refreshedAt", refreshedAt);
             JSONArray p = new JSONArray();
             for (String s : photos) p.put(s);
@@ -59,6 +60,7 @@ final class Ad {
         a.city = j.optString("city");
         a.category = j.optString("category");
         a.harajUrl = j.optString("harajUrl");
+        a.recipe = j.optString("recipe");
         a.status = j.optString("status", DRAFT);
         a.postedAt = j.optLong("postedAt");
         a.refreshedAt = j.optLong("refreshedAt");

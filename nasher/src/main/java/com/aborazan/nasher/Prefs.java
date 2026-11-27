@@ -26,6 +26,10 @@ final class Prefs {
     static int gap(Context c) { return sp(c).getInt("gap", 25); }
     static void gap(Context c, int s) { sp(c).edit().putInt("gap", Math.max(10, Math.min(120, s))).apply(); }
 
+    /** Press Haraj's last «نشر» without asking first. */
+    static boolean autoPublish(Context c) { return sp(c).getBoolean("autoPub", false); }
+    static void autoPublish(Context c, boolean v) { sp(c).edit().putBoolean("autoPub", v).apply(); }
+
     static long lastRefreshAll(Context c) { return sp(c).getLong("lastAll", 0); }
     static void lastRefreshAll(Context c, long t) { sp(c).edit().putLong("lastAll", t).apply(); }
 }
