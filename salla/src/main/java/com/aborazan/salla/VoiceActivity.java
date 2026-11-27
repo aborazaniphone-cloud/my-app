@@ -10,6 +10,7 @@ import android.media.AudioTrack;
 import android.media.MediaRecorder;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -36,16 +37,102 @@ public class VoiceActivity extends Activity {
         col.setPadding(dp(this, 18), dp(this, 18), dp(this, 18), dp(this, 18));
         col.addView(tv(this, "🎙️ الرسالة الصوتية للعميل", 22, INK, true));
 
+        // ---- which voice speaks
+        LinearLayout pc = card(this);
+        pc.addView(tv(this, "🗣️ مزوّد الصوت", 17, INK, true));
+        pc.addView(tv(this, "اللي تختاره يقرأ الرسالة. ولو فشل (نت/رصيد/مفتاح) يرجع تلقائي لصوت الجوال.", 14, MUTED, false));
+        android.widget.RadioGroup prov = new android.widget.RadioGroup(this);
+        String[][] provs = {{"eleven", "⭐ ElevenLabs"}, {"nabrah", "🟢 نبرة"}, {"phone", "📱 صوت الجوال"}};
+        String curP = Voice.provider(this);
+        for (String[] pv : provs) {
+            android.widget.RadioButton rb = new android.widget.RadioButton(this);
+            rb.setText(pv[1]); rb.setTextSize(15); rb.setId(View.generateViewId());
+            rb.setChecked(pv[0].equals(curP));
+            rb.setOnClickListener(x -> Order.prefs(this).edit().putString("voiceProvider", pv[0]).apply());
+            prov.addView(rb);
+        }
+        pc.addView(prov, wrap(6));
+        col.addView(pc, wrap(12));
+
+        // ---- Nabrah: Saudi voices (his clones too)
+        LinearLayout nc = card(this);
+        nc.addView(tv(this, "🟢 نبرة (Nabrah)", 17, INK, true));
+        nc.addView(tv(this, "🔑 المفتاح (يبدأ بـ nb_) — الصقه هنا، ولا ترسله لأحد", 14, INK, false), wrap(6));
+        android.widget.EditText nkey = input(this, "", Voice.nbKey(this).isEmpty() ? "الصق المفتاح" : "محفوظ ✅ (الصق جديد لو تبي تغيّره)", false);
+        nkey.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        nc.addView(nkey, wrap(4));
+        TextView nNote = tv(this, Voice.nbVoice(this).isEmpty() ? "— ما اخترت صوت" : "🎤 الصوت: " + Order.prefs(this).getString("nbVoiceName", ""), 13, MUTED, false);
+        nc.addView(nNote, wrap(6));
+        android.widget.RadioGroup nVoices = new android.widget.RadioGroup(this);
+        nc.addView(nVoices, wrap(4));
+        android.widget.RadioGroup nModel = new android.widget.RadioGroup(this);
+        nModel.setOrientation(LinearLayout.HORIZONTAL);
+        for (String[] m : new String[][]{{"nabrah_tts_v2", "v2 (الأحدث)"}, {"nabrah_tts_v1", "v1"}}) {
+            android.widget.RadioButton rb = new android.widget.RadioButton(this);
+            rb.setText(m[1]); rb.setId(View.generateViewId());
+            rb.setChecked(m[0].equals(Voice.nbModel(this)));
+            rb.setOnClickListener(x -> Order.prefs(this).edit().putString("nbModel", m[0]).apply());
+            nModel.addView(rb);
+        }
+        nc.addView(nModel, wrap(4));
+        LinearLayout nr = new LinearLayout(this);
+        Button nLoad = button(this, "🔄 احفظ وجيب أصواتي", TEAL, WHITE, v -> {
+            String k = Voice.clean(nkey.getText().toString());
+            if (!k.isEmpty()) { Order.prefs(this).edit().putString("nbKey", k).apply(); nkey.setText(""); nkey.setHint("محفوظ ✅ (الصق جديد لو تبي تغيّره)"); }
+            if (Voice.nbKey(this).isEmpty()) { Toast.makeText(this, "الصق المفتاح أول", Toast.LENGTH_SHORT).show(); return; }
+            nNote.setText("⏳ يجيب أصواتك من نبرة…"); nNote.setTextColor(MUTED);
+            Voice.nabrahVoices(this, new Voice.Voices() {
+                @Override public void ok(java.util.List<String[]> l) {
+                    runOnUiThread(() -> {
+                        nVoices.removeAllViews();
+                        String cur = Voice.nbVoice(VoiceActivity.this);
+                        for (String[] v : l) {
+                            android.widget.RadioButton rb = new android.widget.RadioButton(VoiceActivity.this);
+                            boolean ready = "true".equals(v[2]);
+                            rb.setText(("true".equals(v[3]) ? "" : "⭐ ") + v[1] + (ready ? "" : " (يتجهّز…)"));
+                            rb.setTextSize(14); rb.setId(View.generateViewId()); rb.setEnabled(ready);
+                            rb.setChecked(v[0].equals(cur));
+                            rb.setOnClickListener(x -> {
+                                Order.prefs(VoiceActivity.this).edit().putString("nbVoice", v[0]).putString("nbVoiceName", v[1]).apply();
+                                nNote.setText("🎤 الصوت: " + v[1]); nNote.setTextColor(OK);
+                            });
+                            nVoices.addView(rb);
+                        }
+                        nNote.setText(l.isEmpty() ? "ما فيه أصوات في حسابك" : "اختر الصوت (⭐ = أصواتك المستنسخة)"); nNote.setTextColor(l.isEmpty() ? RED : MUTED);
+                    });
+                }
+                @Override public void fail(String why) { runOnUiThread(() -> { nNote.setText("❌ " + why); nNote.setTextColor(RED); }); }
+            });
+        });
+        nr.addView(nLoad, new LinearLayout.LayoutParams(0, dp(this, 44), 1));
+        Button nTry = button(this, "▶️ جرّب", PALE, INK, v -> {
+            if (Voice.nbKey(this).isEmpty() || Voice.nbVoice(this).isEmpty()) { Toast.makeText(this, "احفظ المفتاح واختر صوت أول", Toast.LENGTH_SHORT).show(); return; }
+            nNote.setText("⏳ يجهّز الصوت من نبرة…"); nNote.setTextColor(MUTED);
+            java.io.File f = new java.io.File(getCacheDir(), "nabrah-try.wav");
+            Voice.nabrah(this, Voice.fillNatural(Voice.tpl(this), "أحمد البغدادي", "302029621", "46"), f, new Voice.Done() {
+                @Override public void ok(java.io.File out) {
+                    runOnUiThread(() -> {
+                        nNote.setText("✅ اشتغل — " + Order.prefs(VoiceActivity.this).getString("nbVoiceName", "")); nNote.setTextColor(OK);
+                        try {
+                            if (player != null) player.release();
+                            player = new android.media.MediaPlayer();
+                            player.setDataSource(out.getAbsolutePath()); player.prepare(); player.start();
+                        } catch (Exception e) { nNote.setText("انصنع الصوت بس ما قدر يشغّله: " + e.getMessage()); }
+                    });
+                }
+                @Override public void fail(String why) { runOnUiThread(() -> { nNote.setText("❌ " + why); nNote.setTextColor(RED); }); }
+            });
+        });
+        LinearLayout.LayoutParams ntl = new LinearLayout.LayoutParams(0, dp(this, 44), 1);
+        ntl.setMarginStart(dp(this, 8));
+        nr.addView(nTry, ntl);
+        nc.addView(nr, wrap(8));
+        col.addView(nc, wrap(12));
+
         // ---- ElevenLabs: his own cloned voice
         LinearLayout ec = card(this);
-        ec.addView(tv(this, "⭐ صوتك من ElevenLabs", 17, INK, true));
-        ec.addView(tv(this, "لو مفعّل، الرسالة كلها تطلع بصوتك المستنسخ (Eleven v4). ولو فشل (نت/رصيد/مفتاح) يرجع تلقائي لصوت الجوال.", 14, MUTED, false));
-        android.widget.CheckBox elOn = new android.widget.CheckBox(this);
-        elOn.setText("مفعّل");
-        elOn.setTextSize(15);
-        elOn.setChecked(Order.prefs(this).getBoolean("elOn", true));
-        elOn.setOnCheckedChangeListener((x, yes) -> Order.prefs(this).edit().putBoolean("elOn", yes).apply());
-        ec.addView(elOn, wrap(6));
+        ec.addView(tv(this, "⭐ ElevenLabs", 17, INK, true));
+        ec.addView(tv(this, "صوتك المستنسخ (Eleven v4).", 14, MUTED, false));
         ec.addView(tv(this, "🔑 المفتاح (API Key) — الصقه هنا، ولا ترسله لأحد", 14, INK, false), wrap(6));
         android.widget.EditText key = input(this, "", Voice.elKey(this).isEmpty() ? "الصق المفتاح" : "محفوظ ✅ (الصق جديد لو تبي تغيّره)", false);
         key.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);

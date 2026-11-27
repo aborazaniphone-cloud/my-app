@@ -95,8 +95,14 @@ final class Voice {
     static String clean(String s) { return s == null ? "" : s.replaceAll("[^A-Za-z0-9_\\-]", ""); }
     static String elKey(Context c) { return clean(Order.prefs(c).getString("elKey", "")); }
     static String elVoice(Context c) { return clean(Order.prefs(c).getString("elVoice", EL_VOICE_DEFAULT)); }
+    /** Which voice speaks: "eleven", "nabrah" or "phone" (old setups: ElevenLabs unless he turned it off). */
+    static String provider(Context c) {
+        String p = Order.prefs(c).getString("voiceProvider", "");
+        if (!p.isEmpty()) return p;
+        return Order.prefs(c).getBoolean("elOn", true) ? "eleven" : "phone";
+    }
     static boolean elevenOn(Context c) {
-        return Order.prefs(c).getBoolean("elOn", true) && !elKey(c).isEmpty() && !elVoice(c).isEmpty();
+        return "eleven".equals(provider(c)) && !elKey(c).isEmpty() && !elVoice(c).isEmpty();
     }
 
     /** One line in his own voice from ElevenLabs, to a .wav (24 kHz) with a second of silence at the end. */
@@ -170,8 +176,100 @@ final class Voice {
         return o.toByteArray();
     }
 
-    /** The message for this order: his ElevenLabs voice; else his pieces + the phone's name/number/amount; else the phone's voice. */
+    // ------------------------------------------------------------------ Nabrah (Saudi voices, his clones too)
+
+    static final String NB_API = "https://api.nabrah.ai/api/ext";
+    static String nbKey(Context c) { return clean(Order.prefs(c).getString("nbKey", "")); }
+    static String nbVoice(Context c) { return Order.prefs(c).getString("nbVoice", "").trim(); }
+    static String nbModel(Context c) { return Order.prefs(c).getString("nbModel", "nabrah_tts_v2"); }
+    static boolean nabrahOn(Context c) { return "nabrah".equals(provider(c)) && !nbKey(c).isEmpty() && !nbVoice(c).isEmpty(); }
+
+    interface Voices { void ok(java.util.List<String[]> v); void fail(String why); }
+
+    /** His Nabrah voices (his clones first): {id, name, ready, public}. */
+    static void nabrahVoices(Context c, Voices cb) {
+        final String key = nbKey(c);
+        new Thread(() -> {
+            java.net.HttpURLConnection h = null;
+            try {
+                h = (java.net.HttpURLConnection) new java.net.URL(NB_API + "/tts/voices").openConnection();
+                h.setConnectTimeout(15000); h.setReadTimeout(30000);
+                h.setRequestProperty("X-API-Key", key);
+                int code = h.getResponseCode();
+                if (code == 401 || code == 403) { cb.fail("نبرة: المفتاح غلط"); return; }
+                String body;
+                try (InputStream in = code < 400 ? h.getInputStream() : h.getErrorStream()) { body = new String(readStream(in), "UTF-8"); }
+                if (code >= 400) { cb.fail("نبرة " + code + ": " + (body.length() > 160 ? body.substring(0, 160) : body)); return; }
+                org.json.JSONArray a = new org.json.JSONObject(body).optJSONArray("voices");
+                java.util.List<String[]> mine = new java.util.ArrayList<>(), pub = new java.util.ArrayList<>();
+                for (int i = 0; a != null && i < a.length(); i++) {
+                    org.json.JSONObject v = a.getJSONObject(i);
+                    String[] r = {v.optString("id"), v.optString("name"), String.valueOf(v.optBoolean("is_ready", true)), String.valueOf(v.optBoolean("is_public"))};
+                    (v.optBoolean("is_public") ? pub : mine).add(r);
+                }
+                mine.addAll(pub);
+                cb.ok(mine);
+            } catch (IllegalArgumentException e) { cb.fail("نبرة: المفتاح فيه حروف غريبة — الصقه من جديد"); }
+            catch (Exception e) { cb.fail("نبرة: ما فيه اتصال (" + e.getClass().getSimpleName() + ")"); }
+            finally { if (h != null) h.disconnect(); }
+        }).start();
+    }
+
+    /** One line in the chosen Nabrah voice, to a .wav with a second of silence at the end. */
+    static void nabrah(Context c, String text, File out, Done d) {
+        final String key = nbKey(c), voice = nbVoice(c), first = nbModel(c);
+        final String[] models = first.equals("nabrah_tts_v1") ? new String[]{"nabrah_tts_v1"} : new String[]{first, "nabrah_tts_v1"};
+        new Thread(() -> {
+            String why = "";
+            for (String model : models) {
+                java.net.HttpURLConnection h = null;
+                try {
+                    h = (java.net.HttpURLConnection) new java.net.URL(NB_API + "/tts/generations").openConnection();
+                    h.setConnectTimeout(15000); h.setReadTimeout(60000);
+                    h.setRequestMethod("POST"); h.setDoOutput(true);
+                    h.setRequestProperty("X-API-Key", key);
+                    h.setRequestProperty("Content-Type", "application/json");
+                    org.json.JSONObject body = new org.json.JSONObject();
+                    body.put("model", model).put("voice", voice).put("input", text).put("response_format", "wav");
+                    try (java.io.OutputStream w = h.getOutputStream()) { w.write(body.toString().getBytes("UTF-8")); }
+                    int code = h.getResponseCode();
+                    if (code == 200) {
+                        byte[] b;
+                        try (InputStream in = h.getInputStream()) { b = readStream(in); }
+                        File tmp = new File(out.getParentFile(), "nb-" + out.getName());
+                        try (FileOutputStream fo = new FileOutputStream(tmp)) { fo.write(b); }
+                        short[] s = readWav(tmp);
+                        tmp.delete();
+                        if (s.length < 1000) { why = "نبرة: رجع صوت فاضي"; continue; }
+                        int rate = lastRate;
+                        short[] p = new short[s.length + rate]; // + 1 s of silence at the end
+                        System.arraycopy(s, 0, p, 0, s.length);
+                        writeWav(out, bytes(p), rate);
+                        d.ok(out);
+                        return;
+                    }
+                    String err = "";
+                    try (InputStream in = h.getErrorStream()) { if (in != null) err = new String(readStream(in), "UTF-8"); } catch (Exception ignored) {}
+                    if (code == 401 || code == 403) { d.fail("نبرة: المفتاح غلط أو ما له صلاحية"); return; }
+                    if (code == 402 || err.contains("credit") || err.contains("رصيد")) { d.fail("نبرة: خلص الرصيد"); return; }
+                    why = "نبرة " + code + ": " + (err.length() > 160 ? err.substring(0, 160) : err);
+                } catch (IllegalArgumentException e) { d.fail("نبرة: المفتاح فيه حروف غريبة — الصقه من جديد"); return; }
+                catch (Exception e) { why = "نبرة: ما فيه اتصال (" + e.getClass().getSimpleName() + ")"; }
+                finally { if (h != null) h.disconnect(); }
+            }
+            d.fail(why);
+        }).start();
+    }
+
+    /** The message for this order in the chosen voice (ElevenLabs / Nabrah); else his pieces + the phone; else the phone's voice. */
     static void build(Context c, Order o, File out, Done d) {
+        if (nabrahOn(c)) {
+            nabrah(c, textNatural(c, o), out, new Done() {
+                @Override public void ok(File f) { Pilot.note("🔊 نبرة ✓"); d.ok(f); }
+                @Override public void fail(String why) { Pilot.note("🔊 " + why + " → صوت الجوال"); buildLocal(c, o, out, d); }
+            });
+            return;
+        }
         if (!elevenOn(c)) { buildLocal(c, o, out, d); return; }
         eleven(c, textNatural(c, o), out, new Done() {
             @Override public void ok(File f) { Pilot.note("🔊 ElevenLabs ✓"); d.ok(f); }
