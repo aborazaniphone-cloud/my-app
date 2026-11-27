@@ -466,8 +466,23 @@
   async function saveTab(label, panelSel) {
     var s = await until(function () { var b = buttons(label)[0]; return b && !b.disabled && !b.hasAttribute('disabled') ? b : null; }, 6000, 'زر ' + label);
     if (!s) return false;
-    await press(s, label);
-    var ok = await until(function () { var c = buttons('حفظ التعديلات'); return c.length ? c[c.length - 1] : null; }, 6000, 'تأكيد الحفظ');
+    function saved() { var p = document.querySelector(panelSel); return !p || !vis(p) || hasText('تم الحفظ بنجاح'); }
+    function confirmBtn() { var c = buttons('حفظ التعديلات'); return c.length ? c[c.length - 1] : null; }
+    var ok = null;
+    for (var tries = 1; tries <= 3 && !ok; tries++) {
+      if (tries == 1) await press(s, label);
+      else {
+        // the press didn't take (Salla was still busy with the ticks): press the real button inside it
+        var b2 = buttons(label)[0] || s;
+        var real = (b2.shadowRoot && b2.shadowRoot.querySelector('button')) || b2;
+        if (!onScreen(real)) { real.scrollIntoView({ block: 'center' }); await sleep(400); }
+        tapEvents(real); real.click();
+        L(label + ' — مرة ' + tries);
+      }
+      ok = await until(function () { return saved() ? 'done' : confirmBtn(); }, 3000, null);
+    }
+    if (ok == 'done') { L('✅ انحفظ بدون تأكيد'); return true; }
+    if (!ok) L('⛔ ما طلع: تأكيد الحفظ');
     if (!ok) {
       var why = all().filter(function (e) { return vis(e) && e.children && e.children.length == 0 && /مطلوب|required|يجب/.test(clean(e.textContent)); }).map(function (e) { return clean(e.textContent); }).slice(0, 3).join(' | ');
       if (why) L('سلة تقول: ' + why);
@@ -879,7 +894,11 @@
       var sp = [].slice.call(document.querySelectorAll('s-panel')).filter(function (p) { var h = p.querySelector('s-panel-head'); return h && clean(h.textContent).indexOf('ملخص سعر الطلب') >= 0; }).pop();
       if (sp && !onScreen(sp)) { try { sp.scrollIntoView({ block: 'center' }); } catch (x) {} }
       var sum = await brief(orderSum, 4000);
-      L(sum ? 'الملخص: السلة ' + sum.cart + ' + الشحن ' + sum.ship + ' = ' + sum.total : '⚠️ ما قدر يقرأ ملخص سعر الطلب');
+      if (!sum) {
+        var sps = [].slice.call(document.querySelectorAll('s-panel')).filter(function (p) { var h = p.querySelector('s-panel-head'); return h && clean(h.textContent).indexOf('ملخص سعر الطلب') >= 0; });
+        var st = sumText(), si = st.indexOf('إجمالي السلة');
+        L('⚠️ ما قدر يقرأ ملخص سعر الطلب (لوحات: ' + sps.length + ' — ' + (si >= 0 ? '«' + st.slice(si, si + 45) + '»' : 'ما فيه «إجمالي السلة»') + ') — أكمل');
+      } else L('الملخص: السلة ' + sum.cart + ' + الشحن ' + sum.ship + ' = ' + sum.total);
       if (sum && Math.abs(sum.total - amt) > 0.5) {
         var fq2 = Math.max(1, parseInt(lines[flex].qty) || 1);
         var rr = row(clean(lines[flex].name));
