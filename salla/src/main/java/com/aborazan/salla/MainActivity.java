@@ -171,19 +171,8 @@ public class MainActivity extends Activity {
         if (!on) setup.addView(button(this, "شغّل الفقاعة", TEAL, WHITE, v -> {
             try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Exception e) { toast("افتح إعدادات تسهيل الاستخدام"); }
         }), full(this, 46, 8));
-        setup.addView(tv(this, "طريقتين لإدخال الطلب:\n"
-                + "١. في الواتساب: اضغط مطوّل على رسالة الطلب ← مشاركة ← «طلب سلة جديد».\n"
-                + "٢. أو انسخ الرسالة واضغط الفقاعة 🧾.", 13, MUTED, false));
-        LinearLayout row = new LinearLayout(this);
-        row.addView(button(this, "📋 طلب من المنسوخ", GOLD, INK, v -> startActivity(new Intent(this, OrderActivity.class).putExtra("clip", true))),
-                new LinearLayout.LayoutParams(0, dp(this, 46), 1));
-        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
-        rp.topMargin = dp(this, 10);
-        setup.addView(row, rp);
-        setup.addView(button(this, "➕ طلب يدوي (عميل في المستودع)", GOLD, INK,
-                v -> startActivity(new Intent(this, OrderActivity.class).putExtra("manual", true))), full(this, 46, 8));
-        boolean msgOn = Order.prefs(this).getBoolean("msgOn", true);
-        setup.addView(button(this, "📩 رسالة تأكيد للعميل بعد الطلب: " + (msgOn ? "شغّالة ✅" : "موقفة"), PALE, INK, v -> editMessage()), full(this, 44, 8));
+        setup.addView(tv(this, "الطريقة: انسخ رسالة الطلب في الواتساب واضغط الفقاعة 🧾.", 13, MUTED, false));
+        setup.addView(button(this, "📩 نص رسائل العميل (مدفوع / غير مدفوع)", PALE, INK, v -> editMessage()), full(this, 44, 8));
         setup.addView(button(this, "⚙️ إعدادات متجري" + (Store.ready(this) ? " — المنتج: " + Store.product(this) : " (ما اكتملت)"), Store.ready(this) ? PALE : 0xFFF6D5D0, INK,
                 v -> startActivity(new Intent(this, StoreActivity.class))), full(this, 44, 8));
         setup.addView(button(this, "🌐 سلة (متصفح)", PALE, INK, v -> startActivity(new Intent(this, SallaWebActivity.class))), full(this, 44, 8));
@@ -204,23 +193,6 @@ public class MainActivity extends Activity {
         }), full(this, 44, 8));
         list.addView(setup);
 
-        // ---- orders
-        ArrayList<Order> all = Order.all(this);
-        LinearLayout head = card(this);
-        head.addView(tv(this, "📥 الطلبات (" + all.size() + ")", 17, INK, true));
-        if (all.isEmpty()) head.addView(tv(this, "ما فيه طلبات للحين. شارك أول رسالة طلب من الواتساب.", 14, MUTED, false));
-        list.addView(head);
-
-        SimpleDateFormat f = new SimpleDateFormat("d/M  h:mm a", new Locale("ar"));
-        for (Order o : all) {
-            LinearLayout c = card(this);
-            c.addView(tv(this, (o.done ? "✅ " : "🕓 ") + o.title() + (o.sallaNo.isEmpty() ? "" : "   #" + o.sallaNo), 16, INK, true));
-            String sub = (o.phone.isEmpty() ? "" : o.phone + "   ") + o.fullAddress();
-            if (!sub.trim().isEmpty()) c.addView(tv(this, sub, 13, MUTED, false));
-            c.addView(tv(this, f.format(new Date(o.id)), 12, MUTED, false));
-            c.setOnClickListener(v -> startActivity(new Intent(this, OrderActivity.class).putExtra("id", o.id)));
-            list.addView(c);
-        }
     }
 
     private void editProduct() {
@@ -253,10 +225,6 @@ public class MainActivity extends Activity {
         android.content.SharedPreferences p = Order.prefs(this);
         LinearLayout box = column(this);
         box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        android.widget.CheckBox on = new android.widget.CheckBox(this);
-        on.setText("أرسل الرسالة تلقائي بعد ما ينضاف الطلب في سلة");
-        on.setChecked(p.getBoolean("msgOn", true));
-        box.addView(on);
         box.addView(tv(this, "✅ رسالة الطلب المدفوع", 14, INK, true));
         EditText paid = input(this, p.getString("msgTpl", Bubble.DEFAULT_MSG), "", true);
         paid.setMinLines(4);
@@ -265,14 +233,13 @@ public class MainActivity extends Activity {
         EditText unpaid = input(this, p.getString("msgTplUnpaid", Bubble.DEFAULT_MSG_UNPAID), "", true);
         unpaid.setMinLines(6);
         box.addView(unpaid, new LinearLayout.LayoutParams(-1, -2));
-        box.addView(tv(this, "تنبدل تلقائي: {الاسم} {رقم_الطلب} {المبلغ} {رابط_الدفع}\nإذا ما انوجد رابط الدفع ينشال سطره.", 12, MUTED, false));
+        box.addView(tv(this, "تنبدل تلقائي: {الاسم} {رقم_الطلب} {المبلغ} {رابط_الدفع} {طرق_الدفع}\nإذا ما انوجد رابط الدفع ينشال سطره. وتشغيلها وإيقافها من 📨.", 12, MUTED, false));
         ScrollView sv = new ScrollView(this);
         sv.addView(box);
-        new AlertDialog.Builder(this).setTitle("📩 رسالة تأكيد للعميل").setView(sv)
+        new AlertDialog.Builder(this).setTitle("📩 نص رسائل العميل").setView(sv)
                 .setPositiveButton("حفظ", (d, w) -> {
                     String a = paid.getText().toString().trim(), b = unpaid.getText().toString().trim();
-                    p.edit().putBoolean("msgOn", on.isChecked())
-                            .putString("msgTpl", a.isEmpty() ? Bubble.DEFAULT_MSG : a)
+                    p.edit().putString("msgTpl", a.isEmpty() ? Bubble.DEFAULT_MSG : a)
                             .putString("msgTplUnpaid", b.isEmpty() ? Bubble.DEFAULT_MSG_UNPAID : b).apply();
                     render();
                 })

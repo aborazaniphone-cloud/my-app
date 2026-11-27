@@ -734,8 +734,9 @@ public class SallaWebActivity extends Activity {
 
     /** The order's receipt picture (name, amount, phone), as base64 JPEG. */
     private String receiptB64(Order o) {
-        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(900, 600, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(600, 400, android.graphics.Bitmap.Config.ARGB_8888);
         android.graphics.Canvas cv = new android.graphics.Canvas(b);
+        cv.scale(600f / 900f, 400f / 600f); // drawn at 900×600, kept small for a quick upload
         cv.drawColor(0xFFFFFFFF);
         android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         p.setTextAlign(android.graphics.Paint.Align.RIGHT);
@@ -751,14 +752,15 @@ public class SallaWebActivity extends Activity {
         p.setColor(0xFF6E6A60);
         cv.drawText(new java.text.SimpleDateFormat("yyyy/MM/dd HH:mm", java.util.Locale.ROOT).format(new java.util.Date()), 860, 520, p);
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-        b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out);
+        b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 60, out);
         return android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP);
     }
 
     /** A small test receipt picture, as base64 JPEG (nothing saved to the gallery). */
     private String receiptB64() {
-        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(900, 600, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(600, 400, android.graphics.Bitmap.Config.ARGB_8888);
         android.graphics.Canvas cv = new android.graphics.Canvas(b);
+        cv.scale(600f / 900f, 400f / 600f); // drawn at 900×600, kept small for a quick upload
         cv.drawColor(0xFFFFFFFF);
         android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         p.setTextAlign(android.graphics.Paint.Align.RIGHT);
@@ -769,7 +771,7 @@ public class SallaWebActivity extends Activity {
         p.setTextSize(40);
         cv.drawText("تجربة المتصفح — " + new java.text.SimpleDateFormat("yyyy/MM/dd HH:mm", java.util.Locale.ROOT).format(new java.util.Date()), 860, 260, p);
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-        b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out);
+        b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 60, out);
         return android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP);
     }
 

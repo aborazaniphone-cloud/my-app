@@ -254,10 +254,20 @@
   }
   async function openProducts() {
     if (panel() && !dialogClosing()) return true;
-    var pb = await until(function () { var b = buttons('تعديل المنتجات'); return b.length ? b[0] : null; }, 8000, null);
-    if (!pb) { L('⛔ ما لقيت «تعديل المنتجات» — افتح المسودة أول'); return false; }
-    await press(pb, 'فتح تعديل المنتجات');
-    return !!(await until(panel, 8000, 'نافذة المنتجات'));
+    for (var tries = 1; tries <= 3; tries++) {
+      await until(function () { return dialogClosing() ? null : 1; }, 4000, null); // the last window must be gone first
+      await sleep(300);
+      if (panel() && !dialogClosing()) return true;
+      var pb = await until(function () { var b = buttons('تعديل المنتجات'); return b.length ? b[0] : null; }, 8000, null);
+      if (!pb) { L('⛔ ما لقيت «تعديل المنتجات» — افتح المسودة أول'); return false; }
+      await press(pb, 'فتح تعديل المنتجات' + (tries > 1 ? ' (مرة ' + tries + ')' : ''));
+      if (await until(panel, 6000, null)) {
+        await sleep(500); // a window that was only passing through closes again: it must stay
+        if (panel() && !dialogClosing()) return true;
+      }
+    }
+    L('⛔ ما طلع: نافذة المنتجات');
+    return false;
   }
   // Salla's red «جاري تعديله بالفعل، يرجى الانتظار قليلاً»: it is still on the last change
   function sallaBusy() { return deepText('جاري تعديله') || deepText('يرجى الانتظار') ? 1 : null; }
@@ -444,7 +454,8 @@
       }, 3000, null);
       if (!item) { L('القائمة ما انفتحت'); continue; }
       tapEvents(item); L('اختار «' + name + '» #' + id);
-      await sleep(1000);
+      await until(function () { return bankLabel(sel).indexOf(name) >= 0 ? 1 : null; }, 1500, null);
+      await sleep(250);
       if (bankLabel(sel).indexOf(name) >= 0) { L('البنك ثابت: ' + bankLabel(sel)); return true; }
       L('الخانة ما تحدثت (' + bankLabel(sel) + ')');
     }
@@ -549,7 +560,7 @@
       var bs = payPanel() && payPanel().querySelector('s-select');
       if (bs && bankLabel(bs).indexOf('الراجحي') < 0) { L('⛔ البنك راح قبل الحفظ (' + bankLabel(bs) + ')'); return; }
       if (!(await saveTab('حفظ تعديلات الدفع', '#mobile-edit-panel-payment'))) return;
-      await sleep(800);
+      await until(function () { return hasText('الطلب مدفوع') ? 1 : null; }, 3000, null);
       L('✅ انحفظ الدفع' + (hasText('الطلب مدفوع') ? ' — «الطلب مدفوع»' : '') + ' — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية');
       return true;
     } catch (e) { L('⛔ ' + e); }
@@ -851,7 +862,14 @@
   // the order's products: rows, quantities, prices; the line without a price takes what's left of the amount
   async function setLines(lines, amt, ship) {
     if (!(await openProducts())) return false;
-    if (!(await readyRow(clean(lines[0].name)))) { L('⛔ نافذة المنتجات ما جهزت'); return false; }
+    var rdy = await readyRow(clean(lines[0].name));
+    for (var rt = 2; !rdy && rt <= 3; rt++) {
+      L('النافذة ما جهزت — أفتحها مرة ثانية (' + rt + ')');
+      await settle();
+      if (!(await openProducts())) return false;
+      rdy = await readyRow(clean(lines[0].name));
+    }
+    if (!rdy) { L('⛔ نافذة المنتجات ما جهزت'); return false; }
     var units = lines.reduce(function (u, l) { return u + Math.max(1, parseInt(l.qty) || 1); }, 0);
     var oneRiyal = amt >= 0 && amt - ship < units;
     var changed = false; // nothing to change: Salla keeps «حفظ» off, so no save
@@ -1096,6 +1114,14 @@
       else if (!(await payment(o.receipt))) return stop('الدفع');
       mark('الدفع');
       await sleep(800);
+      await settle();
+      var payOk = await until(function () {
+        var pp = [].slice.call(document.querySelectorAll('s-panel')).filter(function (x) { var h = x.querySelector('s-panel-head'); return h && clean(h.innerText) == 'الدفع' && vis(x); })[0];
+        var pt = pp ? clean(pp.innerText) + ' ' + all(pp).map(function (e) { return e.children && e.children.length == 0 ? clean(e.textContent) : ''; }).join(' ') : '';
+        if (o.paid === false) return pt && pt.indexOf('لم يتم اختيار طريقة دفع') < 0 ? 1 : null;
+        return pt.indexOf('الطلب مدفوع') >= 0 || hasText('الطلب مدفوع') ? 1 : null;
+      }, 6000, null);
+      if (!payOk) { L('⛔ الدفع ما بان محفوظ في المسودة (' + (o.paid === false ? 'غير مدفوع' : '«الطلب مدفوع» ما ظهر') + ') — ما أنشأت الطلب'); return stop('تأكيد الدفع'); }
       if (!(await create())) return stop('إنشاء الطلب'); mark('إنشاء');
       if (o.label) { await settle(); var lb = await waybill(orderNo()); mark(lb ? 'البوليصة' : 'البوليصة ⛔'); }
       L('🏁 ' + marks.join(' | ') + ' — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية (والفاتورة والواتساب بعدها)');

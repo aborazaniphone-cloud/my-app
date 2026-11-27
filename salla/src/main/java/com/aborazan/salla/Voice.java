@@ -13,31 +13,12 @@ import java.io.InputStream;
 import java.util.Locale;
 
 /**
- * The spoken «your order is in». With his four recorded pieces: his voice for the words, the phone's voice for the
- * name, the order number and the amount, joined into one .wav. Without them: all in the phone's voice.
+ * The spoken «your order is in»: ElevenLabs or Nabrah (his chosen voice), else the phone's voice, as one .wav.
  */
 final class Voice {
     interface Done { void ok(File f); void fail(String why); }
 
     static final int RATE = 24000; // his pieces are recorded at this rate; the phone's parts are brought to it
-    static final String[] PIECES = {"قبل الاسم", "قبل رقم الطلب", "قبل المبلغ", "الختام"};
-    static final String[] EXAMPLES = {
-            "«يا هلا ويا مرحبا بـ…»",
-            "«…وصلنا طلبك الحمد لله، ورقمه…»",
-            "«…والمبلغ…»",
-            "«…ريال. الله يحييك، ونتشرف بخدمتك دايم.»"};
-
-    static File clip(Context c, int i) {
-        File d = new File(c.getFilesDir(), "voice");
-        if (!d.exists()) d.mkdirs();
-        return new File(d, "clip" + (i + 1) + ".pcm");
-    }
-
-    static boolean clipsReady(Context c) {
-        for (int i = 0; i < 4; i++) if (clip(c, i).length() < RATE / 5) return false;
-        return true;
-    }
-
     static String digitsSpaced(String s) {
         StringBuilder no = new StringBuilder();
         for (char ch : (s == null ? "" : s).toCharArray()) if (Character.isDigit(ch)) no.append(ch).append(' ');
@@ -280,33 +261,7 @@ final class Voice {
         });
     }
 
-    static void buildLocal(Context c, Order o, File out, Done d) {
-        if (!clipsReady(c) || !o.paid()) { make(c, text(c, o), out, d); return; }
-        String name = o.name == null || o.name.trim().isEmpty() ? "" : o.name.trim();
-        String[] parts = {name, digitsSpaced(o.sallaNo), o.total == null ? "" : o.total.trim()};
-        File[] files = new File[3];
-        for (int i = 0; i < 3; i++) files[i] = new File(out.getParentFile(), "tts" + i + "-" + out.getName());
-        speakAll(c, parts, files, new Runnable() {
-            @Override public void run() {
-                try {
-                    ByteArrayOutputStream pcm = new ByteArrayOutputStream();
-                    short[] gap = new short[RATE * 12 / 100];
-                    for (int i = 0; i < 4; i++) {
-                        put(pcm, readPcm(clip(c, i)));
-                        if (i < 3 && files[i].length() > 0) {
-                            put(pcm, gap);
-                            put(pcm, trim(resample(readWav(files[i])), 150));
-                            put(pcm, gap);
-                        }
-                    }
-                    put(pcm, new short[RATE]); // + 1 s of silence at the end
-                    writeWav(out, pcm.toByteArray());
-                    for (File f : files) f.delete();
-                    d.ok(out);
-                } catch (Exception e) { d.fail("ما قدر يركّب الصوت: " + e.getMessage()); }
-            }
-        }, d);
-    }
+    static void buildLocal(Context c, Order o, File out, Done d) { make(c, text(c, o), out, d); }
 
     /** One phone-voice line to a .wav. */
     static void make(Context c, String text, File out, Done d) {
