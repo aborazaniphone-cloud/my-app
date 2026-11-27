@@ -311,7 +311,7 @@
       if (!ok) return false;
       await press(ok, 'حفظ التعديلات');
       await until(function () { return !panel() || hasText('تم الحفظ بنجاح') || !buttons('حفظ التعديلات').length ? 1 : null; }, 8000, null);
-      await until(function () { return !panel() || (!pending() && !sallaBusy()) ? 1 : null; }, 5000, null); // the «edited» mark clears a moment after saving
+      await until(function () { return !panel() || (!pending() && !sallaBusy()) ? 1 : null; }, 2500, null); // the «edited» mark clears a moment after saving
       if (sallaBusy()) { await calm('بعد الحفظ'); continue; }
       if (!panel() || (!pending() && !saveBtn())) return true;
       if (pending()) L('باقي تعديل ما انحفظ — يحفظ مرة ثانية');
@@ -505,10 +505,36 @@
     var first = words[0] || 'عميل', last = words.slice(1).join(' ') || (words[0] ? words[0] : phone.slice(-4));
     var texts = inputsIn(custPanel(), 'text').filter(function (e) { return !/ابحث/.test(e.placeholder || ''); });
     if (texts.length < 2) { L('⛔ ما لقيت خانات الاسم'); return false; }
-    typeInto(texts[0], first); typeInto(texts[1], last); typeInto(tel, phone);
-    texts[0].blur && texts[0].blur(); tel.blur && tel.blur();
-    L('عميل جديد: «' + first + '» «' + last + '» ' + phone);
-    await sleep(600);
+    typeInto(texts[0], first); typeInto(texts[1], last);
+    texts[0].blur && texts[0].blur();
+    L('عميل جديد: «' + first + '» «' + last + '»');
+    // the mobile box is a phone widget: it only takes real typing (insertText), and needs the country set
+    function telBox() { var p = custPanel(); return p && inputsIn(p, 'tel')[0]; }
+    function country() { var p = custPanel(); var c = p && all(p).filter(function (e) { return e.getAttribute && e.getAttribute('role') == 'combobox'; })[0]; return c ? clean(c.innerText || c.textContent) : ''; }
+    function telOk() { var t = telBox(); return t && String(t.value).replace(/\D/g, '').indexOf(phone) >= 0 && /966/.test(country() + ' ' + t.value) ? 1 : null; }
+    for (var tries = 1; tries <= 3 && !telOk(); tries++) {
+      var t = telBox(); if (!t) break;
+      t.focus(); t.click && t.click();
+      try { t.select(); } catch (e) {}
+      var txt = tries == 1 && /966/.test(country()) ? phone : '+966' + phone;
+      var done = false;
+      try { done = document.execCommand('insertText', false, txt); } catch (e) {}
+      if (!done || String(t.value).replace(/\D/g, '').indexOf(phone) < 0) {
+        setVal(t, ''); 
+        for (var k = 0; k < txt.length; k++) {
+          var ch = txt[k];
+          t.dispatchEvent(new KeyboardEvent('keydown', { key: ch, bubbles: true, composed: true }));
+          setVal(t, t.value + ch);
+          try { t.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: ch, bubbles: true, composed: true })); } catch (e) {}
+          t.dispatchEvent(new KeyboardEvent('keyup', { key: ch, bubbles: true, composed: true }));
+        }
+      }
+      await sleep(600);
+      L('الجوال (محاولة ' + tries + '): «' + t.value + '» الدولة «' + country() + '»');
+    }
+    var tb = telBox(); if (tb) { tb.dispatchEvent(new Event('change', { bubbles: true, composed: true })); tb.blur && tb.blur(); }
+    if (!telOk()) { L('⛔ خانة الجوال ما قبلت الرقم'); return false; }
+    await sleep(500);
     return first + ' ' + last;
   }
   async function customer(num, full) {
@@ -745,7 +771,10 @@
     L('✅ المنتجات — إجمالي السلة ' + (await until(cartTotal, 5000, null)));
     // the store may make shipping free over an amount: then the total drifts from what the customer paid
     if (flex >= 0 && amt >= 0) {
-      var sum = await until(orderSum, 5000, null);
+      await until(function () { return panel() ? null : 1; }, 4000, null);
+      await sleep(800);
+      var sum = await until(orderSum, 6000, null);
+      L(sum ? 'الملخص: السلة ' + sum.cart + ' + الشحن ' + sum.ship + ' = ' + sum.total : '⚠️ ما قدر يقرأ ملخص سعر الطلب');
       if (sum && Math.abs(sum.total - amt) > 0.5) {
         var fq2 = Math.max(1, parseInt(lines[flex].qty) || 1);
         var rr = row(clean(lines[flex].name));
@@ -767,7 +796,7 @@
     var c = t.match(/إجمالي السلة[^0-9]{0,8}([0-9][0-9.,]*)/);
     if (!c) return null;
     var sh = t.match(/تكلفة الشحن\s*([0-9][0-9.,]*)/);
-    var sp = shipPanel(), free = sp && clean(sp.innerText).indexOf('مجاني') >= 0;
+    var free = [].slice.call(document.querySelectorAll('s-panel')).some(function (p) { var h = p.querySelector('s-panel-head'); return h && clean(h.innerText).indexOf('شركة التوصيل') == 0 && clean(p.innerText).indexOf('مجاني') >= 0; });
     if (!sh && !free) return null; // shipping not shown yet: don't guess
     var cart = parseFloat(c[1].replace(/,/g, '')), ship = sh ? parseFloat(sh[1].replace(/,/g, '')) : 0;
     return { cart: cart, ship: ship, total: Math.round((cart + ship) * 100) / 100 };
