@@ -402,6 +402,8 @@ final class Order {
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("salla", Context.MODE_PRIVATE); }
 
+    static String money(float v) { return v == Math.rint(v) ? String.valueOf((int) v) : String.format(Locale.US, "%.2f", v); }
+
     JSONObject json() {
         JSONObject j = new JSONObject();
         try {
