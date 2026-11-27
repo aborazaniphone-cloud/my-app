@@ -39,6 +39,7 @@ public class Bubble extends AccessibilityService {
     private WindowManager.LayoutParams lp;
     private String where = "";
     private boolean hiddenForNow;
+    private boolean dragging; // his finger is on the bubble: it doesn't time out under it
     private boolean dropHidden; // thrown on the ✕: back with the next copied message
     private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
 
@@ -279,15 +280,21 @@ public class Bubble extends AccessibilityService {
                     return false;
                 case MotionEvent.ACTION_MOVE:
                     float dx = ev.getRawX() - d[0], dy = ev.getRawY() - d[1];
-                    if (Math.abs(dx) + Math.abs(dy) > px(8)) { if (!moved[0]) showDrop(); moved[0] = true; }
+                    if (Math.abs(dx) + Math.abs(dy) > px(8)) { if (!moved[0]) { dragging = true; showDrop(); } moved[0] = true; }
                     if (moved[0]) {
                         lp.x = (int) (d[2] + dx); lp.y = (int) (d[3] + dy);
                         try { wm.updateViewLayout(bubble, lp); } catch (Exception ignored) {}
                         markDrop(overDrop(ev.getRawX(), ev.getRawY()));
                     }
                     return moved[0];
-                case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
+                    // the drag was cut off (a call, …): no ✕ left behind, the bubble back where it was
+                    dragging = false;
+                    hideDrop();
+                    if (moved[0]) { lp.x = (int) d[2]; lp.y = (int) d[3]; try { wm.updateViewLayout(bubble, lp); } catch (Exception ignored) {} }
+                    return moved[0];
+                case MotionEvent.ACTION_UP:
+                    dragging = false;
                     if (moved[0]) {
                         boolean drop = overDrop(ev.getRawX(), ev.getRawY());
                         hideDrop();
@@ -297,7 +304,13 @@ public class Bubble extends AccessibilityService {
                             dropHidden = true; hiddenForNow = true;
                             hideAll();
                             toast("خفيت الفقاعة — ترجع أول ما تنسخ طلب");
-                        } else Order.prefs(this).edit().putInt("bx", lp.x).putInt("by", lp.y).apply();
+                        } else {
+                            Order.prefs(this).edit().putInt("bx", lp.x).putInt("by", lp.y).apply();
+                            // a fresh 30 s in its new place
+                            copyUntil = Math.max(copyUntil, System.currentTimeMillis() + 30_000);
+                            h.removeCallbacks(waUpdate);
+                            h.postDelayed(waUpdate, copyUntil - System.currentTimeMillis() + 200);
+                        }
                     }
                     return moved[0];
                 default:
@@ -334,6 +347,7 @@ public class Bubble extends AccessibilityService {
 
     private void updateWa() {
         if (!"wa".equals(where)) return;
+        if (dragging) { h.removeCallbacks(waUpdate); h.postDelayed(waUpdate, 1000); return; } // not from under his finger
         if (waWanted() && !hiddenForNow) { showBubble(); paint(); }
         else { if (bubble != null) { try { wm.removeView(bubble); } catch (Exception ignored) {} bubble = null; } }
     }
@@ -392,6 +406,8 @@ public class Bubble extends AccessibilityService {
     }
 
     private void hideAll() {
+        dragging = false;
+        hideDrop(); // the ✕ never stays behind
         if (bubble != null) { try { wm.removeView(bubble); } catch (Exception ignored) {} bubble = null; }
     }
 
