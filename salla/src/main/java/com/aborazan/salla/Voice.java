@@ -28,10 +28,12 @@ final class Voice {
     static final String OLD_TPL = "السلام عليكم {الاسم}. تم إضافة طلبك في نظامنا برقم {رقم_الطلب}. المبلغ {المبلغ} ريال. شاكرين لك ثقتك.";
     static final String DEFAULT_TPL = "هلا والله {الاسم}، وصلنا طلبك رقم {رقم_الطلب} بمبلغ {المبلغ} ريال، وأبشر بسعدك. شاكرين لك ثقتك.";
 
+    static final String DEFAULT_TPL_COD = "هلا والله {الاسم}، تم إنشاء طلبك رقم {رقم_الطلب} بمبلغ {المبلغ} ريال، والدفع عند الاستلام. تدفع للمندوب أول ما يوصلك. شاكرين لك ثقتك.";
     static final String DEFAULT_TPL_UNPAID = "هلا والله {الاسم}، تم إنشاء طلبك رقم {رقم_الطلب} بمبلغ {المبلغ} ريال، وهو بانتظار الدفع. أرسلت لك رابط الدفع في الرسالة، وأول ما تدفع نشحن لك طلبك. شاكرين لك ثقتك.";
 
     /** The text for this order: paid or waiting for payment. */
     static String tpl(Context c, Order o) {
+        if (o != null && o.cod()) { String t = Order.prefs(c).getString("voiceTplCod", DEFAULT_TPL_COD); return t.trim().isEmpty() ? DEFAULT_TPL_COD : t; }
         if (o != null && !o.paid()) { String t = Order.prefs(c).getString("voiceTplUnpaid", DEFAULT_TPL_UNPAID); return t.trim().isEmpty() ? DEFAULT_TPL_UNPAID : t; }
         return tpl(c);
     }

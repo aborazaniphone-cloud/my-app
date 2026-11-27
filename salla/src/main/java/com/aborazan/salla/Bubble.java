@@ -241,6 +241,10 @@ public class Bubble extends AccessibilityService {
     }
 
     static boolean sendOrderToCustomer(String name, String phoneDigits, String no, String total, boolean paid, java.io.File pdf, java.io.File label, String payLink) {
+        return sendOrderToCustomer(name, phoneDigits, no, total, paid, pdf, label, payLink, false);
+    }
+
+    static boolean sendOrderToCustomer(String name, String phoneDigits, String no, String total, boolean paid, java.io.File pdf, java.io.File label, String payLink, boolean cod) {
         final Bubble b = instance;
         if (b == null) return false;
         final Order o = new Order();
@@ -251,7 +255,7 @@ public class Bubble extends AccessibilityService {
         else o.phone = d;
         o.sallaNo = no == null ? "" : no;
         o.total = total == null ? "" : total;
-        o.pay = paid ? "paid" : "unpaid";
+        o.pay = cod ? "cod" : paid ? "paid" : "unpaid";
         o.payLink = payLink == null ? "" : payLink;
         // the spoken message is made while the text and the invoice go; sent last if it's ready
         final java.io.File[] voice = {null};
@@ -331,9 +335,12 @@ public class Bubble extends AccessibilityService {
     static final String OLD_MSG_UNPAID = "السلام عليكم {الاسم} 🌹\nتم إضافة طلبك في نظامنا برقم {رقم_الطلب} ✅\nالمبلغ: {المبلغ} ريال\n⏳ الطلب غير مدفوع حتى الآن\n\n💳 طرق الدفع المتوفرة:\n• البطاقة الائتمانية\n• مدى\n• أبل باي\n• تحويل بنكي\n\nللدفع اضغط على الرابط:\n{رابط_الدفع}\n\nشاكرين لك ثقتك 🙏";
     static final String DEFAULT_MSG_UNPAID = "السلام عليكم {الاسم} 🌹\nتم إضافة طلبك في نظامنا برقم {رقم_الطلب} ✅\nالمبلغ: {المبلغ} ريال\n⏳ الطلب غير مدفوع حتى الآن\n\n💳 طرق الدفع المتوفرة:\n{طرق_الدفع}\n\nللدفع اضغط على الرابط:\n{رابط_الدفع}\n\nشاكرين لك ثقتك 🙏";
 
+    static final String DEFAULT_MSG_COD = "السلام عليكم {الاسم} 🌹\nتم إضافة طلبك في نظامنا برقم {رقم_الطلب} ✅\nالمبلغ: {المبلغ} ريال\n💵 الدفع عند الاستلام\nشاكرين لك ثقتك 🙏";
+
     static String confirmText(android.content.Context c, Order o) {
-        boolean paid = o.paid();
-        String t = paid ? Order.prefs(c).getString("msgTpl", DEFAULT_MSG) : Order.prefs(c).getString("msgTplUnpaid", DEFAULT_MSG_UNPAID);
+        boolean paid = o.paid() || o.cod(); // cash on delivery: no payment link
+        String t = o.cod() ? Order.prefs(c).getString("msgTplCod", DEFAULT_MSG_COD)
+                : paid ? Order.prefs(c).getString("msgTpl", DEFAULT_MSG) : Order.prefs(c).getString("msgTplUnpaid", DEFAULT_MSG_UNPAID);
         if (t.equals(OLD_MSG_UNPAID)) t = DEFAULT_MSG_UNPAID; // the old fixed list → his own methods
         StringBuilder ms = new StringBuilder();
         for (String m : Store.payMethods(c)) if (!m.trim().isEmpty()) ms.append(ms.length() == 0 ? "" : "\n").append("• ").append(m.trim());

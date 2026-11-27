@@ -158,7 +158,7 @@ public class SallaWebActivity extends Activity {
         boolean withLabel = i.getBooleanExtra("label", false);
         i.removeExtra("label");
         Order oo = Order.get(this, id);
-        if (withLabel && oo != null && !oo.paid()) { withLabel = false; Toast.makeText(this, "📦 الطلب غير مدفوع — ما تنصدر بوليصة قبل الدفع", Toast.LENGTH_LONG).show(); }
+        if (withLabel && oo != null && !oo.paid() && !oo.cod()) { withLabel = false; Toast.makeText(this, "📦 الطلب غير مدفوع — ما تنصدر بوليصة قبل الدفع", Toast.LENGTH_LONG).show(); }
         resetLabel(withLabel);
         Order o = Order.get(this, id);
         if (o == null) { note("⛔ ما لقيت الطلب"); return; }
@@ -212,6 +212,7 @@ public class SallaWebActivity extends Activity {
         j.put("ship", "");
         j.put("receipt", o.paid() ? receipt : "");
         j.put("paid", o.paid());
+        j.put("cod", o.cod());
         j.put("methods", Store.payValues(c));
         return j;
     }
@@ -630,17 +631,17 @@ public class SallaWebActivity extends Activity {
     /** «تم إضافة طلبك…» then the invoice PDF to the customer, sent on their own (WhatsApp's send pressed by the bubble service). */
     private void sendInvoice(java.io.File f) {
         String name = "", phone = "", total = "", no = "", link = "";
-        boolean paid = true;
+        boolean paid = true, cod = false;
         try {
             org.json.JSONObject j = new org.json.JSONObject(invInfo == null ? "{}" : invInfo);
-            name = j.optString("name"); phone = j.optString("phone").replaceAll("\\D", ""); total = j.optString("total"); no = j.optString("no"); paid = j.optBoolean("paid", true); link = j.optString("link");
+            name = j.optString("name"); phone = j.optString("phone").replaceAll("\\D", ""); total = j.optString("total"); no = j.optString("no"); paid = j.optBoolean("paid", true); link = j.optString("link"); cod = j.optBoolean("cod");
         } catch (Exception ignored) {}
         java.io.File label = labelFile;
         labelFile = null; labelWanted = false;
         if (!Bubble.sendsAnything(this) && label == null) { note("📨 الإرسال للعميل كله مطفي — الطلب انشأ والفاتورة محفوظة في الجوال"); return; }
         if (phone.length() < 8) { note("⛔ ما لقيت رقم العميل في الطلب — أفتح الفاتورة بس"); viewPdf(f); return; }
         if (total.isEmpty()) { note("⛔ ما انقرأ المبلغ — ما أرسلت شي للعميل (أفتح الفاتورة بس)"); viewPdf(f); return; }
-        if (Bubble.sendOrderToCustomer(name, phone, no, total, paid, f, label, link)) {
+        if (Bubble.sendOrderToCustomer(name, phone, no, total, paid, f, label, link, cod)) {
             note("📤 يرسل للعميل +" + phone + (label != null ? " (مع البوليصة)" : "") + " (يضغط إرسال بنفسه)");
             return;
         }

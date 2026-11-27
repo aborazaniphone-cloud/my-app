@@ -172,7 +172,7 @@ public class MainActivity extends Activity {
             try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Exception e) { toast("افتح إعدادات تسهيل الاستخدام"); }
         }), full(this, 46, 8));
         setup.addView(tv(this, "الطريقة: انسخ رسالة الطلب في الواتساب واضغط الفقاعة 🧾.", 13, MUTED, false));
-        setup.addView(button(this, "📩 نص رسائل العميل (مدفوع / غير مدفوع)", PALE, INK, v -> editMessage()), full(this, 44, 8));
+        setup.addView(button(this, "📩 نص رسائل العميل (مدفوع / غير مدفوع / عند الاستلام)", PALE, INK, v -> editMessage()), full(this, 44, 8));
         setup.addView(button(this, "⚙️ إعدادات متجري" + (Store.ready(this) ? " — المنتج: " + Store.product(this) : " (ما اكتملت)"), Store.ready(this) ? PALE : 0xFFF6D5D0, INK,
                 v -> startActivity(new Intent(this, StoreActivity.class))), full(this, 44, 8));
         setup.addView(button(this, "🌐 سلة (متصفح)", PALE, INK, v -> startActivity(new Intent(this, SallaWebActivity.class))), full(this, 44, 8));
@@ -233,17 +233,22 @@ public class MainActivity extends Activity {
         EditText unpaid = input(this, p.getString("msgTplUnpaid", Bubble.DEFAULT_MSG_UNPAID), "", true);
         unpaid.setMinLines(6);
         box.addView(unpaid, new LinearLayout.LayoutParams(-1, -2));
+        box.addView(tv(this, "💵 رسالة الدفع عند الاستلام", 14, INK, true));
+        EditText cod = input(this, p.getString("msgTplCod", Bubble.DEFAULT_MSG_COD), "", true);
+        cod.setMinLines(4);
+        box.addView(cod, new LinearLayout.LayoutParams(-1, -2));
         box.addView(tv(this, "تنبدل تلقائي: {الاسم} {رقم_الطلب} {المبلغ} {رابط_الدفع} {طرق_الدفع}\nإذا ما انوجد رابط الدفع ينشال سطره. وتشغيلها وإيقافها من 📨.", 12, MUTED, false));
         ScrollView sv = new ScrollView(this);
         sv.addView(box);
         new AlertDialog.Builder(this).setTitle("📩 نص رسائل العميل").setView(sv)
                 .setPositiveButton("حفظ", (d, w) -> {
-                    String a = paid.getText().toString().trim(), b = unpaid.getText().toString().trim();
-                    p.edit().putString("msgTpl", a.isEmpty() ? Bubble.DEFAULT_MSG : a)
+                    String a = paid.getText().toString().trim(), b = unpaid.getText().toString().trim(), cc = cod.getText().toString().trim();
+                    p.edit().putString("msgTplCod", cc.isEmpty() ? Bubble.DEFAULT_MSG_COD : cc)
+                            .putString("msgTpl", a.isEmpty() ? Bubble.DEFAULT_MSG : a)
                             .putString("msgTplUnpaid", b.isEmpty() ? Bubble.DEFAULT_MSG_UNPAID : b).apply();
                     render();
                 })
-                .setNeutralButton("النص الأصلي", (d, w) -> { p.edit().remove("msgTpl").remove("msgTplUnpaid").apply(); render(); })
+                .setNeutralButton("النص الأصلي", (d, w) -> { p.edit().remove("msgTpl").remove("msgTplUnpaid").remove("msgTplCod").apply(); render(); })
                 .setNegativeButton("إلغاء", null).show();
     }
 

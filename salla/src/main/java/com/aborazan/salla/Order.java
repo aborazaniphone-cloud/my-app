@@ -26,7 +26,9 @@ final class Order {
     /** Payment: chosen by hand, else paid for pick-up at the warehouse, unpaid (bank transfer) when shipped. */
     /** The message said «مدفوع» or «غير مدفوع» (or it's a pick-up, paid at the warehouse). */
     boolean payKnown() { return !"auto".equals(pay) || !needsShipping(); }
-    boolean paid() { return "paid".equals(pay) || (!"unpaid".equals(pay) && !needsShipping()); }
+    boolean paid() { return "paid".equals(pay) || (!"unpaid".equals(pay) && !"cod".equals(pay) && !needsShipping()); }
+    /** Cash on delivery: the courier collects; the label is fine. */
+    boolean cod() { return "cod".equals(pay); }
     /** The name was guessed from an unlabelled line (it may really be part of the address). */
     transient boolean nameGuessed;
     String raw = "", name = "", phone = "", city = "", district = "", shortAddr = "", location = "", notes = "";
@@ -124,7 +126,9 @@ final class Order {
             "(?:لا|ما)\\s*(?:ي|ت)(?:حتاج|تطلب)\\s*(?:الي|الى|إلى)?\\s*شحن|بدون\\s*(?:شحن|توصيل)|(?:استلام|يستلم|يستلمه|بيستلمه)?\\s*من\\s*(?:المستودع|المحل|الفرع)");
     private static final Pattern SHIP = Pattern.compile("(?:ي|ت)(?:حتاج|تطلب)\\s*شحن|شحن\\s*سمسا");
     private static final Pattern UNPAID = Pattern.compile(
-            "غير\\s*مدفوع|(?:لم|ما|مو|ماهو|ما\\s*هو)\\s*(?:يدفع|دفع|مدفوع|محول)|(?:الدفع\\s*)?عند\\s*الاستلام");
+            "غير\\s*مدفوع|(?:لم|ما|مو|ماهو|ما\\s*هو)\\s*(?:يدفع|دفع|مدفوع|محول)");
+    /** Cash on delivery: paid to the courier («الدفع عند الاستلام» / «كاش»). */
+    private static final Pattern COD = Pattern.compile("(?:ال)?دفع\\s*عند\\s*الاستلام|عند\\s*الاستلام|كاش|cod");
     private static final Pattern PAID = Pattern.compile("(?:تم\\s*)?(?:الدفع|التحويل)\\s*(?:تم)?|مدفوع(?:\\s*كامل(?:ا|اً)?)?|محول|دفع");
     // words that may sit around them on the same line ("الطلب مدفوع ✅")
     private static final Pattern FILLER = Pattern.compile("[\\s\\p{P}\\p{S}]|الطلب|و|والطلب|العميل|الحاله|ريال");
@@ -137,7 +141,8 @@ final class Order {
         Matcher m;
         if ((m = PICKUP.matcher(n)).find()) { ship = "pickup"; mark(cut, m); }
         else if ((m = SHIP.matcher(n)).find()) { ship = "ship"; mark(cut, m); }
-        if ((m = UNPAID.matcher(n)).find()) { pay = "unpaid"; mark(cut, m); }
+        if ((m = COD.matcher(n)).find()) { pay = "cod"; mark(cut, m); }
+        else if ((m = UNPAID.matcher(n)).find()) { pay = "unpaid"; mark(cut, m); }
         StringBuilder rest = new StringBuilder();
         for (int i = 0; i < n.length(); i++) if (!cut[i]) rest.append(n.charAt(i));
         // weak words ("مدفوع", "توصيل", "استلام") only when nothing else is on the line

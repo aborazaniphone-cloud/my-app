@@ -503,6 +503,49 @@
     return !!(await until(function () { var p = document.querySelector(panelSel); return !p || !vis(p) || hasText('تم الحفظ بنجاح') ? 1 : null; }, 10000, 'انحفظ'));
   }
   // test 3: paid in full, bank transfer, the first bank account, a receipt, save
+  // cash on delivery: «مدفوع كاملًا» → «دفع عند الاستلام» (open once the address and SMSA are in)
+  async function paymentCod() {
+    if (!keepT0) T0 = Date.now();
+    try {
+      if (!(await openTab('payment', 'تعديل الدفع'))) return;
+      if (!(await choosePaid())) return;
+      var r = await until(function () { var p = payPanel(); return p && [].slice.call(p.querySelectorAll('input[type=radio]')).filter(function (e) { return e.value == 'cod'; })[0]; }, 6000, 'خيار دفع عند الاستلام');
+      if (!r) return;
+      if (r.disabled) { L('⛔ «دفع عند الاستلام» مقفول في سلة لهذا الطلب'); return; }
+      if (!(await chooseMethod('cod', 'دفع عند الاستلام'))) return;
+      if (!(await saveTab('حفظ تعديلات الدفع', '#mobile-edit-panel-payment'))) return;
+      await sleep(600);
+      L('✅ انحفظ الدفع — عند الاستلام — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية');
+      return true;
+    } catch (e) { L('⛔ ' + e); }
+  }
+  // the order's grand total (after shipping and any cash-on-delivery fee)
+  function grandTotal() {
+    var t = digits(clean(document.body.innerText));
+    var re = /(?:^|[^ل])(?:الإجمالي|الاجمالي)(?!\s*السلة)[^0-9]{0,12}([0-9][0-9.,]*)/g, m, last = null;
+    while ((m = re.exec(t))) last = m[1];
+    return last ? parseFloat(last.replace(/,/g, '')) : null;
+  }
+  // a fee (cash on delivery) pushed the total over what the customer pays: take it off the flexible product
+  async function fixTotal(lines, amt) {
+    if (!(amt >= 0)) return true;
+    var flex = -1;
+    for (var k = 0; k < lines.length; k++) if (!lines[k].price) flex = k;
+    if (flex < 0) flex = lines.length - 1;
+    var tot = await until(grandTotal, 5000, null);
+    if (tot == null) { L('⚠️ ما قريت الإجمالي — ما عدّلت'); return true; }
+    if (Math.abs(tot - amt) <= 0.5) { L('الإجمالي ' + tot + ' ✓'); return true; }
+    var fq = Math.max(1, parseInt(lines[flex].qty) || 1);
+    if (!(await openProducts())) return false;
+    var rr = await readyRow(clean(lines[flex].name)); if (!rr) return false;
+    var cur = parseFloat(val(inRow(rr, 'editable-input')));
+    if (isNaN(cur)) { L('⛔ ما قريت سعر «' + lines[flex].name + '»'); return false; }
+    var nu = Math.max(1, Math.round((cur + (amt - tot) / fq) * 100) / 100);
+    L('الإجمالي ' + tot + ' بدل ' + amt + ' (رسوم) — السعر ' + cur + ' ← ' + nu);
+    var r = await setPrice(clean(lines[flex].name), String(nu));
+    if (r && r !== 'same') { if (!(await saveProducts())) return false; await sleep(800); await settle(); }
+    return true;
+  }
   // waiting for payment: «غير مدفوع», and the payment methods he ticked in «إعدادات متجري»
   async function paymentUnpaid(methods) {
     if (!keepT0) T0 = Date.now();
@@ -831,8 +874,9 @@
       var id = orderId();
       if (!id) { L('⛔ ما لقيت الرقم الداخلي في الرابط: ' + location.pathname); return; }
       var info = orderInfo();
-      if (!info.paid) info.link = await payLink(no);
-      L('الفاتورة: order_id=' + id + ' — ' + info.name + ' ' + info.phone + ' — ' + info.total + ' ريال' + (info.paid ? '' : ' — غير مدفوع' + (info.link ? ' + الرابط' : ' (بدون رابط)')));
+      info.cod = !!window.__cod || (!info.paid && hasText('عند الاستلام'));
+      if (!info.paid && !info.cod) info.link = await payLink(no);
+      L('الفاتورة: order_id=' + id + ' — ' + info.name + ' ' + info.phone + ' — ' + info.total + ' ريال' + (info.paid ? '' : info.cod ? ' — عند الاستلام' : ' — غير مدفوع' + (info.link ? ' + الرابط' : ' (بدون رابط)')));
       Pilot.invoice(no || id, id, JSON.stringify(info));
       return true;
     } catch (e) { L('⛔ ' + e); }
@@ -1055,7 +1099,7 @@
         if (!(await until(function () { return orderView(no); }, 15000, 'صفحة الطلب'))) { Pilot.labelFailed('صفحة الطلب ما فتحت'); return false; }
         await sleep(800);
       }
-      if (!hasText('الطلب مدفوع')) { Pilot.labelFailed('الطلب غير مدفوع — ما تنصدر بوليصة قبل الدفع'); return false; }
+      if (!hasText('الطلب مدفوع') && !hasText('عند الاستلام')) { Pilot.labelFailed('الطلب غير مدفوع — ما تنصدر بوليصة قبل الدفع'); return false; }
       if (!(await waybill(no))) return false;
       var id = orderId();
       var info = orderInfo();
@@ -1110,7 +1154,9 @@
       await settle();
       if (!(await customer(o.phone, o.name))) return stop('العميل'); mark('العميل');
       await settle();
-      if (o.paid === false) { if (!(await paymentUnpaid(o.methods))) return stop('الدفع'); }
+      window.__cod = !!o.cod;
+      if (o.cod) { if (!(await paymentCod())) return stop('الدفع (عند الاستلام)'); await settle(); if (!(await fixTotal(lines, amt))) return stop('تعديل السعر للإجمالي'); }
+      else if (o.paid === false) { if (!(await paymentUnpaid(o.methods))) return stop('الدفع'); }
       else if (!(await payment(o.receipt))) return stop('الدفع');
       mark('الدفع');
       await sleep(800);
@@ -1118,10 +1164,11 @@
       var payOk = await until(function () {
         var pp = [].slice.call(document.querySelectorAll('s-panel')).filter(function (x) { var h = x.querySelector('s-panel-head'); return h && clean(h.innerText) == 'الدفع' && vis(x); })[0];
         var pt = pp ? clean(pp.innerText) + ' ' + all(pp).map(function (e) { return e.children && e.children.length == 0 ? clean(e.textContent) : ''; }).join(' ') : '';
+        if (o.cod) return pt.indexOf('عند الاستلام') >= 0 ? 1 : null;
         if (o.paid === false) return pt && pt.indexOf('لم يتم اختيار طريقة دفع') < 0 ? 1 : null;
         return pt.indexOf('الطلب مدفوع') >= 0 || hasText('الطلب مدفوع') ? 1 : null;
       }, 6000, null);
-      if (!payOk) { L('⛔ الدفع ما بان محفوظ في المسودة (' + (o.paid === false ? 'غير مدفوع' : '«الطلب مدفوع» ما ظهر') + ') — ما أنشأت الطلب'); return stop('تأكيد الدفع'); }
+      if (!payOk) { L('⛔ الدفع ما بان محفوظ في المسودة (' + (o.cod ? 'عند الاستلام' : o.paid === false ? 'غير مدفوع' : '«الطلب مدفوع» ما ظهر') + ') — ما أنشأت الطلب'); return stop('تأكيد الدفع'); }
       if (!(await create())) return stop('إنشاء الطلب'); mark('إنشاء');
       if (o.label) { await settle(); var lb = await waybill(orderNo()); mark(lb ? 'البوليصة' : 'البوليصة ⛔'); }
       L('🏁 ' + marks.join(' | ') + ' — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية (والفاتورة والواتساب بعدها)');

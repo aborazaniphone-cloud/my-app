@@ -264,6 +264,37 @@ public class VoiceActivity extends Activity {
         uc.addView(ur, wrap(8));
         col.addView(uc, wrap(12));
 
+        // ---- the text for cash on delivery
+        LinearLayout cc = card(this);
+        cc.addView(tv(this, "✍️ نص الرسالة الصوتية — الدفع عند الاستلام", 17, INK, true));
+        cc.addView(tv(this, "اكتب اللي تبيه. {الاسم} و{رقم_الطلب} و{المبلغ} تتبدل بحق كل طلب.", 14, MUTED, false));
+        android.widget.EditText ctpl = input(this, Order.prefs(this).getString("voiceTplCod", Voice.DEFAULT_TPL_COD), "نص الرسالة", true);
+        cc.addView(ctpl, wrap(6));
+        LinearLayout cr = new LinearLayout(this);
+        Button csave = button(this, "💾 احفظ", TEAL, WHITE, v -> {
+            String t = ctpl.getText().toString().trim();
+            Order.prefs(this).edit().putString("voiceTplCod", t.isEmpty() ? Voice.DEFAULT_TPL_COD : t).apply();
+            if (t.isEmpty()) ctpl.setText(Voice.DEFAULT_TPL_COD);
+            Toast.makeText(this, "انحفظ", Toast.LENGTH_SHORT).show();
+        });
+        cr.addView(csave, new LinearLayout.LayoutParams(0, dp(this, 44), 1));
+        Button chear = button(this, "▶️ اسمعها", PALE, INK, v -> {
+            if (tts == null) return;
+            tts.setSpeechRate(0.95f);
+            android.speech.tts.Voice pv = Voice.pick(this, tts);
+            if (pv != null) tts.setVoice(pv);
+            tts.speak(Voice.fill(ctpl.getText().toString(), "أحمد الزهراني", "302029621", "46"), android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "tpl");
+        });
+        LinearLayout.LayoutParams chl = new LinearLayout.LayoutParams(0, dp(this, 44), 1);
+        chl.setMarginStart(dp(this, 8));
+        cr.addView(chear, chl);
+        Button creset = button(this, "↩️ الأصلي", PALE, INK, v -> ctpl.setText(Voice.DEFAULT_TPL_COD));
+        LinearLayout.LayoutParams curl2 = new LinearLayout.LayoutParams(0, dp(this, 44), 1);
+        curl2.setMarginStart(dp(this, 8));
+        cr.addView(creset, curl2);
+        cc.addView(cr, wrap(8));
+        col.addView(cc, wrap(12));
+
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(CREAM);
         sv.addView(col);

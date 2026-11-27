@@ -108,7 +108,7 @@ public class QuickActivity extends Activity {
         int size = dp(this, 50), gap = dp(this, 8);
         int colX = bx + (bw - size) / 2;
         boolean ok0 = o.missing().isEmpty();
-        boolean labelChoice = o.paid() && o.needsShipping(); // 📦: create + issue the shipping label — never for an unpaid order
+        boolean labelChoice = (o.paid() || o.cod()) && o.needsShipping(); // 📦: create + issue the shipping label — never for an unpaid order
         int colH = size * (labelChoice ? 3 : 2) + gap * (labelChoice ? 2 : 1);
         int top = by + bh + gap;
         if (top + colH > root.getHeight() - gap) top = Math.max(gap, by - gap - colH); // no room under it: above
@@ -285,7 +285,7 @@ public class QuickActivity extends Activity {
     static String line(Order o) {
         return "💰 " + (o.amount.isEmpty() ? "سعر المنتج" : o.amount)
                 + " • " + (o.needsShipping() ? "📦 شحن" : "🏪 بدون شحن")
-                + " • " + (o.paid() ? "✅ مدفوع" : "⏳ غير مدفوع");
+                + " • " + (o.paid() ? "✅ مدفوع" : o.cod() ? "💵 عند الاستلام" : "⏳ غير مدفوع");
     }
 
     static String summary(Order o) {
@@ -293,7 +293,7 @@ public class QuickActivity extends Activity {
         s.append(o.phone.isEmpty() ? "📱 بدون جوال" : "📱 " + o.phoneShown());
         s.append("  •  💰 ").append(o.amount.isEmpty() ? "سعر المنتج" : o.amount + " ريال");
         s.append("\n").append(o.needsShipping() ? (o.intl() ? "🌍 شحن دولي — " + o.country + " (العنوان تعبّيه بيدك)" : "📦 شحن سمسا " + o.shortAddr) : "🏪 بدون شحن");
-        s.append("  •  ").append(o.paid() ? "✅ مدفوع" : "⏳ غير مدفوع + تحويل بنكي");
+        s.append("  •  ").append(o.paid() ? "✅ مدفوع" : o.cod() ? "💵 الدفع عند الاستلام" : "⏳ غير مدفوع + رابط دفع");
         return s.toString();
     }
 
@@ -307,7 +307,7 @@ public class QuickActivity extends Activity {
             a.startActivity(new Intent(a, StoreActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return false;
         }
-        if (withLabel && !o.paid()) { Toast.makeText(a, "⛔ الطلب غير مدفوع، ما تنطلع له بوليصة — ما سويت شي", Toast.LENGTH_LONG).show(); return false; }
+        if (withLabel && !o.paid() && !o.cod()) { Toast.makeText(a, "⛔ الطلب غير مدفوع، ما تنطلع له بوليصة — ما سويت شي", Toast.LENGTH_LONG).show(); return false; }
         o.save(a);
         Order.setCurrent(a, o.id);
         String why = SallaWebActivity.unsupported(o);
