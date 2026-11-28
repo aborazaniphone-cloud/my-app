@@ -41,6 +41,7 @@ import static com.aborazan.orudi.Ui.*;
 
 /** عروضي: today's offers from Ninja and Keeta, the comparison between them, the basket, settings and log. */
 public class MainActivity extends Activity {
+    private static final String UPDATE_URL = "https://github.com/aborazaniphone-cloud/my-app/releases/latest/download/Orudi.apk";
     private static final int BG = 0xFFF3F5F7, LINE = 0xFFE3E8EC, GREEN_BG = 0xFFE3F5EA, RED_BG = 0xFFFDE8E4;
 
     private LinearLayout list, results;
@@ -86,6 +87,27 @@ public class MainActivity extends Activity {
         header.addView(tv(this, "🛒 عروضي", 24, WHITE, true));
         times = tv(this, "", 12, MINT, false);
         header.addView(times);
+
+        // version + update (the repository is private: the browser, signed in to GitHub, downloads it)
+        LinearLayout ver = new LinearLayout(this);
+        ver.setOrientation(LinearLayout.HORIZONTAL);
+        ver.setGravity(Gravity.CENTER_VERTICAL);
+        String vn = "?";
+        try { vn = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception ignored) {}
+        ver.addView(tv(this, "نسخة " + vn, 12, MINT, false), new LinearLayout.LayoutParams(0, -2, 1));
+        TextView upd = tv(this, "⬇️ حدّث", 13, TEAL, true);
+        upd.setBackground(round(this, MINT, 14));
+        upd.setPadding(dp(this, 12), dp(this, 4), dp(this, 12), dp(this, 4));
+        upd.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(UPDATE_URL)));
+                toast("ينزل التحديث… اضغط الملف لما يخلص وثبّته");
+            } catch (Exception e) { toast("ما قدرت أفتح المتصفح"); }
+        });
+        ver.addView(upd);
+        LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, -2);
+        vp.setMargins(0, dp(this, 4), 0, 0);
+        header.addView(ver, vp);
 
         LinearLayout run = new LinearLayout(this);
         run.setOrientation(LinearLayout.HORIZONTAL);

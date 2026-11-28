@@ -37,6 +37,8 @@ final class Runner {
     private final Map<String, Item> found = new LinkedHashMap<>();
     private boolean tabChecked, dumped;
     private int misses, popups;
+    /** Every product shown by the previous search: the next search waits until something else shows (no stale results). */
+    private Set<String> prevSeen = new HashSet<>();
     /** What was typed last: Keeta shows it at the top of the results, tapping it reopens the search box. */
     private String lastQuery;
 
@@ -107,42 +109,137 @@ final class Runner {
         if (field == null) { misses++; log("ما لقيت خانة البحث لـ " + word); return; }
         if (!type(field, word)) { misses++; log("ما قدرت أكتب " + word + " في البحث"); return; }
         misses = 0;
-        sleep(2200);
+        // wait only as long as the results take to show (checks every third of a second)
+        Page pg = waitPage(prevSeen, 3500);
         hideKeyboard();
-        if (!tabChecked && !keeta) { pickGroceriesTab(); tabChecked = true; }
+        if (!tabChecked && !keeta) { pickGroceriesTab(); tabChecked = true; pg = waitPage(null, 2500); }
+        if (pg.items.isEmpty() || (!prevSeen.isEmpty() && prevSeen.containsAll(pg.keys()))) {
+            if (submit(word)) pg = waitPage(prevSeen, 3000);
+            else pg = waitPage(prevSeen, 2500);
+        }
+        Set<String> seen = new HashSet<>();
 
         int pages = Prefs.pages(svc);
         int got = 0, offers = 0;
-        Set<String> last = new HashSet<>();
+        boolean mine = Prefs.MINE.equals(section);
+        // a brand or product ("كندر", "كيت كات") shows in the names; a kind of food ("حلويات") usually doesn't.
+        // Name-checks are used only when the first page shows the word in most names.
+        boolean byName = false;
         for (int page = 0; page <= pages; page++) {
-            List<Item> its = readScreen();
-            if (its.isEmpty() && page == 0) {
-                sleep(1800); // results still loading
-                its = readScreen();
-                if (its.isEmpty() && submit(word)) its = readScreen();
-            }
-            if (page == 0 && (its.isEmpty() || !dumped)) {
-                AccessibilityNodeInfo r = root();
-                if (r != null) log("👁 نتائج " + word + ":" + Reader.dump(Reader.tokens(r, w, h), w, h));
+            if (page == 0 && (pg.items.isEmpty() || !dumped)) {
+                log("👁 نتائج " + word + ":" + Reader.dump(pg.toks, w, h));
                 dumped = true;
             }
-            Set<String> keys = new HashSet<>();
-            for (Item it : its) {
+            int relevant = 0, fresh = 0;
+            seen.addAll(pg.keys());
+            for (Item it : pg.items) if (relevant(it.name, word)) relevant++;
+            if (page == 0) byName = pg.items.size() > 0 && relevant * 2 >= pg.items.size();
+            relevant = 0;
+            for (Item it : pg.items) {
+                if (pg.discoverY > 0 && it.cardT > pg.discoverY) continue; // under «اكتشف المزيد»: other products
+                boolean rel = relevant(it.name, word);
+                if (rel) relevant++;
+                if (mine && byName && !rel) continue; // his own words: only what really matches
                 String k = it.key();
-                keys.add(k);
                 if (found.containsKey(k)) continue;
                 it.section = section;
                 it.word = word;
                 it.app = app;
                 found.put(k, it);
                 got++;
+                fresh++;
                 if (it.isOffer()) offers++;
             }
-            if (page > 0 && last.containsAll(keys)) break; // reached the end
-            last = keys;
-            if (page < pages) { swipeUp(); sleep(1300); }
+            if (pg.discoverY > 0) break;                       // Keeta: its own results ended
+            if (page > 0 && fresh == 0) break;                 // reached the end
+            if (byName && pg.items.size() >= 4 && relevant * 10 < pg.items.size() * 3) break; // most of the page is something else
+            if (page < pages) {
+                Set<String> before = pg.keys();
+                swipeUp();
+                pg = waitPage(before, 1600);
+            }
         }
+        prevSeen = seen;
         log("🔎 " + word + ": " + got + " منتج جديد، " + offers + " عليها عرض");
+    }
+
+    /** One look at the screen: its text, the products on it, and where «اكتشف المزيد» starts (-1 if not there). */
+    private static final class Page {
+        List<Reader.Tok> toks = new ArrayList<>();
+        List<Item> items = new ArrayList<>();
+        int discoverY = -1;
+        Set<String> keys() { Set<String> k = new HashSet<>(); for (Item it : items) k.add(it.key()); return k; }
+    }
+
+    private Page readPage() {
+        Page p = new Page();
+        AccessibilityNodeInfo r = root();
+        if (r == null) return p;
+        if (dismissPopups(r)) r = root();
+        if (r == null) return p;
+        p.toks = Reader.tokens(r, w, h);
+        p.items = Reader.items(p.toks, w, h);
+        for (Reader.Tok t : p.toks) {
+            String x = t.text.trim();
+            if (x.startsWith("اكتشف المزيد") || x.startsWith("منتجات مشابهة") || x.startsWith("قد يعجبك")) {
+                if (p.discoverY < 0 || t.r.top < p.discoverY) p.discoverY = t.r.top;
+            }
+        }
+        return p;
+    }
+
+    /**
+     * Reads the screen every third of a second until products show (and, after a scroll, until they differ from before),
+     * at most ms. Much quicker than a fixed wait when the app is fast.
+     */
+    private Page waitPage(Set<String> before, long ms) {
+        long until = System.currentTimeMillis() + ms;
+        Page p = readPage();
+        while (System.currentTimeMillis() < until) {
+            boolean ready = !p.items.isEmpty() && (before == null || !before.containsAll(p.keys()));
+            if (ready) {
+                // let it settle one beat: same products twice in a row
+                sleep(300);
+                Page again = readPage();
+                if (again.keys().equals(p.keys())) return again;
+                p = again;
+                continue;
+            }
+            sleep(330);
+            p = readPage();
+        }
+        return p;
+    }
+
+    /** Does the product's name hold (most of) what was searched? Allows ة/ه, ال and one-letter typos. */
+    private static boolean relevant(String name, String word) {
+        String n = " " + Item.norm(name) + " ";
+        String[] ws = Item.norm(word).split(" ");
+        int need = 0, hit = 0;
+        for (String q : ws) {
+            if (q.length() < 2) continue;
+            need++;
+            String bare = q.startsWith("ال") && q.length() > 4 ? q.substring(2) : q;
+            if (n.contains(bare)) { hit++; continue; }
+            for (String x : n.trim().split(" ")) {
+                String xb = x.startsWith("ال") && x.length() > 4 ? x.substring(2) : x;
+                if (bare.length() >= 4 && near(xb, bare)) { hit++; break; }
+            }
+        }
+        return need == 0 || hit * 2 >= need;
+    }
+
+    private static boolean near(String a, String b) {
+        if (Math.abs(a.length() - b.length()) > 1) return false;
+        int i = 0, j = 0, diff = 0;
+        while (i < a.length() && j < b.length()) {
+            if (a.charAt(i) == b.charAt(j)) { i++; j++; continue; }
+            if (++diff > 1) return false;
+            if (a.length() > b.length()) i++;
+            else if (b.length() > a.length()) j++;
+            else { i++; j++; }
+        }
+        return diff + (a.length() - i) + (b.length() - j) <= 1;
     }
 
     // ------------------------------------------------------------------ "اعتمد": fill the shop's own cart
@@ -208,20 +305,22 @@ final class Runner {
         if (field == null) { misses++; log("ما لقيت خانة البحث لـ " + l.name); return "miss"; }
         if (!type(field, q)) { misses++; log("ما قدرت أكتب " + q); return "miss"; }
         misses = 0;
-        sleep(2200);
+        Page first = waitPage(prevSeen, 3500);
         hideKeyboard();
-        if (!tabChecked && !keeta) { pickGroceriesTab(); tabChecked = true; }
+        if (!tabChecked && !keeta) { pickGroceriesTab(); tabChecked = true; first = waitPage(null, 2500); }
+        if (first.items.isEmpty() || (!prevSeen.isEmpty() && prevSeen.containsAll(first.keys()))) {
+            if (submit(q)) first = waitPage(prevSeen, 3000);
+            else first = waitPage(prevSeen, 2500);
+        }
+        prevSeen = new HashSet<>(first.keys());
         Item want = new Item();
         want.name = l.name;
         want.app = app;
         String wantKey = Item.norm(l.name);
+        Page pg = first;
         for (int page = 0; page <= 2; page++) {
-            List<Item> its = readScreen();
-            if (its.isEmpty() && page == 0) {
-                sleep(1800);
-                its = readScreen();
-                if (its.isEmpty() && submit(q)) its = readScreen();
-            }
+            List<Item> its = pg.items;
+            prevSeen.addAll(pg.keys());
             Item best = null;
             double bs = 0;
             for (Item it : its) {
@@ -237,11 +336,13 @@ final class Runner {
                 int got = press(best, l.qty);
                 return got <= 0 ? "miss" : got < l.qty ? "part " + got : "ok";
             }
-            if (page == 0) {
-                AccessibilityNodeInfo r = root();
-                if (r != null) log("👁 دورت «" + q + "»:" + Reader.dump(Reader.tokens(r, w, h), w, h));
+            if (page == 0) log("👁 دورت «" + q + "»:" + Reader.dump(pg.toks, w, h));
+            if (pg.discoverY > 0) break;
+            if (page < 2) {
+                Set<String> before = pg.keys();
+                swipeUp();
+                pg = waitPage(before, 1600);
             }
-            if (page < 2) { swipeUp(); sleep(1300); }
         }
         log("❌ ما لقيت " + l.name);
         return "miss";
@@ -724,7 +825,7 @@ final class Runner {
         if (s == null) return false;
         log("👆 بحث \"" + word + "\"");
         click(s);
-        sleep(2500);
+        sleep(600);
         hideKeyboard();
         return true;
     }
