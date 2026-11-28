@@ -1205,6 +1205,7 @@
       var go = await until(function () { return inside(dialogWith('عدد الكراتين'), 'إصدار البوليصة'); }, 6000, 'زر الإصدار في النافذة');
       if (!go) return fail('ما لقيت زر الإصدار في النافذة');
       await press(go, 'أكد الإصدار' + (fee ? ' (الرسوم ' + fee[1] + ')' : ''));
+      var feeV = fee ? parseFloat(fee[1].replace(/,/g, '')) : NaN;
       var ok = await until(function () { return labelIssued(no) || deepText('تم إصدار البوليصة') ? 1 : null; }, 40000, null);
       if (!ok) {
         var why = all().filter(function (e) { return vis(e) && e.children && e.children.length == 0 && /خطأ|فشل|تعذر|غير|error/i.test(clean(e.textContent)); }).map(function (e) { return clean(e.textContent); }).slice(0, 2).join(' | ');
@@ -1212,6 +1213,7 @@
       }
       var tr = clean((shipPanel(no) || document.body).innerText).match(/\b(\d{10,})\b/);
       L('✅ انصدرت البوليصة' + (tr ? ' — التتبع ' + tr[1] : '') + ' (' + ((Date.now() - t) / 1000).toFixed(1) + ' ث)');
+      if (!isNaN(feeV)) { try { Pilot.walletSpent(String(feeV)); } catch (e) {} }
       await closeLog();
       await until(function () { return labelIssued(no); }, 10000, null);
     } else L('البوليصة صادرة من قبل — أطبعها بس');
@@ -1354,5 +1356,17 @@
       try { await f.apply(null, arguments); } finally { window.__spBusy = false; }
     };
   }
-  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), reprint: reprint };
+  // the store wallet page: «رصيد المتجر الحالي 42.25»
+  async function wallet() {
+    var t0 = Date.now();
+    var v = await until(function () {
+      var t = digits(clean(deepTxt(document.body)));
+      var m = t.match(/رصيد المتجر الحالي[^0-9-]{0,12}(-?[0-9][0-9.,]*)/);
+      return m ? m[1] : null;
+    }, 15000, 'رصيد المتجر');
+    if (v == null) { Pilot.walletRead(''); return; }
+    L('💰 رصيد المتجر ' + v + ' (' + ((Date.now() - t0) / 1000).toFixed(1) + ' ث)');
+    Pilot.walletRead(v.replace(/,/g, ''));
+  }
+  window.SP = { wallet: once(wallet), test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), reprint: reprint };
 })();

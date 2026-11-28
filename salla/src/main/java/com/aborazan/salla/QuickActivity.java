@@ -144,8 +144,11 @@ public class QuickActivity extends Activity {
         root.addView(go, at(colX, top, size, size));
         int next = top + size + gap;
         if (labelChoice) {
-            View label = circle("📦", bad != null ? ORANGE : warn != null ? ORANGE : 0xFF2E7D5B, v -> {
-                    if (!armed[0]) { armed[0] = true; Toast.makeText(this, "⚠️ " + warn + " — اضغط مرة ثانية لو تبي تكمل", Toast.LENGTH_LONG).show(); return; }
+            final String low = Wallet.low(this);
+            final String lwarn = warn != null ? warn : low;
+            final boolean[] larmed = {lwarn == null};
+            View label = circle("📦", bad != null ? ORANGE : lwarn != null ? ORANGE : 0xFF2E7D5B, v -> {
+                    if (!larmed[0]) { larmed[0] = true; Toast.makeText(this, "⚠️ " + lwarn + " — اضغط مرة ثانية لو تبي تكمل", Toast.LENGTH_LONG).show(); return; }
                 if (startInSalla(this, o, true)) finish();
             });
             root.addView(label, at(colX, next, size, size));
@@ -195,9 +198,10 @@ public class QuickActivity extends Activity {
         int top = by + bh + gap;
         if (top + size > root.getHeight() - gap) top = Math.max(gap, by - gap - size);
         boolean sent = o != null && o.labelAt > 0;
-        final boolean[] armed = {!sent};
-        View go = circle("📦", sent ? ORANGE : TEAL, v -> {
-            if (!armed[0]) { armed[0] = true; Toast.makeText(this, "⚠️ البوليصة انرسلت من قبل — اضغط مرة ثانية لو تبي ترسلها مرة ثانية", Toast.LENGTH_LONG).show(); return; }
+        final String low = sent ? null : Wallet.low(this);
+        final boolean[] armed = {!sent && low == null};
+        View go = circle("📦", sent || low != null ? ORANGE : TEAL, v -> {
+            if (!armed[0]) { armed[0] = true; Toast.makeText(this, sent ? "⚠️ البوليصة انرسلت من قبل — اضغط مرة ثانية لو تبي ترسلها مرة ثانية" : "⚠️ " + low + " — اضغط مرة ثانية لو تبي تكمل", Toast.LENGTH_LONG).show(); return; }
             if (startWaybill(this, no, o == null ? name : o.name)) finish();
         });
         root.addView(go, at(colX, top, size, size));

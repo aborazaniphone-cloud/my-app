@@ -179,6 +179,10 @@ public class MainActivity extends Activity {
         setup.addView(button(this, "📨 وش يوصل للعميل", PALE, INK, v -> sendsDialog()), full(this, 44, 8));
         sendsNote = tv(this, Bubble.sendsSummary(this), 13, MUTED, false);
         setup.addView(sendsNote);
+        // 💰 Salla's wallet (labels are paid from it): tap to read it again from Salla
+        String wl = Wallet.line(this);
+        setup.addView(button(this, wl != null ? wl + "  🔄" : "💰 رصيد محفظة سلة — اضغط عشان أقرأه", PALE, Wallet.low(this) != null ? RED : INK,
+                v -> startActivity(new Intent(this, SallaWebActivity.class).putExtra("wallet", true))), full(this, 44, 8));
         android.widget.CheckBox floatOn = new android.widget.CheckBox(this);
         floatOn.setText("🪟 يكمل الطلب وأنا برا التطبيق");
         floatOn.setTextSize(14);
