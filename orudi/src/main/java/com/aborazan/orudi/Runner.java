@@ -106,6 +106,7 @@ final class Runner {
     private void searchOne(String section, String word) {
         popups = 0;
         AccessibilityNodeInfo field = openSearch();
+        popupLimit = 4; // the burst of adverts at the start is over
         if (field == null) { misses++; log("ما لقيت خانة البحث لـ " + word); return; }
         if (!type(field, word)) { misses++; log("ما قدرت أكتب " + word + " في البحث"); return; }
         misses = 0;
@@ -302,6 +303,7 @@ final class Runner {
         popups = 0;
         String q = query(l.name);
         AccessibilityNodeInfo field = openSearch();
+        popupLimit = 4;
         if (field == null) { misses++; log("ما لقيت خانة البحث لـ " + l.name); return "miss"; }
         if (!type(field, q)) { misses++; log("ما قدرت أكتب " + q); return "miss"; }
         misses = 0;
@@ -604,6 +606,11 @@ final class Runner {
     // ------------------------------------------------------------------ getting to the search box
 
     private AccessibilityNodeInfo openSearch() {
+        deepPopups = true;
+        try { return openSearchInner(); } finally { deepPopups = false; }
+    }
+
+    private AccessibilityNodeInfo openSearchInner() {
         int backs = 0, empty = 0, taps = 0;
         boolean reopened = false;
         long until = System.currentTimeMillis() + 25000;
@@ -869,16 +876,25 @@ final class Runner {
             "لا، شكرا", "لا شكرا", "لا ، شكرا", "لا،شكرا"};
     private static final String[] AD_WORDS = {"قيم تجربتك", "قيم طلبك", "هديه رجعتك", "لف الان", "فعل الاشعارات"};
 
+    /** Words a close button's description may contain ("Close dialog", "إغلاق الإعلان"…). */
+    private static final String[] CLOSE_DESC = {"close", "dismiss", "اغلاق", "اغلق", "إغلاق", "أغلق", "cancel_button", "close_button", "ic_close"};
+    private static final String[] AD_HINTS = {"إعلان", "اعلان", "عرض خاص", "لفترة محدودة", "كوبون", "هدية", "هديه", "اربح", "خصم إضافي", "اطلب الآن"};
+
+    /** At the start of a run several adverts can come one after another; later only a few per word. */
+    private int popupLimit = 10;
+    /** Picture adverts (scrim + bare corner button) are looked for only while getting to the search box, never while reading results. */
+    private boolean deepPopups;
+
     /** Adverts and "rate your order" windows: tap their close button, or press back once. @return true if one was closed */
     private boolean dismissPopups(AccessibilityNodeInfo r) {
         // a close button that never goes away (a field's ✕…) must not trap us
-        if (popups >= 4) return false;
+        if (popups >= popupLimit) return false;
         AccessibilityNodeInfo close = findNorm(r, CLOSE_WORDS, true);
         if (close != null) {
             log("✖ سكّرت نافذة («" + text(close).replace('\n', ' ') + "»)");
             click(close);
             popups++;
-            sleep(1000);
+            sleep(900);
             return true;
         }
         AccessibilityNodeInfo ad = findNorm(r, AD_WORDS, false);
@@ -886,9 +902,82 @@ final class Runner {
             log("✖ سكّرت نافذة بالرجوع («" + text(ad).replace('\n', ' ') + "»)");
             svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
             popups++;
-            sleep(1200);
+            sleep(1100);
+            backOutCheck();
             return true;
         }
+        // a picture advert: its ✕ is an icon described as "close"…, or a bare little button in a top corner over a dimmed screen
+        Rect x = closeIcon(r);
+        if (x != null) {
+            log("✖ سكّرت إعلان (زر ✕ صورة)");
+            tap(x.centerX(), x.centerY());
+            popups++;
+            sleep(900);
+            return true;
+        }
+        if (deepPopups && hasScrim(r)) {
+            log("👁 إعلان ما عرفته، أضغط رجوع:" + Reader.dump(Reader.tokens(r, w, h), w, h));
+            svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+            popups++;
+            sleep(1100);
+            backOutCheck();
+            return true;
+        }
+        return false;
+    }
+
+    /** If that back press left the app, open it again. */
+    private void backOutCheck() {
+        if (root() != null) return;
+        sleep(700);
+        if (root() != null) return;
+        log("↪ الرجوع طلّعني من " + Prefs.appName(app) + "، أفتحه من جديد");
+        Launch.open(svc, app);
+        sleep(4000);
+    }
+
+    /** A described close button anywhere, or a bare small button near a top corner while a scrim covers the screen. */
+    private Rect closeIcon(AccessibilityNodeInfo r) {
+        List<Rect> described = new ArrayList<>(), bare = new ArrayList<>();
+        collectClose(r, described, bare, 0);
+        if (!described.isEmpty()) return described.get(0);
+        if (deepPopups && !bare.isEmpty() && hasScrim(r)) return bare.get(0);
+        return null;
+    }
+
+    private void collectClose(AccessibilityNodeInfo n, List<Rect> described, List<Rect> bare, int depth) {
+        if (n == null || depth > 70 || !n.isVisibleToUser()) return;
+        Rect b = new Rect();
+        n.getBoundsInScreen(b);
+        boolean small = b.width() > 0 && b.width() < w / 7 && b.height() > 0 && b.height() < w / 7;
+        if (small && (n.isClickable() || n.getParent() != null && n.getParent().isClickable())) {
+            String d = n.getContentDescription() == null ? "" : n.getContentDescription().toString();
+            String id = n.getViewIdResourceName() == null ? "" : n.getViewIdResourceName();
+            String all = (d + " " + id).toLowerCase();
+            boolean isClose = false;
+            for (String c : CLOSE_DESC) if (all.contains(c.toLowerCase())) isClose = true;
+            if (isClose) described.add(b);
+            else if (text(n).isEmpty() && b.centerY() < h * 0.45f && (b.centerX() < w * 0.2f || b.centerX() > w * 0.8f)) bare.add(b);
+        }
+        for (int i = 0; i < n.getChildCount(); i++) collectClose(n.getChild(i), described, bare, depth + 1);
+    }
+
+    /** An advert usually lies on a big see-through layer that covers (almost) the whole screen and has no text. */
+    private boolean hasScrim(AccessibilityNodeInfo r) {
+        return findScrim(r, 0);
+    }
+
+    private boolean findScrim(AccessibilityNodeInfo n, int depth) {
+        if (n == null || depth > 12 || !n.isVisibleToUser()) return false;
+        if (depth > 0) {
+            Rect b = new Rect();
+            n.getBoundsInScreen(b);
+            String cls = n.getClassName() == null ? "" : n.getClassName().toString();
+            boolean covers = b.width() >= w * 0.95f && b.height() >= h * 0.85f;
+            if (covers && n.isClickable() && text(n).isEmpty() && !n.isScrollable() && !cls.contains("Recycler") && !cls.contains("ScrollView")
+                    && n.getChildCount() <= 2) return true;
+        }
+        for (int i = 0; i < n.getChildCount(); i++) if (findScrim(n.getChild(i), depth + 1)) return true;
         return false;
     }
 
