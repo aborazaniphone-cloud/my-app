@@ -115,6 +115,9 @@ final class Catalog {
     private static final Pattern STOP = Pattern.compile("^(?:المبلغ|الاجمالي|الإجمالي|المجموع|السعر الكلي|مدفوع|غير مدفوع|تم الدفع|تم التحويل|الدفع|الاسم|الجوال|الجوّال|رقم الجوال|الرقم|العنوان|المدينة|الحي|ملاحظات|ملاحظة|الشحن)(?![\\p{L}]).*");
     private static final Pattern PRICE = Pattern.compile("(\\d+(?:[.,٫]\\d+)?)\\s*(?:ريال|ر\\.?\\s?س|﷼|sar)(?![\\p{L}])", Pattern.CASE_INSENSITIVE);
     private static final Pattern QTY = Pattern.compile("(\\d+)\\s*(?:حبة|حبه|حبات|قطعة|قطعه|قطع|علبة|علبه|علب|عبوة|عبوه|عبوات|كرتون|كراتين|pcs?)(?=\\s|$)", Pattern.CASE_INSENSITIVE);
+    // ×2 · 2× · x2 · 2x · *2 (a token of its own) and «عدد 2» / «العدد: 2»
+    private static final Pattern QTY_X = Pattern.compile("(?<=\\s)(?:[×xX*]\\s*(\\d{1,3})|(\\d{1,3})\\s*[×xX*])(?=\\s)");
+    private static final Pattern QTY_N = Pattern.compile("(?:العدد|عدد)\\s*[:：]?\\s*(\\d{1,3})(?=\\s)");
     private static final String[][] QTY_WORDS = {{"حبتين", "2"}, {"علبتين", "2"}, {"قطعتين", "2"}, {"عبوتين", "2"}, {"ثلاث حبات", "3"}, {"ثلاثة حبات", "3"},
             {"اربع حبات", "4"}, {"أربع حبات", "4"}, {"خمس حبات", "5"}, {"حبة", "1"}, {"حبه", "1"}};
 
@@ -154,8 +157,11 @@ final class Catalog {
         String t = " " + line + " ";
         Matcher p = PRICE.matcher(t);
         if (p.find()) { it.price = p.group(1).replace(',', '.').replace('٫', '.'); t = t.replace(p.group(), " "); }
+        Matcher qx = QTY_X.matcher(t), qn = QTY_N.matcher(t);
         Matcher q = QTY.matcher(t);
-        if (q.find()) { it.qty = Math.max(1, Integer.parseInt(q.group(1))); t = t.replace(q.group(), " "); }
+        if (qx.find()) { it.qty = Math.max(1, Integer.parseInt(qx.group(1) != null ? qx.group(1) : qx.group(2))); t = t.substring(0, qx.start()) + " " + t.substring(qx.end()); }
+        else if (qn.find()) { it.qty = Math.max(1, Integer.parseInt(qn.group(1))); t = t.substring(0, qn.start()) + " " + t.substring(qn.end()); }
+        else if (q.find()) { it.qty = Math.max(1, Integer.parseInt(q.group(1))); t = t.replace(q.group(), " "); }
         else for (String[] w : QTY_WORDS)
             if (t.contains(" " + w[0] + " ")) { it.qty = Integer.parseInt(w[1]); t = t.replace(" " + w[0] + " ", " "); break; }
         it.query = t.replaceAll("[×xX*]\\s*$", "").replaceAll("\\s+", " ").trim();
