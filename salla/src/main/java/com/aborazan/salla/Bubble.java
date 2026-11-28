@@ -538,7 +538,28 @@ public class Bubble extends AccessibilityService {
             try { i.setPackage(pkg.equals(WA) ? WAB : WA); startActivity(i); }
             catch (Exception e2) { Pilot.note("🔊 FAILED: WhatsApp would not open (" + e2 + ")"); return; }
         }
-        pressSend("🔊", "🔊 أرسلت الرسالة الصوتية للعميل", null);
+        final Intent again = i;
+        pressSend("🔊", "🔊 أرسلت الرسالة الصوتية للعميل", null, false, () -> voiceNotSent(o, again));
+    }
+
+    /** The voice message didn't go (he left WhatsApp before its send button): a notice that opens it again. */
+    private void voiceNotSent(Order o, Intent send) {
+        toast("🔊 الرسالة الصوتية ما انرسلت — شوف الإشعار");
+        try {
+            android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            String ch = "voice";
+            if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(ch) == null)
+                nm.createNotificationChannel(new android.app.NotificationChannel(ch, "رسالة صوتية ما انرسلت", android.app.NotificationManager.IMPORTANCE_HIGH));
+            int id = 7000 + (int) (System.currentTimeMillis() % 1000);
+            android.app.PendingIntent pi = android.app.PendingIntent.getActivity(this, id, send,
+                    android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
+            android.app.Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new android.app.Notification.Builder(this, ch) : new android.app.Notification.Builder(this);
+            nb.setSmallIcon(android.R.drawable.ic_btn_speak_now)
+                    .setContentTitle("🔊 الرسالة الصوتية ما انرسلت")
+                    .setContentText("طلب #" + o.sallaNo + " — اضغط هنا وأرسلها للعميل")
+                    .setContentIntent(pi).setAutoCancel(true);
+            nm.notify(id, nb.build());
+        } catch (Exception e) { Pilot.note("🔊 notice failed: " + e); }
     }
 
     // ------------------------------------------------------------------ "your order is in" message to the customer
@@ -611,14 +632,17 @@ public class Bubble extends AccessibilityService {
     private void pressSend(String tag, String doneToast, Runnable after) { pressSend(tag, doneToast, after, false); }
 
     /** afterAnyway: the next job runs even if the send button wasn't found. */
-    private void pressSend(String tag, String doneToast, Runnable after, boolean afterAnyway) {
+    private void pressSend(String tag, String doneToast, Runnable after, boolean afterAnyway) { pressSend(tag, doneToast, after, afterAnyway, null); }
+
+    /** onFail: what to do when the send button never showed (he left WhatsApp, …). */
+    private void pressSend(String tag, String doneToast, Runnable after, boolean afterAnyway, Runnable onFail) {
         final long until = System.currentTimeMillis() + 15_000;
         final boolean[] sent = {false};
         final String[] seenPkg = {""};
         confirm = () -> {
             if (sent[0]) return;
             if (halt) { confirm = null; return; }
-            if (System.currentTimeMillis() > until) { confirm = null; Pilot.note(tag + " FAILED: no send button within 15 s — screen: " + seenPkg[0]); toast("ما قدرت أضغط إرسال في الواتساب. أرسل بيدك"); if (afterAnyway && after != null) h.postDelayed(after, 1500); return; }
+            if (System.currentTimeMillis() > until) { confirm = null; Pilot.note(tag + " FAILED: no send button within 15 s — screen: " + seenPkg[0]); if (onFail != null) onFail.run(); else toast("ما قدرت أضغط إرسال في الواتساب. أرسل بيدك"); if (afterAnyway && after != null) h.postDelayed(after, 1500); return; }
             AccessibilityNodeInfo root = getRootInActiveWindow();
             if (root == null || root.getPackageName() == null) return;
             String p = root.getPackageName().toString();

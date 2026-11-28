@@ -129,6 +129,13 @@ final class Voice {
                         all.write(pcm, 0, pcm.length - (pcm.length & 1));
                         all.write(new byte[RATE * 2], 0, RATE * 2); // + 1 s of silence at the end
                         writeWav(out, all.toByteArray(), RATE);
+                        Pilot.note("🔊 ElevenLabs model " + model + (withSettings[a] ? "" : " (بدون إعدادات الثبات)"));
+                        if (!model.equals(EL_MODELS[0])) {
+                            // v4 refused: made with the older model (it sounds a bit different) — tell him why
+                            final String w = why;
+                            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> android.widget.Toast.makeText(c.getApplicationContext(), "🔊 ElevenLabs رفض v4 فاستخدمت v2 (يختلف شوي): " + w, android.widget.Toast.LENGTH_LONG).show());
+                            Pilot.note("🔊 v4 refused: " + why);
+                        }
                         d.ok(out);
                         return;
                     }

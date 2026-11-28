@@ -643,7 +643,7 @@
     for (var k = 0; k < lines.length; k++) if (!lines[k].price) flex = k;
     if (flex < 0) flex = lines.length - 1;
     var tot = await until(grandTotal, 5000, null);
-    if (tot == null) { L('⛔ ما قريت الإجمالي (مع رسوم الدفع عند الاستلام) — ما أنشئ الطلب بمبلغ غلط'); window.__why = 'ما قريت إجمالي الدفع عند الاستلام'; return false; }
+    if (tot == null) { L('⛔ ما قريت إجمالي الطلب — ما أنشئ الطلب بمبلغ غلط'); window.__why = 'ما قريت إجمالي الطلب'; return false; }
     if (Math.abs(tot - amt) <= 0.5) { L('الإجمالي ' + tot + ' ✓'); return true; }
     var fq = Math.max(1, parseInt(lines[flex].qty) || 1);
     if (!(await openProducts())) return false;
@@ -1055,15 +1055,15 @@
     var changed = false; // nothing to change: Salla keeps «حفظ» off, so no save
     for (var i = 0; i < lines.length; i++) {
       var n = clean(lines[i].name), q = Math.max(1, parseInt(lines[i].qty) || 1);
-      if (!row(n)) { if (!(await addProduct(n))) return false; changed = true; }
+      if (!row(n)) { if (!(await addProduct(n))) return false; changed = true; await sleep(700); } // a new row: let Salla finish filling it (its own price) first
       if (q > 1) { if (!(await setQty(n, q))) return false; changed = true; }
     }
-    var flex = -1;
+    var flex = -1, want = {};
     if (amt >= 0 && !oneRiyal) for (var k = 0; k < lines.length; k++) if (!lines[k].price) flex = k;
     for (var j = 0; j < lines.length; j++) {
       if (j == flex) continue;
       var pr = oneRiyal ? '1' : lines[j].price;
-      if (pr) { var sp = await setPrice(clean(lines[j].name), pr); if (!sp) return false; if (sp !== 'same') changed = true; }
+      if (pr) { var sp = await setPrice(clean(lines[j].name), pr); if (!sp) return false; if (sp !== 'same') changed = true; want[j] = parseFloat(pr); }
     }
     if (flex >= 0) {
       var others = 0;
@@ -1081,6 +1081,19 @@
       L('سعر «' + lines[flex].name + '»: ' + amt + ' − شحن ' + ship + ' − ' + others + ' = ' + rest + (fq > 1 ? ' (÷' + fq + ')' : ''));
       var fp = await setPrice(clean(lines[flex].name), String(unit)); if (!fp) return false;
       if (fp !== 'same') changed = true;
+      want[flex] = unit;
+    }
+    // Salla sometimes puts a just-added product's own price back: check every price we typed before saving
+    for (var w in want) {
+      for (var t2 = 0; t2 < 2; t2++) {
+        var rw = row(clean(lines[w].name));
+        var have = rw ? parseFloat(val(inRow(rw, 'editable-input'))) : NaN;
+        if (!isNaN(have) && Math.abs(have - want[w]) < 0.01) break;
+        L('سعر «' + lines[w].name + '» رجع ' + have + ' — أكتبه ' + want[w] + ' مرة ثانية');
+        await sleep(600);
+        var f3 = await setPrice(clean(lines[w].name), String(want[w])); if (!f3) return false;
+        changed = true;
+      }
     }
     if (!changed) { L('المنتجات زي ما هي — ما يحتاج حفظ'); return true; }
     if (!(await saveProducts())) return false;
@@ -1306,6 +1319,12 @@
       if (!(await customer(o.phone, o.name))) return stop('العميل'); mark('العميل');
       await settle();
       window.__cod = !!o.cod;
+      // the amount he wrote is what the customer pays: check the order's total before payment (cash on delivery checks after, with its fee)
+      if (!o.cod && amt >= 0 && amt - (window.__ship || 0) >= units) {
+        await settle();
+        if (!(await fixTotal(lines, amt))) return stop('تعديل السعر للإجمالي');
+        await settle();
+      }
       if (o.cod) { if (!(await paymentCod())) return stop('الدفع (عند الاستلام)'); await settle(); if (!(await fixTotal(lines, amt))) return stop('تعديل السعر للإجمالي'); }
       else if (o.paid === false) { if (!(await paymentUnpaid(o.methods))) return stop('الدفع'); }
       else if (!(await payment(o.receipt))) return stop('الدفع');
