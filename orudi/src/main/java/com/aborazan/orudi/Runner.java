@@ -104,11 +104,23 @@ final class Runner {
     }
 
     private void searchOne(String section, String word) {
+        if (!Prefs.MINE.equals(section)) { searchQuery(section, word, word, word); return; }
+        // his list: "دجاج ساديا 2 كيلو" → try the whole thing, then without the size, then fewer words
+        Want want = Want.parse(word);
+        for (String q : want.queries()) {
+            int rel = searchQuery(section, word, q, want.words);
+            if (rel > 0) return;
+            log("↪ «" + q + "» ما جاب شي له علاقة، أجرب أقصر");
+        }
+    }
+
+    /** @return how many products on the pages read matched the words */
+    private int searchQuery(String section, String tag, String word, String relWords) {
         popups = 0;
         AccessibilityNodeInfo field = openSearch();
         popupLimit = 4; // the burst of adverts at the start is over
-        if (field == null) { misses++; log("ما لقيت خانة البحث لـ " + word); return; }
-        if (!type(field, word)) { misses++; log("ما قدرت أكتب " + word + " في البحث"); return; }
+        if (field == null) { misses++; log("ما لقيت خانة البحث لـ " + word); return 1; }
+        if (!type(field, word)) { misses++; log("ما قدرت أكتب " + word + " في البحث"); return 1; }
         misses = 0;
         // wait only as long as the results take to show (checks every third of a second)
         Page pg = waitPage(prevSeen, 3500);
@@ -119,6 +131,7 @@ final class Runner {
             else pg = waitPage(prevSeen, 2500);
         }
         Set<String> seen = new HashSet<>();
+        int relTotal = 0;
 
         int pages = Prefs.pages(svc);
         int got = 0, offers = 0;
@@ -133,18 +146,19 @@ final class Runner {
             }
             int relevant = 0, fresh = 0;
             seen.addAll(pg.keys());
-            for (Item it : pg.items) if (relevant(it.name, word)) relevant++;
+            for (Item it : pg.items) if (relevant(it.name, relWords)) relevant++;
+            relTotal += relevant;
             if (page == 0) byName = pg.items.size() > 0 && relevant * 2 >= pg.items.size();
             relevant = 0;
             for (Item it : pg.items) {
                 if (pg.discoverY > 0 && it.cardT > pg.discoverY) continue; // under «اكتشف المزيد»: other products
-                boolean rel = relevant(it.name, word);
+                boolean rel = relevant(it.name, relWords);
                 if (rel) relevant++;
                 if (mine && byName && !rel) continue; // his own words: only what really matches
                 String k = it.key();
                 if (found.containsKey(k)) continue;
                 it.section = section;
-                it.word = word;
+                it.word = tag;
                 it.app = app;
                 found.put(k, it);
                 got++;
@@ -162,6 +176,7 @@ final class Runner {
         }
         prevSeen = seen;
         log("🔎 " + word + ": " + got + " منتج جديد، " + offers + " عليها عرض");
+        return relTotal;
     }
 
     /** One look at the screen: its text, the products on it, and where «اكتشف المزيد» starts (-1 if not there). */

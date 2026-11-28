@@ -127,6 +127,10 @@ final class Prefs {
     }
     static void clearPicks(Context c) { p(c).edit().remove("picks").apply(); }
 
+    /** The least order each shop accepts (SAR): Ninja 40, Keeta 35. */
+    static int minOrder(Context c, String app) { return p(c).getInt("min_" + app, "keeta".equals(app) ? 35 : 40); }
+    static void setMinOrder(Context c, String app, int n) { p(c).edit().putInt("min_" + app, Math.max(0, Math.min(500, n))).apply(); }
+
     /** Free delivery from this amount (SAR). */
     static int freeFrom(Context c) { return p(c).getInt("free", 35); }
     static void setFreeFrom(Context c, int n) { p(c).edit().putInt("free", Math.max(0, Math.min(500, n))).apply(); }

@@ -153,10 +153,27 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onResume() { super.onResume(); render(); }
+    protected void onResume() {
+        super.onResume();
+        if (!shared(getIntent())) render();
+    }
 
     @Override
-    protected void onNewIntent(Intent i) { super.onNewIntent(i); tab = 0; render(); }
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        tab = 0;
+        if (!shared(i)) render();
+    }
+
+    /** A message shared from WhatsApp (or anywhere): its lines become the list. */
+    private boolean shared(Intent i) {
+        if (i == null || !Intent.ACTION_SEND.equals(i.getAction())) return false;
+        CharSequence t = i.getCharSequenceExtra(Intent.EXTRA_TEXT);
+        i.setAction(null);
+        if (t == null || t.toString().trim().isEmpty()) return false;
+        addFromMessage(t.toString());
+        return true;
+    }
 
     /** Reads the report (and the saved comparison) in the background; the screen shows ⏳ meanwhile. */
     private boolean ensureLoaded() {
@@ -290,6 +307,44 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    /** His wife's message from the clipboard → one bubble per thing. */
+    private void pasteMessage() {
+        android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        CharSequence t = null;
+        try {
+            if (cm.hasPrimaryClip() && cm.getPrimaryClip().getItemCount() > 0) t = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
+        } catch (Exception ignored) {}
+        if (t == null || t.toString().trim().isEmpty()) { toast("انسخ الرسالة أول (ضغطة مطوّلة عليها ← نسخ)"); return; }
+        addFromMessage(t.toString());
+    }
+
+    private void addFromMessage(String msg) {
+        List<String> now = Prefs.mine(this);
+        int added = 0;
+        for (String w : Want.split(msg)) if (!now.contains(w)) { now.add(w); added++; }
+        Prefs.setMine(this, now);
+        tab = 0;
+        fSec = Prefs.MINE;
+        toast(added == 0 ? "ما لقيت أغراض جديدة في الرسالة" : "أضفت " + added + " غرض، راجعها واضغط «🔍 دوّر»");
+        render();
+    }
+
+    /** For every thing on his list: the best-fitting cheapest product, into its shop's basket. */
+    private void addCheapest() {
+        int ok = 0;
+        List<String> none = new ArrayList<>();
+        for (String raw : Prefs.mine(this)) {
+            Want w = Want.parse(raw);
+            Item it = Planner.bestFor(w, all, Prefs.premium(this));
+            if (it == null) { none.add(raw); continue; }
+            Cart.add(this, it, Math.max(w.qty, Cart.qty(this, it.id())));
+            ok++;
+        }
+        toast("أضفت " + ok + (none.isEmpty() ? "" : "، ما لقيت: " + String.join("، ", none)));
+        tab = 2;
+        render();
+    }
+
     private boolean anySection() {
         for (String k : Prefs.SECTIONS) if (Prefs.sectionOn(this, k)) return true;
         return false;
@@ -366,7 +421,20 @@ public class MainActivity extends Activity {
         want.addView(tv(this, "🔎 وش تبغى؟", 17, INK, true));
         want.addView(tv(this, "اكتب الشي واضغط ↵ أو ＋، مثل: شوكولاتة، كيت كات، كندر.", 12, MUTED, false));
         want.addView(chipEditor(Prefs.mine(this), "اكتب منتج…", ws -> Prefs.setMine(this, ws)));
-        want.addView(button(this, "🔍 دوّر عليها في نينجا وكيتا", ORANGE, WHITE, v -> start(null)), full(this, 46, 4));
+        LinearLayout tools = new LinearLayout(this);
+        tools.setOrientation(LinearLayout.HORIZONTAL);
+        tools.addView(button(this, "📋 الصق رسالة", PALE, INK, v -> pasteMessage()), new LinearLayout.LayoutParams(0, dp(this, 40), 1));
+        LinearLayout.LayoutParams tp2 = new LinearLayout.LayoutParams(0, dp(this, 40), 1);
+        tp2.setMargins(dp(this, 8), 0, 0, 0);
+        tools.addView(button(this, "🗑 امسح القائمة", PALE, INK, v -> { Prefs.setMine(this, new ArrayList<>()); render(); }), tp2);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2);
+        tlp.setMargins(0, dp(this, 6), 0, 0);
+        want.addView(tools, tlp);
+        want.addView(button(this, "🔍 دوّر عليها في نينجا وكيتا", ORANGE, WHITE, v -> start(null)), full(this, 46, 6));
+        boolean hasMineItems = false;
+        for (Item it : all) if (Prefs.MINE.equals(it.section)) { hasMineItems = true; break; }
+        if (hasMineItems && !Prefs.mine(this).isEmpty())
+            want.addView(button(this, "🛒 أضف الأرخص لكل غرض للسلة", OK, WHITE, v -> addCheapest()), full(this, 46, 6));
         list.addView(want);
 
         if (!all.isEmpty()) {
@@ -763,14 +831,15 @@ public class MainActivity extends Activity {
             list.addView(head);
             return;
         }
-        head.addView(tv(this, "«اعتمد» يفتح التطبيق ويضيف المنتجات لسلته بالكمية اللي تحددها. ما يدفع ولا يأكد الطلب: هذا عليك.", 13, MUTED, false));
+        head.addView(tv(this, "«اعتمد» يفتح التطبيق ويضيف المنتجات لسلته بالكمية اللي تحددها. ما يدفع ولا يأكد الطلب: هذا عليك. الحد الأدنى: نينجا " + Prefs.minOrder(this, "ninja") + "، كيتا " + Prefs.minOrder(this, "keeta") + ".", 13, MUTED, false));
         head.addView(button(this, "✅ اعتمد كل السلات", ORANGE, WHITE, v -> approve(null)), full(this, 46, 10));
         list.addView(head);
 
         Map<String, Item> byId = new HashMap<>();
         for (Item it : all) byId.put(it.id(), it);
-        int free = Prefs.freeFrom(this);
+        list.addView(planCard(byId));
         for (String app : Prefs.APPS) {
+            int free = Prefs.minOrder(this, app);
             List<Cart.Line> lines = Cart.lines(this, app);
             LinearLayout c = card(this);
             LinearLayout top = new LinearLayout(this);
@@ -783,7 +852,7 @@ public class MainActivity extends Activity {
             c.addView(top);
             if (lines.isEmpty()) { list.addView(c); continue; }
 
-            // progress to free delivery
+            // progress to the least order the shop accepts
             float f = free <= 0 ? 1f : (float) Math.min(1.0, sum / free);
             LinearLayout track = new LinearLayout(this);
             track.setBackground(round(this, LINE, 6));
@@ -794,7 +863,7 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, dp(this, 8));
             tp.setMargins(0, dp(this, 8), 0, dp(this, 4));
             c.addView(track, tp);
-            c.addView(tv(this, sum >= free ? "✅ التوصيل مجاني" : "باقي " + Item.money(free - sum) + " ر.س عشان يصير التوصيل مجاني",
+            c.addView(tv(this, sum >= free ? "✅ وصلت الحد الأدنى (" + free + ")" : "باقي " + Item.money(free - sum) + " ر.س عشان " + Prefs.appName(app) + " يقبل الطلب (الحد " + free + ")",
                     12, sum >= free ? OK : ORANGE, true));
 
             for (Cart.Line l : lines) c.addView(cartLine(l, byId.get(l.id)));
@@ -823,6 +892,64 @@ public class MainActivity extends Activity {
             c.addView(row, rp);
             list.addView(c);
         }
+    }
+
+    /** «🧠 أوفر توزيعة»: all from Ninja, all from Keeta, and the cheapest split that both shops accept. */
+    private View planCard(Map<String, Item> byId) {
+        LinearLayout c = card(this);
+        c.addView(tv(this, "🧠 أوفر توزيعة", 17, INK, true));
+        List<Cart.Line> lines = Cart.lines(this, null);
+        List<Planner.Option> opts = Planner.plan(this, lines, byId, pairOf);
+        if (opts.isEmpty()) {
+            c.addView(tv(this, "أحتاج المقارنة بين التطبيقين عشان أوزّع. سوّ «⚡ قارن الحين».", 13, MUTED, false));
+            return c;
+        }
+        c.addView(tv(this, "كل سلة لازم توصل حدها الأدنى (نينجا " + Prefs.minOrder(this, "ninja") + "، كيتا " + Prefs.minOrder(this, "keeta") + ") أو تكون فاضية.", 12, MUTED, false));
+        boolean first = true;
+        for (Planner.Option o : opts) {
+            LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setPadding(dp(this, 12), dp(this, 10), dp(this, 12), dp(this, 10));
+            boolean star = first && o.ok;
+            GradientDrawable g = round(this, star ? GREEN_BG : BG, 12);
+            g.setStroke(dp(this, star ? 2 : 1), star ? OK : LINE);
+            box.setBackground(g);
+            LinearLayout top = new LinearLayout(this);
+            top.setOrientation(LinearLayout.HORIZONTAL);
+            top.setGravity(Gravity.CENTER_VERTICAL);
+            top.addView(tv(this, o.title, 14, INK, true), new LinearLayout.LayoutParams(0, -2, 1));
+            top.addView(tv(this, Item.money(o.total) + " ر.س", 16, o.ok ? (star ? OK : INK) : MUTED, true));
+            box.addView(top);
+            StringBuilder parts = new StringBuilder();
+            for (Map.Entry<String, Double> e : o.sums.entrySet()) {
+                int cnt = 0;
+                for (Planner.Choice ch : o.picks) if (ch.app.equals(e.getKey())) cnt++;
+                if (parts.length() > 0) parts.append("   ·   ");
+                parts.append(Prefs.appName(e.getKey())).append(": ").append(cnt).append(" منتج بـ ").append(Item.money(e.getValue()));
+            }
+            box.addView(tv(this, parts.toString(), 12, MUTED, false));
+            if (!o.ok) box.addView(tv(this, "❌ ما ينقبل: " + o.note, 12, RED, false));
+            else {
+                int moves = 0;
+                for (Planner.Choice ch : o.picks) if (!ch.app.equals(ch.line.app)) moves++;
+                if (moves == 0) box.addView(tv(this, "✓ سلاتك الحين على هذا الترتيب", 12, OK, true));
+                else {
+                    Button ap = button(this, "طبّق (" + moves + " ينتقل)", star ? OK : TEAL, WHITE, v -> {
+                        Planner.apply(this, o);
+                        toast("رتّبت السلتين");
+                        render();
+                    });
+                    LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, dp(this, 40));
+                    bp.setMargins(0, dp(this, 8), 0, 0);
+                    box.addView(ap, bp);
+                }
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.setMargins(0, dp(this, 8), 0, 0);
+            c.addView(box, lp);
+            first = false;
+        }
+        return c;
     }
 
     /** One basket line: name, price, − qty ＋, and a hint when the other shop has it cheaper. */
@@ -956,7 +1083,8 @@ public class MainActivity extends Activity {
         o.addView(tv(this, "⚙️ خيارات", 17, INK, true));
         o.addView(number("كم مرة ينزل في نتائج كل كلمة (أكثر = أبطأ ويشوف أكثر)", Prefs.pages(this), n -> Prefs.setPages(this, n)));
         o.addView(number("أقل خصم يدخل «الأقوى» (%)", Prefs.minDiscount(this), n -> Prefs.setMinDiscount(this, n)));
-        o.addView(number("التوصيل مجاني من (ر.س)", Prefs.freeFrom(this), n -> Prefs.setFreeFrom(this, n)));
+        o.addView(number("أقل طلب يقبله نينجا (ر.س)", Prefs.minOrder(this, "ninja"), n -> Prefs.setMinOrder(this, "ninja", n)));
+        o.addView(number("أقل طلب يقبله كيتا (ر.س)", Prefs.minOrder(this, "keeta"), n -> Prefs.setMinOrder(this, "keeta", n)));
         CheckBox pr = new CheckBox(this);
         pr.setText("أنا مشترك بريميوم في نينجا (أحسب أسعار بريميوم)");
         pr.setChecked(Prefs.premium(this));
