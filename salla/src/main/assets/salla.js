@@ -1001,7 +1001,13 @@
       var id = orderId();
       if (!id) { L('⛔ ما لقيت الرقم الداخلي في الرابط: ' + location.pathname); return; }
       var info = orderInfo();
-      info.cod = !!window.__cod || (!info.paid && hasText('عند الاستلام'));
+      // how it's paid: from his message (never from the page: the list behind has other orders' «عند الاستلام»)
+      if (window.__pay) { info.paid = window.__pay == 'paid'; info.cod = window.__pay == 'cod'; }
+      else {
+        var vt = clean((orderView(no) || document.body).innerText);
+        info.paid = vt.indexOf('الطلب مدفوع') >= 0;
+        info.cod = !info.paid && vt.indexOf('عند الاستلام') >= 0;
+      }
       if (!info.paid && !info.cod) info.link = await payLink(no);
       L('الفاتورة: order_id=' + id + ' — ' + info.name + ' ' + info.phone + ' — ' + info.total + ' ريال' + (info.paid ? '' : info.cod ? ' — عند الاستلام' : ' — غير مدفوع' + (info.link ? ' + الرابط' : ' (بدون رابط)')));
       Pilot.invoice(no || id, id, JSON.stringify(info));
@@ -1213,7 +1219,7 @@
   // an order made before: find it by its number, issue its label, then its invoice (and WhatsApp)
   async function labelOnly(no) {
     keepT0 = true; T0 = Date.now();
-    window.__abort = 0; window.__why = ''; window.__amt = -1;
+    window.__abort = 0; window.__why = ''; window.__amt = -1; window.__pay = '';
     try {
       L('📦 بوليصة للطلب #' + no);
       try { Pilot.progress(5, 'يفتح الطلب'); } catch (e) {}
@@ -1234,7 +1240,8 @@
         if (!(await until(function () { return orderView(no); }, 15000, 'صفحة الطلب'))) { Pilot.labelFailed('صفحة الطلب ما فتحت'); return false; }
         await sleep(800);
       }
-      if (!hasText('الطلب مدفوع') && !hasText('عند الاستلام')) { Pilot.labelFailed('الطلب غير مدفوع — ما تنصدر بوليصة قبل الدفع'); return false; }
+      var ov = clean((orderView(no) || document.body).innerText); // this order only, not the list behind
+      if (ov.indexOf('الطلب مدفوع') < 0 && ov.indexOf('عند الاستلام') < 0) { Pilot.labelFailed('الطلب غير مدفوع — ما تنصدر بوليصة قبل الدفع'); return false; }
       try { Pilot.progress(40, 'البوليصة'); } catch (e) {}
       if (!(await waybill(no))) return false;
       try { Pilot.progress(80, 'الفاتورة'); } catch (e) {}
@@ -1263,6 +1270,7 @@
     keepT0 = true; T0 = Date.now();
     window.__abort = 0; window.__why = '';
     window.__amt = o.amount === '' || o.amount == null ? -1 : parseFloat(o.amount);
+    window.__pay = o.cod ? 'cod' : o.paid === false ? 'unpaid' : 'paid';
     var marks = [], last = T0;
     var PCT = { 'طلب جديد': 10, 'العنوان': 25, 'المنتجات': 40, 'العميل': 55, 'الدفع': 70, 'إنشاء': 80, 'البوليصة': 90, 'البوليصة ⛔': 90 };
     var NEXT = { 'طلب جديد': 'العنوان', 'العنوان': 'المنتجات', 'المنتجات': 'العميل', 'العميل': 'الدفع', 'الدفع': 'إنشاء الطلب', 'إنشاء': o.label ? 'البوليصة' : 'الفاتورة', 'البوليصة': 'الفاتورة', 'البوليصة ⛔': 'الفاتورة' };
