@@ -1358,11 +1358,18 @@
   }
   // the store wallet page: «رصيد المتجر الحالي 42.25»
   async function wallet() {
-    var t0 = Date.now();
-    var v = await until(function () {
-      var t = digits(clean(deepTxt(document.body)));
-      var m = t.match(/رصيد المتجر الحالي[^0-9-]{0,12}(-?[0-9][0-9.,]*)/);
+    var t0 = Date.now(); T0 = t0;
+    function read(t) {
+      t = digits(clean(t));
+      var m = t.match(/رصيد المتجر الحالي[^0-9-]{0,20}(-?[0-9][0-9.,]*)/);
+      if (m) return m[1];
+      m = t.match(/(-?[0-9][0-9.,]*)[^0-9]{0,20}رصيد المتجر الحالي/); // the number may come first (shadow roots)
       return m ? m[1] : null;
+    }
+    var v = await until(function () {
+      // the panel's own visible text first (as the page copy shows it), then everything inside its shadow roots
+      var p = [].slice.call(document.querySelectorAll('s-panel')).filter(function (x) { return clean(x.innerText).indexOf('رصيد المتجر الحالي') >= 0; })[0];
+      return read(p ? p.innerText : document.body.innerText) || (p ? read(deepTxt(p)) : null) || read(document.body.innerText);
     }, 15000, 'رصيد المتجر');
     if (v == null) { Pilot.walletRead(''); return; }
     L('💰 رصيد المتجر ' + v + ' (' + ((Date.now() - t0) / 1000).toFixed(1) + ' ث)');
