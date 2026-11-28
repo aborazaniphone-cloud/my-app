@@ -33,7 +33,7 @@ final class Match {
     private static Set<String> words(Item it) {
         if (it.words != null) return it.words;
         Set<String> s = new HashSet<>();
-        for (String w : Item.norm(it.name).split(" ")) {
+        for (String w : it.nameWords()) {
             if (w.isEmpty() || STOP.contains(w)) continue;
             if (w.matches("\\d+(\\.\\d+)?")) continue; // sizes are compared on their own
             if (w.startsWith("ال") && w.length() > 4) w = w.substring(2);
@@ -44,7 +44,7 @@ final class Match {
     }
 
     private static String first(Item it) {
-        for (String w : Item.norm(it.name).split(" ")) {
+        for (String w : it.nameWords()) {
             if (w.isEmpty() || w.matches("[\\d.]+")) continue;
             if (w.startsWith("ال") && w.length() > 4) w = w.substring(2);
             return w;
@@ -105,8 +105,12 @@ final class Match {
             for (String w : fa) if (fb.contains(w)) shared = true;
             if (!shared) return 0;
         }
-        // the brand (first word of either name) must be in the other name: ليماز ≠ ساديا
+        // quick look first: no word in common and brands not even close → not the same, skip the slow part
         String fa0 = first(x), fb0 = first(y);
+        boolean any = false;
+        for (String wd : a) if (b.contains(wd)) { any = true; break; }
+        if (!any && (fa0 == null || fb0 == null || !close(fa0, fb0))) return 0;
+        // the brand (first word of either name) must be in the other name: ليماز ≠ ساديا
         if (fa0 != null && fb0 != null && !has(b, fa0) && !has(a, fb0)) return 0;
         int common = 0;
         for (String w : a) if (has(b, w)) common++;

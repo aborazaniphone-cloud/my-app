@@ -44,7 +44,12 @@ public class MainActivity extends Activity {
     private static final String UPDATE_URL = "https://github.com/aborazaniphone-cloud/my-app/releases/latest/download/Orudi.apk";
     private static final int BG = 0xFFF3F5F7, LINE = 0xFFE3E8EC, GREEN_BG = 0xFFE3F5EA, RED_BG = 0xFFFDE8E4;
 
-    private LinearLayout list, results;
+    private LinearLayout host, list, results;
+    /** Each tab's page, kept while nothing it shows has changed: going back to a tab is instant. */
+    private final View[] pages = new View[5];
+    private final String[] pageKeys = new String[5];
+    /** Heavy work (sorting, best fits, splitting the basket) happens here, never on the screen's thread. */
+    private final java.util.concurrent.ExecutorService bg = java.util.concurrent.Executors.newSingleThreadExecutor();
     private TextView times;
     private int tab = 0; // 0 offers, 1 compare, 2 basket, 3 settings, 4 log
     private final List<TextView> tabs = new ArrayList<>();
@@ -68,7 +73,7 @@ public class MainActivity extends Activity {
 
     private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
     private Runnable pendingSearch;
-    private static final int PAGE = 20;
+    private static final int PAGE = 15;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -146,8 +151,11 @@ public class MainActivity extends Activity {
         root.addView(shadow, new LinearLayout.LayoutParams(-1, dp(this, 1)));
 
         ScrollView sv = new ScrollView(this);
+        host = new LinearLayout(this);
+        host.setOrientation(LinearLayout.VERTICAL);
         list = column(this);
-        sv.addView(list);
+        host.addView(list);
+        sv.addView(host);
         root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
     }
@@ -227,23 +235,67 @@ public class MainActivity extends Activity {
             t.setTextColor(i == tab ? WHITE : INK);
         }
         basketTabText();
-        list.removeAllViews();
-        results = null;
         if (tab < 3 && !ensureLoaded()) {
-            LinearLayout c = card(this);
-            TextView t = tv(this, "⏳ يجهّز التقرير…", 16, MUTED, true);
-            t.setGravity(Gravity.CENTER);
-            t.setPadding(0, dp(this, 24), 0, dp(this, 24));
-            c.addView(t);
-            list.addView(c);
+            LinearLayout page = column(this);
+            page.addView(waiting("⏳ يجهّز التقرير…"));
+            show(page);
             return;
         }
+        String key = pageKey();
+        if (tab < 3 && pages[tab] != null && key.equals(pageKeys[tab])) { show(pages[tab]); return; }
+        LinearLayout page = column(this);
+        list = page;
         if (!Bot.on() && tab < 3) list.addView(bubbleOff());
         if (tab == 0) renderOffers();
         else if (tab == 1) renderCompare();
         else if (tab == 2) renderBasket();
         else if (tab == 3) renderSettings();
         else renderLog();
+        if (tab < 3) { pages[tab] = page; pageKeys[tab] = key; }
+        show(page);
+    }
+
+    private void show(View page) {
+        if (page.getParent() instanceof android.view.ViewGroup && page.getParent() != host) ((android.view.ViewGroup) page.getParent()).removeView(page);
+        host.removeAllViews();
+        host.addView(page);
+    }
+
+    /** Everything a tab's page depends on: if this is unchanged, the kept page is still right. */
+    private String pageKey() {
+        return cStamp + "|" + Prefs.p(this).getString("cart", "") + "|" + fApp + fSec + fSort + "|" + fQuery + "|"
+                + String.join("\n", Prefs.mine(this)) + "|" + Prefs.premium(this) + Prefs.minDiscount(this)
+                + "|" + Prefs.minOrder(this, "ninja") + "/" + Prefs.minOrder(this, "keeta") + "|" + Bot.on();
+    }
+
+    private View waiting(String text) {
+        LinearLayout c = card(this);
+        TextView t = tv(this, text, 15, MUTED, true);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, dp(this, 18), 0, dp(this, 18));
+        c.addView(t);
+        return c;
+    }
+
+    private int asyncSeq;
+
+    /** Shows ⏳ in slot, works in the background, then fills slot (unless something newer took its place). */
+    private <T> void later(LinearLayout slot, java.util.concurrent.Callable<T> work, java.util.function.Consumer<T> fill) {
+        slot.removeAllViews();
+        slot.addView(waiting("⏳ لحظة…"));
+        final int seq = ++asyncSeq;
+        slot.setTag(seq);
+        bg.submit(() -> {
+            T result;
+            try { result = work.call(); } catch (Exception e) { result = null; }
+            final T r = result;
+            ui.post(() -> {
+                if (!Integer.valueOf(seq).equals(slot.getTag())) return; // a newer request replaced this one
+                slot.removeAllViews();
+                if (r != null) fill.accept(r);
+                else slot.addView(tv(this, "صار خطأ وأنا أجهّز هذا", 13, RED, false));
+            });
+        });
     }
 
     private View bubbleOff() {
@@ -531,97 +583,120 @@ public class MainActivity extends Activity {
 
     private void refreshOffers() {
         if (results == null) return;
-        results.removeAllViews();
         if (Prefs.MINE.equals(fSec) && fQuery.isEmpty()) { renderMine(); return; }
-        List<Item> shown = new ArrayList<>();
-        String qn = Item.norm(fQuery);
-        int min = Prefs.minDiscount(this);
-        for (Item it : all) {
-            if (!usable(it)) continue;
-            if (!"all".equals(fApp) && !fApp.equals(it.app)) continue;
-            if (!qn.isEmpty()) {
-                // searching: everything that matches, offer or not, in the chosen section
-                if (!it.key().contains(qn)) continue;
-                if (!"top".equals(fSec) && !fSec.equals(it.section)) continue;
-            } else if (Prefs.MINE.equals(fSec)) {
-                if (!Prefs.MINE.equals(it.section)) continue;   // his own words: everything found, offer or not
-            } else {
-                if (!it.isOffer()) continue;
-                if ("top".equals(fSec)) { if (it.discount() < min) continue; }
-                else if (!fSec.equals(it.section)) continue;
+        final String qn = Item.norm(fQuery), app = fApp, sec = fSec;
+        final int sort = fSort, min = Prefs.minDiscount(this);
+        final boolean prem = Prefs.premium(this);
+        final List<Item> source = all;
+        final LinearLayout target = results;
+        later(target, () -> {
+            List<Item> shown = new ArrayList<>();
+            for (Item it : source) {
+                if (it.out || (!prem && it.premium)) continue;
+                if (!"all".equals(app) && !app.equals(it.app)) continue;
+                if (!qn.isEmpty()) {
+                    // searching: everything that matches, offer or not, in the chosen section
+                    if (!it.key().contains(qn)) continue;
+                    if (!"top".equals(sec) && !sec.equals(it.section)) continue;
+                } else if (Prefs.MINE.equals(sec)) {
+                    if (!Prefs.MINE.equals(it.section)) continue;
+                } else {
+                    if (!it.isOffer()) continue;
+                    if ("top".equals(sec)) { if (it.discount() < min) continue; }
+                    else if (!sec.equals(it.section)) continue;
+                }
+                shown.add(it);
             }
-            shown.add(it);
-        }
-        if (fSort == 1) shown.sort(Comparator.comparingDouble(Item::unitPrice));
-        else shown.sort(Comparator.<Item>comparingDouble(MainActivity::score).reversed());
-        if (qn.isEmpty() && "top".equals(fSec) && shown.size() > 40) shown = new ArrayList<>(shown.subList(0, 40));
-
-        TextView count = tv(this, shown.isEmpty() ? "ما فيه شي هنا" : shown.size() + (qn.isEmpty() ? " عرض" : " منتج"), 12, MUTED, false);
-        count.setPadding(dp(this, 8), dp(this, 6), dp(this, 8), dp(this, 2));
-        results.addView(count);
-        final List<Item> rows = shown;
-        pageInto(results, rows.size(), i -> productCard(rows.get(i)));
+            if (sort == 1) shown.sort(Comparator.comparingDouble(Item::unitPrice));
+            else shown.sort(Comparator.<Item>comparingDouble(MainActivity::score).reversed());
+            if (qn.isEmpty() && "top".equals(sec) && shown.size() > 40) shown = new ArrayList<>(shown.subList(0, 40));
+            return shown;
+        }, rows -> {
+            TextView count = tv(this, rows.isEmpty() ? "ما فيه شي هنا" : rows.size() + (qn.isEmpty() ? " عرض" : " منتج"), 12, MUTED, false);
+            count.setPadding(dp(this, 8), dp(this, 6), dp(this, 8), dp(this, 2));
+            target.addView(count);
+            pageInto(target, rows.size(), i -> productCard(rows.get(i)));
+        });
     }
 
     /**
      * «🔎 بحثي» grouped by the things on his list: ⭐ the best fit first, then every full match,
      * then "similar" ones (only the brand) faded, in case the exact thing isn't there.
      */
+    private static final class Group {
+        String raw;
+        Want w;
+        Item best;
+        List<Item> full = new ArrayList<>(), similar = new ArrayList<>();
+    }
+
     private void renderMine() {
-        List<String> wishes = Prefs.mine(this);
-        if (wishes.isEmpty()) { results.addView(tv(this, "قائمتك فاضية", 13, MUTED, false)); return; }
-        for (String raw : wishes) {
-            Want w = Want.parse(raw);
-            List<Item> full = new ArrayList<>(), similar = new ArrayList<>();
-            for (Item it : all) {
-                if (!usable(it)) continue;
-                if (!"all".equals(fApp) && !fApp.equals(it.app)) continue;
-                double lv = Planner.level(it, w);
-                if (lv >= 1) full.add(it);
-                else if (lv >= 0.5 && raw.equals(it.word)) similar.add(it);
-            }
-            Item best = Planner.bestFor(w, full, Prefs.premium(this));
-            full.remove(best);
-            full.sort(Comparator.comparingDouble(Item::best));
-            similar.sort(Comparator.comparingDouble(Item::best));
-
-            LinearLayout head = new LinearLayout(this);
-            head.setOrientation(LinearLayout.VERTICAL);
-            head.setPadding(dp(this, 10), dp(this, 14), dp(this, 10), dp(this, 2));
-            head.addView(tv(this, "🧺 " + raw, 16, INK, true));
-            StringBuilder how = new StringBuilder();
-            if (w.size != null) how.append("الحجم ").append(w.sizeText).append("  ");
-            else if (w.sizePref > 0) how.append("أكبر حجم  ");
-            else if (w.sizePref < 0) how.append("أصغر حجم  ");
-            if (w.qty > 1) how.append("الكمية ").append(w.qty).append("  ");
-            how.append("لازم: ").append(String.join(" + ", w.important()));
-            head.addView(tv(this, how.toString(), 11, MUTED, false));
-            results.addView(head);
-
-            if (best == null && similar.isEmpty()) {
-                results.addView(tv(this, "   ما لقيته في التطبيقين", 13, RED, false));
-                continue;
-            }
-            if (best != null) {
-                LinearLayout wrap = new LinearLayout(this);
-                wrap.setOrientation(LinearLayout.VERTICAL);
-                View tag = pill("⭐ الأنسب" + (w.qty > 1 ? "  ×" + w.qty : ""), OK, WHITE);
-                LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
-                tp.setMargins(dp(this, 10), dp(this, 4), dp(this, 10), 0);
-                wrap.addView(tag, tp);
-                wrap.addView(productCard(best));
-                results.addView(wrap);
-            } else results.addView(tv(this, "   ما فيه تطابق كامل، هذي المشابهة:", 12, ORANGE, true));
-            int cap = Math.min(full.size(), 6);
-            for (int i = 0; i < cap; i++) results.addView(productCard(full.get(i)));
-            int sim = Math.min(similar.size(), 4);
-            if (sim > 0) {
-                results.addView(tv(this, "   مشابهة (الماركة بس):", 11, MUTED, true));
-                for (int i = 0; i < sim; i++) {
-                    View c = productCard(similar.get(i));
-                    c.setAlpha(0.55f);
-                    results.addView(c);
+        final List<String> wishes = Prefs.mine(this);
+        if (wishes.isEmpty()) { results.removeAllViews(); results.addView(tv(this, "قائمتك فاضية", 13, MUTED, false)); return; }
+        final String app = fApp;
+        final boolean prem = Prefs.premium(this);
+        final List<Item> source = all;
+        final LinearLayout target = results;
+        later(target, () -> {
+            List<Group> gs = new ArrayList<>();
+            for (String raw : wishes) {
+                Group g = new Group();
+                g.raw = raw;
+                g.w = Want.parse(raw);
+                for (Item it : source) {
+                    if (it.out || (!prem && it.premium)) continue;
+                    if (!"all".equals(app) && !app.equals(it.app)) continue;
+                    double lv = Planner.level(it, g.w);
+                    if (lv >= 1) g.full.add(it);
+                    else if (lv >= 0.5 && raw.equals(it.word)) g.similar.add(it);
                 }
+                g.best = Planner.bestFor(g.w, g.full, prem);
+                g.full.remove(g.best);
+                g.full.sort(Comparator.comparingDouble(Item::best));
+                g.similar.sort(Comparator.comparingDouble(Item::best));
+                gs.add(g);
+            }
+            return gs;
+        }, gs -> { for (Group g : gs) showGroup(target, g); });
+    }
+
+    private void showGroup(LinearLayout results, Group g) {
+        Want w = g.w;
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.VERTICAL);
+        head.setPadding(dp(this, 10), dp(this, 14), dp(this, 10), dp(this, 2));
+        head.addView(tv(this, "🧺 " + g.raw, 16, INK, true));
+        StringBuilder how = new StringBuilder();
+        if (w.size != null) how.append("الحجم ").append(w.sizeText).append("  ");
+        else if (w.sizePref > 0) how.append("أكبر حجم  ");
+        else if (w.sizePref < 0) how.append("أصغر حجم  ");
+        if (w.qty > 1) how.append("الكمية ").append(w.qty).append("  ");
+        how.append("لازم: ").append(String.join(" + ", w.important()));
+        head.addView(tv(this, how.toString(), 11, MUTED, false));
+        results.addView(head);
+        if (g.best == null && g.similar.isEmpty()) {
+            results.addView(tv(this, "   ما لقيته في التطبيقين", 13, RED, false));
+            return;
+        }
+        if (g.best != null) {
+            LinearLayout wrap = new LinearLayout(this);
+            wrap.setOrientation(LinearLayout.VERTICAL);
+            View tag = pill("⭐ الأنسب" + (w.qty > 1 ? "  ×" + w.qty : ""), OK, WHITE);
+            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
+            tp.setMargins(dp(this, 10), dp(this, 4), dp(this, 10), 0);
+            wrap.addView(tag, tp);
+            wrap.addView(productCard(g.best));
+            results.addView(wrap);
+        } else results.addView(tv(this, "   ما فيه تطابق كامل، هذي المشابهة:", 12, ORANGE, true));
+        int cap = Math.min(g.full.size(), 5);
+        for (int i = 0; i < cap; i++) results.addView(productCard(g.full.get(i)));
+        int sim = Math.min(g.similar.size(), 3);
+        if (sim > 0) {
+            results.addView(tv(this, "   مشابهة (الماركة بس):", 11, MUTED, true));
+            for (int i = 0; i < sim; i++) {
+                View c = productCard(g.similar.get(i));
+                c.setAlpha(0.55f);
+                results.addView(c);
             }
         }
     }
@@ -962,11 +1037,19 @@ public class MainActivity extends Activity {
     private View planCard(Map<String, Item> byId) {
         LinearLayout c = card(this);
         c.addView(tv(this, "🧠 أوفر توزيعة", 17, INK, true));
-        List<Cart.Line> lines = Cart.lines(this, null);
-        List<Planner.Option> opts = Planner.plan(this, lines, byId, pairOf);
+        LinearLayout slot = new LinearLayout(this);
+        slot.setOrientation(LinearLayout.VERTICAL);
+        c.addView(slot);
+        final List<Cart.Line> lines = Cart.lines(this, null);
+        final Map<Item, Match.Pair> po = pairOf;
+        later(slot, () -> Planner.plan(this, lines, byId, po), opts -> fillPlan(slot, opts));
+        return c;
+    }
+
+    private void fillPlan(LinearLayout c, List<Planner.Option> opts) {
         if (opts.isEmpty()) {
             c.addView(tv(this, "أحتاج المقارنة بين التطبيقين عشان أوزّع. سوّ «⚡ قارن الحين».", 13, MUTED, false));
-            return c;
+            return;
         }
         c.addView(tv(this, "كل سلة لازم توصل حدها الأدنى (نينجا " + Prefs.minOrder(this, "ninja") + "، كيتا " + Prefs.minOrder(this, "keeta") + ") أو تكون فاضية.", 12, MUTED, false));
         boolean first = true;
@@ -1013,7 +1096,6 @@ public class MainActivity extends Activity {
             c.addView(box, lp);
             first = false;
         }
-        return c;
     }
 
     /** One basket line: name, price, − qty ＋, and a hint when the other shop has it cheaper. */

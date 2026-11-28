@@ -73,8 +73,11 @@ final class Planner {
      * How well a product fits a wish: 2 every important word and the asked size, 1 every important word,
      * 0.5 only the brand (first important word), 0 not at all.
      */
+    private static final String[] NOT_FRESH = {"رقائق", "شيبس", "شبس", "مقرمش", "مقرمشات", "صلصه", "صوص", "كاتشب", "معجون", "مجفف", "بودره", "نكهه", "بنكهه"};
+
     static double level(Item it, Want w) {
-        String[] n = Item.norm(it.name).split(" ");
+        String[] n = it.nameWords();
+        if (w.fresh()) for (String x : n) for (String bad : NOT_FRESH) if (x.equals(bad) || x.equals("ال" + bad)) return 0;
         java.util.List<String> imp = w.important();
         if (imp.isEmpty()) return 0;
         int hit = 0;
@@ -161,7 +164,9 @@ final class Planner {
             score(c, o);
             out.add(o);
         }
-        Option best = n <= 16 ? brute(c, opts) : greedy(c, opts);
+        int flexible = 0;
+        for (Choice[] cs : opts) if (cs.length > 1) flexible++;
+        Option best = flexible <= 18 ? search(c, opts) : greedy(c, opts);
         if (best != null) {
             boolean dup = false;
             for (Option o : out) if (o.ok && Math.abs(o.total - best.total) < 0.005 && o.sums.size() == best.sums.size()) dup = true;
@@ -191,6 +196,48 @@ final class Planner {
             }
         }
         o.note = note.toString().trim();
+    }
+
+    /**
+     * Lines found in one shop only stay there; only the others are tried both ways,
+     * and a branch is dropped as soon as it already costs more than the best accepted split found.
+     */
+    private static Option search(Context c, List<Choice[]> opts) {
+        List<Choice> fixed = new ArrayList<>();
+        List<Choice[]> flex = new ArrayList<>();
+        for (Choice[] cs : opts) { if (cs.length > 1) flex.add(cs); else fixed.add(cs[0]); }
+        // cheapest option first in each line, biggest savings first: good splits are met early
+        for (Choice[] cs : flex) if (cs[1].price * cs[1].line.qty < cs[0].price * cs[0].line.qty) { Choice t = cs[0]; cs[0] = cs[1]; cs[1] = t; }
+        flex.sort((p, q) -> Double.compare(Math.abs(q[1].price - q[0].price) * q[0].line.qty, Math.abs(p[1].price - p[0].price) * p[0].line.qty));
+        double base = 0;
+        for (Choice ch : fixed) base += ch.price * ch.line.qty;
+        double[] restMin = new double[flex.size() + 1];
+        for (int i = flex.size() - 1; i >= 0; i--) restMin[i] = restMin[i + 1] + Math.min(flex.get(i)[0].price, flex.get(i)[1].price) * flex.get(i)[0].line.qty;
+        Choice[] pick = new Choice[flex.size()];
+        Option[] best = {null};
+        Option[] closest = {null};
+        int[] budget = {200000};
+        walk(c, flex, 0, base, restMin, pick, fixed, best, closest, budget);
+        return best[0] != null ? best[0] : closest[0];
+    }
+
+    private static void walk(Context c, List<Choice[]> flex, int i, double sofar, double[] restMin, Choice[] pick,
+                             List<Choice> fixed, Option[] best, Option[] closest, int[] budget) {
+        if (--budget[0] < 0) return;
+        if (best[0] != null && sofar + restMin[i] >= best[0].total - 0.005) return;
+        if (i == flex.size()) {
+            Option o = new Option();
+            o.picks.addAll(fixed);
+            for (Choice ch : pick) o.picks.add(ch);
+            score(c, o);
+            if (o.ok) { if (best[0] == null || o.total < best[0].total - 0.005) best[0] = o; }
+            else if (closest[0] == null || o.total < closest[0].total - 0.005) closest[0] = o;
+            return;
+        }
+        for (Choice ch : flex.get(i)) {
+            pick[i] = ch;
+            walk(c, flex, i + 1, sofar + ch.price * ch.line.qty, restMin, pick, fixed, best, closest, budget);
+        }
     }
 
     private static Option brute(Context c, List<Choice[]> opts) {

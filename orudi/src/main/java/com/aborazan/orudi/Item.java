@@ -36,7 +36,21 @@ final class Item {
         else if (pct > 0 && pct < 90) { dealPct = pct; dealPrice = Math.round(price * n * (1 - pct / 100) * 100) / 100.0; }
     }
 
-    String key() { return norm(name); }
+    private String keyCache, keyOf;
+    private String[] wordsCache;
+
+    /** Normalized name (worked out once). */
+    String key() {
+        if (keyCache == null || !name.equals(keyOf)) { keyCache = norm(name); keyOf = name; wordsCache = null; }
+        return keyCache;
+    }
+
+    /** The normalized name's words (worked out once). */
+    String[] nameWords() {
+        String k = key();
+        if (wordsCache == null) wordsCache = k.split(" ");
+        return wordsCache;
+    }
 
     /** Unique across shops. */
     String id() { return app + "|" + key(); }
@@ -105,8 +119,16 @@ final class Item {
         return null;
     }
 
-    /** "5 حبات" → 5; 1 if the name gives no count. */
+    private int piecesCache = -1;
+    private double massCache = -1;
+
+    /** "5 حبات" → 5; 1 if the name gives no count. (Worked out once.) */
     int pieces() {
+        if (piecesCache < 0) piecesCache = parsePieces();
+        return piecesCache;
+    }
+
+    private int parsePieces() {
         Matcher m = PIECES.matcher(digits(name));
         if (m.find()) {
             int n = Integer.parseInt(m.group(1));
@@ -115,8 +137,13 @@ final class Item {
         return 1;
     }
 
-    /** The weight/volume written in the name (kilo or litre), 0 if none. Not multiplied by any count. */
+    /** The weight/volume written in the name (kilo or litre), 0 if none. Not multiplied by any count. (Worked out once.) */
     double mass() {
+        if (massCache < 0) massCache = parseMass();
+        return massCache;
+    }
+
+    private double parseMass() {
         String s = digits(name).replaceAll("[\\u064B-\\u0652]", "");
         Matcher m = ONE.matcher(s);
         if (m.find()) {

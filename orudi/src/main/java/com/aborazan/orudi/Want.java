@@ -25,7 +25,10 @@ final class Want {
     static final String[] SMALL = {"صغير", "صغيرة", "صغيره", "ميني", "mini"};
     /** Kinds of food: help the search but needn't be in the product's name (shops call the same thing differently). */
     static final String[] GENERIC = {"بطاطس", "بطاطا", "شيبس", "شبس", "رقائق", "شوكولاتة", "شوكولاته", "شوكلاته", "شكولاته", "شوكولا",
-            "بسكويت", "بسكوت", "حلاوة", "حلاوه", "حلويات", "عصير", "مشروب", "مشروبات", "مياه", "ماء", "منظف", "سائل", "علبة", "علبه", "حبوب", "نوع", "حجم"};
+            "بسكويت", "بسكوت", "حلاوة", "حلاوه", "حلويات", "عصير", "مشروب", "مشروبات", "مياه", "ماء", "منظف", "سائل", "علبة", "علبه", "حبوب", "نوع", "حجم",
+            "خضار", "خضرة", "خضره", "خضروات", "فواكه", "فاكهة", "فاكهه", "طازج", "طازجة", "طازجه", "فريش"};
+    /** Words that mark the fresh vegetable/fruit (not the crisps made of it). */
+    static final String[] FRESH = {"خضار", "خضرة", "خضره", "خضروات", "فواكه", "فاكهة", "فاكهه", "طازج", "طازجة", "طازجه", "فريش"};
 
     private static final String NUM = "(\\d+(?:\\.\\d+)?)";
     private static final Pattern SIZE = Pattern.compile(NUM + "\\s*(كيلوجرام|كيلو جرام|كيلوغرام|كيلو|كيلوات|كجم|كغ|كغم|kg|جراما|جرام|غراما|غرام|جم|غم|g|ملل|مل|ml|لترات|لتر|ل|l)(?![\\p{L}])", Pattern.CASE_INSENSITIVE);
@@ -85,14 +88,31 @@ final class Want {
     }
 
     /** The words that must be in the product's name: everything but the kinds of food. */
+    private List<String> importantCache;
+    private Boolean freshCache;
+
     List<String> important() {
+        if (importantCache != null) return importantCache;
         List<String> out = new ArrayList<>(), all = new ArrayList<>();
         for (String t : Item.norm(words).split(" ")) {
             if (t.length() < 2) continue;
             all.add(t);
             if (!in(GENERIC, t)) out.add(t);
         }
-        return out.isEmpty() ? all : out;
+        // "بطاطس خضار": every word is a kind → the first one names the thing
+        if (out.isEmpty() && !all.isEmpty()) out.add(all.get(0));
+        importantCache = out;
+        return out;
+    }
+
+    /** "بطاطس خضار", "طماطم طازجة": the fresh thing, not crisps or sauce made of it. */
+    boolean fresh() {
+        if (freshCache == null) {
+            boolean f = false;
+            for (String t : Item.norm(words).split(" ")) if (in(FRESH, t)) f = true;
+            freshCache = f;
+        }
+        return freshCache;
     }
 
     /** What to type, best first: everything, then without the size, then the first word alone. */
