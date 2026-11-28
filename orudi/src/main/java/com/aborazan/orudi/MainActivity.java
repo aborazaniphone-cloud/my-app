@@ -532,6 +532,7 @@ public class MainActivity extends Activity {
     private void refreshOffers() {
         if (results == null) return;
         results.removeAllViews();
+        if (Prefs.MINE.equals(fSec) && fQuery.isEmpty()) { renderMine(); return; }
         List<Item> shown = new ArrayList<>();
         String qn = Item.norm(fQuery);
         int min = Prefs.minDiscount(this);
@@ -560,6 +561,69 @@ public class MainActivity extends Activity {
         results.addView(count);
         final List<Item> rows = shown;
         pageInto(results, rows.size(), i -> productCard(rows.get(i)));
+    }
+
+    /**
+     * «🔎 بحثي» grouped by the things on his list: ⭐ the best fit first, then every full match,
+     * then "similar" ones (only the brand) faded, in case the exact thing isn't there.
+     */
+    private void renderMine() {
+        List<String> wishes = Prefs.mine(this);
+        if (wishes.isEmpty()) { results.addView(tv(this, "قائمتك فاضية", 13, MUTED, false)); return; }
+        for (String raw : wishes) {
+            Want w = Want.parse(raw);
+            List<Item> full = new ArrayList<>(), similar = new ArrayList<>();
+            for (Item it : all) {
+                if (!usable(it)) continue;
+                if (!"all".equals(fApp) && !fApp.equals(it.app)) continue;
+                double lv = Planner.level(it, w);
+                if (lv >= 1) full.add(it);
+                else if (lv >= 0.5 && raw.equals(it.word)) similar.add(it);
+            }
+            Item best = Planner.bestFor(w, full, Prefs.premium(this));
+            full.remove(best);
+            full.sort(Comparator.comparingDouble(Item::best));
+            similar.sort(Comparator.comparingDouble(Item::best));
+
+            LinearLayout head = new LinearLayout(this);
+            head.setOrientation(LinearLayout.VERTICAL);
+            head.setPadding(dp(this, 10), dp(this, 14), dp(this, 10), dp(this, 2));
+            head.addView(tv(this, "🧺 " + raw, 16, INK, true));
+            StringBuilder how = new StringBuilder();
+            if (w.size != null) how.append("الحجم ").append(w.sizeText).append("  ");
+            else if (w.sizePref > 0) how.append("أكبر حجم  ");
+            else if (w.sizePref < 0) how.append("أصغر حجم  ");
+            if (w.qty > 1) how.append("الكمية ").append(w.qty).append("  ");
+            how.append("لازم: ").append(String.join(" + ", w.important()));
+            head.addView(tv(this, how.toString(), 11, MUTED, false));
+            results.addView(head);
+
+            if (best == null && similar.isEmpty()) {
+                results.addView(tv(this, "   ما لقيته في التطبيقين", 13, RED, false));
+                continue;
+            }
+            if (best != null) {
+                LinearLayout wrap = new LinearLayout(this);
+                wrap.setOrientation(LinearLayout.VERTICAL);
+                View tag = pill("⭐ الأنسب" + (w.qty > 1 ? "  ×" + w.qty : ""), OK, WHITE);
+                LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
+                tp.setMargins(dp(this, 10), dp(this, 4), dp(this, 10), 0);
+                wrap.addView(tag, tp);
+                wrap.addView(productCard(best));
+                results.addView(wrap);
+            } else results.addView(tv(this, "   ما فيه تطابق كامل، هذي المشابهة:", 12, ORANGE, true));
+            int cap = Math.min(full.size(), 6);
+            for (int i = 0; i < cap; i++) results.addView(productCard(full.get(i)));
+            int sim = Math.min(similar.size(), 4);
+            if (sim > 0) {
+                results.addView(tv(this, "   مشابهة (الماركة بس):", 11, MUTED, true));
+                for (int i = 0; i < sim; i++) {
+                    View c = productCard(similar.get(i));
+                    c.setAlpha(0.55f);
+                    results.addView(c);
+                }
+            }
+        }
     }
 
     private interface Make { View make(int i); }

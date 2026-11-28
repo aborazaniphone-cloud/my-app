@@ -27,6 +27,8 @@ import java.util.function.Consumer;
  */
 final class Runner {
     static final class Stop extends RuntimeException {}
+    /** This shop can't be used now (e.g. "خارج منطقة التوصيل"): leave it, the next shop still runs. */
+    static final class Skip extends RuntimeException { Skip(String m) { super(m); } }
 
     private final AccessibilityService svc;
     private final String app;
@@ -83,6 +85,7 @@ final class Runner {
         }
         int n = 0;
         try {
+            try {
             for (String[] j : jobs) {
                 n++;
                 say.accept(Prefs.appName(app) + " 🔎 " + j[1] + "  (" + n + "/" + jobs.size() + ")");
@@ -92,6 +95,10 @@ final class Runner {
                     say.accept("ما لقيت البحث، شوف السجل");
                     break;
                 }
+            }
+            } catch (Skip k) {
+                log("⛔ " + k.getMessage());
+                say.accept("⛔ " + k.getMessage());
             }
         } finally {
             if (!found.isEmpty()) {
@@ -104,14 +111,27 @@ final class Runner {
     }
 
     private void searchOne(String section, String word) {
-        if (!Prefs.MINE.equals(section)) { searchQuery(section, word, word, word); return; }
+        if (!Prefs.MINE.equals(section)) { curWant = null; searchQuery(section, word, word, word); return; }
         // his list: "دجاج ساديا 2 كيلو" → try the whole thing, then without the size, then fewer words
         Want want = Want.parse(word);
+        curWant = want;
         for (String q : want.queries()) {
             int rel = searchQuery(section, word, q, want.words);
             if (rel > 0) return;
             log("↪ «" + q + "» ما جاب شي له علاقة، أجرب أقصر");
         }
+    }
+
+    /** The wish being searched (his list), so relevance follows its important words; null for section words. */
+    private Want curWant;
+
+    private boolean rel(String name, String relWords, boolean mine) {
+        if (mine && curWant != null) {
+            Item probe = new Item();
+            probe.name = name;
+            return Planner.level(probe, curWant) >= 0.5;
+        }
+        return relevant(name, relWords);
     }
 
     /** @return how many products on the pages read matched the words */
@@ -146,13 +166,13 @@ final class Runner {
             }
             int relevant = 0, fresh = 0;
             seen.addAll(pg.keys());
-            for (Item it : pg.items) if (relevant(it.name, relWords)) relevant++;
+            for (Item it : pg.items) if (rel(it.name, relWords, mine)) relevant++;
             relTotal += relevant;
             if (page == 0) byName = pg.items.size() > 0 && relevant * 2 >= pg.items.size();
             relevant = 0;
             for (Item it : pg.items) {
                 if (pg.discoverY > 0 && it.cardT > pg.discoverY) continue; // under «اكتشف المزيد»: other products
-                boolean rel = relevant(it.name, relWords);
+                boolean rel = rel(it.name, relWords, mine);
                 if (rel) relevant++;
                 if (mine && byName && !rel) continue; // his own words: only what really matches
                 String k = it.key();
@@ -622,6 +642,7 @@ final class Runner {
 
     private AccessibilityNodeInfo openSearch() {
         deepPopups = true;
+        iconCloses = 0;
         try { return openSearchInner(); } finally { deepPopups = false; }
     }
 
@@ -645,6 +666,7 @@ final class Runner {
             }
             if (dismissPopups(r)) continue;
             List<Reader.Tok> toks = Reader.tokens(r, w, h);
+            for (Reader.Tok t : toks) if (t.text.contains("خارج منطقة التوصيل")) throw new Skip(Prefs.appName(app) + " يقول «خارج منطقة التوصيل»: شيك العنوان فيه");
             if (toks.size() < 3) {
                 // still loading, or this app hides its text: wait, never press back on an empty screen
                 empty++;
@@ -825,7 +847,19 @@ final class Runner {
                 } catch (Exception ignored) {}
             }
             if (ok) {
-                sleep(300);
+                sleep(350);
+                // sometimes the box stays empty (after an address window…): check, tap it and type again
+                AccessibilityNodeInfo rr = root();
+                AccessibilityNodeInfo now = rr == null ? null : findEditable(rr, true);
+                CharSequence got = now == null ? null : now.getText();
+                if (now != null && (got == null || !got.toString().contains(word)) && a < 2) {
+                    log("✍️ الكلمة ما انكتبت في الخانة، أعيد");
+                    Rect fr0 = new Rect();
+                    now.getBoundsInScreen(fr0);
+                    tap(fr0.centerX(), fr0.centerY());
+                    sleep(700);
+                    continue;
+                }
                 // the app searches while typing; "enter" too in case it waits for it
                 try { f.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId()); } catch (Exception ignored) {}
                 return true;
@@ -888,8 +922,8 @@ final class Runner {
     }
 
     private static final String[] CLOSE_WORDS = {"لاحقا", "ليس الان", "تخطي", "تخطى", "اغلاق", "اغلق", "close", "Close", "✕", "×",
-            "لا، شكرا", "لا شكرا", "لا ، شكرا", "لا،شكرا"};
-    private static final String[] AD_WORDS = {"قيم تجربتك", "قيم طلبك", "هديه رجعتك", "لف الان", "فعل الاشعارات"};
+            "لا، شكرا", "لا شكرا", "لا ، شكرا", "لا،شكرا", "تاكيد العنوان"};
+    private static final String[] AD_WORDS = {"قيم تجربتك", "قيم طلبك", "هديه رجعتك", "لف الان", "فعل الاشعارات", "لف العجله"};
 
     /** Words a close button's description may contain ("Close dialog", "إغلاق الإعلان"…). */
     private static final String[] CLOSE_DESC = {"close", "dismiss", "اغلاق", "اغلق", "إغلاق", "أغلق", "cancel_button", "close_button", "ic_close"};
@@ -930,7 +964,7 @@ final class Runner {
             sleep(900);
             return true;
         }
-        if (deepPopups && hasScrim(r)) {
+        if (deepPopups && findEditable(r, false) == null && Reader.tokens(r, w, h).size() < 25 && hasScrim(r)) {
             log("👁 إعلان ما عرفته، أضغط رجوع:" + Reader.dump(Reader.tokens(r, w, h), w, h));
             svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
             popups++;
@@ -953,12 +987,23 @@ final class Runner {
 
     /** A described close button anywhere, or a bare small button near a top corner while a scrim covers the screen. */
     private Rect closeIcon(AccessibilityNodeInfo r) {
+        if (iconCloses >= 2) return null; // closed "adverts" twice and nothing changed: it wasn't an advert
         List<Rect> described = new ArrayList<>(), bare = new ArrayList<>();
         collectClose(r, described, bare, 0);
-        if (!described.isEmpty()) return described.get(0);
-        if (deepPopups && !bare.isEmpty() && hasScrim(r)) return bare.get(0);
+        AccessibilityNodeInfo box = findEditable(r, false);
+        Rect boxR = null;
+        if (box != null) { boxR = new Rect(); box.getBoundsInScreen(boxR); }
+        for (Rect d : described) {
+            // the ✕ that clears a search box is not an advert
+            if (boxR != null && Math.abs(d.centerY() - boxR.centerY()) < h / 20) continue;
+            iconCloses++;
+            return d;
+        }
+        if (deepPopups && box == null && !bare.isEmpty() && Reader.tokens(r, w, h).size() < 25 && hasScrim(r)) { iconCloses++; return bare.get(0); }
         return null;
     }
+
+    private int iconCloses;
 
     private void collectClose(AccessibilityNodeInfo n, List<Rect> described, List<Rect> bare, int depth) {
         if (n == null || depth > 70 || !n.isVisibleToUser()) return;

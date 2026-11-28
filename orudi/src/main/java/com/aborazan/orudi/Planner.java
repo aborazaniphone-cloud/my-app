@@ -57,20 +57,48 @@ final class Planner {
         return Math.abs(z[0] - w.size[0]) / w.size[0];
     }
 
-    /** The product to buy for this wish, from both shops, or null. */
+    /** Does the name hold this (important) word? Allows ال, ة/ه, one-letter typos and being part of a word ("حار" in "الحارة"). */
+    static boolean hasWord(String[] nameWords, String q) {
+        String qb = bare(q);
+        for (String x : nameWords) {
+            String xb = bare(x);
+            if (xb.equals(qb)) return true;
+            if (qb.length() >= 3 && xb.contains(qb)) return true;
+            if (qb.length() >= 4 && near(xb, qb)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * How well a product fits a wish: 2 every important word and the asked size, 1 every important word,
+     * 0.5 only the brand (first important word), 0 not at all.
+     */
+    static double level(Item it, Want w) {
+        String[] n = Item.norm(it.name).split(" ");
+        java.util.List<String> imp = w.important();
+        if (imp.isEmpty()) return 0;
+        int hit = 0;
+        for (String q : imp) if (hasWord(n, q)) hit++;
+        if (hit == imp.size()) return w.size == null || sizeGap(w, it) <= 0.1 ? 2 : 1;
+        return hasWord(n, imp.get(0)) ? 0.5 : 0;
+    }
+
+    /** The product to buy for this wish, from both shops, or null. Only products with every important word count. */
     static Item bestFor(Want w, List<Item> all, boolean premiumOk) {
         Item best = null;
         double[] bestKey = null;
         for (Item it : all) {
             if (it.out || (!premiumOk && it.premium)) continue;
-            if (!w.raw.equals(it.word) && !Prefs.MINE.equals(it.section)) continue;
-            double share = wordShare(it.name, w.words);
-            if (share < 0.5) continue;
-            double gap = sizeGap(w, it);
-            boolean sizeOk = gap <= 0.1;
-            // order: right size, then more of the words (brand), then cheapest (per kilo/litre when no size was asked)
-            double price = w.size == null ? (it.unitPrice() < Double.MAX_VALUE ? it.unitPrice() : it.best()) : it.best();
-            double[] key = {sizeOk ? 0 : 1, Math.min(gap, 9), -Math.round(share * 4), price};
+            double lv = level(it, w);
+            if (lv < 1) continue;
+            double unit = it.unitPrice() < Double.MAX_VALUE ? it.unitPrice() : it.best();
+            double[] z = it.size();
+            double amount = z == null ? 0 : z[0];
+            double[] key;
+            if (w.size != null) key = new double[]{sizeGap(w, it) <= 0.1 ? 0 : 1, Math.min(sizeGap(w, it), 9), it.best()};
+            else if (w.sizePref > 0) key = new double[]{z == null ? 1 : 0, -amount, unit};          // "كبير": the biggest
+            else if (w.sizePref < 0) key = new double[]{z == null ? 1 : 0, amount, unit};           // "صغير": the smallest
+            else key = new double[]{0, 0, unit};                                                   // the cheapest per kilo
             if (bestKey == null || less(key, bestKey)) { bestKey = key; best = it; }
         }
         return best;

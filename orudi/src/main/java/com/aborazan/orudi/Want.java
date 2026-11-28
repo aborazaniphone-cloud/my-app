@@ -17,6 +17,15 @@ final class Want {
     double[] size;
     String sizeText = "";
     int qty = 1;
+    /** +1 "كبير/عائلي…" (biggest size), -1 "صغير/ميني" (smallest), 0 none. */
+    int sizePref;
+
+    /** Words that only say "big"/"small": understood, not searched. */
+    static final String[] BIG = {"كبير", "كبيرة", "كبيره", "عائلي", "عائلية", "عائليه", "عايلي", "جامبو", "xl", "xxl", "توفير", "اقتصادي", "اقتصادية", "وفير"};
+    static final String[] SMALL = {"صغير", "صغيرة", "صغيره", "ميني", "mini"};
+    /** Kinds of food: help the search but needn't be in the product's name (shops call the same thing differently). */
+    static final String[] GENERIC = {"بطاطس", "بطاطا", "شيبس", "شبس", "رقائق", "شوكولاتة", "شوكولاته", "شوكلاته", "شكولاته", "شوكولا",
+            "بسكويت", "بسكوت", "حلاوة", "حلاوه", "حلويات", "عصير", "مشروب", "مشروبات", "مياه", "ماء", "منظف", "سائل", "علبة", "علبه", "حبوب", "نوع", "حجم"};
 
     private static final String NUM = "(\\d+(?:\\.\\d+)?)";
     private static final Pattern SIZE = Pattern.compile(NUM + "\\s*(كيلوجرام|كيلو جرام|كيلوغرام|كيلو|كيلوات|كجم|كغ|كغم|kg|جراما|جرام|غراما|غرام|جم|غم|g|ملل|مل|ml|لترات|لتر|ل|l)(?![\\p{L}])", Pattern.CASE_INSENSITIVE);
@@ -52,10 +61,38 @@ final class Want {
         if (m.find()) { w.qty = Math.max(w.qty, Integer.parseInt(m.group(1))); s = s.substring(m.end()).trim(); }
         m = LAST_NUM.matcher(s);
         if (m.find()) { w.qty = Math.max(w.qty, Integer.parseInt(m.group(1))); s = s.substring(0, m.start()).trim(); }
+        // size words → preference, not search words
+        StringBuilder kept = new StringBuilder();
+        for (String t : s.split("\\s+")) {
+            String low = t.toLowerCase();
+            if (in(BIG, low)) { w.sizePref = 1; continue; }
+            if (in(SMALL, low)) { w.sizePref = -1; continue; }
+            if (low.equals("حجم") || low.equals("الحجم")) continue;
+            if (kept.length() > 0) kept.append(' ');
+            kept.append(t);
+        }
+        s = kept.toString();
         w.words = s.replaceAll("\\s+", " ").trim();
         if (w.words.isEmpty()) w.words = w.raw;
         w.qty = Math.max(1, Math.min(20, w.qty));
         return w;
+    }
+
+    private static boolean in(String[] set, String w) {
+        String p = Item.norm(w);
+        for (String x : set) if (Item.norm(x).equals(p)) return true;
+        return false;
+    }
+
+    /** The words that must be in the product's name: everything but the kinds of food. */
+    List<String> important() {
+        List<String> out = new ArrayList<>(), all = new ArrayList<>();
+        for (String t : Item.norm(words).split(" ")) {
+            if (t.length() < 2) continue;
+            all.add(t);
+            if (!in(GENERIC, t)) out.add(t);
+        }
+        return out.isEmpty() ? all : out;
     }
 
     /** What to type, best first: everything, then without the size, then the first word alone. */
