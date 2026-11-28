@@ -61,6 +61,12 @@
   // ⏹ on the chip sets window.__abort: every wait then throws, so the order stops where it is
   function sleep(ms) { return new Promise(function (r, j) { setTimeout(function () { if (window.__abort) j('⏹ أوقفته'); else r(); }, ms); }); }
   function clean(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
+  // a product name as written vs as in Salla: spaces, brackets, marks (ّ َ ـ) and letter forms don't count
+  function norm(s) {
+    return String(s == null ? '' : s).replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+      .replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+  }
+  function sameName(a, b) { return norm(a) == norm(b); }
 
   // every element, shadow roots included
   function all(root, out) {
@@ -129,7 +135,7 @@
   }
   function productHead(name) {
     var h = null;
-    document.querySelectorAll('h2,h3').forEach(function (e) { if (clean(e.innerText) == name) h = e; });
+    document.querySelectorAll('h2,h3').forEach(function (e) { if (sameName(e.innerText, name)) h = e; });
     return h;
   }
 
@@ -186,7 +192,7 @@
       L('قائمة المنتجات ظهرت');
       var h = productHead(name);
       for (var k = 0; k < 12 && !h; k++) { window.scrollBy(0, innerHeight * 0.7); await sleep(400); h = productHead(name); }
-      if (!h) { L('⛔ ما لقيت «' + name + '» في القائمة'); return; }
+      if (!h) { L('⛔ ما لقيت «' + name + '» في قائمة منتجات سلة'); window.__why = '«' + name + '» ما لقيته في سلة'; return; }
       if (soldOut(h)) { L('⛔ «' + name + '» نفدت كميته في سلة'); window.__why = '«' + name + '» نفدت كميته في سلة'; return; }
       await press(h.closest('button') || h, 'اختار «' + name + '»');
       var d = await until(function () { return hasText('تفاصيل الطلب') && hasText('مسح المسودة') ? 1 : null; }, 15000, 'المسودة');
@@ -245,7 +251,7 @@
   function row(name) {
     var p = panel(); if (!p) return null;
     var hit = null;
-    p.querySelectorAll('h2').forEach(function (h) { if (clean(h.innerText) == name) hit = h.closest('s-panel-body') || h.parentElement; });
+    p.querySelectorAll('h2').forEach(function (h) { if (sameName(h.innerText, name)) hit = h.closest('s-panel-body') || h.parentElement; });
     return hit;
   }
   function inRow(r, ariaOrId) {
@@ -383,16 +389,18 @@
     // the picker: product buttons with the name in an h2 (not the rows of the tab)
     function pick() {
       var hit = null;
-      document.querySelectorAll('button h2').forEach(function (h) { if (clean(h.innerText) == name && vis(h)) hit = h; });
+      document.querySelectorAll('button h2').forEach(function (h) { if (sameName(h.innerText, name) && vis(h)) hit = h; });
       return hit;
     }
     var h = await until(pick, 8000, null);
     if (!h) {
       var box = all().filter(function (e) { return e.tagName == 'INPUT' && vis(e) && e.id != 'resource-search' && (e.type == 'text' || e.type == 'search'); }).pop();
-      if (box) { setVal(box, name); L('كتب «' + name + '» في البحث'); h = await until(pick, 8000, 'المنتج في قائمة الإضافة'); }
+      // the first words only (brackets out): Salla's search is picky, the exact name is checked after
+      var q = clean(name.replace(/[()\[\]{}«»"'-]/g, ' ')).split(' ').slice(0, 2).join(' ');
+      if (box) { setVal(box, q); L('كتب «' + q + '» في البحث'); h = await until(pick, 8000, null); }
       else L('⛔ ما طلعت قائمة الإضافة');
     }
-    if (!h) return false;
+    if (!h) { L('⛔ «' + name + '» ما لقيته في سلة'); window.__why = '«' + name + '» ما لقيته في سلة'; return false; }
     if (soldOut(h)) { L('⛔ «' + name + '» نفدت كميته في سلة'); window.__why = '«' + name + '» نفدت كميته في سلة'; return false; }
     await press(h.closest('button'), 'اختار «' + name + '»');
     return !!(await readyRow(name));

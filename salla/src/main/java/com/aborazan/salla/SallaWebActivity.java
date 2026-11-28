@@ -236,12 +236,18 @@ public class SallaWebActivity extends Activity {
         boolean bad = false;
         if (!o.items.isEmpty()) {
             for (Catalog.Match m : Catalog.matchAll(c, o.items)) {
-                if (m.product == null) { bad = true; break; }
+                if (m.product == null) {
+                    // not in «منتجاتي»: looked for in Salla by the name as written (stops there if Salla hasn't it)
+                    float lt = Catalog.parse(m.item.price);
+                    String up = lt >= 0 ? String.valueOf(Math.round(lt / Math.max(1, m.item.qty) * 100) / 100f).replaceAll("\\.0$", "") : "";
+                    lines.put(new org.json.JSONObject().put("name", m.item.query).put("qty", m.item.qty).put("price", up));
+                    continue;
+                }
                 String up = m.unitPrice();
                 lines.put(new org.json.JSONObject().put("name", m.product.name).put("qty", m.item.qty).put("price", up == null ? "" : up));
             }
         }
-        if (o.items.isEmpty() || bad) {
+        if (o.items.isEmpty() || bad || lines.length() == 0) {
             lines = new org.json.JSONArray();
             lines.put(new org.json.JSONObject().put("name", Store.product(c)).put("qty", 1).put("price", ""));
         }
