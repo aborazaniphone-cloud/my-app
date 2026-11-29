@@ -295,10 +295,25 @@ public class ShopBubble extends AccessibilityService {
         return q;
     }
 
+    /** Only letters, digits and single spaces: commas, emoji and symbols in a group name spoil WhatsApp's search. */
+    static String typeable(String name) {
+        return plain(name).replaceAll("[^\\p{L}\\p{N}\\p{M} ]+", " ").replaceAll("\\s+", " ").trim();
+    }
+
+    /** How many letters of the name are in the search box now (−1 = not started). */
+    private int typed = -1;
+
     private void nextName(AccessibilityNodeInfo r) {
         Publish.batch.remove(0);
-        query = 0; tries = 0; scrolls = 0;
+        query = 0; tries = 0; scrolls = 0; typed = -1;
+        Publish.deadline = System.currentTimeMillis() + 40_000; // each group gets its own time
         clearSearch(r);
+    }
+
+    private void picked(AccessibilityNodeInfo r, AccessibilityNodeInfo row, String name, String how) {
+        Journal.w(this, "✅ اخترت «" + name + "» — " + how + "  [" + firstText(row, 0).trim() + "]");
+        if (!clickable(row).performAction(AccessibilityNodeInfo.ACTION_CLICK)) tapOn(row);
+        nextName(r);
     }
 
     private final Runnable pick = new Runnable() {
@@ -306,14 +321,18 @@ public class ShopBubble extends AccessibilityService {
             if (!Publish.selecting) return;
             if (System.currentTimeMillis() > Publish.deadline) {
                 Publish.selecting = false;
-                if (!Publish.batch.isEmpty()) toast("ما قدرت أختار: " + String.join("، ", Publish.batch) + " — اخترها بنفسك");
+                if (!Publish.batch.isEmpty()) {
+                    Journal.w(ShopBubble.this, "⏱ انتهى الوقت وما اخترت: " + String.join("، ", Publish.batch));
+                    toast("ما قدرت أختار: " + String.join("، ", Publish.batch) + " — اخترها بنفسك");
+                }
                 return;
             }
             AccessibilityNodeInfo r = waRoot();
-            if (r == null) { h.postDelayed(this, 700); return; }
+            if (r == null) { Journal.w(ShopBubble.this, "… أنتظر شاشة الواتساب"); h.postDelayed(this, 700); return; }
             if (Publish.batch.isEmpty()) {
                 Publish.selecting = false;
                 clearSearch(r);
+                Journal.w(ShopBubble.this, "✔ خلصت اختيار الدفعة");
                 if (Publish.auto(ShopBubble.this)) {
                     Publish.sending = true;
                     presses = 0; sendTries = 0;
@@ -322,17 +341,54 @@ public class ShopBubble extends AccessibilityService {
                 return;
             }
             String name = Publish.batch.get(0);
+            String letters = typeable(name);
+            if (typed < 0) {
+                Journal.w(ShopBubble.this, "🔎 أدوّر على «" + name + "»" + (letters.equals(plain(name)) ? "" : "  (أكتب: «" + letters + "»)"));
+                typed = 0;
+            }
 
             // 1) Already on screen?
             AccessibilityNodeInfo row = findRow(r, name);
             if (row != null) {
-                if (!clickable(row).performAction(AccessibilityNodeInfo.ACTION_CLICK)) tapOn(row);
-                nextName(r);
+                picked(r, row, name, query > 0 ? "بالبحث بكلمة أو بالتنزيل" : typed == 0 ? "كان ظاهر" : "بعد " + typed + " حرف");
                 h.postDelayed(this, 750);
                 return;
             }
 
-            // 2) Search: the whole name first, then single words (names with ـــ or emoji don't match a full search).
+            // 2) Type the name letter by letter; after each letter look again, and take it as soon as it shows.
+            if (query == 0 && typed < letters.length()) {
+                AccessibilityNodeInfo edit = searchField(r);
+                if (edit == null) {
+                    AccessibilityNodeInfo icon = searchIcon(r);
+                    if (icon != null) icon.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                    Journal.w(ShopBubble.this, icon != null ? "أفتح البحث" : "ما لقيت خانة البحث");
+                    if (++tries > 3) { typed = letters.length(); query = Integer.MAX_VALUE; }
+                    h.postDelayed(this, 800);
+                    return;
+                }
+                tries = 0;
+                typed++;
+                while (typed < letters.length() && letters.charAt(typed - 1) == ' ') typed++; // a space goes with the next letter
+                String q = letters.substring(0, typed);
+                Bundle b = new Bundle();
+                b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, q);
+                edit.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+                h.postDelayed(this, typed == letters.length() ? 900 : 450);
+                return;
+            }
+            if (query == 0) {
+                // The whole name is typed: if WhatsApp shows exactly one chat, that's the group.
+                ArrayList<AccessibilityNodeInfo> rows = resultRows(r);
+                if (rows.size() == 1) {
+                    picked(r, rows.get(0), name, "النتيجة الوحيدة بعد كتابة الاسم كامل");
+                    h.postDelayed(this, 750);
+                    return;
+                }
+                Journal.w(ShopBubble.this, "كتبت الاسم كامل وما طلع (" + rows.size() + " نتيجة: " + seen(r) + ") — أجرب كلمة كلمة");
+                query = 1;
+            }
+
+            // 3) Search single words (longest first).
             ArrayList<String> qs = queries(name);
             if (query < qs.size()) {
                 AccessibilityNodeInfo edit = searchField(r);
@@ -344,18 +400,8 @@ public class ShopBubble extends AccessibilityService {
                     return;
                 }
                 String q = qs.get(query);
-                if (query == 0 && tries >= 1 && norm(q).equals(norm(edit.getText()))) {
-                    // Searched the full name and WhatsApp shows exactly one chat: that's the group.
-                    ArrayList<AccessibilityNodeInfo> rows = resultRows(r);
-                    if (rows.size() == 1) {
-                        AccessibilityNodeInfo one = rows.get(0);
-                        if (!clickable(one).performAction(AccessibilityNodeInfo.ACTION_CLICK)) tapOn(one);
-                        nextName(r);
-                        h.postDelayed(this, 750);
-                        return;
-                    }
-                }
                 if (!norm(q).equals(norm(edit.getText()))) {
+                    Journal.w(ShopBubble.this, "أبحث بكلمة: «" + q + "»");
                     Bundle b = new Bundle();
                     b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, q);
                     edit.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
@@ -368,14 +414,15 @@ public class ShopBubble extends AccessibilityService {
                 return;
             }
 
-            // 3) Last try: clear the search and scroll down the whole list looking for it.
-            if (scrolls == 0) { lastSeen = seen(r); clearSearch(r); }
+            // 4) Last try: clear the search and scroll down the whole list looking for it.
+            if (scrolls == 0) { lastSeen = seen(r); clearSearch(r); Journal.w(ShopBubble.this, "ما نفع البحث — أنزل في القائمة"); }
             AccessibilityNodeInfo list = chatList(r);
             if (scrolls < 8 && scrollDown(list)) {
                 scrolls++;
                 h.postDelayed(this, 700);
                 return;
             }
+            Journal.w(ShopBubble.this, "❌ ما لقيت «" + name + "» — آخر اللي شفته: " + lastSeen);
             toast("ما لقيت جروب: " + name + "\nشفت: " + lastSeen);
             if (list != null) for (int i = 0; i < 30; i++) if (!list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) break;
             nextName(r);
@@ -395,6 +442,7 @@ public class ShopBubble extends AccessibilityService {
             AccessibilityNodeInfo r = waRoot();
             AccessibilityNodeInfo btn = r == null ? null : sendButton(r);
             if (btn != null && presses < 3) {
+                Journal.w(ShopBubble.this, "📤 ضغطت إرسال (" + (presses + 1) + ")");
                 if (!clickable(btn).performAction(AccessibilityNodeInfo.ACTION_CLICK)) tapOn(btn);
                 presses++;
                 sendTries = 0;
@@ -403,6 +451,7 @@ public class ShopBubble extends AccessibilityService {
             }
             if (presses > 0 && (btn == null || presses >= 3) && ++sendTries >= 2) {
                 Publish.sending = false;
+                Journal.w(ShopBubble.this, "✔ انرسلت الدفعة");
                 nextAutoRound();
                 return;
             }
@@ -410,6 +459,7 @@ public class ShopBubble extends AccessibilityService {
                 Publish.sending = false;
                 Publish.stop(ShopBubble.this);
                 paintBubble();
+                Journal.w(ShopBubble.this, "❌ ما لقيت زر الإرسال — وقفت");
                 toast("ما لقيت زر الإرسال — وقفت. اضغطه بنفسك");
                 return;
             }
@@ -436,16 +486,18 @@ public class ShopBubble extends AccessibilityService {
     /** After a short random rest (3–5 s), opens the next round by itself. */
     private void nextAutoRound() {
         paintBubble();
-        if (!Publish.active(this)) { toast("✅ خلص النشر في كل الجروبات"); return; }
+        if (!Publish.active(this)) { Journal.w(this, "🏁 خلص النشر"); toast("✅ خلص النشر في كل الجروبات"); return; }
         h.postDelayed(() -> {
             if (!Publish.active(this) || !Publish.auto(this)) return;
             try {
                 ArrayList<String> now = Publish.next(this);
                 if (now != null && !now.isEmpty()) toast("🤖 " + (Publish.people(this) ? "التالي: " : "الدفعة الجاية: ") + String.join("، ", now));
             } catch (IllegalStateException ex) {
+                Journal.w(this, "⏹ " + ex.getMessage());
                 toast(ex.getMessage());
                 paintBubble();
             } catch (Exception ex) {
+                Journal.w(this, "❌ خطأ: " + ex);
                 toast("افتح متجري عشان أكمّل");
             }
         }, Publish.people(this) ? 20_000 + rnd.nextInt(40_000) : 3000 + rnd.nextInt(2000));

@@ -82,6 +82,12 @@ final class Publish {
 
     private static SharedPreferences p(Context c) { return Data.prefs(c); }
 
+    static ArrayList<String> names(Context c, java.util.List<String> keys) {
+        ArrayList<String> out = new ArrayList<>();
+        for (String k : keys) out.add(nameOf(c, k));
+        return out;
+    }
+
     static String postId(Context c) { return p(c).getString("pubPost", ""); }
     static int mode(Context c) { return p(c).getInt("pubMode", 5); }
 
@@ -112,6 +118,7 @@ final class Publish {
     static long waitMs(Context c) { return Math.max(0, gap(c) - (System.currentTimeMillis() - lastNext)); }
 
     static void stop(Context c) {
+        if (!postId(c).isEmpty()) Journal.w(c, "⏹ وقف النشر");
         p(c).edit().remove("pubPost").putBoolean("pubAuto", false).apply();
         batch.clear();
         selecting = false;
@@ -132,7 +139,7 @@ final class Publish {
         int n = Math.min(mode(c), rest.size());
         if (auto(c)) {
             int left = cap(c) - sentToday(c);
-            if (left <= 0) { stop(c); throw new IllegalStateException("وصلت حد اليوم (" + cap(c) + " جروب)"); }
+            if (left <= 0) { stop(c); Journal.w(c, "⏹ وصلت حد اليوم"); throw new IllegalStateException("وصلت حد اليوم (" + cap(c) + " جروب)"); }
             n = Math.min(n, left);
             addToday(c, n);
         }
@@ -142,9 +149,13 @@ final class Publish {
         e.published++;
         e.lastPublished = System.currentTimeMillis();
         Data.put(c, Data.POSTS, e);
+        Journal.w(c, "━━ «" + e.title + "» " + (auto(c) ? "🤖 تلقائي" : "يدوي") + " — "
+                + (people(c) ? "أفراد (" + chosenLabel(c) + ")" : "جروبات") + " — الحين: " + String.join("، ", names(c, now))
+                + " — باقي بعدها " + (rest.size() - n));
         if (people(c)) {
             // Straight into that person's chat, with a greeting by name.
             String key = now.get(0), num = key.substring(2), name = nameOf(c, key);
+            Journal.w(c, "👤 أفتح محادثة +" + num);
             String hi = name.startsWith("+") ? "" : "هلا " + name + " 👋";
             batch.clear();
             selecting = false;
@@ -157,6 +168,7 @@ final class Publish {
         batch.clear();
         batch.addAll(now);
         selecting = ShopBubble.on();
+        if (!selecting) Journal.w(c, "⚠️ الفقاعة مو شغالة — اختار الجروبات بنفسك");
         deadline = System.currentTimeMillis() + 40_000;
         java.util.List<Data.Entry> one = java.util.Collections.singletonList(e);
         c.startActivity(Data.share(c, one, false, null));

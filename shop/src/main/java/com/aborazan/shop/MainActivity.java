@@ -429,8 +429,38 @@ public class MainActivity extends Activity {
             Toast.makeText(this, ex.getMessage(), Toast.LENGTH_LONG).show();
             render();
         } catch (Exception ex) {
+            Journal.w(this, "❌ ما انفتح الواتساب: " + ex);
             Toast.makeText(this, "ما لقيت الواتساب", Toast.LENGTH_LONG).show();
         }
+    }
+
+    /** The log: what the bubble did, to see a problem or send it. */
+    private void showLog() {
+        String all = Journal.read(this);
+        String shown = all.length() > 60_000 ? "…\n" + all.substring(all.length() - 60_000) : all;
+        ScrollView sv = new ScrollView(this);
+        TextView t = tv(this, shown.isEmpty() ? "السجل فاضي. انشر عرض، وبيتسجل هنا كل اللي تسويه الفقاعة." : shown, 12, INK, false);
+        t.setTextIsSelectable(true);
+        t.setTextDirection(View.TEXT_DIRECTION_RTL);
+        t.setPadding(dp(this, 14), dp(this, 8), dp(this, 14), dp(this, 8));
+        sv.addView(t);
+        sv.post(() -> sv.fullScroll(View.FOCUS_DOWN));
+        new AlertDialog.Builder(this).setTitle("📜 سجل متجري")
+                .setView(sv)
+                .setPositiveButton("📤 مشاركة", (x, y) -> {
+                    if (all.isEmpty()) return;
+                    startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
+                            .putExtra(Intent.EXTRA_SUBJECT, "سجل متجري").putExtra(Intent.EXTRA_TEXT, all), "أرسل السجل"));
+                })
+                .setNeutralButton("📋 نسخ", (x, y) -> {
+                    ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE))
+                            .setPrimaryClip(android.content.ClipData.newPlainText("سجل متجري", all));
+                    Toast.makeText(this, "انسخ ✅", Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("🗑 مسح", (x, y) -> new AlertDialog.Builder(this).setMessage("تمسح السجل؟")
+                        .setPositiveButton("امسح", (a, b) -> { Journal.clear(this); render(); })
+                        .setNegativeButton("لا", null).show())
+                .show();
     }
 
     // =================================================================== setup
@@ -568,6 +598,13 @@ public class MainActivity extends Activity {
         b3.addView(capScroll);
         col.addView(b3);
         col.addView(pb);
+
+        LinearLayout lg = card(this);
+        lg.addView(tv(this, "📜 السجل", 17, INK, true));
+        lg.addView(tv(this, "كل اللي تسويه الفقاعة وقت النشر: وش كتبت في البحث، ووش لقت، ووش ما لقت. إذا صار شي غلط، شاركه.",
+                13, MUTED, false));
+        lg.addView(button(this, "📜 افتح السجل (" + Journal.lines(this) + " سطر)", PALE, INK, v -> showLog()), full(this, 44, 8));
+        col.addView(lg);
 
         LinearLayout b4 = card(this);
         b4.addView(tv(this, "⏰ تذكير النشر كل أسبوع", 17, INK, true));
