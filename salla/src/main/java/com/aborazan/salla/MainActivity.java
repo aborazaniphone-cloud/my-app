@@ -183,6 +183,8 @@ public class MainActivity extends Activity {
         String wl = Wallet.line(this);
         setup.addView(button(this, wl != null ? wl + "  🔄" : "💰 رصيد محفظة سلة — اضغط عشان أقرأه", PALE, Wallet.low(this) != null ? RED : INK,
                 v -> startActivity(new Intent(this, SallaWebActivity.class).putExtra("wallet", true))), full(this, 44, 8));
+        setup.addView(button(this, "📘 دليل الرسائل — كيف تكون رسالة الطلب", PALE, TEAL,
+                v -> startActivity(new Intent(this, GuideActivity.class))), full(this, 44, 8));
         android.widget.CheckBox floatOn = new android.widget.CheckBox(this);
         floatOn.setText("🪟 يكمل الطلب وأنا برا التطبيق");
         floatOn.setTextSize(14);
