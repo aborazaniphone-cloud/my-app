@@ -186,6 +186,34 @@
     await until(function () { return dialogWith('خيارات المنتج') ? null : 1; }, 6000, null);
     return true;
   }
+  // no exact name: the products whose name holds every word written («دقة العود الهندي» → «دقة العود الهندي للتبخير الشخصي»)
+  function closeHeads(q) {
+    var nq = norm(q), ws = clean(q).split(' ').map(norm).filter(function (w) { return w.length > 1; }), out = [], seen = {};
+    if (!nq) return out;
+    document.querySelectorAll('button h2').forEach(function (h) {
+      var n = norm(h.innerText); if (!n || seen[n]) return;
+      if (n.indexOf(nq) >= 0 || (ws.length && ws.every(function (w) { return n.indexOf(w) >= 0; }))) { seen[n] = 1; out.push(h); }
+    });
+    return out;
+  }
+  function pickClose(q) {
+    var c = closeHeads(q), ok = c.filter(function (h) { return !soldOut(h); });
+    if (ok.length == 1) return { h: ok[0] };
+    if (!ok.length && c.length == 1) return { h: c[0] };
+    return { many: c.map(function (h) { return clean(h.innerText); }) };
+  }
+  // the close match found: Salla's name is used from here on (and the option, if the message gave one)
+  function useClose(orig, q, h, opt) {
+    var real = clean(h.innerText);
+    window.__ren[orig] = real; if (opt) window.__opt[real] = opt;
+    L('«' + q + '» ← أقرب منتج في سلة «' + real + '»' + (opt ? ' بالخيار «' + opt + '»' : ''));
+    return real;
+  }
+  function manyWhy(q, many) {
+    L('⛔ «' + q + '» يطابق أكثر من منتج: ' + many.join(' / '));
+    window.__why = '«' + q + '» يطابق أكثر من منتج في سلة (' + many.slice(0, 4).join(' / ') + ') — اكتب الاسم أدق';
+  }
+
   function productHead(name) {
     var h = null;
     document.querySelectorAll('h2,h3').forEach(function (e) { if (sameName(e.innerText, name)) h = e; });
@@ -251,6 +279,18 @@
         h = productHead(sp0.base);
         for (var k2 = 0; k2 < 12 && !h; k2++) { window.scrollBy(0, innerHeight * 0.7); await sleep(400); h = productHead(sp0.base); }
         if (h) { window.__ren[name] = sp0.base; window.__opt[sp0.base] = sp0.opt; L('«' + sp0.base + '» بالخيار «' + sp0.opt + '»'); name = sp0.base; }
+      }
+      if (!h) {
+        // the whole list loaded, then the closest name (the base first when there's an option)
+        window.scrollTo(0, 0); await sleep(300);
+        for (var k3 = 0, last = -1; k3 < 20; k3++) { var nh = document.querySelectorAll('button h2').length; if (nh == last) break; last = nh; window.scrollBy(0, innerHeight * 2); await sleep(400); }
+        var qs = sp0 ? [sp0.base, name] : [name];
+        for (var qi = 0; qi < qs.length && !h; qi++) {
+          var r = pickClose(qs[qi]);
+          if (r.h) { h = r.h; name = useClose(name, qs[qi], h, sp0 && qi == 0 ? sp0.opt : ''); }
+          else if (r.many.length > 1) { manyWhy(qs[qi], r.many); return; }
+        }
+        if (h) h.scrollIntoView({ block: 'center' });
       }
       if (!h) { L('⛔ ما لقيت «' + name + '» في قائمة منتجات سلة'); window.__why = '«' + name + '» ما لقيته في سلة'; return; }
       if (soldOut(h)) { L('⛔ «' + name + '» نفدت كميته في سلة'); window.__why = '«' + name + '» نفدت كميته في سلة'; return; }
@@ -468,6 +508,14 @@
       if (box2) { setVal(box2, q2); L('كتب «' + q2 + '» في البحث'); }
       h = await until(function () { var hit = null; document.querySelectorAll('button h2').forEach(function (x) { if (sameName(x.innerText, sp1.base) && vis(x)) hit = x; }); return hit; }, 8000, null);
       if (h) { window.__ren[name] = sp1.base; window.__opt[sp1.base] = sp1.opt; L('«' + sp1.base + '» بالخيار «' + sp1.opt + '»'); name = sp1.base; }
+    }
+    if (!h) {
+      var qs2 = sp1 ? [sp1.base, name] : [name];
+      for (var qi2 = 0; qi2 < qs2.length && !h; qi2++) {
+        var r2 = pickClose(qs2[qi2]);
+        if (r2.h) { h = r2.h; name = useClose(name, qs2[qi2], h, sp1 && qi2 == 0 ? sp1.opt : ''); }
+        else if (r2.many.length > 1) { manyWhy(qs2[qi2], r2.many); return false; }
+      }
     }
     if (!h) { L('⛔ «' + name + '» ما لقيته في سلة'); window.__why = '«' + name + '» ما لقيته في سلة'; return false; }
     if (soldOut(h)) { L('⛔ «' + name + '» نفدت كميته في سلة'); window.__why = '«' + name + '» نفدت كميته في سلة'; return false; }
