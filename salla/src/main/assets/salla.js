@@ -1300,6 +1300,13 @@
     var p = [].slice.call(v.querySelectorAll('s-panel')).filter(function (p) { var h = p.querySelector('s-panel-head'); return h && clean(h.innerText).indexOf('الدفع') == 0; })[0];
     return p ? digits(clean(p.innerText)) : '';
   }
+  // «أعد فارق المبلغ للعميل … فارق المبلغ الناتج عن تعديل الطلب: 10.79» → 10.79
+  function overpaid(no) {
+    var t = payTextOV(no);
+    if (t.indexOf('فارق المبلغ') < 0 || t.indexOf('أعد') < 0) return 0;
+    var m = t.match(/فارق المبلغ الناتج[^0-9]{0,40}([0-9][0-9.,]*)/) || t.match(/فارق المبلغ[^0-9]{0,40}([0-9][0-9.,]*)/);
+    return m ? parseFloat(m[1].replace(/,/g, '')) : 0;
+  }
   function remainingOV(no) { var m = payTextOV(no).match(/متبقي على العميل[^0-9]{0,6}([0-9][0-9.,]*)/); return m ? parseFloat(m[1].replace(/,/g, '')) : 0; }
   function orderDialog() { return all().filter(function (e) { return e.getAttribute && e.getAttribute('role') == 'dialog' && vis(e) && clean(e.innerText).indexOf('تفاصيل الطلب') >= 0; }).pop() || null; }
   async function openOrder(no) {
@@ -1397,7 +1404,7 @@
     // the city as the order shows it («Muscat، MUSCAT Muscat, OM» → Muscat)
     var apS = [].slice.call((orderView(no) || document).querySelectorAll('s-panel')).filter(function (x) { var h = x.querySelector('s-panel-head'); return h && clean(h.innerText).indexOf('عنوان التوصيل') == 0; })[0];
     var savedCity = apS ? clean(clean(apS.innerText).replace('عنوان التوصيل', '').split(/[،,]/)[0]) : '';
-    if (/^اختر|^ابحث/.test(savedCity) || /[0-9]/.test(savedCity)) savedCity = '';
+    if (/^اختر|^ابحث/.test(savedCity)) savedCity = '';
     if (!(await openTab('address', 'تعديل عنوان التوصيل'))) return false;
     var p = await until(addrPanel, 5000, null); if (!p) return false;
     // a required field by its label (the input right after it, inside the shadow root)
@@ -1607,6 +1614,7 @@
     var AR = /[\u0600-\u06FF]/;
     // the district in English: the city typed, else the picked place's first part, else the country
     var firstPart = clean((pickedText.split(' - ')[0] || '').split(',')[0]);
+    var fw = firstPart.split(' '); if (fw.length % 2 == 0 && fw.slice(0, fw.length / 2).join(' ') == fw.slice(fw.length / 2).join(' ')) firstPart = fw.slice(0, fw.length / 2).join(' ');
     var cityEn = city && !AR.test(city) ? city : (firstPart && !AR.test(firstPart) ? firstPart : (COUNTRY[cName] || cName || 'City'));
     var engDesc = desc0v && !AR.test(desc0v) ? desc0v : cityEn + (cName ? ', ' + cName : '');
     function streetEn() {
@@ -1689,9 +1697,17 @@
       await sleep(2000);
       if (!(await openOrder(no))) { window.__why = 'ما لقيت الطلب #' + no + ' في سلة'; return false; }
     }
-    var ov = clean((orderView(no) || document.body).innerText);
-    if (ov.indexOf('الطلب مدفوع') < 0 && ov.indexOf('متبقي على العميل') < 0) { window.__why = 'الطلب غير مدفوع'; return false; }
+    // «طباعة بوليصة»: only an order whose label is out — nothing in it is touched
+    if (cfg.print) {
+      if (!labelIssued(no)) { window.__why = 'ما لها بوليصة — ما لمسته'; return false; }
+      window.__orig = returnedRows(no);
+      L('🖨️ البوليصة صادرة — المنتجات المسترجعة: ' + (window.__orig.map(function (o) { return o.name + ' ×' + o.qty; }).join(' + ') || 'ما لقيتها'));
+    } else {
+    var pt0 = payTextOV(no);
+    L('قسم الدفع: ' + pt0.slice(0, 120));
+    if (/غير مدفوع|بانتظار الدفع|بإنتظار الدفع/.test(pt0)) { window.__why = 'الطلب غير مدفوع'; return false; }
     var originals = [];
+    if (labelIssued(no)) window.__orig = returnedRows(no);
     if (!labelIssued(no)) {
       // 1) the products → one «P» at their total
       try { Pilot.progress(window.__pBase + 3, '#' + no + ' — المنتجات'); } catch (e) {}
@@ -1728,12 +1744,27 @@
         if (rem > 0.01 || /غير مدفوع|بانتظار الدفع|بإنتظار الدفع/.test(pt)) { window.__why = 'بعد التبديل الدفع مو «مدفوع» (متبقي ' + rem + ')'; return false; }
         L('✅ الطلب: «' + P + '» بس، ومدفوع'); window.__touched = 1;
       }
+      // the customer paid more than the new total (lighter → cheaper shipping): «P» raised by the difference, never «إرجاع المبلغ»
+      var ovp = overpaid(no);
+      if (ovp > 0.01) {
+        L('العميل دافع زيادة ' + ovp + ' — أرفع سعر «' + P + '» بنفس الفرق');
+        if (!(await openProducts())) return false;
+        var r1 = await readyRow(P); if (!r1) return false;
+        var cur = parseFloat(digits(val(inRow(r1, 'editable-input'))));
+        if (!(await setPrice(P, String(Math.round((cur + ovp) * 100) / 100)))) return false;
+        if (!(await saveProductsOV())) { window.__why = 'ما انحفظ سعر ' + P; return false; }
+        var left = overpaid(no);
+        if (left > 0.01) { window.__why = 'باقي فرق للعميل ' + left + ' بعد رفع السعر'; return false; }
+        L('✅ «' + P + '» = ' + (Math.round((cur + ovp) * 100) / 100) + ' — ما فيه فرق');
+        window.__touched = 1;
+      }
       // 2) postal code
       try { Pilot.progress(window.__pBase + 9, '#' + no + ' — العنوان'); } catch (e) {}
       window.__why = ''; if (!(await fixPostal(no, cfg.postal || '00000'))) { window.__why = window.__why || 'ما قدر يضبط العنوان'; return false; }
       window.__touched = 1;
       await sleep(2000);
     } else L('البوليصة صادرة من قبل — أطبعها وأرسل');
+    }
     // 3) the label (the app catches its PDF), then the invoice
     try { Pilot.progress(window.__pBase + 12, '#' + no + ' — البوليصة'); } catch (e) {}
     window.__intlTypes = cfg.types; window.__maxFee = parseFloat(cfg.maxFee) || 0;
@@ -1746,6 +1777,8 @@
     var ap = [].slice.call((orderView(no) || document).querySelectorAll('s-panel')).filter(function (p) { var h = p.querySelector('s-panel-head'); return h && clean(h.innerText).indexOf('عنوان التوصيل') == 0; })[0];
     info.addr = ap ? clean(ap.innerText).replace('عنوان التوصيل', '').trim().slice(0, 160) : '';
     info.items = (window.__orig || []).map(function (o) { return { name: o.name, qty: o.qty, opts: o.opts }; });
+    if (!info.items.length) info.items = [{ name: '(ما لقيت المنتجات المسترجعة — شيّك على الطلب)', qty: 1, opts: '' }];
+    if (cfg.print) info.print = true;
     if (!id) { window.__why = 'ما لقيت الرقم الداخلي للفاتورة'; return false; }
     Pilot.invoice(no, id, JSON.stringify(info));
     return true;
@@ -1794,7 +1827,7 @@
       }
     } catch (e) { bad.push(String(e)); }
     finally { keepT0 = false; SLOW = 1; window.__maxFee = 0; }
-    var sum = '🌍 الطلبات الدولية: ✅ ' + done.length + (bad.length ? ' — ⛔ ' + bad.length : '') +
+    var sum = (cfg.print ? '🖨️ طباعة البوالص: ✅ ' : '🌍 الطلبات الدولية: ✅ ') + done.length + (bad.length ? ' — ⛔ ' + bad.length : '') +
       (done.length ? '\n✅ ' + done.join('، ') : '') + (bad.length ? '\n⛔ ' + bad.join('\n⛔ ') : '');
     L(sum);
     Pilot.intlEnd(sum);

@@ -51,6 +51,7 @@ public class QuickActivity extends Activity {
             return;
         }
         java.util.List<String> inos = Order.intlNos(t);
+        intlPrint = Order.intlPrint(t);
         if (!inos.isEmpty()) { showIntl(inos); return; }
         if (Order.isOurConfirmation(t)) {
             java.util.regex.Matcher m = java.util.regex.Pattern.compile("#\\s*(\\d{6,})").matcher(Order.latinDigits(t));
@@ -73,6 +74,7 @@ public class QuickActivity extends Activity {
         boolean tap = getIntent().getBooleanExtra("tap", false);
         if (t.trim().isEmpty()) { if (tap) Toast.makeText(this, "انسخ رسالة الطلب أول (اضغط عليها مطوّل ← نسخ)", Toast.LENGTH_LONG).show(); finish(); return; }
         java.util.List<String> inos = Order.intlNos(t);
+        intlPrint = Order.intlPrint(t);
         if (!inos.isEmpty()) { showIntl(inos); return; }
         if (Order.isOurConfirmation(t)) {
             java.util.regex.Matcher m = java.util.regex.Pattern.compile("#\\s*(\\d{6,})").matcher(Order.latinDigits(t));
@@ -200,9 +202,10 @@ public class QuickActivity extends Activity {
         int top = by + bh + gap;
         if (top + size > root.getHeight() - gap) top = Math.max(gap, by - gap - size);
         String staff = Store.staffPhone(this);
-        View go = circle("📦", staff.isEmpty() ? RED : TEAL, v -> {
+        final boolean pr = intlPrint;
+        View go = circle(pr ? "🖨️" : "📦", staff.isEmpty() ? RED : TEAL, v -> {
             if (Store.staffPhone(this).isEmpty()) { Toast.makeText(this, "⚙️ اكتب «رقم الواتساب اللي توصله الأوراق» في إعدادات متجري أول", Toast.LENGTH_LONG).show(); return; }
-            if (startIntl(this, nos)) finish();
+            if (startIntl(this, nos, pr)) finish();
         });
         root.addView(go, at(colX, top, size, size));
 
@@ -214,9 +217,9 @@ public class QuickActivity extends Activity {
         int pad = dp(this, 10);
         card.setPadding(pad, pad / 2 + 2, pad, pad / 2 + 2);
         card.setClickable(true);
-        card.addView(tv(this, "🌍 طلب دولي — " + nos.size() + (nos.size() == 1 ? " طلب" : " طلبات"), 15, TEAL, true));
+        card.addView(tv(this, (pr ? "🖨️ طباعة بوليصة — " : "🌍 طلب دولي — ") + nos.size() + (nos.size() == 1 ? " طلب" : " طلبات"), 15, TEAL, true));
         card.addView(tv(this, "#" + String.join(" • #", nos), 13, INK, false));
-        card.addView(tv(this, "📦 «" + Store.intlProduct(this) + "» بدل المنتجات ← بوليصة DHL ← الأوراق لرقمك", 12, MUTED, false));
+        card.addView(tv(this, pr ? "البوليصة الصادرة + الفاتورة بالإنجليزي + جهّزوا ← لرقمك (ما يغيّر شي في الطلب)" : "📦 «" + Store.intlProduct(this) + "» بدل المنتجات ← بوليصة DHL ← الأوراق لرقمك", 12, MUTED, false));
         if (staff.isEmpty()) card.addView(tv(this, "⛔ اكتب رقم الواتساب في ⚙️ إعدادات متجري", 13, RED, true));
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
         boolean rightSide = colX + size / 2 < dm.widthPixels / 2;
@@ -230,8 +233,10 @@ public class QuickActivity extends Activity {
         root.addView(card, cl);
     }
 
-    static boolean startIntl(Activity a, java.util.List<String> nos) {
-        a.startActivity(new Intent(a, SallaWebActivity.class).putExtra("intlNos", new org.json.JSONArray(nos).toString())
+    private boolean intlPrint;
+    static boolean startIntl(Activity a, java.util.List<String> nos) { return startIntl(a, nos, false); }
+    static boolean startIntl(Activity a, java.util.List<String> nos, boolean print) {
+        a.startActivity(new Intent(a, SallaWebActivity.class).putExtra("intlNos", new org.json.JSONArray(nos).toString()).putExtra("intlPrint", print)
                 .putExtra("bg", Order.prefs(a).getBoolean("floatOn", true) && Bubble.on())
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
         Toast.makeText(a, "🌍 بدأ " + nos.size() + " طلب دولي — التقدم فوق الفقاعة", Toast.LENGTH_LONG).show();

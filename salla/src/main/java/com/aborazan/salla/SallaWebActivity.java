@@ -214,10 +214,11 @@ public class SallaWebActivity extends Activity {
             String staff = Store.staffPhone(this);
             if (staff.isEmpty()) { NoticeActivity.show(this, "🌍 الطلبات الدولية", "اكتب «رقم الواتساب اللي توصله الأوراق» في ⚙️ إعدادات متجري أول."); return; }
             intlBatch = true; intlStaff = staff;
+            boolean print = i.getBooleanExtra("intlPrint", false); i.removeExtra("intlPrint");
             resetLabel(true);
             orderId = 0;
             String cfg;
-            try { cfg = new org.json.JSONObject().put("product", Store.intlProduct(this)).put("types", Store.intlTypes(this)).put("postal", Store.intlPostal(this)).put("maxFee", Store.intlMaxFee(this)).toString(); }
+            try { cfg = new org.json.JSONObject().put("product", Store.intlProduct(this)).put("types", Store.intlTypes(this)).put("postal", Store.intlPostal(this)).put("maxFee", Store.intlMaxFee(this)).put("print", print).toString(); }
             catch (Exception e) { cfg = "{}"; }
             pending = "SP.intlBatch(" + inos + "," + cfg + ")";
             i.removeExtra("bg"); startRun(); // he watches it: Salla's screen stays in front
@@ -728,7 +729,7 @@ public class SallaWebActivity extends Activity {
         StringBuilder t = new StringBuilder();
         try {
             org.json.JSONObject j = new org.json.JSONObject(invInfo == null ? "{}" : invInfo);
-            t.append("🌍 طلب دولي #").append(j.optString("no")).append("\n");
+            t.append(j.optBoolean("print") ? "🖨️ إعادة طباعة — طلب دولي #" : "🌍 طلب دولي #").append(j.optString("no")).append("\n");
             t.append("👤 ").append(j.optString("name")).append(" ").append(j.optString("phone")).append("\n");
             if (!j.optString("addr").isEmpty()) t.append("📍 ").append(j.optString("addr")).append("\n");
             if (!j.optString("track").isEmpty()) t.append("📦 DHL: ").append(j.optString("track")).append("\n");
