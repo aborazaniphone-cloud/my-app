@@ -1306,7 +1306,9 @@
     var od = orderDialog();
     if (od && clean(od.innerText).indexOf('#' + no) >= 0) return true;
     // another order still open: close it first
-    for (var k = 0; k < 3 && orderDialog(); k++) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(700); }
+    for (var k = 0; k < 4 && orderDialog(); k++) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(900); }
+    if (orderDialog()) L('⚠️ صفحة الطلب السابق لسه مفتوحة');
+    await sleep(1500);
     var sb = await until(function () { var s = document.querySelector('#resource-search'); var i = inner(s); return i && vis(i) ? i : null; }, 10000, 'خانة البحث في الطلبات');
     if (!sb) return false;
     sb.focus(); typeInto(sb, ''); typeInto(sb, no);
@@ -1314,12 +1316,18 @@
     sb.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', keyCode: 13, bubbles: true, composed: true }));
     L('يبحث عن #' + no);
     var li = await until(function () { return [].slice.call(document.querySelectorAll('li')).filter(function (e) { return vis(e) && clean(e.innerText).indexOf('#' + no) >= 0; })[0]; }, 15000, 'الطلب #' + no);
-    if (!li) return false;
+    if (!li) { L('⛔ #' + no + ' ما طلع في قائمة البحث'); return false; }
+    await sleep(1500); // the list settles before the press
     var h = [].slice.call(li.querySelectorAll('*')).filter(function (e) { return e.children.length == 0 && clean(e.textContent).indexOf('#' + no) >= 0; })[0] || li;
-    await press(h, 'فتح الطلب #' + no);
-    if (!(await until(function () { return orderView(no); }, 15000, 'صفحة الطلب'))) return false;
-    await sleep(900);
-    return true;
+    var ways = [function () { return press(h, 'فتح الطلب #' + no); }, function () { return press(li, 'فتح الطلب (السطر كامل)'); }, async function () { tapEvents(li); L('فتح الطلب (ضغطة لمس)'); }];
+    for (var w = 0; w < ways.length; w++) {
+      var cur = [].slice.call(document.querySelectorAll('li')).filter(function (e) { return vis(e) && clean(e.innerText).indexOf('#' + no) >= 0; })[0];
+      if (cur) { li = cur; h = [].slice.call(li.querySelectorAll('*')).filter(function (e) { return e.children.length == 0 && clean(e.textContent).indexOf('#' + no) >= 0; })[0] || li; }
+      await ways[w]();
+      if (await until(function () { return orderView(no); }, 8000, null)) { await sleep(2000); return true; }
+      L('ضغطت وما انفتح #' + no);
+    }
+    return false;
   }
   // the order's own products, from the products tab: name, quantity, unit price, options
   function readRows() {
@@ -1336,7 +1344,7 @@
   async function saveProductsOV() {
     if (!(await saveProducts())) return false;
     await until(function () { return panel() ? null : 1; }, 6000, null);
-    await sleep(1200);
+    await sleep(2200);
     return true;
   }
   async function returnRows(no, originals) {
@@ -1379,7 +1387,7 @@
     await press(sv, 'حفظ الاسترجاع');
     var c = await until(function () { if (!dialogWith('حدد المنتجات المسترجعة')) return 'gone'; var b = buttons('تأكيد')[0] || buttons('حفظ التعديلات')[0]; return b || null; }, 8000, null);
     if (c && c !== 'gone') { await press(c, 'تأكيد الاسترجاع'); await until(function () { return dialogWith('حدد المنتجات المسترجعة') ? null : 1; }, 8000, null); }
-    await sleep(1500);
+    await sleep(2500);
     return true;
   }
   // an empty postal code (DHL refuses it): the default one, DHL pressed again, same shipping price
@@ -1506,9 +1514,12 @@
       window.__why = 'ما لقيت خانة البحث فوق الخريطة';
     }
     else L('لقيت خانة البحث فوق الخريطة');
-    if (sb && q) {
-      for (var tq = 0; tq < 2 && !picked; tq++) {
-        var qq = tq ? [city, cName].filter(Boolean).join(' ') : q;
+    if (sb) {
+      var dv0 = dist0 ? clean(dist0.value) : '';
+      var tries = [q, dv0, COUNTRY[cName] || w0.country].filter(function (x, i, a) { return x && !/^اختر/.test(x) && a.indexOf(x) == i; });
+      for (var tq = 0; tq < tries.length && !picked; tq++) {
+        var qq = tries[tq];
+        L('الخريطة: محاولة ' + (tq + 1) + ' من ' + tries.length);
         await keyType(sb, qq); L('الخريطة: كتبت «' + qq + '»');
         var opts = await until(function () { var o = options(sb); return o.length ? o : null; }, 8000, null);
         if (!opts) { L('الخريطة: ما طلعت اقتراحات'); continue; }
@@ -1654,14 +1665,15 @@
           rem = remainingOV(no);
         }
         var pt = payTextOV(no);
-        if (pt.indexOf('الطلب مدفوع') < 0 || rem > 0.01) { window.__why = 'بعد التبديل الدفع مو «مدفوع» (متبقي ' + rem + ')'; return false; }
+        L('قسم الدفع: ' + pt.slice(0, 120));
+        if (rem > 0.01 || /غير مدفوع|بانتظار الدفع|بإنتظار الدفع/.test(pt)) { window.__why = 'بعد التبديل الدفع مو «مدفوع» (متبقي ' + rem + ')'; return false; }
         L('✅ الطلب: «' + P + '» بس، ومدفوع'); window.__touched = 1;
       }
       // 2) postal code
       try { Pilot.progress(window.__pBase + 9, '#' + no + ' — العنوان'); } catch (e) {}
       window.__why = ''; if (!(await fixPostal(no, cfg.postal || '00000'))) { window.__why = window.__why || 'ما قدر يضبط العنوان'; return false; }
       window.__touched = 1;
-      await sleep(800);
+      await sleep(2000);
     } else L('البوليصة صادرة من قبل — أطبعها وأرسل');
     // 3) the label (the app catches its PDF), then the invoice
     try { Pilot.progress(window.__pBase + 12, '#' + no + ' — البوليصة'); } catch (e) {}
@@ -1716,6 +1728,7 @@
           document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
           await sleep(800);
         }
+        await sleep(3000); // a breath between orders
         // a slow page (the phone throttles it): longer waits for the next ones
         var took = (Date.now() - t1) / 1000;
         if (took > 150 && SLOW < 3) { SLOW = Math.min(3, SLOW + 0.5); L('🐢 الطلب أخذ ' + took.toFixed(0) + ' ث — الانتظار صار ×' + SLOW); }
