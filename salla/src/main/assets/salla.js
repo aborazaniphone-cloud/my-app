@@ -623,6 +623,10 @@
     } catch (e) { L('⛔ ' + e); }
   }
   // the order's grand total (after shipping and any cash-on-delivery fee)
+  // the order on screen needs no shipping («لا يتطلب شحن» / pickup)
+  function noShipOV() {
+    return [].slice.call(document.querySelectorAll('s-panel')).some(function (p) { var h = p.querySelector('s-panel-head'); return h && clean(h.innerText).indexOf('عنوان التوصيل') == 0 && /لا يتطلب شحن|استلام من/.test(clean(p.innerText)); });
+  }
   function grandTotal() {
     // the summary's own digits sit in shadow roots in a special font: read them as orderSum does
     var t = sumText();
@@ -646,6 +650,16 @@
     var sbox = [].slice.call(document.querySelectorAll('s-panel')).filter(function (p) { var h = p.querySelector('s-panel-head'); return h && clean(h.textContent).indexOf('ملخص سعر الطلب') >= 0; }).pop();
     if (sbox) { try { sbox.scrollIntoView({ block: 'center' }); } catch (e) {} await sleep(800); }
     var tot = await until(grandTotal, 8000, null);
+    if (tot == null && !sbox && noShipOV()) {
+      // no shipping and no payment chosen yet: Salla shows no summary — the products' own totals are the total
+      var pp = [].slice.call(document.querySelectorAll('s-panel')).filter(function (p) { var h = p.querySelector('s-panel-head'); return h && /^المنتجات/.test(clean(h.textContent)); }).pop();
+      var pt = pp ? clean(digits(deepTxt(pp)).replace(/٫/g, '.')) : '', m, sum = 0, n = 0, re = /كجم\s*([0-9][0-9.,]*)/g;
+      while ((m = re.exec(pt))) { sum += parseFloat(m[1].replace(/,/g, '')); n++; }
+      sum = Math.round(sum * 100) / 100;
+      L('ما فيه ملخص (بدون شحن) — مجموع المنتجات ' + (n ? sum : '؟') + ' والمطلوب ' + amt);
+      if (n && Math.abs(sum - amt) <= 0.01) return true;
+      L('⛔ مجموع المنتجات مو نفس المبلغ — ما أنشئ الطلب'); window.__why = 'مجموع المنتجات ' + sum + ' مو ' + amt; return false;
+    }
     if (tot == null) { L('⛔ ما قريت إجمالي الطلب — ما أنشئ الطلب بمبلغ غلط'); L('الملخص اللي شفته: ' + (sumText().slice(0, 160) || '(فاضي)')); window.__why = 'ما قريت إجمالي الطلب'; return false; }
     if (Math.abs(tot - amt) <= 0.5) { L('الإجمالي ' + tot + ' ✓'); return true; }
     var fq = Math.max(1, parseInt(lines[flex].qty) || 1);
