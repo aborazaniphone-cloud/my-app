@@ -1457,9 +1457,18 @@
       if (!o.length) o = all().filter(function (e) { return e.getAttribute && e.getAttribute('role') == 'option'; });
       return o.filter(function (e) { return clean(e.textContent) && vis(e); });
     }
-    var sb = searchBox();
+    // Google's map (and its search box) loads a moment after the tab: wait for it
+    var sb = await until(searchBox, 15000, null);
     var picked = false;
-    if (!sb) { L('⛔ ما لقيت خانة «بحث عن عنوان» فوق الخريطة'); window.__why = 'ما لقيت خانة البحث فوق الخريطة'; }
+    if (!sb) {
+      L('⛔ ما لقيت خانة «بحث عن عنوان» فوق الخريطة');
+      // what inputs were there (to know its real name next time)
+      var seen = all(addrPanel() || p).filter(function (e) { return e.tagName == 'INPUT'; }).map(function (e) {
+        return (e.type || 'text') + (e.getAttribute('role') ? '/' + e.getAttribute('role') : '') + ' ph=«' + (e.placeholder || '') + '» aria=«' + (e.getAttribute('aria-label') || '') + '» val=«' + clean(e.value || '').slice(0, 20) + '»';
+      });
+      L('الخانات في تبويب العنوان (' + seen.length + '): ' + seen.join(' | '));
+      window.__why = 'ما لقيت خانة البحث فوق الخريطة';
+    }
     else L('لقيت خانة البحث فوق الخريطة');
     if (sb && q) {
       for (var tq = 0; tq < 2 && !picked; tq++) {
