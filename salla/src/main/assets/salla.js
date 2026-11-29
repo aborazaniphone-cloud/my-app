@@ -1426,28 +1426,71 @@
     var dist0 = field('اختر الحي'), dName = dist0 ? clean(dist0.value) : '';
     if (dName && city && dName.toLowerCase() == city.toLowerCase()) dName = '';
     var q = [dName, city, cName].filter(Boolean).join(', ');
-    var sb = all(addrPanel() || p).filter(function (e) { return e.tagName == 'INPUT' && e.getAttribute('role') == 'combobox' && (e.placeholder || '').indexOf('بحث عن عنوان') >= 0; })[0];
+    // the search box above the map: by its label («بحث عن عنوان» as aria-label / placeholder / title), else the one combobox that isn't the short-address one
+    function searchBox() {
+      var sh = shortBox();
+      var ins = all(addrPanel() || p).concat(all()).filter(function (e) { return e.tagName == 'INPUT' && e !== sh && (e.type || 'text') != 'radio' && (e.type || 'text') != 'checkbox'; });
+      var byName = ins.filter(function (e) { return /بحث عن عنوان|search for an address/i.test((e.getAttribute('aria-label') || '') + ' ' + (e.placeholder || '') + ' ' + (e.title || '')); })[0];
+      if (byName) return byName;
+      var cb = all(addrPanel() || p).filter(function (e) { return e.tagName == 'INPUT' && e !== sh && e.getAttribute('role') == 'combobox'; });
+      return cb.length ? cb[0] : null;
+    }
+    // typed like a keyboard: one letter at a time, so Google's suggestions wake up
+    async function keyType(el, v) {
+      var set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      var o = { bubbles: true, composed: true, cancelable: true };
+      el.focus();
+      set.call(el, ''); el.dispatchEvent(new Event('input', o));
+      for (var i = 0; i < v.length; i++) {
+        var ch = v[i];
+        el.dispatchEvent(new KeyboardEvent('keydown', Object.assign({ key: ch }, o)));
+        el.dispatchEvent(new KeyboardEvent('keypress', Object.assign({ key: ch, charCode: ch.charCodeAt(0) }, o)));
+        set.call(el, v.slice(0, i + 1));
+        try { el.dispatchEvent(new InputEvent('input', Object.assign({ inputType: 'insertText', data: ch }, o))); } catch (e) { el.dispatchEvent(new Event('input', o)); }
+        el.dispatchEvent(new KeyboardEvent('keyup', Object.assign({ key: ch }, o)));
+        await sleep(60);
+      }
+    }
+    function options(sb) {
+      var root = sb.getRootNode();
+      var o = [].slice.call(root.querySelectorAll('[role=option]'));
+      if (!o.length) o = all().filter(function (e) { return e.getAttribute && e.getAttribute('role') == 'option'; });
+      return o.filter(function (e) { return clean(e.textContent) && vis(e); });
+    }
+    var sb = searchBox();
     var picked = false;
+    if (!sb) { L('⛔ ما لقيت خانة «بحث عن عنوان» فوق الخريطة'); window.__why = 'ما لقيت خانة البحث فوق الخريطة'; }
+    else L('لقيت خانة البحث فوق الخريطة');
     if (sb && q) {
       for (var tq = 0; tq < 2 && !picked; tq++) {
         var qq = tq ? [city, cName].filter(Boolean).join(', ') : q;
-        typeInto(sb, ''); await sleep(300); typeInto(sb, qq); L('الخريطة: بحث «' + qq + '»');
-        var root = sb.getRootNode();
-        var opts = await until(function () { var o = [].slice.call(root.querySelectorAll('[role=option]')).filter(function (e) { return clean(e.textContent); }); return o.length ? o : null; }, 8000, null);
-        if (!opts) continue;
+        await keyType(sb, qq); L('الخريطة: كتبت «' + qq + '»');
+        var opts = await until(function () { var o = options(sb); return o.length ? o : null; }, 8000, null);
+        if (!opts) { L('الخريطة: ما طلعت اقتراحات'); continue; }
+        L('الخريطة: طلعت ' + opts.length + ' اقتراحات');
         var cl = (city || '').toLowerCase();
         var op = opts.filter(function (e) { return cl && clean(e.textContent).toLowerCase().indexOf(cl) >= 0; })[0] || opts[0];
-        L('الخريطة: اخترت «' + clean(op.textContent) + '»');
+        var ot = clean(op.textContent);
+        L('الخريطة: اخترت «' + ot + '»');
         tapEvents(op);
-        await sleep(400);
-        if (vis(op) && root.contains(op)) op.click();
-        picked = true;
+        await sleep(500);
+        if (options(sb).length) { try { op.click(); } catch (e) {} await sleep(500); }
+        if (options(sb).length) {
+          // the keyboard way: ↓ then Enter
+          var ko = { bubbles: true, composed: true, cancelable: true };
+          sb.dispatchEvent(new KeyboardEvent('keydown', Object.assign({ key: 'ArrowDown', code: 'ArrowDown', keyCode: 40 }, ko)));
+          await sleep(200);
+          sb.dispatchEvent(new KeyboardEvent('keydown', Object.assign({ key: 'Enter', code: 'Enter', keyCode: 13 }, ko)));
+          await sleep(500);
+        }
+        picked = !options(sb).length;
+        if (!picked) L('الخريطة: الاختيار ما سجّل');
         await sleep(2500);
       }
     }
     if (!picked) {
       L('⛔ ما قدرت أحدد الموقع على الخريطة');
-      window.__why = 'ما قدرت أحدد الموقع على الخريطة';
+      window.__why = window.__why || 'ما قدرت أحدد الموقع على الخريطة';
       var cx2 = buttons('إلغاء تعديلات العنوان')[0]; if (cx2) cx2.click();
       await until(function () { return addrPanel() ? null : 1; }, 4000, null);
       var lv2 = buttons('مغادرة')[0]; if (lv2 && vis(lv2)) lv2.click();
@@ -1455,14 +1498,14 @@
     }
     if (await moved()) return false;
     // after the spot: the street and the postal code (picking it may have wiped them)
-    var sin = field('الشارع'), changed = true;
+    var sin = field('الشارع'), changed = true, st = '';
     pin = field('الرمز البريدي') || pin;
     if (sin && !clean(sin.value)) {
       // the street: from «وصف العنوان» (a part with Street / St / Road / شارع), else the district, else «Main Street»
       var desc = field('وصف العنوان'), dist = field('اختر الحي');
       var dv = desc ? clean(desc.value) : '';
       var part = dv.split(/[,،]/).map(clean).filter(function (x) { return /street|\bst\b|road|\brd\b|avenue|شارع|طريق/i.test(x); })[0];
-      var st = part || (dist && clean(dist.value) ? clean(dist.value) + ' Street' : 'Main Street');
+      st = part || (dist && clean(dist.value) ? clean(dist.value) + ' Street' : 'Main Street');
       quiet(sin, st);
       L('الشارع: ' + st);
       await sleep(600);
@@ -1470,6 +1513,15 @@
     if (pin && !clean(pin.value)) {
       quiet(pin, postal);
       L('الرمز البريدي: ' + postal);
+    }
+    // still there two seconds later? (Salla may wipe them after the map spot) — up to three times
+    for (var rf = 0; rf < 3; rf++) {
+      await sleep(2000);
+      var s2 = field('الشارع'), p2 = field('الرمز البريدي'), again = false;
+      if (s2 && !clean(s2.value)) { quiet(s2, st || 'Main Street'); again = true; }
+      if (p2 && !clean(p2.value)) { quiet(p2, postal); again = true; }
+      if (!again) break;
+      L('الشارع/الرمز انمسحوا — كتبتهم مرة ثانية');
     }
     await sleep(1500);
     if (await moved()) return false;
@@ -1545,7 +1597,7 @@
       }
       // 2) postal code
       try { Pilot.progress(window.__pBase + 9, '#' + no + ' — العنوان'); } catch (e) {}
-      if (!(await fixPostal(no, cfg.postal || '00000'))) { window.__why = 'ما قدر يضبط الرمز البريدي'; return false; }
+      window.__why = ''; if (!(await fixPostal(no, cfg.postal || '00000'))) { window.__why = window.__why || 'ما قدر يضبط العنوان'; return false; }
       await sleep(800);
     } else L('البوليصة صادرة من قبل — أطبعها وأرسل');
     // 3) the label (the app catches its PDF), then the invoice
