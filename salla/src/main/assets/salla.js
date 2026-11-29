@@ -1444,6 +1444,7 @@
     var cName = EN[w0.country] || '';
     // the city alone («Dubai»): the city dropdown, else the district, else the first part of «وصف العنوان»
     var dist0 = field('اختر الحي'), desc0 = field('وصف العنوان');
+    var desc0v = desc0 ? clean(desc0.value) : '';
     var city = w0.city || (dist0 && clean(dist0.value)) || (desc0 ? clean(desc0.value).split(/[,،]/)[0] : '');
     if (/^اختر/.test(city)) city = '';
     city = city ? city.charAt(0).toUpperCase() + city.slice(1).toLowerCase() : '';
@@ -1529,30 +1530,40 @@
     }
     if (await moved()) return false;
     // after the spot: the street and the postal code (picking it may have wiped them)
-    var sin = field('الشارع'), changed = true, st = '';
-    pin = field('الرمز البريدي') || pin;
-    if (sin && !clean(sin.value)) {
-      // the street: from «وصف العنوان» (a part with Street / St / Road / شارع), else the district, else «Main Street»
-      var desc = field('وصف العنوان'), dist = field('اختر الحي');
-      var dv = desc ? clean(desc.value) : '';
-      var part = dv.split(/[,،]/).map(clean).filter(function (x) { return /street|\bst\b|road|\brd\b|avenue|شارع|طريق/i.test(x); })[0];
-      st = part || (dist && clean(dist.value) ? clean(dist.value) + ' Street' : 'Main Street');
-      quiet(sin, st);
-      L('الشارع: ' + st);
-      await sleep(600);
+    // after the spot: every text field in English (Salla refuses Arabic in the district and the street), the postal code filled
+    var AR = /[\u0600-\u06FF]/;
+    var cityEn = city && !AR.test(city) ? city : 'Dubai';
+    var engDesc = desc0v && !AR.test(desc0v) ? desc0v : cityEn + (cName ? ', ' + cName : '');
+    function streetEn() {
+      var part = engDesc.split(/[,،]/).map(clean).filter(function (x) { return /street|\bst\b|road|\brd\b|avenue/i.test(x) && !AR.test(x); })[0];
+      return part || 'Main Street';
     }
-    if (pin && !clean(pin.value)) {
-      quiet(pin, postal);
-      L('الرمز البريدي: ' + postal);
+    var WANT = [
+      ['اختر الحي', function () { return cityEn; }, false],
+      ['الشارع', streetEn, true],
+      ['الرمز البريدي', function () { return postal; }, true],
+      ['رقم المبنى', function () { return ''; }, false],
+      ['وصف العنوان', function () { return engDesc; }, false]
+    ];
+    function english(log) {
+      var did = 0;
+      WANT.forEach(function (w) {
+        var f = field(w[0]); if (!f) return;
+        var v = clean(f.value);
+        if (AR.test(v) || (w[2] && !v)) {
+          var nv = w[1]();
+          quiet(f, nv); did++;
+          if (log) L(w[0] + ': ' + (v ? '«' + v + '» ← ' : '') + (nv ? '«' + nv + '»' : 'مسحته'));
+        }
+      });
+      return did;
     }
-    // still there two seconds later? (Salla may wipe them after the map spot) — up to three times
+    english(true);
+    // still English and filled two seconds later? (Salla may refill or wipe them after the map spot) — up to three times
     for (var rf = 0; rf < 3; rf++) {
       await sleep(2000);
-      var s2 = field('الشارع'), p2 = field('الرمز البريدي'), again = false;
-      if (s2 && !clean(s2.value)) { quiet(s2, st || 'Main Street'); again = true; }
-      if (p2 && !clean(p2.value)) { quiet(p2, postal); again = true; }
-      if (!again) break;
-      L('الشارع/الرمز انمسحوا — كتبتهم مرة ثانية');
+      if (!english(true)) break;
+      L('الخانات رجعت عربي أو انمسحت — كتبتها مرة ثانية');
     }
     await sleep(1500);
     if (await moved()) return false;
