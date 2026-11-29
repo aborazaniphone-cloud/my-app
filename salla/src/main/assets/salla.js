@@ -1379,21 +1379,39 @@
     var ship0 = sp ? parseFloat(sp[1]) : NaN;
     if (!(await openTab('address', 'تعديل عنوان التوصيل'))) return false;
     var p = await until(addrPanel, 5000, null); if (!p) return false;
-    var lab = await until(function () { return all(addrPanel() || p).filter(function (e) { return e.tagName == 'LABEL' && clean(e.textContent).indexOf('الرمز البريدي') == 0; })[0]; }, 8000, 'خانة الرمز البريدي');
-    if (!lab) return false;
-    var els = all(addrPanel() || p), ix = els.indexOf(lab);
-    var inp = els.slice(ix + 1).filter(function (e) { return e.tagName == 'INPUT'; })[0];
-    if (!inp) return false;
-    if (clean(inp.value)) {
-      L('الرمز البريدي موجود: ' + inp.value);
+    // a required field by its label (the input right after it, inside the shadow root)
+    function field(w) {
+      var els = all(addrPanel() || p);
+      var lb = els.filter(function (e) { return e.tagName == 'LABEL' && clean(e.textContent).indexOf(w) == 0; })[0];
+      if (!lb) return null;
+      return els.slice(els.indexOf(lb) + 1).filter(function (e) { return e.tagName == 'INPUT'; })[0] || null;
+    }
+    var pin = await until(function () { return field('الرمز البريدي'); }, 8000, 'خانة الرمز البريدي');
+    if (!pin) return false;
+    var sin = field('الشارع'), changed = false;
+    if (sin && !clean(sin.value)) {
+      // the street: from «وصف العنوان» (a part with Street / St / Road / شارع), else the district, else «Main Street»
+      var desc = field('وصف العنوان'), dist = field('اختر الحي');
+      var dv = desc ? clean(desc.value) : '';
+      var part = dv.split(/[,،]/).map(clean).filter(function (x) { return /street|\bst\b|road|\brd\b|avenue|شارع|طريق/i.test(x); })[0];
+      var st = part || (dist && clean(dist.value) ? clean(dist.value) + ' Street' : 'Main Street');
+      if (!onScreen(sin)) { sin.scrollIntoView({ block: 'center' }); await sleep(400); }
+      sin.focus(); typeInto(sin, st); sin.blur && sin.blur();
+      L('الشارع: ' + st); changed = true;
+      await sleep(600);
+    }
+    if (!clean(pin.value)) {
+      if (!onScreen(pin)) { pin.scrollIntoView({ block: 'center' }); await sleep(400); }
+      pin.focus(); typeInto(pin, postal); pin.blur && pin.blur();
+      L('الرمز البريدي: ' + postal); changed = true;
+    }
+    if (!changed) {
+      L('العنوان كامل (الشارع والرمز البريدي)');
       var cx = buttons('إلغاء تعديلات العنوان')[0]; if (cx) await press(cx, 'إلغاء تعديلات العنوان');
       await until(function () { return addrPanel() ? null : 1; }, 4000, null);
       var lv = buttons('مغادرة')[0]; if (lv && vis(lv)) await press(lv, 'مغادرة');
       return true;
     }
-    if (!onScreen(inp)) { inp.scrollIntoView({ block: 'center' }); await sleep(400); }
-    inp.focus(); typeInto(inp, postal); inp.blur && inp.blur();
-    L('الرمز البريدي: ' + postal);
     await sleep(1500);
     var cs = await until(function () { var c = couriers(); return c.length ? c : null; }, 10000, 'شركات الشحن بعد الرمز');
     if (!cs) return false;
@@ -1402,7 +1420,22 @@
     await until(function () { return dhl.checked ? 1 : null; }, 3000, null);
     var pi = inner(byIdDeep('editable-input-' + dhl.value));
     if (pi && !isNaN(ship0) && Math.abs(parseFloat(digits(pi.value)) - ship0) > 0.01) { setVal(pi, String(ship0)); pi.blur && pi.blur(); L('سعر الشحن رجّعته ' + ship0); }
-    return await saveTab('حفظ تعديلات العنوان', '#mobile-edit-panel-address');
+    var ok = await saveTab('حفظ تعديلات العنوان', '#mobile-edit-panel-address');
+    if (!ok) {
+      // what Salla says under its fields («الشارع مطلوب» …)
+      var al = all(addrPanel() || document).filter(function (e) { return e.getAttribute && e.getAttribute('role') == 'alert' && clean(e.textContent); }).map(function (e) { return clean(e.textContent); });
+      if (al.length) { L('⛔ العنوان: ' + al.join('، ')); window.__why = 'العنوان: ' + al.join('، '); }
+    }
+    return ok;
+  }
+  // the products already swapped before (a second run): what was returned, from «المنتجات المسترجعة»
+  function returnedRows(no) {
+    var box = (orderView(no) || document).querySelector('#refunded-product-list') || byIdDeep('refunded-product-list');
+    if (!box) return [];
+    return [].slice.call(box.querySelectorAll('s-panel-body')).map(function (b) {
+      var t = digits(clean(b.textContent)); var m = t.match(/^(.*?)الكمية\s*(\d+)/);
+      return m ? { name: clean(m[1]), qty: parseInt(m[2]), price: 0, opts: '' } : null;
+    }).filter(Boolean);
   }
   async function intlOne(no, cfg) {
     var P = cfg.product;
@@ -1416,7 +1449,7 @@
       if (!(await openProducts())) { window.__why = 'ما انفتح تعديل المنتجات'; return false; }
       var rows = readRows();
       originals = rows.filter(function (r) { return !sameName(r.name, P); });
-      window.__orig = originals;
+      window.__orig = originals.length ? originals : returnedRows(no);
       L('المنتجات الأصلية: ' + originals.map(function (o) { return o.name + ' ×' + o.qty + ' (' + o.price + ')'; }).join(' + '));
       if (originals.length) {
         var sum = Math.round(originals.reduce(function (a, o) { return a + o.qty * o.price; }, 0) * 100) / 100;
