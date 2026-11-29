@@ -217,7 +217,7 @@ public class SallaWebActivity extends Activity {
             resetLabel(true);
             orderId = 0;
             String cfg;
-            try { cfg = new org.json.JSONObject().put("product", Store.intlProduct(this)).put("types", Store.intlTypes(this)).put("postal", Store.intlPostal(this)).toString(); }
+            try { cfg = new org.json.JSONObject().put("product", Store.intlProduct(this)).put("types", Store.intlTypes(this)).put("postal", Store.intlPostal(this)).put("maxFee", Store.intlMaxFee(this)).toString(); }
             catch (Exception e) { cfg = "{}"; }
             pending = "SP.intlBatch(" + inos + "," + cfg + ")";
             if (i.getBooleanExtra("bg", false)) { i.removeExtra("bg"); goBack(); } else startRun();
@@ -370,7 +370,19 @@ public class SallaWebActivity extends Activity {
             runOnUiThread(() -> { try { Wallet.spent(SallaWebActivity.this, Float.parseFloat(fee)); note("💰 انخصم " + fee + " — " + Wallet.line(SallaWebActivity.this)); } catch (Exception ignored) {} });
         }
         @JavascriptInterface public void labelArm(String no) { runOnUiThread(() -> { labelArmedNo = no; lastLabelNo = no; labelArmedAt = System.currentTimeMillis(); note("📦 ينتظر ملف البوليصة…"); root.postDelayed(() -> { if (labelArmedNo != null && System.currentTimeMillis() - labelArmedAt >= 29000) fileFailed("ملف البوليصة ما وصل خلال 30 ثانية"); }, 30000); }); }
-        @JavascriptInterface public void intlStart(String no, int i, int n) { runOnUiThread(() -> { resetLabel(true); note("🌍 " + i + "/" + n + " — #" + no); }); }
+        @JavascriptInterface public void intlStart(String no, int i, int n) { runOnUiThread(() -> {
+            resetLabel(true); note("🌍 " + i + "/" + n + " — #" + no);
+            // a long list: the run (and the page above the other apps) kept alive, 5 minutes from each order
+            root.removeCallbacks(endRunLater); root.removeCallbacks(unfloatLater);
+            if (!running) startRun(); else root.postDelayed(endRunLater, 5 * 60_000L);
+            floatOut();
+        }); }
+        /** An order already changed but not finished: a WhatsApp line to the staff number, then the list goes on. */
+        @JavascriptInterface public void intlWarn(String text) { runOnUiThread(() -> {
+            note(text);
+            boolean ok = Bubble.sendToStaff(intlStaff, text, null, () -> runOnUiThread(() -> run("window.__warnDone=1")));
+            if (!ok) run("window.__warnDone=1");
+        }); }
         /** One international order couldn't be done (its reason): told on WhatsApp, and the batch goes on. */
         @JavascriptInterface public void intlSkip(String no, String why) { runOnUiThread(() -> note("⛔ #" + no + ": " + why)); }
         @JavascriptInterface public void intlEnd(String summary) {
@@ -532,6 +544,7 @@ public class SallaWebActivity extends Activity {
     private String invInfo;
     private String invStage;
     private boolean invDone;
+    private int invSeq;
 
     /** Opens the order's invoice page in a hidden browser (same login) and prints it straight to a PDF. */
     private void makeInvoice(String no, String id) {
@@ -582,10 +595,16 @@ public class SallaWebActivity extends Activity {
             }
         });
         invWeb.loadUrl("https://s.salla.sa/orders/print-invoices?lng=" + (intlBatch ? "en" : "ar") + "&order_id=" + id);
+        final int mine = ++invSeq;
+        final WebView myWeb = invWeb;
         root.postDelayed(() -> {
-            if (invDone) return;
+            // this invoice's own timer only (a later order's invoice is left alone)
+            if (invDone || mine != invSeq || myWeb != invWeb) return;
             note("⛔ علّق 25 ثانية عند: " + invStage + " — يجرب الطريقة الثانية");
-            drawInvoice(invWeb, no, t0);
+            String js = intlBatch ? asset("invoice_en.js") : null;
+            if (js == null) { drawInvoice(myWeb, no, t0); return; }
+            myWeb.evaluateJavascript("window.__storeEn=" + org.json.JSONObject.quote(Store.storeEn(SallaWebActivity.this)) + ";" + js,
+                    r -> myWeb.postDelayed(() -> { if (mine == invSeq) drawInvoice(myWeb, no, t0); }, 700));
         }, 25000);
     }
 

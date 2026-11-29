@@ -1,13 +1,15 @@
 // International orders: Salla's Arabic invoice turned into English in the page itself, before it is printed.
 // window.__storeEn = the store's English name ('' = leave it).
 (function () {
+  if (window.__enDone) return JSON.stringify({ left: [], store: false, again: true });
+  window.__enDone = 1;
   var D = [
     ['فاتورة ضريبية مبسطة', 'Simplified Tax Invoice'], ['فاتورة ضريبية', 'Tax Invoice'], ['فاتورة الطلب', 'Order Invoice'], ['فاتورة', 'Invoice'],
     ['رقم الفاتورة', 'Invoice No.'], ['تاريخ الفاتورة', 'Invoice Date'], ['رقم الطلب', 'Order No.'], ['تاريخ الطلب', 'Order Date'],
     ['حالة الطلب', 'Order Status'], ['قيد التنفيذ', 'Processing'], ['بإنتظار المراجعة', 'Under Review'], ['تم التنفيذ', 'Completed'],
     ['الرقم الضريبي', 'VAT No.'], ['رقم السجل التجاري', 'CR No.'], ['السجل التجاري', 'CR'],
     ['بيانات العميل', 'Customer Details'], ['معلومات العميل', 'Customer Details'], ['اسم العميل', 'Customer Name'], ['العميل', 'Customer'],
-    ['بيانات المتجر', 'Store Details'], ['معلومات المتجر', 'Store Details'], ['المتجر', 'Store'],
+    ['المتجر الإلكتروني', 'Online Store'], ['المتجر الالكتروني', 'Online Store'], ['الإلكتروني', 'Online'], ['بيانات المتجر', 'Store Details'], ['معلومات المتجر', 'Store Details'], ['المتجر', 'Store'],
     ['عنوان الشحن', 'Shipping Address'], ['عنوان التوصيل', 'Shipping Address'], ['العنوان', 'Address'],
     ['رقم الجوال', 'Mobile'], ['رقم الهاتف', 'Phone'], ['الجوال', 'Mobile'], ['الهاتف', 'Phone'], ['البريد الإلكتروني', 'Email'],
     ['الدولة', 'Country'], ['المدينة', 'City'], ['الحي', 'District'], ['الشارع', 'Street'], ['الرمز البريدي', 'Postal Code'],
@@ -26,7 +28,7 @@
     ['شكراً لتسوقكم', 'Thank you for shopping with us'], ['شكرا لتسوقكم', 'Thank you for shopping with us'], ['شكرا لك', 'Thank you'], ['شكراً لك', 'Thank you'],
     ['ملاحظات', 'Notes'], ['التاريخ', 'Date'], ['الوقت', 'Time'], ['الرقم', 'No.'], ['الاسم', 'Name'], ['من', 'From'], ['إلى', 'To'],
     ['يناير', 'Jan'], ['فبراير', 'Feb'], ['مارس', 'Mar'], ['أبريل', 'Apr'], ['مايو', 'May'], ['يونيو', 'Jun'], ['يوليو', 'Jul'], ['أغسطس', 'Aug'], ['سبتمبر', 'Sep'], ['أكتوبر', 'Oct'], ['نوفمبر', 'Nov'], ['ديسمبر', 'Dec'],
-    ['ص', 'AM'], ['م', 'PM']
+    ['أيام', 'days'], ['ايام', 'days'], ['يوم', 'day'], ['حي', 'District'], ['ص', 'AM'], ['م', 'PM']
   ];
   D.sort(function (a, b) { return b[0].length - a[0].length; });
   var AR = /[؀-ۿ]/;

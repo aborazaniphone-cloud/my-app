@@ -1184,7 +1184,7 @@
   }
   // «إصدار البوليصة» → 1 carton → issue → close the log → «طباعة بوليصة الشحن» (the app catches the file)
   async function waybill(no) {
-    function fail(why) { L('⛔ البوليصة: ' + why); Pilot.labelFailed(why); return false; }
+    function fail(why) { L('⛔ البوليصة: ' + why); window.__why = why; Pilot.labelFailed(why); return false; }
     var t = Date.now();
     if (!(await until(function () { return shipPanel(no); }, 10000, 'قسم «شركة التوصيل»'))) return fail('ما لقيت قسم شركة التوصيل');
     if (!labelIssued(no)) {
@@ -1208,6 +1208,15 @@
         return fail('رصيد المحفظة ما يكفي — ناقص ' + (m ? m[1] : '?') + ' ريال. اشحن المحفظة');
       }
       var fee = dt.match(/رسوم إصدار البوليصة[^0-9]{0,8}([0-9][0-9.,]*)/);
+      if (window.__maxFee > 0) {
+        // international: not issued when the fee is over the limit, or can't be read
+        var fv = fee ? parseFloat(fee[1].replace(/,/g, '')) : NaN;
+        if (isNaN(fv) || fv > window.__maxFee) {
+          var cn = inside(dialogWith('عدد الكراتين'), 'إلغاء'); if (cn) cn.click(); else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+          await sleep(800);
+          return fail(isNaN(fv) ? 'ما قدرت أقرأ رسوم البوليصة — ما أصدرتها' : 'رسوم البوليصة ' + fv + ' ريال، أكثر من ' + window.__maxFee + ' — ما أصدرتها');
+        }
+      }
       var go = await until(function () { return inside(dialogWith('عدد الكراتين'), 'إصدار البوليصة'); }, 6000, 'زر الإصدار في النافذة');
       if (!go) return fail('ما لقيت زر الإصدار في النافذة');
       await press(go, 'أكد الإصدار' + (fee ? ' (الرسوم ' + fee[1] + ')' : ''));
@@ -1635,16 +1644,17 @@
         }
         var pt = payTextOV(no);
         if (pt.indexOf('الطلب مدفوع') < 0 || rem > 0.01) { window.__why = 'بعد التبديل الدفع مو «مدفوع» (متبقي ' + rem + ')'; return false; }
-        L('✅ الطلب: «' + P + '» بس، ومدفوع');
+        L('✅ الطلب: «' + P + '» بس، ومدفوع'); window.__touched = 1;
       }
       // 2) postal code
       try { Pilot.progress(window.__pBase + 9, '#' + no + ' — العنوان'); } catch (e) {}
       window.__why = ''; if (!(await fixPostal(no, cfg.postal || '00000'))) { window.__why = window.__why || 'ما قدر يضبط العنوان'; return false; }
+      window.__touched = 1;
       await sleep(800);
     } else L('البوليصة صادرة من قبل — أطبعها وأرسل');
     // 3) the label (the app catches its PDF), then the invoice
     try { Pilot.progress(window.__pBase + 12, '#' + no + ' — البوليصة'); } catch (e) {}
-    window.__intlTypes = cfg.types;
+    window.__intlTypes = cfg.types; window.__maxFee = parseFloat(cfg.maxFee) || 0;
     if (!(await waybill(no))) { window.__why = window.__why || 'البوليصة ما انصدرت'; return 'failed-told'; }
     var id = orderId();
     var info = orderInfo(); if (!info.no) info.no = no;
@@ -1658,6 +1668,13 @@
     Pilot.invoice(no, id, JSON.stringify(info));
     return true;
   }
+  // an order already changed (products / address) but not finished: told on WhatsApp, waited till sent
+  async function warn(no, why) {
+    if (!window.__touched || window.__abort) return;
+    window.__warnDone = 0;
+    try { Pilot.intlWarn('⚠️ #' + no + ' — المنتجات والعنوان انعدلت، بس البوليصة/الأوراق ما كملت:\n' + why + '\nكمّله بيدك أو شغّله مرة ثانية.'); } catch (e) { return; }
+    await until(function () { return window.__warnDone || null; }, 90000, null);
+  }
   async function intlBatch(nos, cfg) {
     keepT0 = true; T0 = Date.now();
     window.__abort = 0; window.__amt = -1; window.__pay = '';
@@ -1665,10 +1682,12 @@
     try {
       var net = await netCheck();
       if (net < 0) { Pilot.intlEnd('⛔ النت مقطوع — ما سويت شي'); return; }
-      SLOW = net < 500 ? 1 : net < 2000 ? 1.5 : 2.5;
+      SLOW = Math.max(1.5, net < 500 ? 1 : net < 2000 ? 1.5 : 2.5);
+      L('الانتظار ×' + SLOW + ' (الطلبات الدولية)');
       for (var i = 0; i < nos.length; i++) {
         var no = nos[i];
-        window.__why = ''; window.__orig = []; window.__intlDone = 0;
+        window.__why = ''; window.__orig = []; window.__intlDone = 0; window.__intlWhy = ''; window.__touched = 0; window.__maxFee = 0;
+        var t1 = Date.now();
         window.__pBase = Math.round(i * 100 / nos.length);
         L('🌍 طلب ' + (i + 1) + ' من ' + nos.length + ': #' + no);
         try { Pilot.intlStart(no, i + 1, nos.length); } catch (e) {}
@@ -1677,17 +1696,21 @@
         if (r === true) {
           // the label file, the invoice and WhatsApp: the app says when it's through
           var d = await until(function () { return window.__intlDone || null; }, 180000, null);
-          if (d == 1) done.push('#' + no); else bad.push('#' + no + ': ' + (window.__intlWhy || 'الإرسال ما كمل'));
+          if (d == 1) done.push('#' + no); else { bad.push('#' + no + ': ' + (window.__intlWhy || 'الإرسال ما كمل')); await warn(no, window.__intlWhy || 'الإرسال ما كمل'); }
         } else {
           bad.push('#' + no + ': ' + (window.__why || 'ما ضبط'));
           if (r !== 'failed-told') { try { Pilot.intlSkip(no, window.__why || 'ما ضبط'); } catch (e) {} }
+          await warn(no, window.__why || 'ما ضبط');
           // back to a clean list for the next one
           document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
           await sleep(800);
         }
+        // a slow page (the phone throttles it): longer waits for the next ones
+        var took = (Date.now() - t1) / 1000;
+        if (took > 150 && SLOW < 3) { SLOW = Math.min(3, SLOW + 0.5); L('🐢 الطلب أخذ ' + took.toFixed(0) + ' ث — الانتظار صار ×' + SLOW); }
       }
     } catch (e) { bad.push(String(e)); }
-    finally { keepT0 = false; SLOW = 1; }
+    finally { keepT0 = false; SLOW = 1; window.__maxFee = 0; }
     var sum = '🌍 الطلبات الدولية: ✅ ' + done.length + (bad.length ? ' — ⛔ ' + bad.length : '') +
       (done.length ? '\n✅ ' + done.join('، ') : '') + (bad.length ? '\n⛔ ' + bad.join('\n⛔ ') : '');
     L(sum);
