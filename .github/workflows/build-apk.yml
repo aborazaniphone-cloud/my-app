@@ -46,6 +46,8 @@ jobs:
           cp tasheel/build/outputs/apk/debug/tasheel-debug.apk Tasheel.apk
           cp farraz/build/outputs/apk/debug/farraz-debug.apk Farraz.apk
           cp nasher/build/outputs/apk/debug/nasher-debug.apk Nasher.apk
+          grep -oE "versionCode [0-9]+" nasher/build.gradle | grep -oE "[0-9]+" > nasher-version.txt
+          grep -oE "versionName '[^']+'" nasher/build.gradle | cut -d"'" -f2 > nasher-name.txt
 
       - uses: actions/upload-artifact@v4
         with:
@@ -117,4 +119,7 @@ jobs:
             Salla.apk
             salla-version.txt
             salla-name.txt
+            Nasher.apk
+            nasher-version.txt
+            nasher-name.txt
           make_latest: true

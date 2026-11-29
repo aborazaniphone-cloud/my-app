@@ -162,7 +162,8 @@ public class HarajActivity extends Activity {
             if (!a.price.isEmpty()) chips.addView(chip("💰 السعر", PALE, v -> put(a.price)));
             if (!a.photos.isEmpty()) chips.addView(chip("🖼 الصور (" + a.photos.size() + ")", PALE, v -> {
                 photoArmed = true;
-                Toast.makeText(this, "اضغط زر إضافة الصور في حراج، والصور تنحط لحالها", Toast.LENGTH_LONG).show();
+                photoNext = 0;
+                Toast.makeText(this, "اضغط زر إضافة الصور في حراج، وصور الإعلان تنحط لحالها", Toast.LENGTH_LONG).show();
             }));
             chips.addView(chip("🔗 هذا رابط إعلاني", PALE, v -> saveLink(web.getUrl(), true)));
         }
@@ -188,7 +189,7 @@ public class HarajActivity extends Activity {
     private void startPublish(long id) {
         Ad a = Ad.get(this, id);
         if (a == null) return;
-        adId = id; job = "publish"; filledOnce = false; photoArmed = false;
+        adId = id; job = "publish"; filledOnce = false; photoArmed = false; photoNext = 0;
         lines.setLength(0);
         JSONArray steps = Recipes.get(this, a.recipe);
         if (steps != null && steps.length() > 0) {
@@ -265,7 +266,8 @@ public class HarajActivity extends Activity {
 
     private boolean chooseFiles(ValueCallback<Uri[]> cb, WebChromeClient.FileChooserParams p) {
         Ad a = adId == 0 ? null : Ad.get(this, adId);
-        if (a != null && ("publish".equals(job) || "teach".equals(job)) && !a.photos.isEmpty() && (photoArmed || filledOnce || recording || playing)) {
+        // publishing one of his ads: Haraj gets that ad's own photos (⭐ first), never the phone's gallery
+        if (a != null && ("publish".equals(job) || "teach".equals(job)) && !a.photos.isEmpty()) {
             photosGiven = true;
             boolean many = p.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE;
             List<Uri> out = new ArrayList<>();
@@ -499,7 +501,7 @@ public class HarajActivity extends Activity {
     private void startTeach(long id) {
         Ad a = Ad.get(this, id);
         if (a == null) return;
-        adId = id; job = "teach"; recording = true; published = false; filledOnce = false; photoArmed = false;
+        adId = id; job = "teach"; recording = true; published = false; filledOnce = false; photoArmed = false; photoNext = 0;
         recSteps.clear();
         lines.setLength(0);
         note("🎓 انشر الإعلان بنفسك من «أضف إعلان» إلى زر النشر. أنا أسجّل كل زر تضغطه.");

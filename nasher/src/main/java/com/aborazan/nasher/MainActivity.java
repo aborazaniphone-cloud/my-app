@@ -26,6 +26,8 @@ import static com.aborazan.nasher.Ui.*;
 /** «ناشر»: his ads, and the doors to Haraj. */
 public class MainActivity extends Activity {
     private LinearLayout list;
+    private int latest;            // a newer version's number, once known
+    private String latestName = "";
 
     @Override
     protected void onCreate(Bundle b) {
@@ -51,6 +53,9 @@ public class MainActivity extends Activity {
         col.addView(row(
                 button(this, "🔄 حدّث الكل", WHITE, INK, v -> startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_REFRESH_ALL, true))),
                 button(this, "⚙️ الإعدادات", WHITE, INK, v -> settings())));
+        col.addView(row(
+                button(this, "⬆️ تحديث التطبيق", WHITE, INK, v -> updateNow()),
+                button(this, "ℹ️ نسختك " + Updater.myName(this), PALE, MUTED, v -> updateNow())));
 
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
@@ -65,7 +70,26 @@ public class MainActivity extends Activity {
         Reminder.schedule(this);
     }
 
-    @Override protected void onResume() { super.onResume(); fillList(); }
+    @Override protected void onResume() {
+        super.onResume();
+        fillList();
+        Updater.check(this, (code, name) -> {
+            if (code > Updater.myCode(this)) { latest = code; latestName = name; fillList(); }
+        });
+    }
+
+    /** «⬆️ تحديث التطبيق»: newer → download and install; else say so. */
+    private void updateNow() {
+        android.widget.Toast.makeText(this, "🔎 يشيك على آخر نسخة…", android.widget.Toast.LENGTH_SHORT).show();
+        Updater.check(this, (code, name) -> {
+            if (code == 0) { android.widget.Toast.makeText(this, "ما قدرت أشيك — تأكد من النت", android.widget.Toast.LENGTH_LONG).show(); return; }
+            if (code <= Updater.myCode(this)) { android.widget.Toast.makeText(this, "✅ عندك آخر نسخة (" + Updater.myName(this) + ")", android.widget.Toast.LENGTH_LONG).show(); return; }
+            new AlertDialog.Builder(this).setTitle("⬆️ نسخة " + (name.isEmpty() ? "جديدة" : name) + " جاهزة")
+                    .setMessage("نسختك " + Updater.myName(this) + ". أنزّل الجديدة وأفتح لك التثبيت؟\n\nإعلاناتك وخطواتك المحفوظة تبقى زي ما هي.")
+                    .setPositiveButton("حدّث", (d, w) -> Updater.install(this))
+                    .setNegativeButton("بعدين", null).show();
+        });
+    }
 
     private LinearLayout row(View a, View b) {
         LinearLayout r = new LinearLayout(this);
@@ -84,6 +108,13 @@ public class MainActivity extends Activity {
 
     private void fillList() {
         list.removeAllViews();
+        if (latest > Updater.myCode(this)) {
+            LinearLayout up = card(this);
+            up.setBackground(round(this, GOLD, 16));
+            up.addView(tv(this, "⬆️ نسخة " + (latestName.isEmpty() ? "جديدة" : latestName) + " جاهزة — اضغط هنا للتحديث", 15, INK, true));
+            up.setOnClickListener(v -> Updater.install(this));
+            list.addView(up);
+        }
         List<Ad> ads = Ad.all(this);
         int live = 0, sold = 0;
         for (Ad a : ads) { if (a.posted() && a.hasUrl()) live++; if (a.sold()) sold++; }
