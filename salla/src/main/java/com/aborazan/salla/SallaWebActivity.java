@@ -220,7 +220,7 @@ public class SallaWebActivity extends Activity {
             try { cfg = new org.json.JSONObject().put("product", Store.intlProduct(this)).put("types", Store.intlTypes(this)).put("postal", Store.intlPostal(this)).put("maxFee", Store.intlMaxFee(this)).toString(); }
             catch (Exception e) { cfg = "{}"; }
             pending = "SP.intlBatch(" + inos + "," + cfg + ")";
-            if (i.getBooleanExtra("bg", false)) { i.removeExtra("bg"); goBack(); } else startRun();
+            i.removeExtra("bg"); startRun(); // he watches it: Salla's screen stays in front
             lines.setLength(0);
             note("🌍 طلبات دولية: " + inos);
             aborted = false; pageRetried = false;
@@ -375,12 +375,11 @@ public class SallaWebActivity extends Activity {
             // a long list: the run (and the page above the other apps) kept alive, 5 minutes from each order
             root.removeCallbacks(endRunLater); root.removeCallbacks(unfloatLater);
             if (!running) startRun(); else root.postDelayed(endRunLater, 5 * 60_000L);
-            floatOut();
         }); }
         /** An order already changed but not finished: a WhatsApp line to the staff number, then the list goes on. */
         @JavascriptInterface public void intlWarn(String text) { runOnUiThread(() -> {
             note(text);
-            boolean ok = Bubble.sendToStaff(intlStaff, text, null, () -> runOnUiThread(() -> run("window.__warnDone=1")));
+            boolean ok = Bubble.sendToStaff(intlStaff, text, null, () -> runOnUiThread(() -> backToSalla(() -> run("window.__warnDone=1"))));
             if (!ok) run("window.__warnDone=1");
         }); }
         /** One international order couldn't be done (its reason): told on WhatsApp, and the batch goes on. */
@@ -748,7 +747,7 @@ public class SallaWebActivity extends Activity {
         if (label != null) fs.add(label);
         if (inv != null) fs.add(inv);
         note("📤 يرسل أوراق الطلب لرقمك +" + intlStaff);
-        boolean ok = Bubble.sendToStaff(intlStaff, t.toString().trim(), fs, () -> runOnUiThread(() -> run("window.__intlDone=1")));
+        boolean ok = Bubble.sendToStaff(intlStaff, t.toString().trim(), fs, () -> runOnUiThread(() -> backToSalla(() -> run("window.__intlDone=1"))));
         if (!ok) { note("⚠️ خدمة الفقاعة مطفية — ما انرسلت الأوراق"); run("window.__intlWhy='خدمة الفقاعة مطفية';window.__intlDone=2"); }
     }
 
@@ -890,6 +889,18 @@ public class SallaWebActivity extends Activity {
         floating = false;
         Bubble.release(root);
         try { setContentView(root); } catch (Exception ignored) {}
+    }
+
+    /** International list: after WhatsApp, Salla's screen back in front (he watches the next order), then «then». */
+    private void backToSalla(Runnable then) {
+        if (!intlBatch) { then.run(); return; }
+        try {
+            startActivity(new Intent(this, SallaWebActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_NEW_TASK));
+            android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            if (am != null) am.moveTaskToFront(getTaskId(), 0);
+            note("↩️ رجعت لشاشة سلة");
+        } catch (Exception e) { note("↩️ ما قدرت أرجع لشاشة سلة: " + e); }
+        root.postDelayed(then, 1500);
     }
 
     @Override protected void onStop() { super.onStop(); floatOut(); }
