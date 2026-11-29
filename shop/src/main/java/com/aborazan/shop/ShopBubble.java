@@ -311,7 +311,7 @@ public class ShopBubble extends AccessibilityService {
     }
 
     private void picked(AccessibilityNodeInfo r, AccessibilityNodeInfo row, String name, String how) {
-        Journal.w(this, "✅ اخترت «" + name + "» — " + how + "  [" + firstText(row, 0).trim() + "]");
+        Journal.w(this, "✅ اخترت «" + name + "» — " + how + "  [في القائمة: " + rowTitle(row) + "]");
         if (!clickable(row).performAction(AccessibilityNodeInfo.ACTION_CLICK)) tapOn(row);
         nextName(r);
     }
@@ -355,6 +355,20 @@ public class ShopBubble extends AccessibilityService {
                 return;
             }
 
+            // 1b) After 3+ letters: if only one chat in the results starts with what's typed, that's the group.
+            if (query == 0 && typed >= 3) {
+                String pre = loose(letters.substring(0, typed));
+                AccessibilityNodeInfo only = null;
+                int count = 0;
+                for (AccessibilityNodeInfo rw : resultRows(r))
+                    if (loose(rowTitle(rw)).startsWith(pre)) { only = rw; count++; }
+                if (count == 1) {
+                    picked(r, only, name, "الوحيد اللي يبدأ بـ«" + letters.substring(0, typed) + "»");
+                    h.postDelayed(this, 750);
+                    return;
+                }
+            }
+
             // 2) Type the name letter by letter; after each letter look again, and take it as soon as it shows.
             if (query == 0 && typed < letters.length()) {
                 AccessibilityNodeInfo edit = searchField(r);
@@ -373,7 +387,7 @@ public class ShopBubble extends AccessibilityService {
                 Bundle b = new Bundle();
                 b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, q);
                 edit.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
-                h.postDelayed(this, typed == letters.length() ? 900 : 450);
+                h.postDelayed(this, typed == letters.length() ? 800 : 300);
                 return;
             }
             if (query == 0) {
@@ -384,7 +398,11 @@ public class ShopBubble extends AccessibilityService {
                     h.postDelayed(this, 750);
                     return;
                 }
-                Journal.w(ShopBubble.this, "كتبت الاسم كامل وما طلع (" + rows.size() + " نتيجة: " + seen(r) + ") — أجرب كلمة كلمة");
+                StringBuilder sb = new StringBuilder();
+                for (int k = 0; k < rows.size() && k < 4; k++)
+                    sb.append(k > 0 ? " | " : "").append(rowTitle(rows.get(k))).append(" {").append(loose(rowTitle(rows.get(k)))).append("}");
+                Journal.w(ShopBubble.this, "كتبت الاسم كامل وما طلع — أبي {" + loose(name) + "} وشفت " + rows.size() + ": "
+                        + (sb.length() == 0 ? "ولا شي" : sb) + " — أجرب كلمة كلمة");
                 query = 1;
             }
 
@@ -525,13 +543,29 @@ public class ShopBubble extends AccessibilityService {
 
     /** True when the text is the group name — alone, or as the first part of "Name, last message…". */
     private static boolean sameName(String text, String want) {
-        String got = norm(text);
-        if (got.equals(want)) return true;
+        String w = loose(want);
+        if (w.isEmpty()) return false;
+        if (loose(text).equals(w)) return true;
         for (String part : java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFKC).split("[,،\\n|·:]")) {
-            String p = norm(part);
-            if (!p.isEmpty()) return p.equals(want);
+            String p = loose(part);
+            if (!p.isEmpty()) return p.equals(w);
         }
         return false;
+    }
+
+    /** For comparing names: no spaces, tatweel, emoji or symbols, and ٠١٢ = 012 ("مركز اهل" = "مركزاهل"). */
+    static String loose(String c) {
+        String t = norm(c).replace(" ", "");
+        StringBuilder sb = new StringBuilder(t.length());
+        for (char ch : t.toCharArray()) sb.append(ch >= '٠' && ch <= '٩' ? (char) ('0' + (ch - '٠')) : ch >= '۰' && ch <= '۹' ? (char) ('0' + (ch - '۰')) : ch);
+        return sb.toString();
+    }
+
+    /** The chat name of a result row (its first text, before any ", last message"). */
+    private static String rowTitle(AccessibilityNodeInfo row) {
+        String t = firstText(row, 0);
+        for (String part : t.split("[,،\\n]")) if (!part.trim().isEmpty()) return part.trim();
+        return t.trim();
     }
 
     /** Rows of the result list (clickable things that carry some text). */
