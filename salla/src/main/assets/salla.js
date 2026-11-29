@@ -1388,6 +1388,29 @@
     }
     var pin = await until(function () { return field('الرمز البريدي'); }, 8000, 'خانة الرمز البريدي');
     if (!pin) return false;
+    // never touch the map: no scrolling, no focus, no taps — the value is set quietly, then checked the country stayed
+    function quiet(el, v) {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v);
+      el.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+    }
+    function where() {
+      var t = clean((addrPanel() || p).innerText);
+      return { ksa: /السعودية/.test(t), short: !!shortBox(), city: (t.match(/(DUBAI|ABU DHABI|SHARJAH|AJMAN|دبي|أبوظبي|الشارقة|عجمان)/i) || [''])[0] };
+    }
+    var w0 = where();
+    async function moved() {
+      var w = where();
+      if ((w.ksa && !w0.ksa) || (w.short && !w0.short) || (w0.city && w.city && w.city != w0.city)) {
+        L('⛔ الخريطة غيّرت العنوان — ما حفظت');
+        window.__why = 'الخريطة غيّرت العنوان — ما حفظت';
+        var cx = buttons('إلغاء تعديلات العنوان')[0]; if (cx) cx.click();
+        await until(function () { return addrPanel() ? null : 1; }, 4000, null);
+        var lv = buttons('مغادرة')[0]; if (lv && vis(lv)) lv.click();
+        return true;
+      }
+      return false;
+    }
     var sin = field('الشارع'), changed = false;
     if (sin && !clean(sin.value)) {
       // the street: from «وصف العنوان» (a part with Street / St / Road / شارع), else the district, else «Main Street»
@@ -1395,31 +1418,35 @@
       var dv = desc ? clean(desc.value) : '';
       var part = dv.split(/[,،]/).map(clean).filter(function (x) { return /street|\bst\b|road|\brd\b|avenue|شارع|طريق/i.test(x); })[0];
       var st = part || (dist && clean(dist.value) ? clean(dist.value) + ' Street' : 'Main Street');
-      if (!onScreen(sin)) { sin.scrollIntoView({ block: 'center' }); await sleep(400); }
-      sin.focus(); typeInto(sin, st); sin.blur && sin.blur();
+      quiet(sin, st);
       L('الشارع: ' + st); changed = true;
       await sleep(600);
     }
     if (!clean(pin.value)) {
-      if (!onScreen(pin)) { pin.scrollIntoView({ block: 'center' }); await sleep(400); }
-      pin.focus(); typeInto(pin, postal); pin.blur && pin.blur();
+      quiet(pin, postal);
       L('الرمز البريدي: ' + postal); changed = true;
     }
     if (!changed) {
       L('العنوان كامل (الشارع والرمز البريدي)');
-      var cx = buttons('إلغاء تعديلات العنوان')[0]; if (cx) await press(cx, 'إلغاء تعديلات العنوان');
+      var cx = buttons('إلغاء تعديلات العنوان')[0]; if (cx) cx.click();
       await until(function () { return addrPanel() ? null : 1; }, 4000, null);
-      var lv = buttons('مغادرة')[0]; if (lv && vis(lv)) await press(lv, 'مغادرة');
+      var lv = buttons('مغادرة')[0]; if (lv && vis(lv)) lv.click();
       return true;
     }
     await sleep(1500);
+    if (await moved()) return false;
     var cs = await until(function () { var c = couriers(); return c.length ? c : null; }, 10000, 'شركات الشحن بعد الرمز');
     if (!cs) return false;
     var dhl = cs.filter(function (r) { return /DHL/i.test(r.getAttribute('aria-label') || ''); })[0] || cs[0];
-    await press(dhl, 'اختار ' + (dhl.getAttribute('aria-label') || 'الشركة').replace('Select ', ''));
-    await until(function () { return dhl.checked ? 1 : null; }, 3000, null);
+    // a direct click on the radio itself (no scrolling, no tap on its place on screen)
+    dhl.click(); L('اختار ' + (dhl.getAttribute('aria-label') || 'الشركة').replace('Select ', ''));
+    if (!(await until(function () { return dhl.checked ? 1 : null; }, 3000, null))) {
+      dhl.checked = true; dhl.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+    }
     var pi = inner(byIdDeep('editable-input-' + dhl.value));
-    if (pi && !isNaN(ship0) && Math.abs(parseFloat(digits(pi.value)) - ship0) > 0.01) { setVal(pi, String(ship0)); pi.blur && pi.blur(); L('سعر الشحن رجّعته ' + ship0); }
+    if (pi && !isNaN(ship0) && Math.abs(parseFloat(digits(pi.value)) - ship0) > 0.01) { quiet(pi, String(ship0)); L('سعر الشحن رجّعته ' + ship0); }
+    await sleep(800);
+    if (await moved()) return false;
     var ok = await saveTab('حفظ تعديلات العنوان', '#mobile-edit-panel-address');
     if (!ok) {
       // what Salla says under its fields («الشارع مطلوب» …)
