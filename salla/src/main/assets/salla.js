@@ -1394,6 +1394,10 @@
   async function fixPostal(no, postal) {
     var sp = digits(clean((shipPanel(no) || document.body).innerText)).match(/([0-9]+\.[0-9]{2})/);
     var ship0 = sp ? parseFloat(sp[1]) : NaN;
+    // the city as the order shows it («Muscat، MUSCAT Muscat, OM» → Muscat)
+    var apS = [].slice.call((orderView(no) || document).querySelectorAll('s-panel')).filter(function (x) { var h = x.querySelector('s-panel-head'); return h && clean(h.innerText).indexOf('عنوان التوصيل') == 0; })[0];
+    var savedCity = apS ? clean(clean(apS.innerText).replace('عنوان التوصيل', '').split(/[،,]/)[0]) : '';
+    if (/^اختر|^ابحث/.test(savedCity) || /[0-9]/.test(savedCity)) savedCity = '';
     if (!(await openTab('address', 'تعديل عنوان التوصيل'))) return false;
     var p = await until(addrPanel, 5000, null); if (!p) return false;
     // a required field by its label (the input right after it, inside the shadow root)
@@ -1462,7 +1466,7 @@
     // the city alone («Dubai»): the city dropdown, else the district, else the first part of «وصف العنوان»
     var dist0 = field('اختر الحي'), desc0 = field('وصف العنوان');
     var desc0v = desc0 ? clean(desc0.value) : '';
-    var city = w0.city || (dist0 && clean(dist0.value)) || (desc0 ? clean(desc0.value).split(/[,،]/)[0] : '');
+    var city = w0.city || (dist0 && clean(dist0.value)) || (desc0 ? clean(desc0.value).split(/[,،]/)[0] : '') || savedCity;
     if (/^اختر/.test(city)) city = '';
     city = city ? city.charAt(0).toUpperCase() + city.slice(1).toLowerCase() : '';
     // nothing to go by (no city, district or description): the country itself («Qatar», «UAE» …)
@@ -1553,6 +1557,43 @@
       return false;
     }
     if (await moved()) return false;
+    // dropdowns still empty after the spot (Oman: «ابحث عن الولاية» / «ابحث عن المنطقة»): each one opened, the city typed, the closest picked
+    var AR_CITY = { 'muscat': 'مسقط', 'doha': 'الدوحة', 'dubai': 'دبي', 'abu dhabi': 'أبوظبي', 'sharjah': 'الشارقة', 'kuwait': 'الكويت', 'manama': 'المنامة', 'salalah': 'صلالة', 'sohar': 'صحار', 'nizwa': 'نزوى', 'amman': 'عمّان', 'cairo': 'القاهرة' };
+    function drops() {
+      var out = [], cur = null;
+      all(addrPanel() || p).forEach(function (e) {
+        if (e.id == 'af-dropdown-label') { cur = { label: clean(e.textContent), btn: null }; }
+        else if (cur && !cur.btn && e.tagName == 'BUTTON') cur.btn = e;
+        else if (cur && e.id == 'af-dropdown-value') { cur.val = clean(e.textContent); out.push(cur); cur = null; }
+      });
+      return out;
+    }
+    var cityKey = (city || savedCity || '').toLowerCase(), cityAr = AR_CITY[cityKey] || '';
+    for (var dd = 0; dd < 4; dd++) {
+      var empty = drops().filter(function (d) { return d.btn && !/الدولة/.test(d.label) && (!d.val || /^(ابحث|اختر)/.test(d.val)); })[0];
+      if (!empty) break;
+      L('القائمة «' + empty.label + '» فاضية — أختار لها');
+      var droot = empty.btn.getRootNode();
+      var before = all().filter(function (e) { return e.tagName == 'INPUT' && vis(e); });
+      tapEvents(empty.btn); await sleep(300); try { empty.btn.click(); } catch (e) {}
+      await sleep(1200);
+      // its search box (a new visible input), the city typed into it
+      var din = all().filter(function (e) { return e.tagName == 'INPUT' && vis(e) && before.indexOf(e) < 0 && (e.type || 'text') == 'text'; })[0]
+        || all(droot).filter(function (e) { return e.tagName == 'INPUT' && vis(e) && /ابحث|بحث|search/i.test((e.placeholder || '') + (e.getAttribute('aria-label') || '')); })[0];
+      function dopts() { return all().filter(function (e) { return e.getAttribute && /^(option|menuitem|menuitemradio)$/.test(e.getAttribute('role') || '') && vis(e) && clean(e.textContent); }); }
+      var os = dopts();
+      if (din && (cityAr || cityKey)) {
+        await keyType(din, cityAr || city || savedCity); await sleep(1200);
+        os = dopts();
+        if (!os.length && cityAr && (city || savedCity)) { await keyType(din, city || savedCity); await sleep(1200); os = dopts(); }
+        if (!os.length) { await keyType(din, ''); await sleep(1000); os = dopts(); }
+      }
+      if (!os.length) { L('⛔ «' + empty.label + '»: ما طلعت خيارات'); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); break; }
+      var best = os.filter(function (o) { var t = clean(o.textContent).toLowerCase(); return (cityAr && t.indexOf(cityAr) >= 0) || (cityKey && t.indexOf(cityKey) >= 0); })[0] || os[0];
+      L('«' + empty.label + '»: اخترت «' + clean(best.textContent) + '»');
+      tapEvents(best); await sleep(300); if (vis(best)) { try { best.click(); } catch (e) {} }
+      await sleep(1800); // the next list loads after this one
+    }
     // after the spot: the street and the postal code (picking it may have wiped them)
     // after the spot: every text field in English (Salla refuses Arabic in the district and the street), the postal code filled
     var AR = /[\u0600-\u06FF]/;
@@ -1593,8 +1634,18 @@
     }
     await sleep(1500);
     if (await moved()) return false;
-    var cs = await until(function () { var c = couriers(); return c.length ? c : null; }, 10000, 'شركات الشحن بعد الرمز');
-    if (!cs) return false;
+    var tc0 = Date.now();
+    var cs = await until(function () { var c = couriers(); return c.length ? c : (noCouriers() && Date.now() - tc0 > 6000 ? 'none' : null); }, 10000, 'شركات الشحن بعد الرمز');
+    if (cs === 'none') cs = null;
+    if (!cs) {
+      var nm = drops().filter(function (d) { return !d.val || /^(ابحث|اختر)/.test(d.val); }).map(function (d) { return d.label.replace(/\*$/, '').replace(/^اختر /, ''); });
+      window.__why = 'لا توجد طرق شحن — العنوان ناقص' + (nm.length ? ' (' + nm.join('، ') + ')' : '') + '، كمّله بيدك';
+      L('⛔ ' + window.__why);
+      var cx3 = buttons('إلغاء تعديلات العنوان')[0]; if (cx3) cx3.click();
+      await until(function () { return addrPanel() ? null : 1; }, 4000, null);
+      var lv3 = buttons('مغادرة')[0]; if (lv3 && vis(lv3)) lv3.click();
+      return false;
+    }
     var dhl = cs.filter(function (r) { return /DHL/i.test(r.getAttribute('aria-label') || ''); })[0] || cs[0];
     // a direct click on the radio itself (no scrolling, no tap on its place on screen)
     dhl.click(); L('اختار ' + (dhl.getAttribute('aria-label') || 'الشركة').replace('Select ', ''));
