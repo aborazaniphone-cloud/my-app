@@ -61,6 +61,12 @@
     }
     document.title = store;
   }
+  // the store's address (a line still with Arabic and ending in «SA»): the English one from the settings
+  var addr = (window.__storeAddrEn || '').trim();
+  if (addr) left = left.filter(function (n) {
+    if (/\bSA\s*$/.test(n.nodeValue.trim()) || /Jeddah|جدة/.test(n.nodeValue)) { n.nodeValue = addr; return false; }
+    return true;
+  });
   ['input', 'textarea'].forEach(function (tg) { [].forEach.call(document.querySelectorAll(tg), function (e) { if (e.value) e.value = tr(e.value); if (e.placeholder) e.placeholder = tr(e.placeholder); }); });
   [].forEach.call(document.querySelectorAll('[alt],[title]'), function (e) { if (e.alt) e.alt = tr(e.alt); if (e.title) e.title = tr(e.title); });
   // left to right, like an English invoice

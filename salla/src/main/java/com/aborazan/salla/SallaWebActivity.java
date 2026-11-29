@@ -578,7 +578,7 @@ public class SallaWebActivity extends Activity {
                     String js = asset("invoice_en.js");
                     if (js == null) { writeInvoice(v, no, t0); return; }
                     stage("يترجم الفاتورة للإنجليزي", t0);
-                    v.evaluateJavascript("window.__storeEn=" + org.json.JSONObject.quote(Store.storeEn(SallaWebActivity.this)) + ";" + js, res -> {
+                    v.evaluateJavascript("window.__storeEn=" + org.json.JSONObject.quote(Store.storeEn(SallaWebActivity.this)) + ";window.__storeAddrEn=" + org.json.JSONObject.quote(Store.storeAddrEn(SallaWebActivity.this)) + ";" + js, res -> {
                         try {
                             org.json.JSONObject r = new org.json.JSONObject(new org.json.JSONArray("[" + res + "]").getString(0));
                             org.json.JSONArray left = r.optJSONArray("left");
@@ -602,7 +602,7 @@ public class SallaWebActivity extends Activity {
             note("⛔ علّق 25 ثانية عند: " + invStage + " — يجرب الطريقة الثانية");
             String js = intlBatch ? asset("invoice_en.js") : null;
             if (js == null) { drawInvoice(myWeb, no, t0); return; }
-            myWeb.evaluateJavascript("window.__storeEn=" + org.json.JSONObject.quote(Store.storeEn(SallaWebActivity.this)) + ";" + js,
+            myWeb.evaluateJavascript("window.__storeEn=" + org.json.JSONObject.quote(Store.storeEn(SallaWebActivity.this)) + ";window.__storeAddrEn=" + org.json.JSONObject.quote(Store.storeAddrEn(SallaWebActivity.this)) + ";" + js,
                     r -> myWeb.postDelayed(() -> { if (mine == invSeq) drawInvoice(myWeb, no, t0); }, 700));
         }, 25000);
     }

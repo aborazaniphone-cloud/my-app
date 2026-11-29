@@ -1457,7 +1457,11 @@
     var city = w0.city || (dist0 && clean(dist0.value)) || (desc0 ? clean(desc0.value).split(/[,،]/)[0] : '');
     if (/^اختر/.test(city)) city = '';
     city = city ? city.charAt(0).toUpperCase() + city.slice(1).toLowerCase() : '';
-    var q = city;
+    // nothing to go by (no city, district or description): the country itself («Qatar», «UAE» …)
+    var COUNTRY = { 'UAE': 'United Arab Emirates', 'Kuwait': 'Kuwait', 'Qatar': 'Qatar', 'Bahrain': 'Bahrain', 'Oman': 'Oman', 'Jordan': 'Jordan', 'Egypt': 'Egypt', 'Iraq': 'Iraq', 'Lebanon': 'Lebanon' };
+    var q = city || COUNTRY[cName] || w0.country;
+    if (!city) L('الخريطة: ما فيه مدينة ولا حي — أبحث بالدولة «' + q + '»');
+    var pickedText = '';
     // the search box above the map: by its label («بحث عن عنوان» as aria-label / placeholder / title), else the one combobox that isn't the short-address one
     function searchBox() {
       var sh = shortBox();
@@ -1511,7 +1515,7 @@
         L('الخريطة: طلعت ' + opts.length + ' اقتراحات');
         var cl = (city || '').toLowerCase();
         var op = opts.filter(function (e) { return cl && clean(e.textContent).toLowerCase().indexOf(cl) >= 0; })[0] || opts[0];
-        var ot = clean(op.textContent);
+        var ot = clean(op.textContent); pickedText = ot;
         L('الخريطة: اخترت «' + ot + '»');
         tapEvents(op);
         await sleep(500);
@@ -1541,7 +1545,9 @@
     // after the spot: the street and the postal code (picking it may have wiped them)
     // after the spot: every text field in English (Salla refuses Arabic in the district and the street), the postal code filled
     var AR = /[\u0600-\u06FF]/;
-    var cityEn = city && !AR.test(city) ? city : 'Dubai';
+    // the district in English: the city typed, else the picked place's first part, else the country
+    var firstPart = clean((pickedText.split(' - ')[0] || '').split(',')[0]);
+    var cityEn = city && !AR.test(city) ? city : (firstPart && !AR.test(firstPart) ? firstPart : (COUNTRY[cName] || cName || 'City'));
     var engDesc = desc0v && !AR.test(desc0v) ? desc0v : cityEn + (cName ? ', ' + cName : '');
     function streetEn() {
       var part = engDesc.split(/[,،]/).map(clean).filter(function (x) { return /street|\bst\b|road|\brd\b|avenue/i.test(x) && !AR.test(x); })[0];
@@ -1607,7 +1613,12 @@
   }
   async function intlOne(no, cfg) {
     var P = cfg.product;
-    if (!(await openOrder(no))) { window.__why = 'ما لقيت الطلب #' + no + ' في سلة'; return false; }
+    if (!(await openOrder(no))) {
+      L('ما انفتح #' + no + ' — أجرب مرة ثانية');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await sleep(2000);
+      if (!(await openOrder(no))) { window.__why = 'ما لقيت الطلب #' + no + ' في سلة'; return false; }
+    }
     var ov = clean((orderView(no) || document.body).innerText);
     if (ov.indexOf('الطلب مدفوع') < 0 && ov.indexOf('متبقي على العميل') < 0) { window.__why = 'الطلب غير مدفوع'; return false; }
     var originals = [];
