@@ -126,7 +126,7 @@ public class SallaWebActivity extends Activity {
         });
         root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
-        else web.loadUrl(HOME);
+        web.loadUrl(HOME);
         takeOrder(getIntent());
     }
 
