@@ -1411,7 +1411,17 @@
     var w0 = where();
     async function moved() {
       var w = where();
-      if (/السعودية/.test(w.country) && !/السعودية/.test(w0.country) || (w.short && !w0.short) || w.country != w0.country || w.city != w0.city) {
+      // the same place written another way counts as the same (الامارات = الإمارات العربية المتحدة, DUBAI = Dubai = دبي)
+      var SAME = [/امارات|إمارات|emirates|uae/i, /dubai|دبي/i, /abu ?dhabi|أبوظبي|ابوظبي|أبو ظبي/i, /sharjah|الشارقة/i, /ajman|عجمان/i, /kuwait|الكويت/i, /qatar|قطر/i, /bahrain|البحرين/i, /oman|عمان/i, /jordan|الأردن|الاردن/i, /egypt|مصر/i];
+      function same(a, b) {
+        if (!a || !b) return true; // one side empty: not a real change
+        if (norm(a) == norm(b) || a.toLowerCase() == b.toLowerCase()) return true;
+        return SAME.some(function (r) { return r.test(a) && r.test(b); });
+      }
+      var ksa = /السعودية|saudi/i.test(w.country) && !/السعودية|saudi/i.test(w0.country);
+      var bad = ksa || (ksa && w.short && !w0.short) || !same(w.country, w0.country) || !same(w.city, w0.city);
+      L('الخريطة: قبل «' + w0.country + ' / ' + w0.city + '» ← بعد «' + w.country + ' / ' + w.city + '»' + (w.short && !w0.short ? ' (ظهرت خانة العنوان المختصر)' : ''));
+      if (bad) {
         L('⛔ الخريطة غيّرت العنوان — ما حفظت');
         window.__why = 'الخريطة غيّرت العنوان — ما حفظت';
         var cx = buttons('إلغاء تعديلات العنوان')[0]; if (cx) cx.click();
