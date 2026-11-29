@@ -1396,8 +1396,17 @@
     }
     // the country and the city as Salla shows them (its two dropdowns)
     function where() {
-      var v = all(addrPanel() || p).filter(function (e) { return e.id == 'af-dropdown-value'; }).map(function (e) { return clean(e.textContent); });
-      return { country: v[0] || '', city: v[1] || '', short: !!shortBox() };
+      // each dropdown's value under its own label («اختر الدولة» / «اختر المدينة»); a placeholder («اختر …») counts as empty
+      var els = all(addrPanel() || p), lab = '', got = {};
+      els.forEach(function (e) {
+        if (e.id == 'af-dropdown-label') lab = clean(e.textContent);
+        else if (e.id == 'af-dropdown-value') {
+          var v = clean(e.textContent); if (/^اختر/.test(v)) v = '';
+          if (/الدولة/.test(lab) && got.country == null) got.country = v;
+          else if (/المدينة/.test(lab) && got.city == null) got.city = v;
+        }
+      });
+      return { country: got.country || '', city: got.city || '', short: !!shortBox() };
     }
     var w0 = where();
     async function moved() {
@@ -1421,11 +1430,14 @@
       return true;
     }
     // Salla wants a spot on the map: «بحث عن عنوان» above it, the city + country, its first suggestion (the map itself is never touched)
-    var EN = { 'الامارات': 'United Arab Emirates', 'الإمارات': 'United Arab Emirates', 'الكويت': 'Kuwait', 'قطر': 'Qatar', 'البحرين': 'Bahrain', 'عمان': 'Oman', 'سلطنة عمان': 'Oman', 'الأردن': 'Jordan', 'الاردن': 'Jordan', 'مصر': 'Egypt', 'العراق': 'Iraq', 'لبنان': 'Lebanon' };
-    var cName = EN[w0.country] || w0.country, city = w0.city;
-    var dist0 = field('اختر الحي'), dName = dist0 ? clean(dist0.value) : '';
-    if (dName && city && dName.toLowerCase() == city.toLowerCase()) dName = '';
-    var q = [dName, city, cName].filter(Boolean).join(', ');
+    var EN = { 'الامارات': 'UAE', 'الإمارات': 'UAE', 'الكويت': 'Kuwait', 'قطر': 'Qatar', 'البحرين': 'Bahrain', 'عمان': 'Oman', 'سلطنة عمان': 'Oman', 'الأردن': 'Jordan', 'الاردن': 'Jordan', 'مصر': 'Egypt', 'العراق': 'Iraq', 'لبنان': 'Lebanon' };
+    var cName = EN[w0.country] || '';
+    // the city alone («Dubai»): the city dropdown, else the district, else the first part of «وصف العنوان»
+    var dist0 = field('اختر الحي'), desc0 = field('وصف العنوان');
+    var city = w0.city || (dist0 && clean(dist0.value)) || (desc0 ? clean(desc0.value).split(/[,،]/)[0] : '');
+    if (/^اختر/.test(city)) city = '';
+    city = city ? city.charAt(0).toUpperCase() + city.slice(1).toLowerCase() : '';
+    var q = city;
     // the search box above the map: by its label («بحث عن عنوان» as aria-label / placeholder / title), else the one combobox that isn't the short-address one
     function searchBox() {
       var sh = shortBox();
@@ -1472,7 +1484,7 @@
     else L('لقيت خانة البحث فوق الخريطة');
     if (sb && q) {
       for (var tq = 0; tq < 2 && !picked; tq++) {
-        var qq = tq ? [city, cName].filter(Boolean).join(', ') : q;
+        var qq = tq ? [city, cName].filter(Boolean).join(' ') : q;
         await keyType(sb, qq); L('الخريطة: كتبت «' + qq + '»');
         var opts = await until(function () { var o = options(sb); return o.length ? o : null; }, 8000, null);
         if (!opts) { L('الخريطة: ما طلعت اقتراحات'); continue; }
