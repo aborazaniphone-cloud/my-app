@@ -515,6 +515,10 @@ final class Order {
         long now = System.currentTimeMillis();
         for (Order o : all(c)) {
             if (o.done || o.raw.isEmpty() || now - o.at > 10 * 60_000L || (o.missing().isEmpty() && (o.hasShort() || o.intl()))) continue;
+            // never into an order already in Salla, or a complete one (pickup/no shipping too), or another customer's
+            if (!o.sallaNo.isEmpty() || o.missing().isEmpty()) continue;
+            String a = o.phone.replaceAll("\\D", ""), b = n.phone.replaceAll("\\D", "");
+            if (a.length() >= 7 && b.length() >= 7 && !a.endsWith(b.length() > 9 ? b.substring(b.length() - 9) : b) && !b.endsWith(a.length() > 9 ? a.substring(a.length() - 9) : a)) continue;
             o.merge(n);
             o.at = now;
             o.save(c);
