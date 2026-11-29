@@ -154,6 +154,20 @@ final class Catalog {
         return s;
     }
 
+    private static final Pattern OPT = Pattern.compile("[(（\\[][^()（）\\[\\]]*\\p{L}[^()（）\\[\\]]*[)）\\]]");
+    private static final Pattern PLACE = Pattern.compile("^(?:حي|شارع|ش\\.|طريق|مدينة|محافظة|منطقة|عمارة|مبنى|شقة|بجوار|جنب|قرب|مقابل|خلف|بعد|ص\\.?ب|الرمز|رمز|العنوان|موقع|اللوكيشن)(?![\\p{L}])");
+    /** A line with no «الطلب:» above it that is still a product: an option in brackets or a quantity marker,
+     *  or (when the address comes from the short code / no shipping) any line that isn't a place. */
+    static boolean looksLikeItem(String line, boolean addrKnown) {
+        String b = line.replaceAll("^[\\s*•\\-–▪️🔹🔸📌✅🛍️📦]+", "").trim();
+        if (b.replaceAll("[^\\p{L}]", "").length() < 2) return false;
+        if (STOP.matcher(b).matches() || PLACE.matcher(b).find()) return false;
+        String t = " " + b + " ";
+        if (OPT.matcher(b).find() || QTY_X.matcher(t).find() || QTY_N.matcher(t).find() || QTY.matcher(t).find()) return true;
+        for (String[] w : QTY_WORDS) if (t.contains(" " + w[0] + " ")) return true;
+        return addrKnown;
+    }
+
     static Item item(String line) {
         Item it = new Item();
         String t = " " + line + " ";

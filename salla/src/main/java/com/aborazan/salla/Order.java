@@ -255,6 +255,17 @@ final class Order {
             else addr.add(line);
         }
 
+        // no «الطلب:» line: product lines are still found among the leftover lines
+        if (o.items.isEmpty()) {
+            boolean addrKnown = !o.shortAddr.isEmpty() || "pickup".equals(o.ship);
+            for (java.util.Iterator<String> it = addr.iterator(); it.hasNext(); ) {
+                String l = it.next();
+                if (cityIn(l) != null && !addrKnown) continue;
+                if (!Catalog.looksLikeItem(l, addrKnown && cityIn(l) == null)) continue;
+                Catalog.Item ci = Catalog.item(l);
+                if (ci != null && !ci.query.isEmpty()) { o.items.add(ci); it.remove(); }
+            }
+        }
         String a = String.join(" - ", addr).trim();
         String pad = " " + norm(text.replace('_', ' ').replace('-', ' ')) + " ";
         for (String[] c : COUNTRIES) {
