@@ -126,7 +126,6 @@ public class QuickActivity extends Activity {
         float sum = 0;
         boolean sumKnown = !items.isEmpty();
         for (Catalog.Match mm : items) {
-            if (mm.product == null && itemsBad == null) itemsBad = "«" + mm.item.query + "»" + (mm.options.isEmpty() ? " مو في منتجاتي" : " يطابق أكثر من منتج — اكتبه أوضح");
             float t = mm.total();
             if (t < 0) sumKnown = false; else sum += t;
         }
@@ -300,8 +299,8 @@ public class QuickActivity extends Activity {
             StringBuilder b = new StringBuilder("⚠️ «" + mm.item.query + "»: ");
             for (int i = 0; i < Math.min(3, mm.options.size()); i++) b.append(i == 0 ? "" : " / ").append(mm.options.get(i).name);
             t = b.toString();
-        } else t = "⛔ «" + mm.item.query + "» مو في منتجاتي";
-        TextView tx = tv(this, t, 12, mm.product != null ? INK : RED, mm.product == null);
+        } else t = "• " + mm.item.query + " × " + mm.item.qty + (Catalog.parse(mm.item.price) >= 0 ? " = " + Order.money(Catalog.parse(mm.item.price)) : "");
+        TextView tx = tv(this, t, 12, INK, false);
         tx.setPadding(dp(this, 6), 0, 0, 0);
         row.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
         return row;

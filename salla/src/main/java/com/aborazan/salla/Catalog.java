@@ -73,8 +73,10 @@ final class Catalog {
     static List<Product> all(Context c) {
         List<Product> out = new ArrayList<>();
         try {
+            // «منتجاتي» was removed: products are found in Salla by the name in the message
             File f = file(c);
-            if (!f.exists()) return out;
+            if (f.exists()) clear(c);
+            if (true) return out;
             byte[] b = java.nio.file.Files.readAllBytes(f.toPath());
             JSONArray a = new JSONArray(new String(b, StandardCharsets.UTF_8));
             for (int i = 0; i < a.length(); i++) out.add(Product.of(a.getJSONObject(i)));

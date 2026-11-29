@@ -133,6 +133,59 @@
     var b = h.closest('button');
     return !!b && (b.disabled || b.hasAttribute('disabled') || clean(b.innerText).indexOf('نفدت الكمية') >= 0);
   }
+  // «اسم المنتج (أوقية)»: the bracketed part is the option, when the whole text isn't a product of its own
+  function splitOpt(name) { var m = clean(name).match(/^(.*\S)\s*[(（]([^()（）]+)[)）]\s*$/); return m ? { base: clean(m[1]), opt: clean(m[2]) } : null; }
+  window.__ren = window.__ren || {}; window.__opt = window.__opt || {};
+  // a product with options: Salla's «خيارات المنتج» window — each group gets the value the message names, then «إضافة»
+  async function chooseOptions(name) {
+    var dlg = await until(function () { return dialogWith('خيارات المنتج'); }, 2500, null);
+    if (!dlg) return true; // no options
+    var want = window.__opt[name] || '';
+    var toks = want.split(/[،,\/+]|\s+و\s+/).map(clean).filter(Boolean);
+    function prevLabel(c) {
+      for (var e = c.previousElementSibling; e; e = e.previousElementSibling) if (e.tagName == 'LABEL' && clean(e.textContent)) return clean(e.textContent);
+      var p = c.parentElement; var l = p && p.querySelector('label'); return l ? clean(l.textContent) : '';
+    }
+    function items(c) {
+      var sr = c.shadowRoot || c, out = [];
+      if (c.tagName == 'S-SELECT') {
+        var sel = sr.querySelector('select');
+        if (sel) [].slice.call(sel.options).forEach(function (o) { if (!clean(o.textContent) || (!o.value && !o.id)) return; out.push({ text: clean(o.textContent), pick: function () { sel.value = o.value || o.id; sel.dispatchEvent(new Event('change', { bubbles: true, composed: true })); } }); });
+        return out;
+      }
+      [].slice.call(sr.querySelectorAll('input[type=radio],input[type=checkbox]')).forEach(function (inp) {
+        var lab = (inp.id && sr.querySelector('label[for="' + inp.id + '"]')) || inp.closest('label') || (inp.parentElement && inp.parentElement.querySelector('label')) || inp.nextElementSibling;
+        var t = lab ? clean(lab.textContent) : '';
+        if (!t) return;
+        out.push({ text: t, pick: function () { inp.click(); if (!inp.checked) { inp.checked = true; } inp.dispatchEvent(new Event('input', { bubbles: true, composed: true })); inp.dispatchEvent(new Event('change', { bubbles: true, composed: true })); } });
+      });
+      return out;
+    }
+    var groups = [].slice.call(dlg.querySelectorAll('s-radio, s-select, s-checkbox')), seen = [], bad = null, chose = 0;
+    for (var g = 0; g < groups.length; g++) {
+      var c = groups[g], its = items(c);
+      if (!its.length) continue;
+      var gname = clean(c.getAttribute('label') || '') || prevLabel(c) || 'الخيار';
+      seen.push(gname + ': ' + its.map(function (x) { return x.text; }).join(' / '));
+      var hit = null;
+      toks.forEach(function (tk) { if (!hit) its.forEach(function (it) { if (!hit && norm(it.text).indexOf(norm(tk)) >= 0) hit = it; }); });
+      if (!hit && its.length == 1) hit = its[0];
+      if (!hit) { bad = bad || gname; continue; }
+      hit.pick(); chose++; L('«' + name + '» — ' + gname + ': ' + hit.text);
+      await sleep(500);
+    }
+    if (bad) {
+      window.__why = '«' + name + '» له خيارات (' + seen.join(' • ') + ')' + (want ? ' — «' + want + '» ما طابق' : ' — اكتب الخيار بين قوسين بعد اسم المنتج');
+      L('⛔ ' + window.__why);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      return false;
+    }
+    var add = await until(function () { var b = buttons('إضافة').filter(function (x) { return dlg.contains(x) && !x.disabled && !x.hasAttribute('disabled'); }); return b.length ? b[b.length - 1] : null; }, 5000, 'زر «إضافة» في الخيارات');
+    if (!add) { window.__why = 'زر «إضافة» في خيارات «' + name + '» ما اشتغل'; document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return false; }
+    await press(add, 'إضافة «' + name + '» بالخيار');
+    await until(function () { return dialogWith('خيارات المنتج') ? null : 1; }, 6000, null);
+    return true;
+  }
   function productHead(name) {
     var h = null;
     document.querySelectorAll('h2,h3').forEach(function (e) { if (sameName(e.innerText, name)) h = e; });
@@ -192,9 +245,17 @@
       L('قائمة المنتجات ظهرت');
       var h = productHead(name);
       for (var k = 0; k < 12 && !h; k++) { window.scrollBy(0, innerHeight * 0.7); await sleep(400); h = productHead(name); }
+      var sp0 = splitOpt(name);
+      if (!h && sp0) {
+        window.scrollTo(0, 0); await sleep(400);
+        h = productHead(sp0.base);
+        for (var k2 = 0; k2 < 12 && !h; k2++) { window.scrollBy(0, innerHeight * 0.7); await sleep(400); h = productHead(sp0.base); }
+        if (h) { window.__ren[name] = sp0.base; window.__opt[sp0.base] = sp0.opt; L('«' + sp0.base + '» بالخيار «' + sp0.opt + '»'); name = sp0.base; }
+      }
       if (!h) { L('⛔ ما لقيت «' + name + '» في قائمة منتجات سلة'); window.__why = '«' + name + '» ما لقيته في سلة'; return; }
       if (soldOut(h)) { L('⛔ «' + name + '» نفدت كميته في سلة'); window.__why = '«' + name + '» نفدت كميته في سلة'; return; }
       await press(h.closest('button') || h, 'اختار «' + name + '»');
+      if (!(await chooseOptions(name))) return;
       var d = await until(function () { return hasText('تفاصيل الطلب') && hasText('مسح المسودة') ? 1 : null; }, 15000, 'المسودة');
       if (d) { L('✅ المسودة مفتوحة — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية'); return true; }
     } catch (e) { L('⛔ ' + e); }
@@ -400,9 +461,18 @@
       if (box) { setVal(box, q); L('كتب «' + q + '» في البحث'); h = await until(pick, 8000, null); }
       else L('⛔ ما طلعت قائمة الإضافة');
     }
+    var sp1 = splitOpt(name);
+    if (!h && sp1) {
+      var box2 = all().filter(function (e) { return e.tagName == 'INPUT' && vis(e) && e.id != 'resource-search' && (e.type == 'text' || e.type == 'search'); }).pop();
+      var q2 = clean(sp1.base.replace(/[()\[\]{}«»"'-]/g, ' ')).split(' ').slice(0, 2).join(' ');
+      if (box2) { setVal(box2, q2); L('كتب «' + q2 + '» في البحث'); }
+      h = await until(function () { var hit = null; document.querySelectorAll('button h2').forEach(function (x) { if (sameName(x.innerText, sp1.base) && vis(x)) hit = x; }); return hit; }, 8000, null);
+      if (h) { window.__ren[name] = sp1.base; window.__opt[sp1.base] = sp1.opt; L('«' + sp1.base + '» بالخيار «' + sp1.opt + '»'); name = sp1.base; }
+    }
     if (!h) { L('⛔ «' + name + '» ما لقيته في سلة'); window.__why = '«' + name + '» ما لقيته في سلة'; return false; }
     if (soldOut(h)) { L('⛔ «' + name + '» نفدت كميته في سلة'); window.__why = '«' + name + '» نفدت كميته في سلة'; return false; }
     await press(h.closest('button'), 'اختار «' + name + '»');
+    if (!(await chooseOptions(name))) return false;
     return !!(await readyRow(name));
   }
   function saveBtn() { var b = buttons('حفظ تعديلات المنتجات')[0]; return b && !b.disabled && !b.hasAttribute('disabled') ? b : null; }
@@ -1073,6 +1143,7 @@
     for (var i = 0; i < lines.length; i++) {
       var n = clean(lines[i].name), q = Math.max(1, parseInt(lines[i].qty) || 1);
       if (!row(n)) { if (!(await addProduct(n))) return false; changed = true; await sleep(700); } // a new row: let Salla finish filling it (its own price) first
+      if (window.__ren[n]) { n = window.__ren[n]; lines[i].name = n; }
       if (q > 1) { if (!(await setQty(n, q))) return false; changed = true; }
     }
     var flex = -1, want = {};
@@ -1893,7 +1964,9 @@
         L('⛔ صفحة الطلبات ما حمّلت (ما فيه زر «طلب جديد») — ' + location.pathname);
         return stop('صفحة الطلبات');
       }
+      window.__ren = {}; window.__opt = {};
       if (!(await test(lines[0].name))) return stop('طلب جديد'); mark('طلب جديد');
+      lines.forEach(function (l) { var r = window.__ren[clean(l.name)]; if (r) l.name = r; });
       await settle();
       if (!(await address(o.code ? 'ksa' : 'none', o.code, o.ship || '', amt, units))) return stop('العنوان'); mark('العنوان');
       await settle();

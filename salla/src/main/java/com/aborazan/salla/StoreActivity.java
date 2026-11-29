@@ -50,7 +50,6 @@ public class StoreActivity extends Activity {
         c1.addView(tv(this, "📦 المنتج", 17, INK, true));
         product = field(c1, "المنتج الافتراضي *", p.getString("pName", ""), "مثال: طلب واتساب",
                 "سوّه مرة وحدة في سلة (تقدر تخفيه عن العملاء). كل طلب ينضاف عليه، وسعره يصير مبلغ الطلب.");
-        c1.addView(button(this, "📦 اختر من «منتجاتي»", PALE, INK, v -> startActivity(new android.content.Intent(this, ProductsActivity.class))), full(this, 42, 4));
         intl = field(c1, "منتج الطلبات الدولية (اختياري)", p.getString("pIntl", ""), "فاضي = نفس المنتج الافتراضي", null);
         price = field(c1, "السعر الافتراضي (لو الرسالة ما فيها مبلغ)", p.getString("pPrice", "0"), "0", null);
         weight = field(c1, "الوزن (كجم)", p.getString("pWeight", "1"), "1", null);
