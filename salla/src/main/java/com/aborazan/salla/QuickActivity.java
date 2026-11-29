@@ -50,6 +50,8 @@ public class QuickActivity extends Activity {
             finish();
             return;
         }
+        java.util.List<String> inos = Order.intlNos(t);
+        if (!inos.isEmpty()) { showIntl(inos); return; }
         if (Order.isOurConfirmation(t)) {
             java.util.regex.Matcher m = java.util.regex.Pattern.compile("#\\s*(\\d{6,})").matcher(Order.latinDigits(t));
             if (!m.find()) {
@@ -70,6 +72,8 @@ public class QuickActivity extends Activity {
     private void auto(String t) {
         boolean tap = getIntent().getBooleanExtra("tap", false);
         if (t.trim().isEmpty()) { if (tap) Toast.makeText(this, "انسخ رسالة الطلب أول (اضغط عليها مطوّل ← نسخ)", Toast.LENGTH_LONG).show(); finish(); return; }
+        java.util.List<String> inos = Order.intlNos(t);
+        if (!inos.isEmpty()) { showIntl(inos); return; }
         if (Order.isOurConfirmation(t)) {
             java.util.regex.Matcher m = java.util.regex.Pattern.compile("#\\s*(\\d{6,})").matcher(Order.latinDigits(t));
             if (!m.find()) { Toast.makeText(this, "⛔ هذي رسالة التأكيد حقتنا وما فيها رقم الطلب", Toast.LENGTH_LONG).show(); finish(); return; }
@@ -183,6 +187,59 @@ public class QuickActivity extends Activity {
         cl.leftMargin = Math.max(gap, cardX);
         cl.topMargin = top;
         root.addView(card, cl);
+    }
+
+    /** «طلب دولي» + order numbers copied: one 📦 — each order's products become the international one, its DHL label is issued, the papers go to his number. */
+    private void showIntl(java.util.List<String> nos) {
+        int[] off = new int[2];
+        root.getLocationOnScreen(off);
+        int bw = getIntent().getIntExtra("bw", dp(this, 56)), bh = getIntent().getIntExtra("bh", dp(this, 56));
+        int bx = getIntent().getIntExtra("bx", dp(this, 10)) - off[0];
+        int by = getIntent().getIntExtra("by", dp(this, 220)) - off[1];
+        int size = dp(this, 50), gap = dp(this, 8);
+        int colX = bx + (bw - size) / 2;
+        int top = by + bh + gap;
+        if (top + size > root.getHeight() - gap) top = Math.max(gap, by - gap - size);
+        String staff = Store.staffPhone(this);
+        final String low = Wallet.low(this);
+        final boolean[] armed = {low == null};
+        View go = circle("📦", staff.isEmpty() ? RED : low != null ? ORANGE : TEAL, v -> {
+            if (Store.staffPhone(this).isEmpty()) { Toast.makeText(this, "⚙️ اكتب «رقم الواتساب اللي توصله الأوراق» في إعدادات متجري أول", Toast.LENGTH_LONG).show(); return; }
+            if (!armed[0]) { armed[0] = true; Toast.makeText(this, "⚠️ " + low + " — اضغط مرة ثانية لو تبي تكمل", Toast.LENGTH_LONG).show(); return; }
+            if (startIntl(this, nos)) finish();
+        });
+        root.addView(go, at(colX, top, size, size));
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        card.setBackground(round(this, WHITE, 14));
+        card.setElevation(dp(this, 6));
+        int pad = dp(this, 10);
+        card.setPadding(pad, pad / 2 + 2, pad, pad / 2 + 2);
+        card.setClickable(true);
+        card.addView(tv(this, "🌍 طلب دولي — " + nos.size() + (nos.size() == 1 ? " طلب" : " طلبات"), 15, TEAL, true));
+        card.addView(tv(this, "#" + String.join(" • #", nos), 13, INK, false));
+        card.addView(tv(this, "📦 «" + Store.intlProduct(this) + "» بدل المنتجات ← بوليصة DHL ← الأوراق لرقمك", 12, MUTED, false));
+        if (staff.isEmpty()) card.addView(tv(this, "⛔ اكتب رقم الواتساب في ⚙️ إعدادات متجري", 13, RED, true));
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        boolean rightSide = colX + size / 2 < dm.widthPixels / 2;
+        int cardW = rightSide ? root.getWidth() - (colX + size + gap) - gap : colX - gap * 2;
+        cardW = Math.max(dp(this, 150), Math.min(cardW, dp(this, 290)));
+        int cardX = rightSide ? colX + size + gap : colX - gap - cardW;
+        FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(cardW, -2);
+        cl.gravity = Gravity.TOP | Gravity.LEFT;
+        cl.leftMargin = Math.max(gap, cardX);
+        cl.topMargin = top;
+        root.addView(card, cl);
+    }
+
+    static boolean startIntl(Activity a, java.util.List<String> nos) {
+        a.startActivity(new Intent(a, SallaWebActivity.class).putExtra("intlNos", new org.json.JSONArray(nos).toString())
+                .putExtra("bg", Order.prefs(a).getBoolean("floatOn", true) && Bubble.on())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+        Toast.makeText(a, "🌍 بدأ " + nos.size() + " طلب دولي — التقدم فوق الفقاعة", Toast.LENGTH_LONG).show();
+        return true;
     }
 
     /** Our own «تم إضافة طلبك… #رقم» message was copied: one 📦 choice — «تم التنفيذ» in Salla, then the label to the customer. */

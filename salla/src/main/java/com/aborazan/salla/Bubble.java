@@ -499,6 +499,33 @@ public class Bubble extends AccessibilityService {
 
 
 
+    /** International orders' papers to his own number: a text, then each PDF; «done» after the last (sent or not). */
+    static boolean sendToStaff(String phoneDigits, String text, java.util.List<java.io.File> files, Runnable done) {
+        final Bubble b = instance;
+        if (b == null) return false;
+        final Order o = new Order();
+        String d = phoneDigits == null ? "" : phoneDigits.replaceAll("\\D", "");
+        if (d.startsWith("00")) d = d.substring(2);
+        if (d.startsWith("966")) { o.dial = "966"; o.phone = d.substring(3); }
+        else if (d.startsWith("05")) { o.dial = "966"; o.phone = d.substring(1); }
+        else if (d.length() > 9) { o.dial = d.substring(0, d.length() - 9); o.phone = d.substring(d.length() - 9); }
+        else { o.dial = "966"; o.phone = d; }
+        o.sallaNo = "staff";
+        final java.util.List<java.io.File> fs = new java.util.ArrayList<>();
+        if (files != null) for (java.io.File f : files) if (f != null && f.exists()) fs.add(f);
+        final Runnable[] next = new Runnable[1];
+        final int[] i = {0};
+        next[0] = () -> {
+            if (halt) { if (done != null) done.run(); return; }
+            if (i[0] >= fs.size()) { if (done != null) b.h.postDelayed(done, 1500); return; }
+            java.io.File f = fs.get(i[0]++);
+            b.sendPdf(o, f, "📄", () -> b.h.postDelayed(next[0], 2500));
+        };
+        if (text != null && !text.isEmpty()) b.h.post(() -> b.sendText(o, text, "📩", () -> b.h.postDelayed(next[0], 2500)));
+        else b.h.post(next[0]);
+        return true;
+    }
+
     /** A PDF (📦 label / 🧾 invoice) to the customer's chat — WhatsApp asks «إرسال؟», pressed for him — then «after». */
     private void sendPdf(Order o, java.io.File f, String tag, Runnable after) {
         if (halt) { Pilot.note(tag + " not sent — ⏹ stopped"); return; }

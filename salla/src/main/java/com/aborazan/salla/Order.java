@@ -287,6 +287,15 @@ final class Order {
             "^(?:السلام عليكم(?: ورحمة الله(?: وبركاته)?)?|سلام عليكم|مرحبا(?:ً)?|هلا(?: والله)?|اهلا(?: وسهلا)?|أهلا(?: وسهلا)?|حياك الله)(?=\\s|$|[،,!.])");
 
     /** Our own "your order is in" WhatsApp message, copied by mistake instead of an order. */
+    /** «طلب دولي» and under it Salla order numbers (one or more): the numbers, in order, no repeats. */
+    static java.util.List<String> intlNos(String text) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (text == null || !text.replace("ـ", "").contains("طلب دولي")) return out;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?<!\\d)(\\d{6,12})(?!\\d)").matcher(latinDigits(text));
+        while (m.find()) if (!out.contains(m.group(1))) out.add(m.group(1));
+        return out;
+    }
+
     static boolean isOurConfirmation(String text) {
         String n = norm(text == null ? "" : text);
         return n.contains("تم اضافه طلبك") || n.contains("تم إضافه طلبك");

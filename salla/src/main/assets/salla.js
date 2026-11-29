@@ -1196,6 +1196,12 @@
       await sleep(700);
       if (!(await pickBoxes(dlg))) return fail('ما قدر يختار عدد الكراتين');
       await sleep(600);
+      // international (DHL): «نوع المنتجات» must be filled
+      var ty = all(dlg).filter(function (e) { return e.id == 'types' && String(e.tagName).toLowerCase() == 's-input'; })[0];
+      if (ty && inner(ty) && !clean(inner(ty).value)) {
+        var tv = window.__intlTypes || 'Oud sample';
+        setVal(inner(ty), tv); inner(ty).blur && inner(ty).blur(); L('نوع المنتجات: ' + tv); await sleep(400);
+      }
       var dt = digits(clean(dlg.innerText));
       if (dt.indexOf('متبقي لإصدار البوليصة') >= 0) {
         var m = dt.match(/متبقي لإصدار البوليصة[^0-9]{0,8}([0-9][0-9.,]*)/);
@@ -1208,6 +1214,10 @@
       var feeV = fee ? parseFloat(fee[1].replace(/,/g, '')) : NaN;
       var ok = await until(function () { return labelIssued(no) || deepText('تم إصدار البوليصة') ? 1 : null; }, 40000, null);
       if (!ok) {
+        // the carrier's own refusal sits in «سجل العمليات» («فشل إرسال الطلب … رسالة الخطأ من الشركة: …»)
+        var lg0 = dialogWith('سجل العمليات');
+        var lt = lg0 ? clean(lg0.innerText) : '';
+        if (lt.indexOf('فشل') >= 0) { await closeLog(); return fail('شركة الشحن رفضت: ' + lt.replace(/^سجل العمليات\s*/, '').slice(0, 220)); }
         var why = all().filter(function (e) { return vis(e) && e.children && e.children.length == 0 && /خطأ|فشل|تعذر|غير|error/i.test(clean(e.textContent)); }).map(function (e) { return clean(e.textContent); }).slice(0, 2).join(' | ');
         return fail('سلة ما أصدرت البوليصة' + (why ? ': ' + why : ''));
       }
@@ -1268,6 +1278,228 @@
       return true;
     } catch (e) { L('⛔ ' + e); Pilot.labelFailed(String(e)); return false; }
     finally { keepT0 = false; SLOW = 1; }
+  }
+
+
+  // ================= international orders (DHL): one product instead of many, postal code, label → his own WhatsApp =================
+  function prodPanelOV(no) {
+    var v = orderView(no) || document;
+    return [].slice.call(v.querySelectorAll('s-panel')).filter(function (p) { var h = p.querySelector('s-panel-head'); return h && clean(h.innerText).indexOf('المنتجات (') == 0 && vis(p); })[0] || null;
+  }
+  function payTextOV(no) {
+    var v = orderView(no) || document;
+    var p = [].slice.call(v.querySelectorAll('s-panel')).filter(function (p) { var h = p.querySelector('s-panel-head'); return h && clean(h.innerText).indexOf('الدفع') == 0; })[0];
+    return p ? digits(clean(p.innerText)) : '';
+  }
+  function remainingOV(no) { var m = payTextOV(no).match(/متبقي على العميل[^0-9]{0,6}([0-9][0-9.,]*)/); return m ? parseFloat(m[1].replace(/,/g, '')) : 0; }
+  function orderDialog() { return all().filter(function (e) { return e.getAttribute && e.getAttribute('role') == 'dialog' && vis(e) && clean(e.innerText).indexOf('تفاصيل الطلب') >= 0; }).pop() || null; }
+  async function openOrder(no) {
+    var od = orderDialog();
+    if (od && clean(od.innerText).indexOf('#' + no) >= 0) return true;
+    // another order still open: close it first
+    for (var k = 0; k < 3 && orderDialog(); k++) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(700); }
+    var sb = await until(function () { var s = document.querySelector('#resource-search'); var i = inner(s); return i && vis(i) ? i : null; }, 10000, 'خانة البحث في الطلبات');
+    if (!sb) return false;
+    sb.focus(); typeInto(sb, ''); typeInto(sb, no);
+    sb.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true, composed: true }));
+    sb.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', keyCode: 13, bubbles: true, composed: true }));
+    L('يبحث عن #' + no);
+    var li = await until(function () { return [].slice.call(document.querySelectorAll('li')).filter(function (e) { return vis(e) && clean(e.innerText).indexOf('#' + no) >= 0; })[0]; }, 15000, 'الطلب #' + no);
+    if (!li) return false;
+    var h = [].slice.call(li.querySelectorAll('*')).filter(function (e) { return e.children.length == 0 && clean(e.textContent).indexOf('#' + no) >= 0; })[0] || li;
+    await press(h, 'فتح الطلب #' + no);
+    if (!(await until(function () { return orderView(no); }, 15000, 'صفحة الطلب'))) return false;
+    await sleep(900);
+    return true;
+  }
+  // the order's own products, from the products tab: name, quantity, unit price, options
+  function readRows() {
+    var p = panel(); if (!p) return [];
+    var out = [];
+    p.querySelectorAll('h2').forEach(function (h) {
+      var name = clean(h.innerText); var r = row(name); if (!r) return;
+      var q = parseFloat(val(inRow(r, 'الكمية')) || '1'), pr = parseFloat(val(inRow(r, 'editable-input')) || '0');
+      var opts = clean(r.innerText).replace(name, '').replace(/الكمية[^•]*•\s*الوزن[^كجم]*كجم/, '').replace(/[+−]|تعديل الخيارات|حذف/g, ' ');
+      out.push({ name: name, qty: q, price: pr, opts: clean(opts).slice(0, 120) });
+    });
+    return out;
+  }
+  async function saveProductsOV() {
+    if (!(await saveProducts())) return false;
+    await until(function () { return panel() ? null : 1; }, 6000, null);
+    await sleep(1200);
+    return true;
+  }
+  async function returnRows(no, originals) {
+    var pp = prodPanelOV(no);
+    var rb = inside(pp, 'استرجاع منتجات');
+    if (!rb) { L('⛔ ما لقيت «استرجاع منتجات»'); return false; }
+    var rem = remainingOV(no);
+    await press(rb, 'استرجاع منتجات');
+    var dlg = await until(function () { return dialogWith('حدد المنتجات المسترجعة'); }, 8000, 'نافذة الاسترجاع');
+    if (!dlg) return false;
+    await sleep(600);
+    for (var i = 0; i < originals.length; i++) {
+      var o = originals[i];
+      for (var k = 0; k < (o.qty || 1) + 3; k++) {
+        dlg = dialogWith('حدد المنتجات المسترجعة') || dlg;
+        // the smallest panel holding the name (not one wrapping every row)
+        var rw = [].slice.call(dlg.querySelectorAll('s-panel')).filter(function (p) { return norm(p.innerText).indexOf(norm(o.name)) >= 0; })
+          .sort(function (a, b) { return a.innerText.length - b.innerText.length; })[0];
+        if (!rw) break;
+        var minus = [].slice.call(rw.querySelectorAll('s-button')).filter(function (b) { var a = clean(b.getAttribute('aria-label')); return (a == 'تقليل الكمية' || a == 'حذف' || clean(b.innerText) == '−') && vis(b); })[0];
+        if (!minus) break;
+        await press(minus, '− «' + o.name + '»');
+        await sleep(350);
+      }
+    }
+    await sleep(500);
+    var dt = digits(clean((dialogWith('حدد المنتجات المسترجعة') || dlg).innerText));
+    var m = dt.match(/ارجاع مبلغ للعميل[^0-9]{0,6}([0-9][0-9.,]*)/);
+    var back = m ? parseFloat(m[1].replace(/,/g, '')) : 0;
+    L('الاسترجاع: يرجع للعميل ' + back + ' — المتبقي عليه ' + rem);
+    if (back > rem + 1) {
+      // saving would give the customer money back: stop before it
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      L('⛔ الاسترجاع بيرجع للعميل ' + (back - rem).toFixed(2) + ' ريال — ما حفظت');
+      window.__why = 'الاسترجاع بيرجع للعميل مبلغ — ما حفظت';
+      return false;
+    }
+    var sv = await until(function () { var d = dialogWith('حدد المنتجات المسترجعة'); var b = d && inside(d, 'حفظ'); return b && !b.disabled && !b.hasAttribute('disabled') ? b : null; }, 5000, 'زر حفظ الاسترجاع');
+    if (!sv) return false;
+    await press(sv, 'حفظ الاسترجاع');
+    var c = await until(function () { if (!dialogWith('حدد المنتجات المسترجعة')) return 'gone'; var b = buttons('تأكيد')[0] || buttons('حفظ التعديلات')[0]; return b || null; }, 8000, null);
+    if (c && c !== 'gone') { await press(c, 'تأكيد الاسترجاع'); await until(function () { return dialogWith('حدد المنتجات المسترجعة') ? null : 1; }, 8000, null); }
+    await sleep(1500);
+    return true;
+  }
+  // an empty postal code (DHL refuses it): the default one, DHL pressed again, same shipping price
+  async function fixPostal(no, postal) {
+    var sp = digits(clean((shipPanel(no) || document.body).innerText)).match(/([0-9]+\.[0-9]{2})/);
+    var ship0 = sp ? parseFloat(sp[1]) : NaN;
+    if (!(await openTab('address', 'تعديل عنوان التوصيل'))) return false;
+    var p = await until(addrPanel, 5000, null); if (!p) return false;
+    var lab = await until(function () { return all(addrPanel() || p).filter(function (e) { return e.tagName == 'LABEL' && clean(e.textContent).indexOf('الرمز البريدي') == 0; })[0]; }, 8000, 'خانة الرمز البريدي');
+    if (!lab) return false;
+    var els = all(addrPanel() || p), ix = els.indexOf(lab);
+    var inp = els.slice(ix + 1).filter(function (e) { return e.tagName == 'INPUT'; })[0];
+    if (!inp) return false;
+    if (clean(inp.value)) {
+      L('الرمز البريدي موجود: ' + inp.value);
+      var cx = buttons('إلغاء تعديلات العنوان')[0]; if (cx) await press(cx, 'إلغاء تعديلات العنوان');
+      await until(function () { return addrPanel() ? null : 1; }, 4000, null);
+      var lv = buttons('مغادرة')[0]; if (lv && vis(lv)) await press(lv, 'مغادرة');
+      return true;
+    }
+    if (!onScreen(inp)) { inp.scrollIntoView({ block: 'center' }); await sleep(400); }
+    inp.focus(); typeInto(inp, postal); inp.blur && inp.blur();
+    L('الرمز البريدي: ' + postal);
+    await sleep(1500);
+    var cs = await until(function () { var c = couriers(); return c.length ? c : null; }, 10000, 'شركات الشحن بعد الرمز');
+    if (!cs) return false;
+    var dhl = cs.filter(function (r) { return /DHL/i.test(r.getAttribute('aria-label') || ''); })[0] || cs[0];
+    await press(dhl, 'اختار ' + (dhl.getAttribute('aria-label') || 'الشركة').replace('Select ', ''));
+    await until(function () { return dhl.checked ? 1 : null; }, 3000, null);
+    var pi = inner(byIdDeep('editable-input-' + dhl.value));
+    if (pi && !isNaN(ship0) && Math.abs(parseFloat(digits(pi.value)) - ship0) > 0.01) { setVal(pi, String(ship0)); pi.blur && pi.blur(); L('سعر الشحن رجّعته ' + ship0); }
+    return await saveTab('حفظ تعديلات العنوان', '#mobile-edit-panel-address');
+  }
+  async function intlOne(no, cfg) {
+    var P = cfg.product;
+    if (!(await openOrder(no))) { window.__why = 'ما لقيت الطلب #' + no + ' في سلة'; return false; }
+    var ov = clean((orderView(no) || document.body).innerText);
+    if (ov.indexOf('الطلب مدفوع') < 0 && ov.indexOf('متبقي على العميل') < 0) { window.__why = 'الطلب غير مدفوع'; return false; }
+    var originals = [];
+    if (!labelIssued(no)) {
+      // 1) the products → one «P» at their total
+      try { Pilot.progress(window.__pBase + 3, '#' + no + ' — المنتجات'); } catch (e) {}
+      if (!(await openProducts())) { window.__why = 'ما انفتح تعديل المنتجات'; return false; }
+      var rows = readRows();
+      originals = rows.filter(function (r) { return !sameName(r.name, P); });
+      window.__orig = originals;
+      L('المنتجات الأصلية: ' + originals.map(function (o) { return o.name + ' ×' + o.qty + ' (' + o.price + ')'; }).join(' + '));
+      if (originals.length) {
+        var sum = Math.round(originals.reduce(function (a, o) { return a + o.qty * o.price; }, 0) * 100) / 100;
+        if (!row(P)) { if (!(await addProduct(P))) return false; if (!(await saveProductsOV())) { window.__why = 'ما انحفظت إضافة ' + P; return false; } }
+        else await (async function () { var c = buttons('الغاء تعديلات المنتجات')[0]; if (c) await press(c, 'الغاء تعديلات المنتجات'); await sleep(800); })();
+        for (var t = 1; t <= 2; t++) {
+          if (!(await openProducts())) return false;
+          var r0 = await readyRow(P); if (!r0) return false;
+          if (Math.abs(parseFloat(val(inRow(r0, 'editable-input'))) - sum) < 0.01) { var c2 = buttons('الغاء تعديلات المنتجات')[0]; if (c2) await press(c2, 'الغاء تعديلات المنتجات'); await sleep(800); break; }
+          if (!(await setPrice(P, String(sum)))) return false;
+          if (!(await saveProductsOV())) { window.__why = 'ما انحفظ سعر ' + P; return false; }
+        }
+        L('«' + P + '» = ' + sum + ' — المتبقي على العميل ' + remainingOV(no));
+        try { Pilot.progress(window.__pBase + 6, '#' + no + ' — الاسترجاع'); } catch (e) {}
+        if (!(await returnRows(no, originals))) { if (!window.__why) window.__why = 'الاسترجاع ما ضبط'; return false; }
+        var rem = remainingOV(no);
+        if (rem > 0.01 && rem < sum) {
+          // the shipping moved with the weight: take the difference off «P»
+          L('باقي على العميل ' + rem + ' — أنزل سعر «' + P + '»');
+          if (!(await openProducts())) return false;
+          if (!(await setPrice(P, String(Math.round((sum - rem) * 100) / 100)))) return false;
+          if (!(await saveProductsOV())) return false;
+          rem = remainingOV(no);
+        }
+        var pt = payTextOV(no);
+        if (pt.indexOf('الطلب مدفوع') < 0 || rem > 0.01) { window.__why = 'بعد التبديل الدفع مو «مدفوع» (متبقي ' + rem + ')'; return false; }
+        L('✅ الطلب: «' + P + '» بس، ومدفوع');
+      }
+      // 2) postal code
+      try { Pilot.progress(window.__pBase + 9, '#' + no + ' — العنوان'); } catch (e) {}
+      if (!(await fixPostal(no, cfg.postal || '00000'))) { window.__why = 'ما قدر يضبط الرمز البريدي'; return false; }
+      await sleep(800);
+    } else L('البوليصة صادرة من قبل — أطبعها وأرسل');
+    // 3) the label (the app catches its PDF), then the invoice
+    try { Pilot.progress(window.__pBase + 12, '#' + no + ' — البوليصة'); } catch (e) {}
+    window.__intlTypes = cfg.types;
+    if (!(await waybill(no))) { window.__why = window.__why || 'البوليصة ما انصدرت'; return 'failed-told'; }
+    var id = orderId();
+    var info = orderInfo(); if (!info.no) info.no = no;
+    info.intl = true;
+    var tr = clean((shipPanel(no) || document.body).innerText).match(/\b(\d{10,})\b/);
+    info.track = tr ? tr[1] : '';
+    var ap = [].slice.call((orderView(no) || document).querySelectorAll('s-panel')).filter(function (p) { var h = p.querySelector('s-panel-head'); return h && clean(h.innerText).indexOf('عنوان التوصيل') == 0; })[0];
+    info.addr = ap ? clean(ap.innerText).replace('عنوان التوصيل', '').trim().slice(0, 160) : '';
+    info.items = (window.__orig || []).map(function (o) { return { name: o.name, qty: o.qty, opts: o.opts }; });
+    if (!id) { window.__why = 'ما لقيت الرقم الداخلي للفاتورة'; return false; }
+    Pilot.invoice(no, id, JSON.stringify(info));
+    return true;
+  }
+  async function intlBatch(nos, cfg) {
+    keepT0 = true; T0 = Date.now();
+    window.__abort = 0; window.__amt = -1; window.__pay = '';
+    var done = [], bad = [];
+    try {
+      var net = await netCheck();
+      if (net < 0) { Pilot.intlEnd('⛔ النت مقطوع — ما سويت شي'); return; }
+      SLOW = net < 500 ? 1 : net < 2000 ? 1.5 : 2.5;
+      for (var i = 0; i < nos.length; i++) {
+        var no = nos[i];
+        window.__why = ''; window.__orig = []; window.__intlDone = 0;
+        window.__pBase = Math.round(i * 100 / nos.length);
+        L('🌍 طلب ' + (i + 1) + ' من ' + nos.length + ': #' + no);
+        try { Pilot.intlStart(no, i + 1, nos.length); } catch (e) {}
+        var r;
+        try { r = await intlOne(no, cfg); } catch (e) { if (String(e).indexOf('أوقفته') >= 0) throw e; window.__why = String(e); r = false; }
+        if (r === true) {
+          // the label file, the invoice and WhatsApp: the app says when it's through
+          var d = await until(function () { return window.__intlDone || null; }, 180000, null);
+          if (d == 1) done.push('#' + no); else bad.push('#' + no + ': ' + (window.__intlWhy || 'الإرسال ما كمل'));
+        } else {
+          bad.push('#' + no + ': ' + (window.__why || 'ما ضبط'));
+          if (r !== 'failed-told') { try { Pilot.intlSkip(no, window.__why || 'ما ضبط'); } catch (e) {} }
+          // back to a clean list for the next one
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+          await sleep(800);
+        }
+      }
+    } catch (e) { bad.push(String(e)); }
+    finally { keepT0 = false; SLOW = 1; }
+    var sum = '🌍 الطلبات الدولية: ✅ ' + done.length + (bad.length ? ' — ⛔ ' + bad.length : '') +
+      (done.length ? '\n✅ ' + done.join('، ') : '') + (bad.length ? '\n⛔ ' + bad.join('\n⛔ ') : '');
+    L(sum);
+    Pilot.intlEnd(sum);
   }
 
   // one small request to Salla: ms it took, -1 = no answer in 8 s
@@ -1375,5 +1607,5 @@
     L('💰 رصيد المتجر ' + v + ' (' + ((Date.now() - t0) / 1000).toFixed(1) + ' ث)');
     Pilot.walletRead(v.replace(/,/g, ''));
   }
-  window.SP = { wallet: once(wallet), test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), reprint: reprint };
+  window.SP = { wallet: once(wallet), test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), reprint: reprint };
 })();

@@ -174,6 +174,8 @@ public class SallaWebActivity extends Activity {
     private String lastCall;       // the call that ran (for one retry if the orders page wasn't up)
     private boolean pageRetried, aborted;
     private static SallaWebActivity live;
+    private boolean intlBatch;     // «طلب دولي»: the papers go to his own number, one order after another
+    private String intlStaff = "";
 
     @Override protected void onDestroy() { if (live == this) live = null; super.onDestroy(); }
 
@@ -206,6 +208,25 @@ public class SallaWebActivity extends Activity {
     }
 
     private void takeOrder(Intent i) {
+        String inos = i == null ? null : i.getStringExtra("intlNos");
+        if (inos != null && !inos.isEmpty()) {
+            i.removeExtra("intlNos");
+            String staff = Store.staffPhone(this);
+            if (staff.isEmpty()) { NoticeActivity.show(this, "🌍 الطلبات الدولية", "اكتب «رقم الواتساب اللي توصله الأوراق» في ⚙️ إعدادات متجري أول."); return; }
+            intlBatch = true; intlStaff = staff;
+            resetLabel(true);
+            orderId = 0;
+            String cfg;
+            try { cfg = new org.json.JSONObject().put("product", Store.intlProduct(this)).put("types", Store.intlTypes(this)).put("postal", Store.intlPostal(this)).toString(); }
+            catch (Exception e) { cfg = "{}"; }
+            pending = "SP.intlBatch(" + inos + "," + cfg + ")";
+            if (i.getBooleanExtra("bg", false)) { i.removeExtra("bg"); goBack(); } else startRun();
+            lines.setLength(0);
+            note("🌍 طلبات دولية: " + inos);
+            aborted = false; pageRetried = false;
+            freshOrders();
+            return;
+        }
         String lno = i == null ? null : i.getStringExtra("labelNo");
         if (lno != null && !lno.isEmpty()) {
             i.removeExtra("labelNo");
@@ -349,6 +370,18 @@ public class SallaWebActivity extends Activity {
             runOnUiThread(() -> { try { Wallet.spent(SallaWebActivity.this, Float.parseFloat(fee)); note("💰 انخصم " + fee + " — " + Wallet.line(SallaWebActivity.this)); } catch (Exception ignored) {} });
         }
         @JavascriptInterface public void labelArm(String no) { runOnUiThread(() -> { labelArmedNo = no; lastLabelNo = no; labelArmedAt = System.currentTimeMillis(); note("📦 ينتظر ملف البوليصة…"); root.postDelayed(() -> { if (labelArmedNo != null && System.currentTimeMillis() - labelArmedAt >= 29000) fileFailed("ملف البوليصة ما وصل خلال 30 ثانية"); }, 30000); }); }
+        @JavascriptInterface public void intlStart(String no, int i, int n) { runOnUiThread(() -> { resetLabel(true); note("🌍 " + i + "/" + n + " — #" + no); }); }
+        /** One international order couldn't be done (its reason): told on WhatsApp, and the batch goes on. */
+        @JavascriptInterface public void intlSkip(String no, String why) { runOnUiThread(() -> note("⛔ #" + no + ": " + why)); }
+        @JavascriptInterface public void intlEnd(String summary) {
+            runOnUiThread(() -> {
+                note(summary);
+                intlBatch = false;
+                endRun();
+                Bubble.progress(100, "الطلبات الدولية");
+                Bubble.sendToStaff(intlStaff, summary, null, null);
+            });
+        }
         @JavascriptInterface public void labelFailed(String why) { runOnUiThread(() -> SallaWebActivity.this.labelFailed(why)); }
         @JavascriptInterface public void stopped(String where) {
             if (aborted) return; // ⏹ pressed: the chip already says so
@@ -494,7 +527,7 @@ public class SallaWebActivity extends Activity {
     /** Opens the order's invoice page in a hidden browser (same login) and prints it straight to a PDF. */
     private void makeInvoice(String no, String id) {
         if (aborted) return;
-        Bubble.progress(92, "الفاتورة والإرسال");
+        if (!intlBatch) Bubble.progress(92, "الفاتورة والإرسال");
         final long t0 = System.currentTimeMillis();
         if (invWeb != null) { root.removeView(invWeb); invWeb.destroy(); }
         invDone = false;
@@ -631,11 +664,48 @@ public class SallaWebActivity extends Activity {
     private void labelFailed(String why) {
         if (labelDone && labelFile != null) return;
         labelArmedNo = null;
+        if (intlBatch) {
+            // one order of the batch: its reason is in the summary; the next one goes on
+            labelDone = true; heldInvoice = null;
+            note("⛔ البوليصة: " + why);
+            run("window.__intlWhy=" + org.json.JSONObject.quote(why) + ";window.__intlDone=2");
+            return;
+        }
         if (!labelWanted) { note("⛔ " + why); endRun(); Bubble.progress(-1, "البوليصة"); return; }
         labelDone = true;
         note("⛔ البوليصة: " + why);
         NoticeActivity.show(this, "📦 البوليصة ما انعملت", why + "\n\nالطلب نفسه سليم" + (heldInvoice != null ? "، والفاتورة بترسل للعميل بدون البوليصة." : "."));
         if (heldInvoice != null) { java.io.File f = heldInvoice; heldInvoice = null; sendInvoice(f); }
+    }
+
+    /** An international order done: its label + invoice (+ what was really ordered) to his own number, then the next order. */
+    private void sendIntl(java.io.File inv) {
+        java.io.File label = labelFile;
+        labelFile = null; labelWanted = false;
+        StringBuilder t = new StringBuilder();
+        try {
+            org.json.JSONObject j = new org.json.JSONObject(invInfo == null ? "{}" : invInfo);
+            t.append("🌍 طلب دولي #").append(j.optString("no")).append("\n");
+            t.append("👤 ").append(j.optString("name")).append(" ").append(j.optString("phone")).append("\n");
+            if (!j.optString("addr").isEmpty()) t.append("📍 ").append(j.optString("addr")).append("\n");
+            if (!j.optString("track").isEmpty()) t.append("📦 DHL: ").append(j.optString("track")).append("\n");
+            org.json.JSONArray it = j.optJSONArray("items");
+            if (it != null && it.length() > 0) {
+                t.append("\n🧺 جهّزوا:\n");
+                for (int k = 0; k < it.length(); k++) {
+                    org.json.JSONObject x = it.optJSONObject(k);
+                    t.append("☐ ").append(x.optString("name")).append(" × ").append(x.optInt("qty", 1));
+                    if (!x.optString("opts").isEmpty()) t.append(" — ").append(x.optString("opts"));
+                    t.append("\n");
+                }
+            }
+        } catch (Exception ignored) {}
+        java.util.List<java.io.File> fs = new java.util.ArrayList<>();
+        if (label != null) fs.add(label);
+        if (inv != null) fs.add(inv);
+        note("📤 يرسل أوراق الطلب لرقمك +" + intlStaff);
+        boolean ok = Bubble.sendToStaff(intlStaff, t.toString().trim(), fs, () -> runOnUiThread(() -> run("window.__intlDone=1")));
+        if (!ok) { note("⚠️ خدمة الفقاعة مطفية — ما انرسلت الأوراق"); run("window.__intlWhy='خدمة الفقاعة مطفية';window.__intlDone=2"); }
     }
 
     private void labelReady(java.io.File f) {
@@ -782,6 +852,7 @@ public class SallaWebActivity extends Activity {
     @Override protected void onStart() { super.onStart(); root.removeCallbacks(unfloatLater); unfloat(); }
 
     private void sendInvoice(java.io.File f) {
+        if (intlBatch) { sendIntl(f); return; }
         endRun();
         if (aborted) { note("⏹ موقوف — ما أرسلت شيء"); return; }
         try { Bubble.progress(100, "#" + new org.json.JSONObject(invInfo == null ? "{}" : invInfo).optString("no")); } catch (Exception e) { Bubble.progress(100, ""); }

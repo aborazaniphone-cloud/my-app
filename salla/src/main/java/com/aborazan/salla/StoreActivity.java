@@ -18,7 +18,7 @@ import static com.aborazan.salla.Ui.*;
 
 /** إعدادات متجري: everything that differs from one Salla store to another. */
 public class StoreActivity extends Activity {
-    private EditText product, intl, price, weight, cost, carrier, bank;
+    private EditText product, intl, price, weight, cost, carrier, bank, intlTypes, intlPostal, staff;
     private final CheckBox[] pay = new CheckBox[Store.PAY_ALL.length];
 
     @Override
@@ -56,6 +56,15 @@ public class StoreActivity extends Activity {
         weight = field(c1, "الوزن (كجم)", p.getString("pWeight", "1"), "1", null);
         cost = field(c1, "التكلفة", p.getString("pCost", "0"), "0", null);
         col.addView(c1);
+
+        // ---- international orders (DHL)
+        LinearLayout c3 = card(this);
+        c3.addView(tv(this, "🌍 الطلبات الدولية (طلب دولي + أرقام)", 17, INK, true));
+        c3.addView(tv(this, "المنتجات تتبدل بـ«منتج الطلبات الدولية» فوق بنفس المجموع، وتنصدر البوليصة، وتوصلك الأوراق على رقمك.", 12, MUTED, false));
+        intlTypes = field(c3, "نوع المنتجات في البوليصة", p.getString("intlTypes", "Oud sample"), "Oud sample", null);
+        intlPostal = field(c3, "الرمز البريدي لو العنوان ما فيه", p.getString("intlPostal", "00000"), "00000", null);
+        staff = field(c3, "رقم الواتساب اللي توصله الأوراق *", p.getString("staffPhone", ""), "05xxxxxxxx", "البوليصة والفاتورة وقائمة المنتجات — ما يوصل العميل شي.");
+        col.addView(c3);
 
         // ---- shipping & payment
         LinearLayout c2 = card(this);
@@ -119,6 +128,9 @@ public class StoreActivity extends Activity {
                 .putString("pWeight", weight.getText().toString().trim())
                 .putString("pCost", cost.getText().toString().trim())
                 .putString("carrier", carrier.getText().toString().trim())
+                .putString("intlTypes", intlTypes.getText().toString().trim())
+                .putString("intlPostal", intlPostal.getText().toString().trim())
+                .putString("staffPhone", staff.getText().toString().trim())
                 .putString("bankName", bank.getText().toString().trim())
                 .putString("payMethods", methods.toString())
                 .putBoolean("storeDone", true)
