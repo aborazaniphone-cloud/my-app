@@ -62,7 +62,6 @@ public class SallaWebActivity extends Activity {
         row.addView(small("🚀 طلب كامل", v -> fullOrder()));
         row.addView(small("🔄 تحديث", v -> refresh()));
         row.addView(small("🏠 الرئيسية", v -> { note("🏠 الرئيسية"); web.loadUrl("https://s.salla.sa/"); }));
-        row.addView(small("💰 الرصيد", v -> readWallet(false)));
         row.addView(small("📄 انسخ الصفحة", v -> dumpPage()));
         row.addView(small("📋 انسخ السجل", v -> copy("سجل المتصفح", lines.toString())));
         HorizontalScrollView hs = new HorizontalScrollView(this);
@@ -123,42 +122,19 @@ public class SallaWebActivity extends Activity {
                 showStatus(url, true); CookieManager.getInstance().flush();
                 if (url != null && url.contains("s.salla.sa")) run("0"); // the window.open / download catcher, also for his own taps
                 maybeRunPending(url);
-                if (walletWanted && url != null && url.contains("/payments/wallet")) { walletWanted = false; run("SP.wallet()"); }
             }
         });
         root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
-        if (getIntent() != null && getIntent().getBooleanExtra("wallet", false)) readWallet(true);
         else web.loadUrl(HOME);
         takeOrder(getIntent());
     }
 
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i); setIntent(i);
-        if (i.getBooleanExtra("wallet", false)) { i.removeExtra("wallet"); readWallet(true); return; }
         takeOrder(i);
     }
 
-    // ------------------------------------------------------------------ 💰 the store wallet (labels are paid from it)
-
-    private boolean walletWanted, walletClose;
-
-    /** Opens Salla's wallet page and reads the balance; close: back to where he was once read (from the main screen). */
-    private void readWallet(boolean close) {
-        if (running) { Toast.makeText(this, "⏳ فيه طلب شغّال — حدّث الرصيد بعده", Toast.LENGTH_LONG).show(); if (close) finish(); return; }
-        walletWanted = true; walletClose = close;
-        note("💰 يقرأ رصيد المحفظة…");
-        web.loadUrl(Wallet.URL);
-    }
-
-    private void walletDone(String v) {
-        float b;
-        try { b = Float.parseFloat(v); } catch (Exception e) { b = Float.NaN; }
-        if (Float.isNaN(b)) { note("⛔ ما قريت رصيد المحفظة"); Toast.makeText(this, "⛔ ما قريت رصيد المحفظة — افتحها في سلة وشوفه", Toast.LENGTH_LONG).show(); }
-        else { Wallet.set(this, b); note("💰 " + Wallet.line(this)); Toast.makeText(this, Wallet.line(this), Toast.LENGTH_LONG).show(); }
-        if (walletClose) finish();
-        else web.loadUrl(HOME);
-    }
 
     /** 🔄: really reloads the page (the dashboard keeps its state otherwise). */
     private void refresh() {
@@ -366,10 +342,6 @@ public class SallaWebActivity extends Activity {
         @JavascriptInterface public void progress(int pct, String next) { Bubble.progress(pct, next); }
         @JavascriptInterface public void fileUrl(String url) { runOnUiThread(() -> SallaWebActivity.this.fileUrl(url)); }
         @JavascriptInterface public void fileData(String b64, String mime) { runOnUiThread(() -> SallaWebActivity.this.fileData(b64, mime)); }
-        @JavascriptInterface public void walletRead(String v) { runOnUiThread(() -> walletDone(v)); }
-        @JavascriptInterface public void walletSpent(String fee) {
-            runOnUiThread(() -> { try { Wallet.spent(SallaWebActivity.this, Float.parseFloat(fee)); note("💰 انخصم " + fee + " — " + Wallet.line(SallaWebActivity.this)); } catch (Exception ignored) {} });
-        }
         @JavascriptInterface public void labelArm(String no) { runOnUiThread(() -> { labelArmedNo = no; lastLabelNo = no; labelArmedAt = System.currentTimeMillis(); note("📦 ينتظر ملف البوليصة…"); root.postDelayed(() -> { if (labelArmedNo != null && System.currentTimeMillis() - labelArmedAt >= 29000) fileFailed("ملف البوليصة ما وصل خلال 30 ثانية"); }, 30000); }); }
         @JavascriptInterface public void intlStart(String no, int i, int n) { runOnUiThread(() -> {
             resetLabel(true); note("🌍 " + i + "/" + n + " — #" + no);

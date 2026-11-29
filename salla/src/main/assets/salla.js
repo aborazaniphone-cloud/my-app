@@ -1251,7 +1251,6 @@
       }
       var tr = clean((shipPanel(no) || document.body).innerText).match(/\b(\d{10,})\b/);
       L('✅ انصدرت البوليصة' + (tr ? ' — التتبع ' + tr[1] : '') + ' (' + ((Date.now() - t) / 1000).toFixed(1) + ' ث)');
-      if (!isNaN(feeV)) { try { Pilot.walletSpent(String(feeV)); } catch (e) {} }
       await closeLog();
       await until(function () { return labelIssued(no); }, 10000, null);
     } else L('البوليصة صادرة من قبل — أطبعها بس');
@@ -1938,24 +1937,5 @@
       try { await f.apply(null, arguments); } finally { window.__spBusy = false; }
     };
   }
-  // the store wallet page: «رصيد المتجر الحالي 42.25»
-  async function wallet() {
-    var t0 = Date.now(); T0 = t0;
-    function read(t) {
-      t = digits(clean(t));
-      var m = t.match(/رصيد المتجر الحالي[^0-9-]{0,20}(-?[0-9][0-9.,]*)/);
-      if (m) return m[1];
-      m = t.match(/(-?[0-9][0-9.,]*)[^0-9]{0,20}رصيد المتجر الحالي/); // the number may come first (shadow roots)
-      return m ? m[1] : null;
-    }
-    var v = await until(function () {
-      // the panel's own visible text first (as the page copy shows it), then everything inside its shadow roots
-      var p = [].slice.call(document.querySelectorAll('s-panel')).filter(function (x) { return clean(x.innerText).indexOf('رصيد المتجر الحالي') >= 0; })[0];
-      return read(p ? p.innerText : document.body.innerText) || (p ? read(deepTxt(p)) : null) || read(document.body.innerText);
-    }, 15000, 'رصيد المتجر');
-    if (v == null) { Pilot.walletRead(''); return; }
-    L('💰 رصيد المتجر ' + v + ' (' + ((Date.now() - t0) / 1000).toFixed(1) + ' ث)');
-    Pilot.walletRead(v.replace(/,/g, ''));
-  }
-  window.SP = { wallet: once(wallet), test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), reprint: reprint };
+  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), reprint: reprint };
 })();

@@ -28,7 +28,7 @@ import static com.aborazan.salla.Ui.*;
 
 /**
  * The 🧾 bubble, in WhatsApp only: copy the order message, tap the bubble → the order is made in Salla inside the app.
- * It also sends the confirmation, the invoice, the label and the voice message to the customer (pressing send).
+ * It also sends the confirmation, the invoice and the label to the customer (pressing send).
  */
 public class Bubble extends AccessibilityService {
     static final String WA = "com.whatsapp", WAB = "com.whatsapp.w4b";
@@ -428,17 +428,16 @@ public class Bubble extends AccessibilityService {
      * From the in-app Salla browser: «your order is in» to the customer, then the invoice PDF — both sent by
      * pressing WhatsApp's send button for him. False when this service is off (nothing sent).
      */
-    /** 📨 what goes to the customer: the thank-you text, the invoice, the voice. */
+    /** 📨 what goes to the customer: the thank-you text and the invoice. */
     static boolean sendsAnything(android.content.Context c) {
         android.content.SharedPreferences p = Order.prefs(c);
-        return p.getBoolean("sendConfirm", true) || p.getBoolean("sendInvoice", true) || p.getBoolean("voiceOn", true);
+        return p.getBoolean("sendConfirm", true) || p.getBoolean("sendInvoice", true);
     }
 
     static String sendsSummary(android.content.Context c) {
         android.content.SharedPreferences p = Order.prefs(c);
         return (p.getBoolean("sendConfirm", true) ? "✅" : "⛔") + " تأكيد  •  "
-                + (p.getBoolean("sendInvoice", true) ? "✅" : "⛔") + " فاتورة  •  "
-                + (p.getBoolean("voiceOn", true) ? "✅" : "⛔") + " صوت";
+                + (p.getBoolean("sendInvoice", true) ? "✅" : "⛔") + " فاتورة";
     }
 
     static boolean sendOrderToCustomer(String name, String phoneDigits, String no, String total, boolean paid, java.io.File pdf) {
@@ -467,29 +466,10 @@ public class Bubble extends AccessibilityService {
         o.total = total == null ? "" : total;
         o.pay = cod ? "cod" : paid ? "paid" : "unpaid";
         o.payLink = payLink == null ? "" : payLink;
-        // the spoken message is made while the text and the invoice go; sent last if it's ready
-        final java.io.File[] voice = {null};
-        final boolean[] voiceDone = {!Order.prefs(b).getBoolean("voiceOn", true)};
-        if (!voiceDone[0]) {
-            Voice.build(b, o, new java.io.File(Waybill.dir(b), "voice-" + o.sallaNo + ".wav"), new Voice.Done() {
-                @Override public void ok(java.io.File f) { voice[0] = f; voiceDone[0] = true; Pilot.note("🔊 voice ready " + f.getName() + " (" + f.length() / 1024 + " KB)"); }
-                @Override public void fail(String why) { voiceDone[0] = true; Pilot.note("🔊 no voice: " + why); b.h.post(() -> b.toast("🔊 " + why)); }
-            });
-        }
-        // the voice may still be coming from ElevenLabs: wait for it (up to 25 s) before giving up
-        final long since = System.currentTimeMillis();
-        Runnable[] wait = new Runnable[1];
-        wait[0] = () -> {
-            if (halt) return;
-            if (voice[0] != null) b.sendAudio(o, voice[0]);
-            else if (!voiceDone[0] && System.currentTimeMillis() - since < 25000) b.h.postDelayed(wait[0], 500);
-            else if (!voiceDone[0]) Pilot.note("🔊 voice took too long — not sent");
-        };
-        Runnable sendVoice = () -> b.h.postDelayed(wait[0], 2500);
         // what goes to the customer is his choice (📨 in the main screen)
         boolean conf = Order.prefs(b).getBoolean("sendConfirm", true), inv = Order.prefs(b).getBoolean("sendInvoice", true);
-        // 📩 thanks → 🧾 invoice → 📦 label → 🔊 voice (each only if on / there)
-        Runnable labelStep = label != null ? () -> b.sendPdf(o, label, "📦", sendVoice) : () -> wait[0].run();
+        // 📩 thanks → 🧾 invoice → 📦 label (each only if on / there)
+        Runnable labelStep = label != null ? () -> b.sendPdf(o, label, "📦", null) : () -> {};
         Runnable invStep = pdf != null && inv ? () -> b.sendPdf(o, pdf, "🧾", () -> b.h.postDelayed(labelStep, 2500)) : labelStep;
         if (halt) { Pilot.note("⏹ stopped — nothing sent"); return true; }
         if (conf) b.h.post(() -> b.sendConfirm(o, () -> { if (!halt) b.h.postDelayed(invStep, 2500); }));
@@ -547,46 +527,6 @@ public class Bubble extends AccessibilityService {
         }
         if (!hasPhone) { toast(tag + " الطلب مو محفوظ عندي: اختر محادثة العميل وأرسل"); return; }
         pressSend(tag, invoice ? "🧾 أرسلت الفاتورة للعميل" : "📦 أرسلت البوليصة للعميل", after, true);
-    }
-
-    /** The spoken «your order is in» as an audio file to the customer's chat; send pressed for him. */
-    private void sendAudio(Order o, java.io.File f) {
-        String pkg = Order.prefs(this).getString("waPkg", WA);
-        android.net.Uri u = Waybill.uri(f);
-        Intent i = new Intent(Intent.ACTION_SEND).setType("audio/wav")
-                .putExtra(Intent.EXTRA_STREAM, u)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        i.setClipData(ClipData.newRawUri("رسالة صوتية", u));
-        i.putExtra("jid", o.dialCode() + o.phone9() + "@s.whatsapp.net");
-        i.setPackage(pkg);
-        Pilot.note("🔊 sending " + f.getName() + " to " + o.phone);
-        try { startActivity(i); }
-        catch (Exception e) {
-            try { i.setPackage(pkg.equals(WA) ? WAB : WA); startActivity(i); }
-            catch (Exception e2) { Pilot.note("🔊 FAILED: WhatsApp would not open (" + e2 + ")"); return; }
-        }
-        final Intent again = i;
-        pressSend("🔊", "🔊 أرسلت الرسالة الصوتية للعميل", null, false, () -> voiceNotSent(o, again));
-    }
-
-    /** The voice message didn't go (he left WhatsApp before its send button): a notice that opens it again. */
-    private void voiceNotSent(Order o, Intent send) {
-        toast("🔊 الرسالة الصوتية ما انرسلت — شوف الإشعار");
-        try {
-            android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-            String ch = "voice";
-            if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(ch) == null)
-                nm.createNotificationChannel(new android.app.NotificationChannel(ch, "رسالة صوتية ما انرسلت", android.app.NotificationManager.IMPORTANCE_HIGH));
-            int id = 7000 + (int) (System.currentTimeMillis() % 1000);
-            android.app.PendingIntent pi = android.app.PendingIntent.getActivity(this, id, send,
-                    android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
-            android.app.Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new android.app.Notification.Builder(this, ch) : new android.app.Notification.Builder(this);
-            nb.setSmallIcon(android.R.drawable.ic_btn_speak_now)
-                    .setContentTitle("🔊 الرسالة الصوتية ما انرسلت")
-                    .setContentText("طلب #" + o.sallaNo + " — اضغط هنا وأرسلها للعميل")
-                    .setContentIntent(pi).setAutoCancel(true);
-            nm.notify(id, nb.build());
-        } catch (Exception e) { Pilot.note("🔊 notice failed: " + e); }
     }
 
     // ------------------------------------------------------------------ "your order is in" message to the customer

@@ -22,7 +22,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Files handed to WhatsApp (invoice, label, voice) live in the app's cache and are shared through {@link Files}.
+ * Files handed to WhatsApp (invoice, label) live in the app's cache and are shared through {@link Files}.
  */
 final class Waybill {
     static final String AUTH = "com.aborazan.salla.files";
@@ -59,10 +59,6 @@ final class Waybill {
             try { f = file(u); } catch (Exception e) { return null; }
             MatrixCursor c = new MatrixCursor(new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE});
             if (f.getName().endsWith(".apk")) { c.addRow(new Object[]{"Salla.apk", f.length()}); return c; }
-            if (f.getName().endsWith(".wav")) { // the spoken confirmation
-                c.addRow(new Object[]{"رسالة طلب " + f.getName().replace("voice-", "").replace(".wav", "") + ".wav", f.length()});
-                return c;
-            }
             String no = f.getName().replace(".pdf", "");
             boolean inv = no.startsWith("inv-");
             c.addRow(new Object[]{inv ? "فاتورة طلب " + no.substring(4) + ".pdf" : "بوليصة شحن طلب " + no + ".pdf", f.length()});

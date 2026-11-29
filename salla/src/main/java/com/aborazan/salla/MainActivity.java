@@ -179,10 +179,6 @@ public class MainActivity extends Activity {
         setup.addView(button(this, "📨 وش يوصل للعميل", PALE, INK, v -> sendsDialog()), full(this, 44, 8));
         sendsNote = tv(this, Bubble.sendsSummary(this), 13, MUTED, false);
         setup.addView(sendsNote);
-        // 💰 Salla's wallet (labels are paid from it): tap to read it again from Salla
-        String wl = Wallet.line(this);
-        setup.addView(button(this, wl != null ? wl + "  🔄" : "💰 رصيد محفظة سلة — اضغط عشان أقرأه", PALE, Wallet.low(this) != null ? RED : INK,
-                v -> startActivity(new Intent(this, SallaWebActivity.class).putExtra("wallet", true))), full(this, 44, 8));
         setup.addView(button(this, "📘 دليل الرسائل — كيف تكون رسالة الطلب", PALE, TEAL,
                 v -> startActivity(new Intent(this, GuideActivity.class))), full(this, 44, 8));
         android.widget.CheckBox floatOn = new android.widget.CheckBox(this);
@@ -191,7 +187,6 @@ public class MainActivity extends Activity {
         floatOn.setChecked(Order.prefs(this).getBoolean("floatOn", true));
         floatOn.setOnCheckedChangeListener((b, yes) -> Order.prefs(this).edit().putBoolean("floatOn", yes).apply());
         setup.addView(floatOn);
-        setup.addView(button(this, "🎙️ الرسالة الصوتية للعميل", PALE, INK, v -> startActivity(new Intent(this, VoiceActivity.class))), full(this, 44, 8));
         android.widget.CheckBox noDup = new android.widget.CheckBox(this);
         noDup.setText("🛡️ منع تكرار الطلب (نفس الرسالة ما تنضاف مرتين)");
         noDup.setTextSize(14);
@@ -272,22 +267,22 @@ public class MainActivity extends Activity {
 
     private TextView sendsNote;
 
-    /** 📨 three switches: the thank-you text, the invoice PDF, the voice message. */
+    /** 📨 two switches: the thank-you text and the invoice PDF. */
     private void sendsDialog() {
         android.content.SharedPreferences p = Order.prefs(this);
-        String[] keys = {"sendConfirm", "sendInvoice", "voiceOn"};
-        String[] labels = {"📩 رسالة التأكيد والشكر", "🧾 الفاتورة PDF", "🔊 الرسالة الصوتية"};
-        boolean[] on = new boolean[3];
-        for (int i = 0; i < 3; i++) on[i] = p.getBoolean(keys[i], true);
+        String[] keys = {"sendConfirm", "sendInvoice"};
+        String[] labels = {"📩 رسالة التأكيد والشكر", "🧾 الفاتورة PDF"};
+        boolean[] on = new boolean[2];
+        for (int i = 0; i < 2; i++) on[i] = p.getBoolean(keys[i], true);
         new android.app.AlertDialog.Builder(this)
                 .setTitle("📨 وش يوصل للعميل بعد الطلب؟")
                 .setMultiChoiceItems(labels, on, (d, w, yes) -> on[w] = yes)
                 .setPositiveButton("حفظ", (d, w) -> {
                     android.content.SharedPreferences.Editor e = p.edit();
-                    for (int i = 0; i < 3; i++) e.putBoolean(keys[i], on[i]);
+                    for (int i = 0; i < 2; i++) e.putBoolean(keys[i], on[i]);
                     e.apply();
                     if (sendsNote != null) sendsNote.setText(Bubble.sendsSummary(this));
-                    Toast.makeText(this, (on[0] || on[1] || on[2]) ? "انحفظ" : "انحفظ — ما بيوصل شي للعميل، الطلب ينشأ في سلة بس", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, (on[0] || on[1]) ? "انحفظ" : "انحفظ — ما بيوصل شي للعميل، الطلب ينشأ في سلة بس", Toast.LENGTH_LONG).show();
                 })
                 .setNegativeButton("إلغاء", null)
                 .show();

@@ -64,10 +64,6 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <activity
-            android:name=".VoiceActivity"
-            android:exported="false" />
-
-        <activity
             android:name=".SallaWebActivity"
             android:launchMode="singleTask"
             android:exported="false"

@@ -100,10 +100,10 @@ public class QuickActivity extends Activity {
             finish();
             return;
         }
-        show(o); // 🤖 إنشاء بس / 📦 إنشاء + بوليصة / 📋 افتح
+        show(o); // 🤖 إنشاء بس / 📦 إنشاء + بوليصة
     }
 
-    /** Two small bubbles right under the floating one (🤖 do it now / 📋 open in app) and a short summary beside them. */
+    /** Small bubbles right under the floating one (🤖 create / 📦 create + label) and a short summary beside them. */
     private void show(Order o) {
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
         int[] off = new int[2];
@@ -115,7 +115,7 @@ public class QuickActivity extends Activity {
         int colX = bx + (bw - size) / 2;
         boolean ok0 = o.missing().isEmpty();
         boolean labelChoice = (o.paid() || o.cod()) && o.needsShipping(); // 📦: create + issue the shipping label — never for an unpaid order
-        int colH = size * (labelChoice ? 3 : 2) + gap * (labelChoice ? 2 : 1);
+        int colH = size * (labelChoice ? 2 : 1) + gap * (labelChoice ? 1 : 0);
         int top = by + bh + gap;
         if (top + colH > root.getHeight() - gap) top = Math.max(gap, by - gap - colH); // no room under it: above
         boolean ok = o.missing().isEmpty();
@@ -143,10 +143,6 @@ public class QuickActivity extends Activity {
             if (!armed[0]) { armed[0] = true; Toast.makeText(this, "⚠️ " + warn + " — اضغط مرة ثانية لو تبي تكمل", Toast.LENGTH_LONG).show(); return; }
             if (startInSalla(this, o)) finish();
         });
-        View open = circle("📋", GOLD, v -> {
-            startActivity(new Intent(this, OrderActivity.class).putExtra("id", o.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            finish();
-        });
         root.addView(go, at(colX, top, size, size));
         int next = top + size + gap;
         if (labelChoice) {
@@ -159,7 +155,6 @@ public class QuickActivity extends Activity {
             root.addView(label, at(colX, next, size, size));
             next += size + gap;
         }
-        root.addView(open, at(colX, next, size, size));
 
         // the summary card beside them, on the side with more room
         LinearLayout card = new LinearLayout(this);
@@ -178,7 +173,7 @@ public class QuickActivity extends Activity {
         if (sumOff != null) card.addView(tv(this, "⚠️ " + sumOff, 13, RED, true));
         if (dup != null) card.addView(tv(this, "⚠️ هذا الطلب انضاف من قبل #" + dup.sallaNo + " يوم " + new java.text.SimpleDateFormat("d/M h:mm a", new java.util.Locale("ar")).format(new java.util.Date(dup.at)), 13, RED, true));
         card.addView(tv(this, !ok ? "⛔ ناقص " + String.join(" و", o.missing())
-                : labelChoice ? "🤖 إنشاء بس   📦 إنشاء + بوليصة   📋 افتح" : !o.paid() ? "🤖 إنشاء (بدون بوليصة — غير مدفوع)   📋 افتح" : "🤖 تنفيذ مباشر   📋 افتح في التطبيق", 12, ok ? MUTED : RED, !ok));
+                : labelChoice ? "🤖 إنشاء بس   📦 إنشاء + بوليصة" : !o.paid() ? "🤖 إنشاء (بدون بوليصة — غير مدفوع)" : "🤖 تنفيذ مباشر", 12, ok ? MUTED : RED, !ok));
         boolean rightSide = colX + size / 2 < dm.widthPixels / 2;
         int cardW = rightSide ? root.getWidth() - (colX + size + gap) - gap : colX - gap * 2;
         cardW = Math.max(dp(this, 150), Math.min(cardW, dp(this, 290)));
