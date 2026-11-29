@@ -642,8 +642,11 @@
     var flex = -1;
     for (var k = 0; k < lines.length; k++) if (!lines[k].price) flex = k;
     if (flex < 0) flex = lines.length - 1;
-    var tot = await until(grandTotal, 5000, null);
-    if (tot == null) { L('⛔ ما قريت إجمالي الطلب — ما أنشئ الطلب بمبلغ غلط'); window.__why = 'ما قريت إجمالي الطلب'; return false; }
+    // the summary sits at the bottom: brought into view so it renders (no map in a new order's page view)
+    var sbox = [].slice.call(document.querySelectorAll('s-panel')).filter(function (p) { var h = p.querySelector('s-panel-head'); return h && clean(h.textContent).indexOf('ملخص سعر الطلب') >= 0; }).pop();
+    if (sbox) { try { sbox.scrollIntoView({ block: 'center' }); } catch (e) {} await sleep(800); }
+    var tot = await until(grandTotal, 8000, null);
+    if (tot == null) { L('⛔ ما قريت إجمالي الطلب — ما أنشئ الطلب بمبلغ غلط'); L('الملخص اللي شفته: ' + (sumText().slice(0, 160) || '(فاضي)')); window.__why = 'ما قريت إجمالي الطلب'; return false; }
     if (Math.abs(tot - amt) <= 0.5) { L('الإجمالي ' + tot + ' ✓'); return true; }
     var fq = Math.max(1, parseInt(lines[flex].qty) || 1);
     if (!(await openProducts())) return false;
@@ -1134,7 +1137,9 @@
     if (!c) return null;
     var sh = t.match(/تكلفة الشحن[^0-9]{0,20}([0-9][0-9.,]*)/);
     var free = [].slice.call(document.querySelectorAll('s-panel')).some(function (p) { var h = p.querySelector('s-panel-head'); return h && clean(h.innerText).indexOf('شركة التوصيل') == 0 && clean(p.innerText).indexOf('مجاني') >= 0; });
-    if (!sh && /تكلفة الشحن\s*-/.test(t)) free = true; // no shipping (pickup): «-»
+    if (!sh && /تكلفة الشحن\s*[-–—−‐‑]/.test(t)) free = true; // no shipping (pickup): «-» (any kind of dash)
+    // the address says no shipping at all: shipping is 0
+    if (!sh && !free && [].slice.call(document.querySelectorAll('s-panel')).some(function (p) { var h = p.querySelector('s-panel-head'); return h && clean(h.innerText).indexOf('عنوان التوصيل') == 0 && /لا يتطلب شحن|استلام من/.test(clean(p.innerText)); })) free = true;
     if (!sh && !free) return null; // shipping not shown yet: don't guess
     var cart = parseFloat(c[1].replace(/,/g, '')), ship = sh ? parseFloat(sh[1].replace(/,/g, '')) : 0;
     return { cart: cart, ship: ship, total: Math.round((cart + ship) * 100) / 100 };
