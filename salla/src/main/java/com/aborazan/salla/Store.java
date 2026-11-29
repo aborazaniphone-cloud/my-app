@@ -50,6 +50,8 @@ final class Store {
     /** International (DHL) orders: «نوع المنتجات» on the label, the postal code put in when empty, and the WhatsApp number their papers go to. */
     static String intlTypes(Context c) { String s = p(c).getString("intlTypes", "Oud sample").trim(); return s.isEmpty() ? "Oud sample" : s; }
     static String intlPostal(Context c) { String s = p(c).getString("intlPostal", "00000").trim(); return s.isEmpty() ? "00000" : s; }
+    /** The store's English name on international invoices (empty = as Salla shows it). */
+    static String storeEn(Context c) { return p(c).getString("storeEn", "").trim(); }
     static String staffPhone(Context c) { return p(c).getString("staffPhone", "").replaceAll("\\D", ""); }
     static String carrier(Context c) { String s = p(c).getString("carrier", "سمسا").trim(); return s.isEmpty() ? "سمسا" : s; }
     /** Empty = the first account in Salla's list. */

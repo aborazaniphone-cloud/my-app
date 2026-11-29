@@ -18,7 +18,7 @@ import static com.aborazan.salla.Ui.*;
 
 /** إعدادات متجري: everything that differs from one Salla store to another. */
 public class StoreActivity extends Activity {
-    private EditText product, intl, price, weight, cost, carrier, bank, intlTypes, intlPostal, staff;
+    private EditText product, intl, price, weight, cost, carrier, bank, intlTypes, intlPostal, staff, storeEn;
     private final CheckBox[] pay = new CheckBox[Store.PAY_ALL.length];
 
     @Override
@@ -64,6 +64,7 @@ public class StoreActivity extends Activity {
         intlTypes = field(c3, "نوع المنتجات في البوليصة", p.getString("intlTypes", "Oud sample"), "Oud sample", null);
         intlPostal = field(c3, "الرمز البريدي لو العنوان ما فيه", p.getString("intlPostal", "00000"), "00000", null);
         staff = field(c3, "رقم الواتساب اللي توصله الأوراق *", p.getString("staffPhone", ""), "05xxxxxxxx", "البوليصة والفاتورة وقائمة المنتجات — ما يوصل العميل شي.");
+        storeEn = field(c3, "اسم المتجر بالإنجليزي (في الفاتورة)", p.getString("storeEn", ""), "Al Nawar Perfumes", "الفاتورة الدولية تنرسل بالإنجليزي — فاضي = يبقى الاسم مثل ما هو.");
         col.addView(c3);
 
         // ---- shipping & payment
@@ -131,6 +132,7 @@ public class StoreActivity extends Activity {
                 .putString("intlTypes", intlTypes.getText().toString().trim())
                 .putString("intlPostal", intlPostal.getText().toString().trim())
                 .putString("staffPhone", staff.getText().toString().trim())
+                .putString("storeEn", storeEn.getText().toString().trim())
                 .putString("bankName", bank.getText().toString().trim())
                 .putString("payMethods", methods.toString())
                 .putBoolean("storeDone", true)

@@ -401,6 +401,15 @@ public class SallaWebActivity extends Activity {
         run("SP.dump()");
     }
 
+    private String asset(String name) {
+        try (java.io.InputStream in = getAssets().open(name)) {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192]; int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            return out.toString("UTF-8");
+        } catch (Exception e) { note("⛔ " + e); return null; }
+    }
+
     /** assets/salla.js (the helpers), then the call. */
     private String helpers;
     private void run(String call) {
@@ -552,11 +561,27 @@ public class SallaWebActivity extends Activity {
                         org.json.JSONObject j = new org.json.JSONObject(invInfo == null ? "{}" : invInfo);
                         if (m.find() && j.optString("total").isEmpty()) { j.put("total", m.group(1)); invInfo = j.toString(); note("المبلغ من الفاتورة: " + m.group(1)); }
                     } catch (Exception ignored) {}
-                    writeInvoice(v, no, t0);
+                    if (!intlBatch) { writeInvoice(v, no, t0); return; }
+                    // international: the invoice in English, then printed
+                    String js = asset("invoice_en.js");
+                    if (js == null) { writeInvoice(v, no, t0); return; }
+                    stage("يترجم الفاتورة للإنجليزي", t0);
+                    v.evaluateJavascript("window.__storeEn=" + org.json.JSONObject.quote(Store.storeEn(SallaWebActivity.this)) + ";" + js, res -> {
+                        try {
+                            org.json.JSONObject r = new org.json.JSONObject(new org.json.JSONArray("[" + res + "]").getString(0));
+                            org.json.JSONArray left = r.optJSONArray("left");
+                            if (left != null && left.length() > 0) {
+                                StringBuilder b = new StringBuilder();
+                                for (int k = 0; k < left.length(); k++) b.append(k > 0 ? " | " : "").append(left.optString(k));
+                                note("🌐 باقي بالعربي في الفاتورة: " + b);
+                            } else note("🌐 الفاتورة كلها إنجليزي");
+                        } catch (Exception e) { note("🌐 ترجمت الفاتورة"); }
+                        v.postDelayed(() -> writeInvoice(v, no, t0), 700);
+                    });
                 }), 1500);
             }
         });
-        invWeb.loadUrl("https://s.salla.sa/orders/print-invoices?lng=ar&order_id=" + id);
+        invWeb.loadUrl("https://s.salla.sa/orders/print-invoices?lng=" + (intlBatch ? "en" : "ar") + "&order_id=" + id);
         root.postDelayed(() -> {
             if (invDone) return;
             note("⛔ علّق 25 ثانية عند: " + invStage + " — يجرب الطريقة الثانية");
