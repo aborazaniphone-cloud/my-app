@@ -1394,14 +1394,15 @@
       el.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
       el.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
     }
+    // the country and the city as Salla shows them (its two dropdowns)
     function where() {
-      var t = clean((addrPanel() || p).innerText);
-      return { ksa: /السعودية/.test(t), short: !!shortBox(), city: (t.match(/(DUBAI|ABU DHABI|SHARJAH|AJMAN|دبي|أبوظبي|الشارقة|عجمان)/i) || [''])[0] };
+      var v = all(addrPanel() || p).filter(function (e) { return e.id == 'af-dropdown-value'; }).map(function (e) { return clean(e.textContent); });
+      return { country: v[0] || '', city: v[1] || '', short: !!shortBox() };
     }
     var w0 = where();
     async function moved() {
       var w = where();
-      if ((w.ksa && !w0.ksa) || (w.short && !w0.short) || (w0.city && w.city && w.city != w0.city)) {
+      if (/السعودية/.test(w.country) && !/السعودية/.test(w0.country) || (w.short && !w0.short) || w.country != w0.country || w.city != w0.city) {
         L('⛔ الخريطة غيّرت العنوان — ما حفظت');
         window.__why = 'الخريطة غيّرت العنوان — ما حفظت';
         var cx = buttons('إلغاء تعديلات العنوان')[0]; if (cx) cx.click();
@@ -1411,7 +1412,51 @@
       }
       return false;
     }
-    var sin = field('الشارع'), changed = false;
+    var needSt = !!field('الشارع') && !clean(field('الشارع').value), needPo = !clean(pin.value);
+    if (!needSt && !needPo) {
+      L('العنوان كامل (الشارع والرمز البريدي)');
+      var cx = buttons('إلغاء تعديلات العنوان')[0]; if (cx) cx.click();
+      await until(function () { return addrPanel() ? null : 1; }, 4000, null);
+      var lv = buttons('مغادرة')[0]; if (lv && vis(lv)) lv.click();
+      return true;
+    }
+    // Salla wants a spot on the map: «بحث عن عنوان» above it, the city + country, its first suggestion (the map itself is never touched)
+    var EN = { 'الامارات': 'United Arab Emirates', 'الإمارات': 'United Arab Emirates', 'الكويت': 'Kuwait', 'قطر': 'Qatar', 'البحرين': 'Bahrain', 'عمان': 'Oman', 'سلطنة عمان': 'Oman', 'الأردن': 'Jordan', 'الاردن': 'Jordan', 'مصر': 'Egypt', 'العراق': 'Iraq', 'لبنان': 'Lebanon' };
+    var cName = EN[w0.country] || w0.country, city = w0.city;
+    var dist0 = field('اختر الحي'), dName = dist0 ? clean(dist0.value) : '';
+    if (dName && city && dName.toLowerCase() == city.toLowerCase()) dName = '';
+    var q = [dName, city, cName].filter(Boolean).join(', ');
+    var sb = all(addrPanel() || p).filter(function (e) { return e.tagName == 'INPUT' && e.getAttribute('role') == 'combobox' && (e.placeholder || '').indexOf('بحث عن عنوان') >= 0; })[0];
+    var picked = false;
+    if (sb && q) {
+      for (var tq = 0; tq < 2 && !picked; tq++) {
+        var qq = tq ? [city, cName].filter(Boolean).join(', ') : q;
+        typeInto(sb, ''); await sleep(300); typeInto(sb, qq); L('الخريطة: بحث «' + qq + '»');
+        var root = sb.getRootNode();
+        var opts = await until(function () { var o = [].slice.call(root.querySelectorAll('[role=option]')).filter(function (e) { return clean(e.textContent); }); return o.length ? o : null; }, 8000, null);
+        if (!opts) continue;
+        var cl = (city || '').toLowerCase();
+        var op = opts.filter(function (e) { return cl && clean(e.textContent).toLowerCase().indexOf(cl) >= 0; })[0] || opts[0];
+        L('الخريطة: اخترت «' + clean(op.textContent) + '»');
+        tapEvents(op);
+        await sleep(400);
+        if (vis(op) && root.contains(op)) op.click();
+        picked = true;
+        await sleep(2500);
+      }
+    }
+    if (!picked) {
+      L('⛔ ما قدرت أحدد الموقع على الخريطة');
+      window.__why = 'ما قدرت أحدد الموقع على الخريطة';
+      var cx2 = buttons('إلغاء تعديلات العنوان')[0]; if (cx2) cx2.click();
+      await until(function () { return addrPanel() ? null : 1; }, 4000, null);
+      var lv2 = buttons('مغادرة')[0]; if (lv2 && vis(lv2)) lv2.click();
+      return false;
+    }
+    if (await moved()) return false;
+    // after the spot: the street and the postal code (picking it may have wiped them)
+    var sin = field('الشارع'), changed = true;
+    pin = field('الرمز البريدي') || pin;
     if (sin && !clean(sin.value)) {
       // the street: from «وصف العنوان» (a part with Street / St / Road / شارع), else the district, else «Main Street»
       var desc = field('وصف العنوان'), dist = field('اختر الحي');
@@ -1419,19 +1464,12 @@
       var part = dv.split(/[,،]/).map(clean).filter(function (x) { return /street|\bst\b|road|\brd\b|avenue|شارع|طريق/i.test(x); })[0];
       var st = part || (dist && clean(dist.value) ? clean(dist.value) + ' Street' : 'Main Street');
       quiet(sin, st);
-      L('الشارع: ' + st); changed = true;
+      L('الشارع: ' + st);
       await sleep(600);
     }
-    if (!clean(pin.value)) {
+    if (pin && !clean(pin.value)) {
       quiet(pin, postal);
-      L('الرمز البريدي: ' + postal); changed = true;
-    }
-    if (!changed) {
-      L('العنوان كامل (الشارع والرمز البريدي)');
-      var cx = buttons('إلغاء تعديلات العنوان')[0]; if (cx) cx.click();
-      await until(function () { return addrPanel() ? null : 1; }, 4000, null);
-      var lv = buttons('مغادرة')[0]; if (lv && vis(lv)) lv.click();
-      return true;
+      L('الرمز البريدي: ' + postal);
     }
     await sleep(1500);
     if (await moved()) return false;
@@ -1450,7 +1488,7 @@
     var ok = await saveTab('حفظ تعديلات العنوان', '#mobile-edit-panel-address');
     if (!ok) {
       // what Salla says under its fields («الشارع مطلوب» …)
-      var al = all(addrPanel() || document).filter(function (e) { return e.getAttribute && e.getAttribute('role') == 'alert' && clean(e.textContent); }).map(function (e) { return clean(e.textContent); });
+      var al = all(addrPanel() || document).concat([].slice.call(document.querySelectorAll('[role=alert]'))).filter(function (e) { return e.getAttribute && e.getAttribute('role') == 'alert' && clean(e.textContent); }).map(function (e) { return clean(e.textContent); }).filter(function (x, i, a) { return a.indexOf(x) == i; });
       if (al.length) { L('⛔ العنوان: ' + al.join('، ')); window.__why = 'العنوان: ' + al.join('، '); }
     }
     return ok;
