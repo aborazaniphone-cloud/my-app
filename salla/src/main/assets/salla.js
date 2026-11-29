@@ -1573,25 +1573,33 @@
       var empty = drops().filter(function (d) { return d.btn && !/الدولة/.test(d.label) && (!d.val || /^(ابحث|اختر)/.test(d.val)); })[0];
       if (!empty) break;
       L('القائمة «' + empty.label + '» فاضية — أختار لها');
-      var droot = empty.btn.getRootNode();
+      // what's on screen before: whatever shows up after the press is its list (any kind of element)
+      function leaves() { return all().filter(function (e) { return e.children && e.children.length == 0 && vis(e) && clean(e.textContent) && e.tagName != 'INPUT' && e.tagName != 'SCRIPT' && e.tagName != 'STYLE'; }); }
+      var seen0 = leaves();
       var before = all().filter(function (e) { return e.tagName == 'INPUT' && vis(e); });
-      tapEvents(empty.btn); await sleep(300); try { empty.btn.click(); } catch (e) {}
+      tapEvents(empty.btn); await sleep(300);
+      if (leaves().length - seen0.length < 2) { try { empty.btn.click(); } catch (e) {} }
       await sleep(1200);
-      // its search box (a new visible input), the city typed into it
-      var din = all().filter(function (e) { return e.tagName == 'INPUT' && vis(e) && before.indexOf(e) < 0 && (e.type || 'text') == 'text'; })[0]
-        || all(droot).filter(function (e) { return e.tagName == 'INPUT' && vis(e) && /ابحث|بحث|search/i.test((e.placeholder || '') + (e.getAttribute('aria-label') || '')); })[0];
-      function dopts() { return all().filter(function (e) { return e.getAttribute && /^(option|menuitem|menuitemradio)$/.test(e.getAttribute('role') || '') && vis(e) && clean(e.textContent); }); }
+      function dopts() {
+        var roleOpts = all().filter(function (e) { return e.getAttribute && /^(option|menuitem|menuitemradio)$/.test(e.getAttribute('role') || '') && vis(e) && clean(e.textContent); });
+        if (roleOpts.length) return roleOpts;
+        return leaves().filter(function (e) { var t = clean(e.textContent); return seen0.indexOf(e) < 0 && t.length < 60 && !/^(ابحث|اختر|لا توجد|لم يتم)/.test(t); });
+      }
+      var din = all().filter(function (e) { return e.tagName == 'INPUT' && vis(e) && before.indexOf(e) < 0 && (e.type || 'text') == 'text'; })[0];
       var os = dopts();
+      L('«' + empty.label + '»: ' + os.length + ' خيارات' + (os.length ? ' — ' + os.slice(0, 5).map(function (o) { return clean(o.textContent); }).join(' | ') : '') + (din ? ' (فيها بحث)' : ''));
       if (din && (cityAr || cityKey)) {
         await keyType(din, cityAr || city || savedCity); await sleep(1200);
-        os = dopts();
-        if (!os.length && cityAr && (city || savedCity)) { await keyType(din, city || savedCity); await sleep(1200); os = dopts(); }
-        if (!os.length) { await keyType(din, ''); await sleep(1000); os = dopts(); }
+        var os2 = dopts();
+        if (!os2.length && cityAr && (city || savedCity)) { await keyType(din, city || savedCity); await sleep(1200); os2 = dopts(); }
+        if (!os2.length) { await keyType(din, ''); await sleep(1000); os2 = dopts(); }
+        if (os2.length) os = os2;
       }
       if (!os.length) { L('⛔ «' + empty.label + '»: ما طلعت خيارات'); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); break; }
       var best = os.filter(function (o) { var t = clean(o.textContent).toLowerCase(); return (cityAr && t.indexOf(cityAr) >= 0) || (cityKey && t.indexOf(cityKey) >= 0); })[0] || os[0];
       L('«' + empty.label + '»: اخترت «' + clean(best.textContent) + '»');
-      tapEvents(best); await sleep(300); if (vis(best)) { try { best.click(); } catch (e) {} }
+      var tgt = best.closest('[role=option],li,button,label') || best;
+      tapEvents(tgt); await sleep(300); if (vis(tgt)) { try { tgt.click(); } catch (e) {} }
       await sleep(1800); // the next list loads after this one
     }
     // after the spot: the street and the postal code (picking it may have wiped them)
