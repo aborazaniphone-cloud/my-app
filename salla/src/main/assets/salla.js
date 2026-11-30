@@ -161,6 +161,8 @@
       });
       return out;
     }
+    // the window's content loads a moment after it opens: wait for its choices
+    await until(function () { var d = dialogWith('خيارات المنتج') || dlg; dlg = d; return d.querySelector('s-radio, s-select, s-checkbox') || all(d).filter(function (e) { return e.tagName == 'INPUT' || e.tagName == 'SELECT' || /^(radio|option|combobox)$/.test((e.getAttribute && e.getAttribute('role')) || ''); }).length ? 1 : null; }, 6000 / SLOW, null);
     var groups = [].slice.call(dlg.querySelectorAll('s-radio, s-select, s-checkbox')), seen = [], bad = null, chose = 0;
     for (var g = 0; g < groups.length; g++) {
       var c = groups[g], its = items(c);
@@ -173,6 +175,49 @@
       if (!hit) { bad = bad || gname; continue; }
       hit.pick(); chose++; L('«' + name + '» — ' + gname + ': ' + hit.text);
       await sleep(500);
+    }
+    // nothing found the usual way: any choice inside the window (radio, chip, list), deep in its shadow roots
+    if (!chose && !bad) {
+      var SKIP = /^(إضافة|اضافة|إلغاء|الغاء|close|إغلاق)$/;
+      function textOf(e) {
+        var r = e.getRootNode ? e.getRootNode() : document;
+        var lab = (e.id && r.querySelector && r.querySelector('label[for="' + e.id + '"]')) || (e.closest && e.closest('label'));
+        var t = lab ? clean(lab.textContent) : clean(e.getAttribute && (e.getAttribute('aria-label') || e.getAttribute('value')) || '');
+        if (!t || /^(on|\d+)$/.test(t)) { var pe = e.parentElement || (r && r.host); t = pe ? clean(pe.textContent) : t; }
+        return t;
+      }
+      function cands() {
+        var d = dialogWith('خيارات المنتج') || dlg, out = [];
+        all(d).forEach(function (e) {
+          var tg = e.tagName, role = (e.getAttribute && e.getAttribute('role')) || '';
+          if (tg == 'INPUT' && (e.type == 'radio' || e.type == 'checkbox')) out.push({ el: e, text: textOf(e), pick: function () { e.click(); if (!e.checked) e.checked = true; e.dispatchEvent(new Event('input', { bubbles: true, composed: true })); e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); } });
+          else if (tg == 'SELECT') [].slice.call(e.options).forEach(function (o) { if (clean(o.textContent) && (o.value || o.id)) out.push({ el: o, text: clean(o.textContent), pick: function () { e.value = o.value; e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); } }); });
+          else if (/^(radio|option|menuitemradio)$/.test(role) && vis(e)) out.push({ el: e, text: clean(e.textContent), pick: function () { tapEvents(e); try { e.click(); } catch (x) {} } });
+        });
+        return out.filter(function (c) { return c.text && !SKIP.test(c.text) && c.text.length < 80; });
+      }
+      var cs2 = cands();
+      if (!cs2.length) {
+        // a closed list: opened, its lines read
+        var d2 = dialogWith('خيارات المنتج') || dlg;
+        var opener = all(d2).filter(function (e) { var r = (e.getAttribute && e.getAttribute('role')) || ''; return vis(e) && (r == 'combobox' || (e.getAttribute && e.getAttribute('aria-haspopup')) || ((e.tagName == 'BUTTON' || r == 'button') && /اختر|select/i.test(clean(e.textContent)))); })[0];
+        if (opener) { L('خيارات «' + name + '»: أفتح القائمة'); tapEvents(opener); await sleep(400); try { opener.click(); } catch (x) {} await sleep(1200);
+          cs2 = all().filter(function (e) { return e.getAttribute && /^(option|menuitem|menuitemradio)$/.test(e.getAttribute('role') || '') && vis(e) && clean(e.textContent); }).map(function (e) { return { el: e, text: clean(e.textContent), pick: function () { tapEvents(e); try { e.click(); } catch (x) {} } }; }); }
+      }
+      if (cs2.length) {
+        L('خيارات «' + name + '» (' + cs2.length + '): ' + cs2.slice(0, 8).map(function (c) { return c.text; }).join(' / '));
+        var h2 = null;
+        toks.forEach(function (tk) { if (!h2) cs2.forEach(function (c) { if (!h2 && norm(c.text).indexOf(norm(tk)) >= 0) h2 = c; }); });
+        if (!h2 && cs2.length == 1) h2 = cs2[0];
+        if (h2) { h2.pick(); chose++; L('«' + name + '» — اخترت: ' + h2.text); await sleep(800); }
+        else { seen.push(cs2.map(function (c) { return c.text; }).slice(0, 8).join(' / ')); bad = 'الخيار'; }
+      } else {
+        // what the window holds, so it can be read from the log
+        var d3 = dialogWith('خيارات المنتج') || dlg;
+        var tags = {}; all(d3).forEach(function (e) { var t = String(e.tagName || '').toLowerCase(); if (t.indexOf('s-') == 0 || /^(input|select|button|label)$/.test(t)) tags[t + (e.type ? '[' + e.type + ']' : '') + ((e.getAttribute && e.getAttribute('role')) ? '{' + e.getAttribute('role') + '}' : '')] = (tags[t + (e.type ? '[' + e.type + ']' : '') + ((e.getAttribute && e.getAttribute('role')) ? '{' + e.getAttribute('role') + '}' : '')] || 0) + 1; });
+        var lv = all(d3).filter(function (e) { return e.children && e.children.length == 0 && clean(e.textContent); }).map(function (e) { return clean(e.textContent).slice(0, 30); });
+        L('⛔ نافذة الخيارات — العناصر: ' + Object.keys(tags).map(function (k) { return k + '×' + tags[k]; }).join(' ') + ' — النصوص: ' + lv.slice(0, 25).join(' | '));
+      }
     }
     if (bad) {
       window.__why = '«' + name + '» له خيارات (' + seen.join(' • ') + ')' + (want ? ' — «' + want + '» ما طابق' : ' — اكتب الخيار بين قوسين بعد اسم المنتج');
