@@ -49,6 +49,7 @@ final class Order {
         if (COURIER_SMSA.matcher(t).find()) return "smsa";
         return "";
     }
+    static final Pattern HEADING = Pattern.compile("(?i)^(?:(?:طلب|طلبية|طلبيه|الطلب|اوردر|أوردر|order|عميل|زبون)(?:\\s+(?:جديد|جديدة|جديده|new))?|new\\s+order)$");
     static String courierName(String c) { return "dhl".equals(c) ? "DHL" : "smsa".equals(c) ? "سمسا" : ""; }
     String dialCode() { return dial.isEmpty() ? "966" : dial; }
     boolean done;
@@ -201,6 +202,8 @@ final class Order {
             // a greeting is not a name: "السلام عليكم فلان 🌹" → "فلان"
             line = GREETING.matcher(line).replaceFirst("").replaceAll("^[\\s،,!.:]+", "").trim();
             if (line.replaceAll("[^\\p{L}\\d]", "").isEmpty()) continue;
+            // a heading, not a name: «طلب جديد» / «طلبية» / «عميل جديد» / «New order»
+            if (HEADING.matcher(line.replaceAll("[^\\p{L}\\s]", " ").trim()).matches()) continue;
             if (!courierIn(line).isEmpty()) {
                 line = COURIER_SMSA.matcher(COURIER_DHL.matcher(line).replaceAll(" ")).replaceAll(" ").trim()
                         .replaceAll("^(?:شحن|الشحن|عن طريق|مع|بـ?|شركة)?\\s*[:：\\-]?\\s*$", "").trim();
@@ -273,7 +276,8 @@ final class Order {
 
         // no «الطلب:» line: product lines are still found among the leftover lines
         if (o.items.isEmpty()) {
-            boolean addrKnown = !o.shortAddr.isEmpty() || "pickup".equals(o.ship);
+            // any leftover line is a product only once the customer's name is known (else it may be the name)
+            boolean addrKnown = (!o.shortAddr.isEmpty() || "pickup".equals(o.ship)) && !o.name.isEmpty();
             for (java.util.Iterator<String> it = addr.iterator(); it.hasNext(); ) {
                 String l = it.next();
                 if (cityIn(l) != null && !addrKnown) continue;
