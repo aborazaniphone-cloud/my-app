@@ -153,8 +153,9 @@
         if (sel) [].slice.call(sel.options).forEach(function (o) { if (!clean(o.textContent) || (!o.value && !o.id)) return; out.push({ text: clean(o.textContent), pick: function () { sel.value = o.value || o.id; sel.dispatchEvent(new Event('change', { bubbles: true, composed: true })); } }); });
         return out;
       }
-      [].slice.call(sr.querySelectorAll('input[type=radio],input[type=checkbox]')).forEach(function (inp) {
-        var lab = (inp.id && sr.querySelector('label[for="' + inp.id + '"]')) || inp.closest('label') || (inp.parentElement && inp.parentElement.querySelector('label')) || inp.nextElementSibling;
+      all(c).filter(function (e) { return e.tagName == 'INPUT' && (e.type == 'radio' || e.type == 'checkbox'); }).forEach(function (inp) {
+        var rr = inp.getRootNode ? inp.getRootNode() : sr;
+        var lab = (inp.id && rr.querySelector && rr.querySelector('label[for="' + inp.id + '"]')) || inp.closest('label') || (inp.parentElement && inp.parentElement.querySelector('label')) || inp.nextElementSibling;
         var t = lab ? clean(lab.textContent) : '';
         if (!t) return;
         out.push({ text: t, pick: function () { inp.click(); if (!inp.checked) { inp.checked = true; } inp.dispatchEvent(new Event('input', { bubbles: true, composed: true })); inp.dispatchEvent(new Event('change', { bubbles: true, composed: true })); } });
@@ -162,11 +163,34 @@
       return out;
     }
     // the window's content loads a moment after it opens: wait for its choices
-    await until(function () { var d = dialogWith('خيارات المنتج') || dlg; dlg = d; return d.querySelector('s-radio, s-select, s-checkbox') || all(d).filter(function (e) { return e.tagName == 'INPUT' || e.tagName == 'SELECT' || /^(radio|option|combobox)$/.test((e.getAttribute && e.getAttribute('role')) || ''); }).length ? 1 : null; }, 6000 / SLOW, null);
+    var tw = Date.now();
+    var ready = await until(function () {
+      var d = dialogWith('خيارات المنتج') || dlg; dlg = d;
+      var gs = [].slice.call(d.querySelectorAll('s-radio, s-select, s-checkbox'));
+      if (gs.length && gs.every(function (g) { return items(g).length; })) return 1;
+      return !gs.length && all(d).filter(function (e) { return (e.tagName == 'INPUT' && (e.type == 'radio' || e.type == 'checkbox')) || e.tagName == 'SELECT' || /^(radio|option)$/.test((e.getAttribute && e.getAttribute('role')) || ''); }).length ? 1 : null;
+    }, 10000 / SLOW, null);
+    L('خيارات «' + name + '»: ' + (ready ? 'ظهرت بعد ' : 'ما ظهرت كاملة بعد ') + ((Date.now() - tw) / 1000).toFixed(1) + ' ث');
     var groups = [].slice.call(dlg.querySelectorAll('s-radio, s-select, s-checkbox')), seen = [], bad = null, chose = 0;
+    function dataItems(c) {
+      var arr = null;
+      ['options', 'items', 'values', 'data', 'choices'].forEach(function (k) { try { if (!arr && Array.isArray(c[k]) && c[k].length) arr = c[k]; } catch (e) {} });
+      if (!arr) return [];
+      return arr.map(function (o) {
+        var t = typeof o == 'object' ? clean(o.label || o.name || o.title || o.text || o.value) : clean(o);
+        var v = typeof o == 'object' ? (o.value != null ? o.value : o.id != null ? o.id : t) : o;
+        return { text: t, pick: function () { try { c.value = v; } catch (e) {} ['change', 'input', 'sChange', 'radioChange', 'valueChange'].forEach(function (ev) { c.dispatchEvent(new CustomEvent(ev, { bubbles: true, composed: true, detail: { value: v } })); }); } };
+      }).filter(function (x) { return x.text; });
+    }
     for (var g = 0; g < groups.length; g++) {
       var c = groups[g], its = items(c);
-      if (!its.length) continue;
+      if (!its.length) { its = dataItems(c); if (its.length) L('«' + (clean(c.getAttribute('label') || '') || prevLabel(c)) + '»: الخيارات من بيانات المجموعة (' + its.length + ')'); }
+      if (!its.length) {
+        var props = []; try { for (var k in c) { if (props.length > 40) break; var v0; try { v0 = c[k]; } catch (e) { continue; } if (typeof v0 == 'function' || k.indexOf('on') == 0 || /^[A-Z_]/.test(k)) continue; if (Object.prototype.hasOwnProperty.call(HTMLElement.prototype, k) || k in HTMLElement.prototype) continue; props.push(k + '=' + String(Array.isArray(v0) ? '[' + v0.length + ']' : v0).slice(0, 30)); } } catch (e) {}
+        var html = ((c.shadowRoot && c.shadowRoot.innerHTML) || c.innerHTML || '').replace(/\s+/g, ' ').slice(0, 300);
+        L('⛔ مجموعة «' + (clean(c.getAttribute('label') || '') || prevLabel(c)) + '» فاضية — ' + c.tagName.toLowerCase() + ' attrs: ' + [].slice.call(c.attributes).map(function (a) { return a.name + '=' + String(a.value).slice(0, 40); }).join(' ') + ' | props: ' + props.join(' ') + ' | html: ' + html);
+        continue;
+      }
       var gname = clean(c.getAttribute('label') || '') || prevLabel(c) || 'الخيار';
       seen.push(gname + ': ' + its.map(function (x) { return x.text; }).join(' / '));
       var hit = null;
