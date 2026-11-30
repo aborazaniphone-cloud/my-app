@@ -39,6 +39,17 @@ final class Order {
     /** The lines under «الطلب:» (empty = the default product). */
     java.util.List<Catalog.Item> items = new ArrayList<>();
     boolean intl() { return !country.isEmpty() || !dial.isEmpty(); }
+    /** «DHL» / «سمسا» written in the message: "dhl", "smsa" or "" (not said). */
+    String courier() { return courierIn(raw); }
+    static final Pattern COURIER_DHL = Pattern.compile("(?i)(?<![\\p{L}])(?:dhl|دي\\s?اتش\\s?[اإ]ل|دي\\s?اتش)(?![\\p{L}])");
+    static final Pattern COURIER_SMSA = Pattern.compile("(?i)(?<![\\p{L}])(?:smsa|سمسا|سمسه|سمسة)(?![\\p{L}])");
+    static String courierIn(String t) {
+        if (t == null) return "";
+        if (COURIER_DHL.matcher(t).find()) return "dhl";
+        if (COURIER_SMSA.matcher(t).find()) return "smsa";
+        return "";
+    }
+    static String courierName(String c) { return "dhl".equals(c) ? "DHL" : "smsa".equals(c) ? "سمسا" : ""; }
     String dialCode() { return dial.isEmpty() ? "966" : dial; }
     boolean done;
 
@@ -190,6 +201,11 @@ final class Order {
             // a greeting is not a name: "السلام عليكم فلان 🌹" → "فلان"
             line = GREETING.matcher(line).replaceFirst("").replaceAll("^[\\s،,!.:]+", "").trim();
             if (line.replaceAll("[^\\p{L}\\d]", "").isEmpty()) continue;
+            if (!courierIn(line).isEmpty()) {
+                line = COURIER_SMSA.matcher(COURIER_DHL.matcher(line).replaceAll(" ")).replaceAll(" ").trim()
+                        .replaceAll("^(?:شحن|الشحن|عن طريق|مع|بـ?|شركة)?\\s*[:：\\-]?\\s*$", "").trim();
+                if (line.replaceAll("[^\\p{L}\\d]", "").isEmpty()) continue;
+            }
 
             // "الاسم" on its own line → the next line is the name
             String onlyLabel = labelOf(line.replaceAll("[:：\\-]+$", "").trim(), true);

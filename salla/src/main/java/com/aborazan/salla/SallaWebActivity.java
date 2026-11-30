@@ -191,10 +191,11 @@ public class SallaWebActivity extends Activity {
             if (staff.isEmpty()) { NoticeActivity.show(this, "🌍 الطلبات الدولية", "اكتب «رقم الواتساب اللي توصله الأوراق» في ⚙️ إعدادات متجري أول."); return; }
             intlBatch = true; intlStaff = staff;
             boolean print = i.getBooleanExtra("intlPrint", false); i.removeExtra("intlPrint");
+            String courier = i.getStringExtra("intlCourier"); i.removeExtra("intlCourier");
             resetLabel(true);
             orderId = 0;
             String cfg;
-            try { cfg = new org.json.JSONObject().put("product", Store.intlProduct(this)).put("types", Store.intlTypes(this)).put("postal", Store.intlPostal(this)).put("maxFee", Store.intlMaxFee(this)).put("print", print).toString(); }
+            try { cfg = new org.json.JSONObject().put("product", Store.intlProduct(this)).put("types", Store.intlTypes(this)).put("postal", Store.intlPostal(this)).put("maxFee", Store.intlMaxFee(this)).put("print", print).put("courier", courier == null ? "" : courier).toString(); }
             catch (Exception e) { cfg = "{}"; }
             pending = "SP.intlBatch(" + inos + "," + cfg + ")";
             i.removeExtra("bg"); startRun(); // he watches it: Salla's screen stays in front
@@ -228,6 +229,8 @@ public class SallaWebActivity extends Activity {
         resetLabel(withLabel);
         Order o = Order.get(this, id);
         if (o == null) { note("⛔ ما لقيت الطلب"); return; }
+        // a paid international order: once the customer has his messages, its label + papers (the «طلب دولي» way)
+        chainCourier = o.intl() && o.paid() ? (o.courier().isEmpty() ? "dhl" : o.courier()) : null;
         try {
             orderId = id;
             org.json.JSONObject oj = orderJson(this, o, o.paid() ? receiptB64(o) : "");
@@ -251,7 +254,6 @@ public class SallaWebActivity extends Activity {
 
     /** Can the in-app browser make this order yet? null = yes, else why not. */
     static String unsupported(Order o) {
-        if (o.intl()) return "الطلب دولي";
         if (!o.payKnown()) return "ما عرفت الطلب مدفوع ولا غير مدفوع — اكتب «مدفوع» أو «غير مدفوع» في الرسالة";
         return null;
     }
@@ -289,6 +291,11 @@ public class SallaWebActivity extends Activity {
         j.put("paid", o.paid());
         j.put("cod", o.cod());
         j.put("methods", Store.payValues(c));
+        if (o.intl()) {
+            j.put("intl", true).put("country", o.country).put("dial", o.dial).put("addr", o.district == null ? "" : o.district)
+                    .put("courier", o.courier().isEmpty() ? "dhl" : o.courier()).put("postal", Store.intlPostal(c));
+            j.put("phone", o.phone);
+        }
         return j;
     }
 
@@ -514,6 +521,19 @@ public class SallaWebActivity extends Activity {
 
     private WebView invWeb;
     private String invInfo;
+    private String chainCourier; // a new international order (paid): after the customer's messages → «طلب دولي» on it
+
+    /** The new international order's number → its label, English invoice and «جهّزوا» to his number. */
+    private Runnable intlChain(String no) {
+        final String c = chainCourier;
+        chainCourier = null;
+        if (c == null || no == null || no.isEmpty()) return null;
+        return () -> runOnUiThread(() -> {
+            note("🌍 يكمل الطلب الدولي #" + no + " — بوليصة " + Order.courierName(c) + " والأوراق لرقمك");
+            Intent in = new Intent().putExtra("intlNos", new org.json.JSONArray(java.util.Collections.singletonList(no)).toString()).putExtra("intlCourier", c);
+            root.postDelayed(() -> takeOrder(in), 3000);
+        });
+    }
     private String invStage;
     private boolean invDone;
     private int invSeq;
@@ -704,7 +724,7 @@ public class SallaWebActivity extends Activity {
             t.append(j.optBoolean("print") ? "🖨️ إعادة طباعة — طلب دولي #" : "🌍 طلب دولي #").append(j.optString("no")).append("\n");
             t.append("👤 ").append(j.optString("name")).append(" ").append(j.optString("phone")).append("\n");
             if (!j.optString("addr").isEmpty()) t.append("📍 ").append(j.optString("addr")).append("\n");
-            if (!j.optString("track").isEmpty()) t.append("📦 DHL: ").append(j.optString("track")).append("\n");
+            if (!j.optString("track").isEmpty()) t.append("📦 ").append(j.optString("courier", "DHL")).append(": ").append(j.optString("track")).append("\n");
             org.json.JSONArray it = j.optJSONArray("items");
             if (it != null && it.length() > 0) {
                 t.append("\n🧺 جهّزوا:\n");
@@ -892,10 +912,11 @@ public class SallaWebActivity extends Activity {
         } catch (Exception ignored) {}
         java.io.File label = labelFile;
         labelFile = null; labelWanted = false;
-        if (!Bubble.sendsAnything(this) && label == null) { note("📨 الإرسال للعميل كله مطفي — الطلب انشأ والفاتورة محفوظة في الجوال"); return; }
+        Runnable chain = intlChain(no);
+        if (!Bubble.sendsAnything(this) && label == null) { note("📨 الإرسال للعميل كله مطفي — الطلب انشأ والفاتورة محفوظة في الجوال"); if (chain != null) chain.run(); return; }
         if (phone.length() < 8) { note("⛔ ما لقيت رقم العميل في الطلب — أفتح الفاتورة بس"); viewPdf(f); return; }
         if (total.isEmpty()) { note("⛔ ما انقرأ المبلغ — ما أرسلت شي للعميل (أفتح الفاتورة بس)"); viewPdf(f); return; }
-        if (Bubble.sendOrderToCustomer(name, phone, no, total, paid, f, label, link, cod)) {
+        if (Bubble.sendOrderToCustomer(name, phone, no, total, paid, f, label, link, cod, chain)) {
             note("📤 يرسل للعميل +" + phone + (label != null ? " (مع البوليصة)" : "") + " (يضغط إرسال بنفسه)");
             return;
         }

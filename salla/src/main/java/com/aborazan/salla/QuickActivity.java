@@ -114,7 +114,7 @@ public class QuickActivity extends Activity {
         int size = dp(this, 50), gap = dp(this, 8);
         int colX = bx + (bw - size) / 2;
         boolean ok0 = o.missing().isEmpty();
-        boolean labelChoice = (o.paid() || o.cod()) && o.needsShipping(); // 📦: create + issue the shipping label — never for an unpaid order
+        boolean labelChoice = (o.paid() || o.cod()) && o.needsShipping() && !o.intl(); // 📦: create + issue the shipping label — never for an unpaid order (international: the label comes by itself after)
         int colH = size * (labelChoice ? 2 : 1) + gap * (labelChoice ? 1 : 0);
         int top = by + bh + gap;
         if (top + colH > root.getHeight() - gap) top = Math.max(gap, by - gap - colH); // no room under it: above
@@ -171,7 +171,9 @@ public class QuickActivity extends Activity {
         if (bad != null) card.addView(tv(this, "⚠️ " + bad + " — بيحط المنتج الافتراضي", 13, RED, true));
         if (sumOff != null) card.addView(tv(this, "⚠️ " + sumOff, 13, RED, true));
         if (dup != null) card.addView(tv(this, "⚠️ هذا الطلب انضاف من قبل #" + dup.sallaNo + " يوم " + new java.text.SimpleDateFormat("d/M h:mm a", new java.util.Locale("ar")).format(new java.util.Date(dup.at)), 13, RED, true));
+        String cn = Order.courierName(o.courier());
         card.addView(tv(this, !ok ? "⛔ ناقص " + String.join(" و", o.missing())
+                : o.intl() ? (o.paid() ? "🤖 إنشاء ← بوليصة " + (cn.isEmpty() ? "DHL/سمسا (يسألك)" : cn) + " ← الأوراق لرقمك" : "🤖 إنشاء + رابط دفع (البوليصة بعد الدفع: «طلب دولي»)")
                 : labelChoice ? "🤖 إنشاء بس   📦 إنشاء + بوليصة" : !o.paid() ? "🤖 إنشاء (بدون بوليصة — غير مدفوع)" : "🤖 تنفيذ مباشر", 12, ok ? MUTED : RED, !ok));
         boolean rightSide = colX + size / 2 < dm.widthPixels / 2;
         int cardW = rightSide ? root.getWidth() - (colX + size + gap) - gap : colX - gap * 2;
@@ -365,6 +367,22 @@ public class QuickActivity extends Activity {
         if (withLabel && !o.paid() && !o.cod()) { Toast.makeText(a, "⛔ الطلب غير مدفوع، ما تنطلع له بوليصة — ما سويت شي", Toast.LENGTH_LONG).show(); return false; }
         o.save(a);
         Order.setCurrent(a, o.id);
+        // international with no courier in the message: asked here, the word added to the message, then on
+        if (o.intl() && o.courier().isEmpty()) {
+            final Order fo = o; final boolean fl = withLabel;
+            new android.app.AlertDialog.Builder(a)
+                    .setTitle("🚚 الشحن الدولي — " + o.country)
+                    .setMessage("الرسالة ما فيها شركة الشحن. DHL ولا سمسا؟")
+                    .setPositiveButton("DHL", (d, w) -> { fo.raw = fo.raw.trim() + "\nDHL"; fo.save(a); if (startInSalla(a, fo, fl)) a.finish(); })
+                    .setNegativeButton("سمسا", (d, w) -> { fo.raw = fo.raw.trim() + "\nسمسا"; fo.save(a); if (startInSalla(a, fo, fl)) a.finish(); })
+                    .setNeutralButton("إلغاء", null)
+                    .show();
+            return false;
+        }
+        if (o.intl() && o.paid() && Store.staffPhone(a).isEmpty()) {
+            Toast.makeText(a, "⚙️ اكتب «رقم الواتساب اللي توصله الأوراق» في إعدادات متجري أول", Toast.LENGTH_LONG).show();
+            return false;
+        }
         String why = SallaWebActivity.unsupported(o);
         if (why != null) {
             NoticeActivity.show(a, "⏸️ هذا الطلب ما يمشي لسه", why + " — نضبطه في نسخة جاية. ما انعمل شي.");

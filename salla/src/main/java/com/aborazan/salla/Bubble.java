@@ -454,6 +454,11 @@ public class Bubble extends AccessibilityService {
     }
 
     static boolean sendOrderToCustomer(String name, String phoneDigits, String no, String total, boolean paid, java.io.File pdf, java.io.File label, String payLink, boolean cod) {
+        return sendOrderToCustomer(name, phoneDigits, no, total, paid, pdf, label, payLink, cod, null);
+    }
+
+    /** done: after the last message (sent or not), e.g. an international order's label next. */
+    static boolean sendOrderToCustomer(String name, String phoneDigits, String no, String total, boolean paid, java.io.File pdf, java.io.File label, String payLink, boolean cod, Runnable done) {
         final Bubble b = instance;
         if (b == null) return false;
         final Order o = new Order();
@@ -469,7 +474,8 @@ public class Bubble extends AccessibilityService {
         // what goes to the customer is his choice (📨 in the main screen)
         boolean conf = Order.prefs(b).getBoolean("sendConfirm", true), inv = Order.prefs(b).getBoolean("sendInvoice", true);
         // 📩 thanks → 🧾 invoice → 📦 label (each only if on / there)
-        Runnable labelStep = label != null ? () -> b.sendPdf(o, label, "📦", null) : () -> {};
+        final Runnable fin = done != null ? () -> b.h.postDelayed(done, 2500) : () -> {};
+        Runnable labelStep = label != null ? () -> b.sendPdf(o, label, "📦", fin) : fin;
         Runnable invStep = pdf != null && inv ? () -> b.sendPdf(o, pdf, "🧾", () -> b.h.postDelayed(labelStep, 2500)) : labelStep;
         if (halt) { Pilot.note("⏹ stopped — nothing sent"); return true; }
         if (conf) b.h.post(() -> b.sendConfirm(o, () -> { if (!halt) b.h.postDelayed(invStep, 2500); }));

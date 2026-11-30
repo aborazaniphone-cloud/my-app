@@ -893,7 +893,8 @@
   // test 4: search the customer by phone, take the existing one, save
   // a customer Salla doesn't have yet: «عميل جديد» → first / last name + mobile
   function inputsIn(p, type) { return all(p).filter(function (e) { return e.tagName == 'INPUT' && e.type == type && vis(e); }); }
-  async function newCustomer(phone, full) {
+  async function newCustomer(phone, full, dial) {
+    var dc = String(dial || '966'), reDc = new RegExp(dc);
     var nb = await until(function () { var p = custPanel(); return p ? buttons('عميل جديد').filter(function (b) { return p.contains(b) || (b.getRootNode && p.contains(b.getRootNode().host)); })[0] || buttons('عميل جديد')[0] : null; }, 6000, 'زر عميل جديد');
     if (!nb) return false;
     await press(nb, 'عميل جديد');
@@ -910,12 +911,12 @@
     // the mobile box is a phone widget: it only takes real typing (insertText), and needs the country set
     function telBox() { var p = custPanel(); return p && inputsIn(p, 'tel')[0]; }
     function country() { var p = custPanel(); var c = p && all(p).filter(function (e) { return e.getAttribute && e.getAttribute('role') == 'combobox'; })[0]; return c ? clean(c.innerText || c.textContent) : ''; }
-    function telOk() { var t = telBox(); return t && String(t.value).replace(/\D/g, '').indexOf(phone) >= 0 && /966/.test(country() + ' ' + t.value) ? 1 : null; }
+    function telOk() { var t = telBox(); return t && String(t.value).replace(/\D/g, '').indexOf(phone) >= 0 && reDc.test(country() + ' ' + t.value) ? 1 : null; }
     for (var tries = 1; tries <= 3 && !telOk(); tries++) {
       var t = telBox(); if (!t) break;
       t.focus(); t.click && t.click();
       try { t.select(); } catch (e) {}
-      var txt = tries == 1 && /966/.test(country()) ? phone : '+966' + phone;
+      var txt = tries == 1 && reDc.test(country()) ? phone : '+' + dc + phone;
       var done = false;
       try { done = document.execCommand('insertText', false, txt); } catch (e) {}
       if (!done || String(t.value).replace(/\D/g, '').indexOf(phone) < 0) {
@@ -936,11 +937,14 @@
     await sleep(500);
     return first + ' ' + last;
   }
-  async function customer(num, full) {
+  async function customer(num, full, dial) {
     if (!keepT0) T0 = Date.now();
     try {
-      var phone = String(num || '').replace(/\D/g, '').replace(/^00/, '').replace(/^966/, '').replace(/^0/, '');
-      if (phone.length < 9) { L('⛔ الرقم ناقص: ' + num); return; }
+      dial = String(dial || '').replace(/\D/g, '');
+      var gulf = dial && dial != '966';
+      var phone = gulf ? String(num || '').replace(/\D/g, '').replace(/^00/, '').replace(new RegExp('^' + dial), '').replace(/^0/, '')
+        : String(num || '').replace(/\D/g, '').replace(/^00/, '').replace(/^966/, '').replace(/^0/, '');
+      if (phone.length < (gulf ? 7 : 9)) { L('⛔ الرقم ناقص: ' + num); return; }
       if (!(await openTab('customer', 'تعديل العميل'))) return;
       var box = await until(function () { var p = custPanel(); var si = p && p.querySelector('s-input'); var i = inner(si); return i && vis(i) ? i : null; }, 6000, 'خانة ابحث عن عميل');
       if (!box) return;
@@ -957,7 +961,7 @@
       var fresh = false;
       if (!name) {
         L('ما طلع عميل بهالرقم — أضيفه عميل جديد');
-        name = await newCustomer(phone, full);
+        name = await newCustomer(phone, full, gulf ? dial : '966');
         if (!name) { L('⛔ ما قدر يضيف العميل الجديد'); return; }
         fresh = true;
       } else L('طلع العميل «' + name + '»');
@@ -1080,6 +1084,83 @@
       await sleep(800);
       var ok = !!(await until(function () { return !deepText('لم يُضف عنوان بعد') || hasText('تم الحفظ بنجاح') ? 1 : null; }, 8000, null));
       L((ok ? '✅ انحفظ العنوان' : '⚠️ ضغط الحفظ بس المسودة باقي «لم يُضف عنوان بعد»') + (mode == 'none' ? ' (لا يتطلب شحن)' : '') + ' — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية');
+      return ok;
+    } catch (e) { L('⛔ ' + e); }
+  }
+
+  // ---- a new international order: the country from its list, then the same map + English fields as «طلب دولي» ----
+  var CNAMES = { 'قطر': ['قطر', 'Qatar'], 'الكويت': ['الكويت', 'Kuwait'], 'الإمارات': ['الإمارات', 'الامارات', 'United Arab Emirates', 'Emirates', 'UAE'], 'البحرين': ['البحرين', 'Bahrain'], 'عُمان': ['عمان', 'عُمان', 'سلطنة عمان', 'Oman'] };
+  function addrDrops() {
+    var out = [], cur = null;
+    all(addrPanel() || document).forEach(function (e) {
+      if (e.id == 'af-dropdown-label') { cur = { label: clean(e.textContent), btn: null }; }
+      else if (cur && !cur.btn && e.tagName == 'BUTTON') cur.btn = e;
+      else if (cur && e.id == 'af-dropdown-value') { cur.val = clean(e.textContent); out.push(cur); cur = null; }
+    });
+    return out;
+  }
+  function countryDrop() { return addrDrops().filter(function (d) { return /الدولة|country/i.test(d.label); })[0] || null; }
+  function isCountry(v, names) { var n = norm(v); return !!n && names.some(function (x) { var m = norm(x); return n == m || n.indexOf(m) >= 0; }); }
+  // the list opened, the name typed in its search (if it has one), the matching line pressed
+  async function pickCountry(names) {
+    var d = countryDrop(); if (!d || !d.btn) return false;
+    function leaves() { return all().filter(function (e) { return e.children && e.children.length == 0 && vis(e) && clean(e.textContent) && e.tagName != 'INPUT' && e.tagName != 'SCRIPT' && e.tagName != 'STYLE'; }); }
+    var seen0 = leaves(), before = all().filter(function (e) { return e.tagName == 'INPUT' && vis(e); });
+    tapEvents(d.btn); await sleep(400);
+    if (leaves().length - seen0.length < 2) { try { d.btn.click(); } catch (e) {} }
+    await sleep(1200);
+    function opts() {
+      var r = all().filter(function (e) { return e.getAttribute && /^(option|menuitem|menuitemradio)$/.test(e.getAttribute('role') || '') && vis(e) && clean(e.textContent); });
+      if (r.length) return r;
+      return leaves().filter(function (e) { var t = clean(e.textContent); return seen0.indexOf(e) < 0 && t.length < 50 && !/^(ابحث|اختر|لا توجد|لم يتم)/.test(t); });
+    }
+    var box = all().filter(function (e) { return e.tagName == 'INPUT' && vis(e) && before.indexOf(e) < 0 && (e.type || 'text') == 'text'; })[0];
+    for (var k = 0; k < names.length; k++) {
+      if (box) { typeInto(box, ''); typeInto(box, names[k]); await sleep(1200); }
+      var os = opts();
+      if (k == 0) L('قائمة الدولة: ' + os.length + ' خيارات' + (box ? ' (فيها بحث)' : '') + (os.length ? ' — ' + os.slice(0, 5).map(function (o) { return clean(o.textContent); }).join(' | ') : ''));
+      var hit = os.filter(function (o) { return isCountry(o.textContent, [names[k]]); })[0];
+      if (!hit && !box) { for (var sc = 0; sc < 8 && !hit; sc++) { var lst = os[os.length - 1]; if (lst) lst.scrollIntoView({ block: 'end' }); await sleep(400); os = opts(); hit = os.filter(function (o) { return isCountry(o.textContent, names); })[0]; } }
+      if (hit) {
+        var tg = hit.closest('[role=option],li,button,label') || hit;
+        L('قائمة الدولة: اخترت «' + clean(hit.textContent) + '»');
+        tapEvents(tg); await sleep(300); if (vis(tg)) { try { tg.click(); } catch (e) {} }
+        if (await until(function () { var c = countryDrop(); return c && isCountry(c.val, names) ? 1 : null; }, 4000, null)) return true;
+      }
+      if (!box) break;
+    }
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    return false;
+  }
+  // the city from the message's address («قطر - الدوحة - الوكرة» → الدوحة): the country's own names taken out
+  function cityFrom(addr, names) {
+    var parts = clean(addr).split(/\s*[-–،,\/]\s*|\n/).map(clean).filter(function (x) { return x && !isCountry(x, names) && !/^\d+$/.test(x); });
+    return parts[0] || '';
+  }
+  async function intlAddress(o) {
+    window.__ship = 0;
+    if (!keepT0) T0 = Date.now();
+    try {
+      var names = CNAMES[o.country] || [o.country];
+      if (!(await openTab('address', 'تعديل عنوان التوصيل'))) return;
+      if (!(await chooseRadioLabel('option_shipping', 'شحن وتوصيل'))) return;
+      var cd = await until(countryDrop, 8000, 'قائمة الدولة');
+      if (!cd) {
+        var lb = addrDrops().map(function (d) { return d.label + '=' + d.val; }).join(' | ');
+        L('⛔ ما لقيت قائمة الدولة في تبويب العنوان' + (lb ? ' — القوائم: ' + lb : ''));
+        window.__why = 'ما لقيت قائمة الدولة في العنوان'; return;
+      }
+      L('الدولة الحين «' + cd.val + '» — أبيها «' + o.country + '»');
+      if (!isCountry(cd.val, names) && !(await pickCountry(names))) { window.__why = 'ما قدرت أختار الدولة «' + o.country + '»'; L('⛔ ' + window.__why); return; }
+      L('✅ الدولة: ' + countryDrop().val);
+      await sleep(1500);
+      var city = cityFrom(o.addr || '', names);
+      L('المدينة من الرسالة: «' + (city || '—') + '» — الشحن ' + (o.courier == 'smsa' ? 'سمسا' : 'DHL'));
+      window.__why = '';
+      if (!(await fixPostal(null, o.postal || '00000', { fresh: true, city: city, courier: o.courier || 'dhl' }))) { window.__why = window.__why || 'ما قدر يضبط العنوان الدولي'; return; }
+      await sleep(800);
+      var ok = !!(await until(function () { return !deepText('لم يُضف عنوان بعد') || hasText('تم الحفظ بنجاح') ? 1 : null; }, 8000, null));
+      L((ok ? '✅ انحفظ العنوان الدولي' : '⚠️ ضغط الحفظ بس المسودة باقي «لم يُضف عنوان بعد»') + ' — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية');
       return ok;
     } catch (e) { L('⛔ ' + e); }
   }
@@ -1535,14 +1616,17 @@
     return true;
   }
   // an empty postal code (DHL refuses it): the default one, DHL pressed again, same shipping price
-  async function fixPostal(no, postal) {
-    var sp = digits(clean((shipPanel(no) || document.body).innerText)).match(/([0-9]+\.[0-9]{2})/);
+  async function fixPostal(no, postal, opts) {
+    opts = opts || {};
+    var fresh = !!opts.fresh; // a new order: the tab is already open on the country, nothing saved before
+    var sp = fresh ? null : digits(clean((shipPanel(no) || document.body).innerText)).match(/([0-9]+\.[0-9]{2})/);
     var ship0 = sp ? parseFloat(sp[1]) : NaN;
     // the city as the order shows it («Muscat، MUSCAT Muscat, OM» → Muscat)
     var apS = [].slice.call((orderView(no) || document).querySelectorAll('s-panel')).filter(function (x) { var h = x.querySelector('s-panel-head'); return h && clean(h.innerText).indexOf('عنوان التوصيل') == 0; })[0];
     var savedCity = apS ? clean(clean(apS.innerText).replace('عنوان التوصيل', '').split(/[،,]/)[0]) : '';
     if (/^اختر|^ابحث/.test(savedCity)) savedCity = '';
-    if (!(await openTab('address', 'تعديل عنوان التوصيل'))) return false;
+    if (fresh) savedCity = opts.city || '';
+    if (!fresh && !(await openTab('address', 'تعديل عنوان التوصيل'))) return false;
     var p = await until(addrPanel, 5000, null); if (!p) return false;
     // a required field by its label (the input right after it, inside the shadow root)
     function field(w) {
@@ -1552,7 +1636,11 @@
       return els.slice(els.indexOf(lb) + 1).filter(function (e) { return e.tagName == 'INPUT'; })[0] || null;
     }
     var pin = await until(function () { return field('الرمز البريدي'); }, 8000, 'خانة الرمز البريدي');
-    if (!pin) return false;
+    if (!pin) {
+      var lbs = all(addrPanel() || p).filter(function (e) { return e.tagName == 'LABEL' && clean(e.textContent); }).map(function (e) { return clean(e.textContent); });
+      L('⛔ ما لقيت خانة «الرمز البريدي» — الخانات: ' + lbs.slice(0, 12).join(' | '));
+      window.__why = 'ما لقيت خانة الرمز البريدي في العنوان'; return false;
+    }
     // never touch the map: no scrolling, no focus, no taps — the value is set quietly, then checked the country stayed
     function quiet(el, v) {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v);
@@ -1597,7 +1685,7 @@
       return false;
     }
     var needSt = !!field('الشارع') && !clean(field('الشارع').value), needPo = !clean(pin.value);
-    if (!needSt && !needPo) {
+    if (!fresh && !needSt && !needPo) {
       L('العنوان كامل (الشارع والرمز البريدي)');
       var cx = buttons('إلغاء تعديلات العنوان')[0]; if (cx) cx.click();
       await until(function () { return addrPanel() ? null : 1; }, 4000, null);
@@ -1610,8 +1698,13 @@
     // the city alone («Dubai»): the city dropdown, else the district, else the first part of «وصف العنوان»
     var dist0 = field('اختر الحي'), desc0 = field('وصف العنوان');
     var desc0v = desc0 ? clean(desc0.value) : '';
-    var city = w0.city || (dist0 && clean(dist0.value)) || (desc0 ? clean(desc0.value).split(/[,،]/)[0] : '') || savedCity;
+    var city = fresh ? (w0.city || savedCity) : w0.city || (dist0 && clean(dist0.value)) || (desc0 ? clean(desc0.value).split(/[,،]/)[0] : '') || savedCity;
     if (/^اختر/.test(city)) city = '';
+    // an Arabic city from the message: its English name (Google and the English fields both want it)
+    var AR2EN = { 'الدوحة': 'Doha', 'الدوحه': 'Doha', 'الوكرة': 'Al Wakrah', 'الوكره': 'Al Wakrah', 'الريان': 'Al Rayyan', 'الخور': 'Al Khor', 'مسقط': 'Muscat', 'صلالة': 'Salalah', 'صحار': 'Sohar', 'نزوى': 'Nizwa', 'صور': 'Sur',
+      'دبي': 'Dubai', 'أبوظبي': 'Abu Dhabi', 'ابوظبي': 'Abu Dhabi', 'أبو ظبي': 'Abu Dhabi', 'الشارقة': 'Sharjah', 'عجمان': 'Ajman', 'العين': 'Al Ain', 'رأس الخيمة': 'Ras Al Khaimah', 'راس الخيمة': 'Ras Al Khaimah', 'الفجيرة': 'Fujairah',
+      'الكويت': 'Kuwait City', 'حولي': 'Hawalli', 'الجهراء': 'Jahra', 'الفروانية': 'Farwaniya', 'الأحمدي': 'Ahmadi', 'الاحمدي': 'Ahmadi', 'المنامة': 'Manama', 'المحرق': 'Muharraq', 'الرفاع': 'Riffa', 'عمّان': 'Amman', 'القاهرة': 'Cairo' };
+    if (AR2EN[clean(city)]) city = AR2EN[clean(city)];
     city = city ? city.charAt(0).toUpperCase() + city.slice(1).toLowerCase() : '';
     // nothing to go by (no city, district or description): the country itself («Qatar», «UAE» …)
     var COUNTRY = { 'UAE': 'United Arab Emirates', 'Kuwait': 'Kuwait', 'Qatar': 'Qatar', 'Bahrain': 'Bahrain', 'Oman': 'Oman', 'Jordan': 'Jordan', 'Egypt': 'Egypt', 'Iraq': 'Iraq', 'Lebanon': 'Lebanon' };
@@ -1799,7 +1892,17 @@
       var lv3 = buttons('مغادرة')[0]; if (lv3 && vis(lv3)) lv3.click();
       return false;
     }
-    var dhl = cs.filter(function (r) { return /DHL/i.test(r.getAttribute('aria-label') || ''); })[0] || cs[0];
+    var wantRe = opts.courier == 'smsa' ? /سمسا|smsa/i : /DHL/i, wantName = opts.courier == 'smsa' ? 'سمسا' : 'DHL';
+    L('شركات الشحن: ' + cs.map(function (r) { return (r.getAttribute('aria-label') || '').replace('Select ', ''); }).join(' | '));
+    var dhl = cs.filter(function (r) { return wantRe.test(r.getAttribute('aria-label') || ''); })[0] || (opts.courier ? null : cs[0]);
+    if (!dhl) {
+      window.__why = wantName + ' ما تشحن لهالعنوان في سلة (الموجود: ' + cs.map(function (r) { return (r.getAttribute('aria-label') || '').replace('Select ', ''); }).join('، ') + ')';
+      L('⛔ ' + window.__why);
+      var cx4 = buttons('إلغاء تعديلات العنوان')[0]; if (cx4) cx4.click();
+      await until(function () { return addrPanel() ? null : 1; }, 4000, null);
+      var lv4 = buttons('مغادرة')[0]; if (lv4 && vis(lv4)) lv4.click();
+      return false;
+    }
     // a direct click on the radio itself (no scrolling, no tap on its place on screen)
     dhl.click(); L('اختار ' + (dhl.getAttribute('aria-label') || 'الشركة').replace('Select ', ''));
     if (!(await until(function () { return dhl.checked ? 1 : null; }, 3000, null))) {
@@ -1807,6 +1910,7 @@
     }
     var pi = inner(byIdDeep('editable-input-' + dhl.value));
     if (pi && !isNaN(ship0) && Math.abs(parseFloat(digits(pi.value)) - ship0) > 0.01) { quiet(pi, String(ship0)); L('سعر الشحن رجّعته ' + ship0); }
+    if (fresh) { var sc = pi ? parseFloat(digits(pi.value)) : NaN; window.__ship = isNaN(sc) ? 0 : sc; L('سعر الشحن من سلة ' + window.__ship); }
     await sleep(800);
     if (await moved()) return false;
     var ok = await saveTab('حفظ تعديلات العنوان', '#mobile-edit-panel-address');
@@ -1897,7 +2001,7 @@
       }
       // 2) postal code
       try { Pilot.progress(window.__pBase + 9, '#' + no + ' — العنوان'); } catch (e) {}
-      window.__why = ''; if (!(await fixPostal(no, cfg.postal || '00000'))) { window.__why = window.__why || 'ما قدر يضبط العنوان'; return false; }
+      window.__why = ''; if (!(await fixPostal(no, cfg.postal || '00000', { courier: cfg.courier || '' }))) { window.__why = window.__why || 'ما قدر يضبط العنوان'; return false; }
       window.__touched = 1;
       await sleep(2000);
     } else L('البوليصة صادرة من قبل — أطبعها وأرسل');
@@ -1909,6 +2013,7 @@
     var id = orderId();
     var info = orderInfo(); if (!info.no) info.no = no;
     info.intl = true;
+    info.courier = cfg.courier == 'smsa' ? 'سمسا' : 'DHL';
     var tr = clean((shipPanel(no) || document.body).innerText).match(/\b(\d{10,})\b/);
     info.track = tr ? tr[1] : '';
     var ap = [].slice.call((orderView(no) || document).querySelectorAll('s-panel')).filter(function (p) { var h = p.querySelector('s-panel-head'); return h && clean(h.innerText).indexOf('عنوان التوصيل') == 0; })[0];
@@ -2002,7 +2107,7 @@
       if (!lines.length) { L('⛔ ما فيه منتجات'); return false; }
       var amt = o.amount === '' || o.amount == null ? -1 : parseFloat(o.amount);
       var units = lines.reduce(function (u, l) { return u + Math.max(1, parseInt(l.qty) || 1); }, 0);
-      L('🚀 ' + lines.map(function (l) { return l.name + ' ×' + l.qty + (l.price ? ' بـ' + l.price : ''); }).join(' + ') + (amt >= 0 ? ' — المبلغ ' + amt : '') + ' — ' + o.phone + ' — ' + (o.code ? o.code : 'لا يتطلب شحن'));
+      L('🚀 ' + lines.map(function (l) { return l.name + ' ×' + l.qty + (l.price ? ' بـ' + l.price : ''); }).join(' + ') + (amt >= 0 ? ' — المبلغ ' + amt : '') + ' — ' + (o.intl ? '+' + o.dial + ' ' + o.phone + ' — 🌍 ' + o.country + ' (' + (o.courier == 'smsa' ? 'سمسا' : 'DHL') + ')' : o.phone + ' — ' + (o.code ? o.code : 'لا يتطلب شحن')));
       var net = await netCheck();
       if (net < 0) { L('⛔ النت مقطوع (سلة ما ردّت) — ما بدأت'); return stop('النت مقطوع'); }
       SLOW = net < 500 ? 1 : net < 2000 ? 1.5 : 2.5;
@@ -2016,11 +2121,13 @@
       if (!(await test(lines[0].name))) return stop('طلب جديد'); mark('طلب جديد');
       lines.forEach(function (l) { var r = window.__ren[clean(l.name)]; if (r) l.name = r; });
       await settle();
-      if (!(await address(o.code ? 'ksa' : 'none', o.code, o.ship || '', amt, units))) return stop('العنوان'); mark('العنوان');
+      if (o.intl) { if (!(await intlAddress(o))) return stop('العنوان الدولي'); }
+      else if (!(await address(o.code ? 'ksa' : 'none', o.code, o.ship || '', amt, units))) return stop('العنوان');
+      mark('العنوان');
       await settle();
       if (!(await setLines(lines, amt, window.__ship || 0))) return stop('المنتجات'); mark('المنتجات');
       await settle();
-      if (!(await customer(o.phone, o.name))) return stop('العميل'); mark('العميل');
+      if (!(await customer(o.phone, o.name, o.intl ? o.dial : ''))) return stop('العميل'); mark('العميل');
       await settle();
       window.__cod = !!o.cod;
       // the amount he wrote is what the customer pays: check the order's total before payment (cash on delivery checks after, with its fee)
