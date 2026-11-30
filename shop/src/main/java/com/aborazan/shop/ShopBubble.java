@@ -360,8 +360,9 @@ public class ShopBubble extends AccessibilityService {
                 String pre = loose(letters.substring(0, typed));
                 AccessibilityNodeInfo only = null;
                 int count = 0;
-                for (AccessibilityNodeInfo rw : resultRows(r))
-                    if (loose(rowTitle(rw)).startsWith(pre)) { only = rw; count++; }
+                for (AccessibilityNodeInfo rw : resultRows(r)) {
+                    for (String t : titleTexts(rw)) if (loose(t).startsWith(pre)) { only = rw; count++; break; }
+                }
                 if (count == 1) {
                     picked(r, only, name, "الوحيد اللي يبدأ بـ«" + letters.substring(0, typed) + "»");
                     h.postDelayed(this, 750);
@@ -546,11 +547,31 @@ public class ShopBubble extends AccessibilityService {
         String w = loose(want);
         if (w.isEmpty()) return false;
         if (loose(text).equals(w)) return true;
-        for (String part : java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFKC).split("[,،\\n|·:]")) {
-            String p = loose(part);
-            if (!p.isEmpty()) return p.equals(w);
+        // "Name, last message…": try the text up to each comma, so a comma inside the name itself ("السيد للعود ، بيع وشراء") is fine.
+        String t = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFKC);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("[,،\\n|·:]").matcher(t);
+        while (m.find()) {
+            String p = loose(t.substring(0, m.start()));
+            if (p.equals(w)) return true;
+            if (p.length() > w.length()) break;
         }
         return false;
+    }
+
+    /** Every text and description inside a result row (the name may sit in either). */
+    private static ArrayList<String> rowTexts(AccessibilityNodeInfo n) {
+        ArrayList<String> out = new ArrayList<>();
+        ArrayList<AccessibilityNodeInfo> stack = new ArrayList<>();
+        stack.add(n);
+        int guard = 0;
+        while (!stack.isEmpty() && guard++ < 200) {
+            AccessibilityNodeInfo c = stack.remove(stack.size() - 1);
+            if (c == null) continue;
+            for (CharSequence t : new CharSequence[]{c.getText(), c.getContentDescription()})
+                if (t != null && t.toString().trim().length() > 0) out.add(t.toString().trim());
+            for (int i = c.getChildCount() - 1; i >= 0; i--) stack.add(c.getChild(i));
+        }
+        return out;
     }
 
     /** For comparing names: no spaces, tatweel, emoji or symbols, and ٠١٢ = 012 ("مركز اهل" = "مركزاهل"). */
@@ -562,10 +583,21 @@ public class ShopBubble extends AccessibilityService {
     }
 
     /** The chat name of a result row (its first text, before any ", last message"). */
+    /** Where a row's chat name can be: the row's description, or its first text (not the last-message line). */
+    private static ArrayList<String> titleTexts(AccessibilityNodeInfo row) {
+        ArrayList<String> out = new ArrayList<>();
+        if (row.getContentDescription() != null && row.getContentDescription().length() > 0) out.add(row.getContentDescription().toString());
+        String f = firstText(row, 0);
+        if (!f.isEmpty()) out.add(f);
+        ArrayList<String> all = rowTexts(row);
+        if (!all.isEmpty()) out.add(all.get(0));
+        return out;
+    }
+
     private static String rowTitle(AccessibilityNodeInfo row) {
-        String t = firstText(row, 0);
-        for (String part : t.split("[,،\\n]")) if (!part.trim().isEmpty()) return part.trim();
-        return t.trim();
+        ArrayList<String> ts = rowTexts(row);
+        String t = ts.isEmpty() ? "" : ts.get(0);
+        return t.length() > 60 ? t.substring(0, 60) + "…" : t;
     }
 
     /** Rows of the result list (clickable things that carry some text). */
