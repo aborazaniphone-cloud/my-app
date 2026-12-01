@@ -679,9 +679,19 @@
             box = await until(findBox, 6000);
           }
           if (!box) L('⚠️ نافذة «تواصل» ما طلعت');
+          // the window shows first, the number comes a moment later: wait for the number itself (up to 10 s)
           var where = box || document.body;
+          await until(function () {
+            var w = findBox() || where, tmp = [], sn = {};
+            telLinks(w, sn, tmp);
+            phonesIn(w.innerText || '', sn, tmp);
+            if (tmp.length) { where = w; return 1; }
+            return null;
+          }, 10000);
           telLinks(where, seen, phones);
           phonesIn(where.innerText || '', seen, phones);
+          if (!phones.length) L('⚠️ ما طلع رقم خلال 10 ثواني');
+          await sleep(400);
           var x = clicks(/^(×|✕|✖|x|X|إغلاق|اغلاق)$/, 5).filter(function (e) { return !box || box.contains(e) || e.closest('[role=dialog]'); })[0];
           if (x) x.click();
           else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
