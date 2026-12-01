@@ -483,7 +483,9 @@ public class SallaWebActivity extends Activity {
             root.postDelayed(endRunLater, 5 * 60_000L);
             note("📤 #" + no + " → " + j.optString("phone") + (Follow.PAY.equals(kind) && j.optString("link").isEmpty() ? " (بدون رابط الدفع)" : ""));
             boolean ok = Bubble.sendToStaff(j.optString("phone"), text, null, () -> runOnUiThread(() -> {
-                Follow.markSent(this, kind, no);
+                org.json.JSONArray all = j.optJSONArray("nos");
+                if (all == null || all.length() == 0) Follow.markSent(this, kind, no);
+                else for (int k = 0; k < all.length(); k++) Follow.markSent(this, kind, all.optString(k));
                 toFront(() -> run("window.__fDone=1"));
             }));
             if (!ok) run("window.__fWhy='خدمة الفقاعة مطفية';window.__fDone=2");

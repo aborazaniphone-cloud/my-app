@@ -1372,8 +1372,12 @@
     var view = function () { return orderView(no) || orderView(); };
     var b = await until(function () {
       var v = view(); if (!v) return null;
-      return buttons('إرسال رابط الدفع').filter(function (e) { return v.contains(e) && !e.disabled && !e.hasAttribute('disabled'); }).pop() || null;
-    }, 10000, 'زر «إرسال رابط الدفع» في الطلب');
+      var c = buttons('إرسال رابط الدفع').filter(function (e) { return v.contains(e) && !e.disabled && !e.hasAttribute('disabled'); });
+      if (c.length < 2) return c[0] || null;
+      // two of them (split button): the text part sends Salla's own message to the customer — never that one;
+      // the part with the aria-label opens the menu with «نسخ رابط الدفع»
+      return c.filter(function (e) { return clean(e.getAttribute && e.getAttribute('aria-label')) == 'إرسال رابط الدفع'; })[0] || null;
+    }, 10000, 'زر قائمة «إرسال رابط الدفع» في الطلب');
     if (!b) return '';
     await press(b, 'إرسال رابط الدفع');
     var cp = await until(function () { var d = dialogWith('نسخ رابط الدفع'); return d ? inside(d, 'نسخ رابط الدفع') : null; }, 8000, 'نافذة «نسخ رابط الدفع»');
@@ -2352,37 +2356,67 @@
     for (var i = 0; i < names.length; i++) if (t.indexOf(names[i]) >= 0) return names[i];
     return '';
   }
+  /** One order opened: its customer and (pay) the remaining amount + payment link, or (track) its tracking number. */
+  async function followOne(kind, no) {
+    if (!(await openOrder(no))) return 'ما انفتح';
+    var view = orderView(no) || document.body;
+    var t = digits(clean(view.innerText));
+    var info = orderInfo();
+    if (!info.phone) { var pm = t.match(/\+\d{10,14}/); if (pm) info.phone = pm[0]; }
+    info.no = no;
+    if (!info.phone) return 'ما لقيت جوال العميل';
+    if (kind == 'pay') {
+      if (t.indexOf('الطلب مدفوع') >= 0) return 'صار مدفوع';
+      var left = t.match(/متبقي على العميل\s*:?\s*([0-9][0-9.,]*)/);
+      if (left) info.total = left[1].replace(/,/g, '');
+      info.link = await payLink(no);
+      if (!info.link) return 'ما قدرت آخذ رابط الدفع — ما أرسلت له شي';
+    } else if (kind == 'track') {
+      var tm = t.match(/رقم التتبع\s*([A-Za-z0-9-]{6,})/) || t.match(/بوليصة الشحن\s*([A-Za-z0-9-]{8,})/);
+      info.track = tm ? tm[1] : '';
+      info.courier = courierOf(no);
+      if (!info.track) return 'ما فيه رقم تتبع';
+    }
+    return info;
+  }
   async function followBatch(kind, nos) {
     keepT0 = true; T0 = Date.now(); window.__abort = 0;
-    var ok = 0, bad = [];
+    var ok = 0, bad = [], infos = [];
     try {
       await until(function () { return statusBtn('كل الطلبات') || document.querySelector('#resource-search'); }, 20000, 'صفحة الطلبات');
       for (var i = 0; i < nos.length; i++) {
         var no = nos[i];
-        window.__fDone = 0; window.__fWhy = '';
-        try { Pilot.progress(Math.max(1, Math.round(i * 100 / nos.length)), '#' + no + ' (' + (i + 1) + '/' + nos.length + ')'); } catch (e) {}
+        try { Pilot.progress(Math.max(1, Math.round(i * 80 / nos.length)), '#' + no + ' (' + (i + 1) + '/' + nos.length + ')'); } catch (e) {}
         L('📋 ' + (i + 1) + '/' + nos.length + ' — #' + no);
-        if (!(await openOrder(no))) { bad.push('#' + no + ': ما انفتح'); closeOrder(); await sleep(1200); continue; }
-        var view = orderView(no) || document.body;
-        var t = digits(clean(view.innerText));
-        var info = orderInfo();
-        if (!info.phone) { var pm = t.match(/\+\d{10,14}/); if (pm) info.phone = pm[0]; }
-        info.no = no;
-        if (!info.phone) { bad.push('#' + no + ': ما لقيت جوال العميل'); closeOrder(); await sleep(1200); continue; }
-        if (kind == 'pay') {
-          if (t.indexOf('الطلب مدفوع') >= 0) { bad.push('#' + no + ': صار مدفوع'); closeOrder(); await sleep(1200); continue; }
-          info.link = await payLink(no);
-        } else if (kind == 'track') {
-          var tm = t.match(/رقم التتبع\s*([A-Za-z0-9-]{6,})/) || t.match(/بوليصة الشحن\s*([A-Za-z0-9-]{8,})/);
-          info.track = tm ? tm[1] : '';
-          info.courier = courierOf(no);
-          if (!info.track) { bad.push('#' + no + ': ما فيه رقم تتبع'); closeOrder(); await sleep(1200); continue; }
-        }
-        Pilot.followSend(kind, JSON.stringify(info));
-        var d = await until(function () { return window.__fDone || null; }, 150000, null);
-        if (d == 1) ok++; else bad.push('#' + no + ': ' + (window.__fWhy || 'الإرسال ما كمل'));
+        var r = await followOne(kind, no);
+        if (typeof r == 'string') { bad.push('#' + no + ': ' + r); L('⛔ #' + no + ': ' + r); }
+        else infos.push(r);
         closeOrder();
-        await sleep(2500);
+        await sleep(2000);
+      }
+      // a customer with several orders gets one message (payment: every order's number, total and link)
+      var groups = [], byPhone = {};
+      infos.forEach(function (x) {
+        var k = digitsOnly(x.phone);
+        if (kind == 'pay' && byPhone[k]) byPhone[k].push(x);
+        else { byPhone[k] = [x]; groups.push(byPhone[k]); }
+      });
+      for (var g = 0; g < groups.length; g++) {
+        var os = groups[g], first = os[0];
+        var m = { name: first.name, phone: first.phone, no: first.no, nos: os.map(function (o) { return o.no; }) };
+        if (kind == 'pay') {
+          var sum = 0, sumOk = true;
+          os.forEach(function (o) { var v = parseFloat(String(o.total || '').replace(/,/g, '')); if (isNaN(v)) sumOk = false; else sum += v; });
+          m.no = m.nos.join('، #');
+          m.total = sumOk ? String(Math.round(sum * 100) / 100) : '';
+          m.link = os.map(function (o) { return (os.length > 1 ? '#' + o.no + ': ' : '') + o.link; }).join('\n');
+        } else { m.track = first.track; m.courier = first.courier; m.total = first.total; }
+        window.__fDone = 0; window.__fWhy = '';
+        try { Pilot.progress(80 + Math.round(g * 20 / groups.length), 'الإرسال ' + (g + 1) + '/' + groups.length); } catch (e) {}
+        Pilot.followSend(kind, JSON.stringify(m));
+        var d = await until(function () { return window.__fDone || null; }, 150000, null);
+        if (d == 1) ok += os.length; else bad.push('#' + m.nos.join('، #') + ': ' + (window.__fWhy || 'الإرسال ما كمل'));
+        await sleep(2000);
       }
     } catch (e) { bad.push(String(e)); }
     finally { keepT0 = false; }
