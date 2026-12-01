@@ -3,9 +3,11 @@ package com.aborazan.nasher;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-/** His settings: the usual city, the line at the end of every ad, the daily refresh time. */
+/** His settings: the usual city, the line at the end of every ad, the refresh rounds, the publish queue. */
 final class Prefs {
     private Prefs() {}
+
+    static final long HOUR = 3_600_000L, DAY = 24 * HOUR;
 
     private static SharedPreferences sp(Context c) { return c.getSharedPreferences("prefs", Context.MODE_PRIVATE); }
 
@@ -14,13 +16,6 @@ final class Prefs {
 
     static String signature(Context c) { return sp(c).getString("sig", "للتواصل على الخاص في حراج"); }
     static void signature(Context c, String v) { sp(c).edit().putString("sig", v.trim()).apply(); }
-
-    static boolean remindOn(Context c) { return sp(c).getBoolean("remind", false); }
-    static int hour(Context c) { return sp(c).getInt("hour", 9); }
-    static int minute(Context c) { return sp(c).getInt("minute", 0); }
-    static void remind(Context c, boolean on, int h, int m) {
-        sp(c).edit().putBoolean("remind", on).putInt("hour", h).putInt("minute", m).apply();
-    }
 
     /** Seconds between two ads while refreshing (a person's pace, not a machine's). */
     static int gap(Context c) { return sp(c).getInt("gap", 25); }
@@ -32,4 +27,45 @@ final class Prefs {
 
     static long lastRefreshAll(Context c) { return sp(c).getLong("lastAll", 0); }
     static void lastRefreshAll(Context c, long t) { sp(c).edit().putLong("lastAll", t).apply(); }
+
+    // ------------------------------------------------------------------ 🔄 refresh rounds spread over the day
+
+    /** The rounds are on (each ad has its own round, refreshed 24 h after its last refresh). */
+    static boolean roundsOn(Context c) { return sp(c).getBoolean("roundsOn", sp(c).getBoolean("remind", false)); }
+    static int rounds(Context c) { return Math.max(1, Math.min(6, sp(c).getInt("rounds", 3))); }
+    static int fromHour(Context c) { return sp(c).getInt("from", sp(c).getInt("hour", 9)); }
+    static int toHour(Context c) { return sp(c).getInt("to", 22); }
+    /** Rounds run by themselves (the app opens Haraj on its own); off = a notice to tap. */
+    static boolean selfRun(Context c) { return sp(c).getBoolean("selfRun", false); }
+    static void rounds(Context c, boolean on, int n, int from, int to, boolean self) {
+        if (to <= from) to = Math.min(23, from + 1);
+        sp(c).edit().putBoolean("roundsOn", on).putInt("rounds", Math.max(1, Math.min(6, n)))
+                .putInt("from", from).putInt("to", to).putBoolean("selfRun", self).apply();
+    }
+
+    /** Minutes after midnight of round i (evenly spread from «from» to «to»). */
+    static int roundMinute(Context c, int i) {
+        int n = rounds(c), a = fromHour(c) * 60, b = toHour(c) * 60;
+        if (n == 1) return a;
+        return a + Math.round((b - a) * (float) Math.min(i, n - 1) / (n - 1));
+    }
+
+    static String roundTime(Context c, int i) {
+        int m = roundMinute(c, i);
+        return String.format(java.util.Locale.US, "%02d:%02d", m / 60, m % 60);
+    }
+
+    // ------------------------------------------------------------------ 📅 the publish queue: one new ad a day
+
+    static int pubHour(Context c) { return sp(c).getInt("pubHour", 10); }
+    static void pubHour(Context c, int h) { sp(c).edit().putInt("pubHour", h).apply(); }
+    /** Hours between two new ads (Haraj takes one new ad per account a day). */
+    static int pubGapHours(Context c) { return Math.max(1, sp(c).getInt("pubGap", 24)); }
+    static long lastPublish(Context c) { return sp(c).getLong("lastPub", 0); }
+    static void lastPublish(Context c, long t) { sp(c).edit().putLong("lastPub", t).apply(); }
+    /** The earliest time the next queued ad may go up. */
+    static long nextPublishAllowed(Context c) {
+        long last = lastPublish(c);
+        return last == 0 ? 0 : last + pubGapHours(c) * HOUR;
+    }
 }

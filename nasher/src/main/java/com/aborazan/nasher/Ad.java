@@ -12,7 +12,7 @@ import java.util.List;
 
 /** One ad, written once in the app and kept on the phone (photos are copies in the app's own folder). */
 final class Ad {
-    static final String DRAFT = "draft", POSTED = "posted", SOLD = "sold";
+    static final String DRAFT = "draft", POSTED = "posted", SOLD = "sold", QUEUED = "queued";
 
     long id;
     String title = "", body = "", price = "", city = "", category = "";
@@ -20,14 +20,38 @@ final class Ad {
     String recipe = "";      // the learnt publishing steps it uses (Recipes)
     String status = DRAFT;
     long postedAt, refreshedAt;
+    long nextAt;             // Haraj said «not before»: the earliest next refresh
+    long queuedAt;           // in the publish queue since
+    int slot = -1;           // its refresh round of the day (Prefs.rounds)
     final List<String> photos = new ArrayList<>();
 
     boolean posted() { return POSTED.equals(status); }
     boolean sold() { return SOLD.equals(status); }
+    boolean queued() { return QUEUED.equals(status); }
+
+    /** When Haraj will take its next refresh: 24 h after the last refresh (or after publishing). 0 = now. */
+    long due() {
+        long base = Math.max(refreshedAt, postedAt);
+        long d = base == 0 ? 0 : base + Prefs.DAY;
+        return Math.max(d, nextAt);
+    }
+
+    boolean dueNow() { return due() <= System.currentTimeMillis(); }
+
+    String dueText() {
+        long left = due() - System.currentTimeMillis();
+        if (left <= 0) return "🔄 مستحق التحديث الحين";
+        long m = (left + 59_999) / 60_000;
+        return m < 60 ? "⏳ التحديث الجاي بعد " + m + " دقيقة" : "⏳ التحديث الجاي بعد " + (m / 60) + " س " + (m % 60) + " د";
+    }
+
+    /** Its round, kept inside the current number of rounds. */
+    int slotIn(Context c) { return slot < 0 ? -1 : slot % Prefs.rounds(c); }
     boolean hasUrl() { return harajUrl != null && harajUrl.startsWith("http"); }
 
     String statusText() {
         if (sold()) return "✅ مباع";
+        if (queued()) return "📅 في طابور النشر";
         if (posted()) return hasUrl() ? "🟢 منشور في حراج" : "🟡 منشور — رابطه ما انحفظ";
         return "📝 مسودة";
     }
@@ -43,7 +67,8 @@ final class Ad {
         try {
             j.put("id", id).put("title", title).put("body", body).put("price", price).put("city", city)
                     .put("category", category).put("recipe", recipe).put("harajUrl", harajUrl).put("status", status)
-                    .put("postedAt", postedAt).put("refreshedAt", refreshedAt);
+                    .put("postedAt", postedAt).put("refreshedAt", refreshedAt).put("nextAt", nextAt)
+                    .put("queuedAt", queuedAt).put("slot", slot);
             JSONArray p = new JSONArray();
             for (String s : photos) p.put(s);
             j.put("photos", p);
@@ -64,6 +89,9 @@ final class Ad {
         a.status = j.optString("status", DRAFT);
         a.postedAt = j.optLong("postedAt");
         a.refreshedAt = j.optLong("refreshedAt");
+        a.nextAt = j.optLong("nextAt");
+        a.queuedAt = j.optLong("queuedAt");
+        a.slot = j.optInt("slot", -1);
         JSONArray p = j.optJSONArray("photos");
         if (p != null) for (int i = 0; i < p.length(); i++) {
             String s = p.optString(i);
@@ -119,6 +147,32 @@ final class Ad {
         List<Ad> out = new ArrayList<>();
         for (Ad a : all(c)) if (a.posted() && a.hasUrl()) out.add(a);
         return out;
+    }
+
+    /** The publish queue, first in first out. */
+    static List<Ad> queue(Context c) {
+        List<Ad> out = new ArrayList<>();
+        for (Ad a : all(c)) if (a.queued()) out.add(a);
+        out.sort((x, y) -> Long.compare(x.queuedAt, y.queuedAt));
+        return out;
+    }
+
+    /** Just published (or its link just saved): give it the least busy refresh round of the day. */
+    void becamePosted(Context c) {
+        status = POSTED;
+        if (postedAt == 0) postedAt = System.currentTimeMillis();
+        assignSlot(c);
+    }
+
+    /** The least busy refresh round of the day (kept once given). */
+    void assignSlot(Context c) {
+        if (slot >= 0) return;
+        int n = Prefs.rounds(c);
+        int[] load = new int[n];
+        for (Ad a : live(c)) if (a.id != id && a.slot >= 0) load[a.slot % n]++;
+        int best = 0;
+        for (int i = 1; i < n; i++) if (load[i] < load[best]) best = i;
+        slot = best;
     }
 
     /** A link already saved on another ad (so the same Haraj ad isn't added twice). */

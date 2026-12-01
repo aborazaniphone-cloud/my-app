@@ -9,53 +9,133 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
+import android.provider.Settings;
 
 import java.util.Calendar;
+import java.util.List;
 
 /**
- * The daily «⏰ حان وقت التحديث» notice. It only reminds: the refreshing itself runs when he taps it,
- * in front of him, so nothing touches Haraj while the phone is in his pocket.
+ * The clock of «ناشر»:
+ *  🔄 the refresh rounds spread over the day (each ad in its own round, 24 h after its last refresh),
+ *  📅 the publish queue (one new ad every 24 h).
+ * With «يشتغل لحاله» on (and «الظهور فوق التطبيقات» allowed) it opens Haraj by itself and works;
+ * otherwise it sends a notice, and the work starts when he taps it.
  */
 public class Reminder extends BroadcastReceiver {
-    static final String ACTION = "com.aborazan.nasher.REMIND";
+    static final String ROUND = "com.aborazan.nasher.ROUND", PUBLISH = "com.aborazan.nasher.PUBLISH";
+    private static final String OLD = "com.aborazan.nasher.REMIND";
     private static final String CH = "remind";
 
     @Override public void onReceive(Context c, Intent i) {
         String a = i == null ? null : i.getAction();
-        if (ACTION.equals(a)) notifyNow(c);
-        schedule(c); // the next one (also after a restart)
+        if (ROUND.equals(a)) round(c, i.getIntExtra("round", 0));
+        else if (PUBLISH.equals(a)) publish(c);
+        schedule(c); // the next ones (also after a restart)
     }
+
+    // ------------------------------------------------------------------ setting the alarms
 
     static void schedule(Context c) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
-        PendingIntent pi = PendingIntent.getBroadcast(c, 1, new Intent(c, Reminder.class).setAction(ACTION),
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        am.cancel(pi);
-        if (!Prefs.remindOn(c)) return;
+        am.cancel(pi(c, 1, new Intent(c, Reminder.class).setAction(OLD))); // the old single daily reminder
+        for (int r = 0; r < 6; r++) {
+            PendingIntent p = pi(c, 10 + r, new Intent(c, Reminder.class).setAction(ROUND).putExtra("round", r));
+            am.cancel(p);
+            if (Prefs.roundsOn(c) && r < Prefs.rounds(c)) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextAt(Prefs.roundMinute(c, r)), p);
+        }
+        PendingIntent p = pi(c, 30, new Intent(c, Reminder.class).setAction(PUBLISH));
+        am.cancel(p);
+        if (!Ad.queue(c).isEmpty()) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextPublishTime(c), p);
+    }
+
+    private static PendingIntent pi(Context c, int code, Intent i) {
+        return PendingIntent.getBroadcast(c, code, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /** The next time the clock shows this minute of the day. */
+    private static long nextAt(int minuteOfDay) {
         Calendar t = Calendar.getInstance();
-        t.set(Calendar.HOUR_OF_DAY, Prefs.hour(c));
-        t.set(Calendar.MINUTE, Prefs.minute(c));
+        t.set(Calendar.HOUR_OF_DAY, minuteOfDay / 60);
+        t.set(Calendar.MINUTE, minuteOfDay % 60);
         t.set(Calendar.SECOND, 0);
         t.set(Calendar.MILLISECOND, 0);
         if (t.getTimeInMillis() <= System.currentTimeMillis() + 30_000) t.add(Calendar.DAY_OF_MONTH, 1);
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t.getTimeInMillis(), pi);
+        return t.getTimeInMillis();
     }
 
-    private static void notifyNow(Context c) {
-        int n = Ad.live(c).size();
-        if (n == 0) return;
+    /** The queue's next ad: at the publish hour, and never before 24 h after the last new ad. */
+    static long nextPublishTime(Context c) {
+        long at = nextAt(Prefs.pubHour(c) * 60);
+        long allowed = Prefs.nextPublishAllowed(c);
+        // today's publish hour still ahead but too early → later today, not tomorrow
+        long todayHour = at - Prefs.DAY;
+        if (todayHour > System.currentTimeMillis() && todayHour >= allowed) at = todayHour;
+        return Math.max(at, allowed + 60_000);
+    }
+
+    // ------------------------------------------------------------------ when an alarm rings
+
+    private static void round(Context c, int r) {
+        List<Ad> live = Ad.live(c);
+        long soon = System.currentTimeMillis() + 30 * 60_000L;
+        int n = 0;
+        for (Ad a : live) if ((a.slotIn(c) == r || a.slot < 0) && a.due() <= soon) n++;
+        if (n == 0) return; // nothing due in this round: stay quiet
+        Intent open = new Intent(c, HarajActivity.class).putExtra(HarajActivity.EXTRA_ROUND, r)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        String title = "🔄 دورة التحديث " + Prefs.roundTime(c, r) + ": " + n + " إعلان مستحق";
+        if (selfRunOk(c)) {
+            notice(c, 4, title, "يحدّثها الحين… (إذا ما فتح، اضغط هنا)", open);
+            try { c.startActivity(new Intent(open).putExtra(HarajActivity.EXTRA_AUTO, true)); } catch (Exception ignored) {}
+        } else notice(c, 4, title, "اضغط هنا، و«ناشر» يحدّثها وأنت تشوف", open);
+    }
+
+    private static void publish(Context c) {
+        List<Ad> q = Ad.queue(c);
+        if (q.isEmpty()) return;
+        if (System.currentTimeMillis() < Prefs.nextPublishAllowed(c)) return; // schedule() sets the right time
+        Ad a = q.get(0);
+        if (Recipes.get(c, a.recipe) == null) {
+            notice(c, 6, "📅 «" + a.title + "» ينتظر في الطابور", "ما له خطوات نشر — افتحه وعلّمني الخطوات مرة وحدة",
+                    new Intent(c, AdActivity.class).putExtra("id", a.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return;
+        }
+        Intent open = new Intent(c, HarajActivity.class).putExtra(HarajActivity.EXTRA_PUBLISH, a.id).putExtra(HarajActivity.EXTRA_AUTO, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        String title = "📅 وقت نشر «" + a.title + "»";
+        if (selfRunOk(c)) {
+            notice(c, 4, title, "ينشره الحين… (إذا ما فتح، اضغط هنا)", open);
+            try { c.startActivity(open); } catch (Exception ignored) {}
+        } else notice(c, 4, title, "اضغط هنا، و«ناشر» ينشره بخطواته", open);
+    }
+
+    /** Android lets an app open itself from the background only with «الظهور فوق التطبيقات». */
+    static boolean selfRunOk(Context c) {
+        return Prefs.selfRun(c) && (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(c));
+    }
+
+    // ------------------------------------------------------------------ notices
+
+    static void notice(Context c, int id, String title, String text) {
+        notice(c, id, title, text, new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
+    static void notice(Context c, int id, String title, String text, Intent tap) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CH) == null)
-            nm.createNotificationChannel(new NotificationChannel(CH, "تذكير التحديث", NotificationManager.IMPORTANCE_DEFAULT));
-        Intent open = new Intent(c, HarajActivity.class).putExtra(HarajActivity.EXTRA_REFRESH_ALL, true)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        PendingIntent pi = PendingIntent.getActivity(c, 2, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            nm.createNotificationChannel(new NotificationChannel(CH, "ناشر: التحديث والنشر", NotificationManager.IMPORTANCE_DEFAULT));
+        PendingIntent pi = PendingIntent.getActivity(c, 100 + id, tap, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CH) : new Notification.Builder(c);
         b.setSmallIcon(android.R.drawable.ic_popup_sync)
-                .setContentTitle("⏰ حان وقت تحديث إعلاناتك")
-                .setContentText("اضغط هنا، و«ناشر» يحدّث " + n + " إعلان في حراج وأنت تشوف")
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(new Notification.BigTextStyle().bigText(text))
                 .setContentIntent(pi)
                 .setAutoCancel(true);
-        try { nm.notify(3, b.build()); } catch (SecurityException ignored) {}
+        try { nm.notify(id, b.build()); } catch (SecurityException ignored) {}
+    }
+
+    static void cancelNotice(Context c, int id) {
+        ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(id);
     }
 }

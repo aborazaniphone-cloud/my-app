@@ -44,7 +44,8 @@ import static com.aborazan.nasher.Ui.*;
 public class HarajActivity extends Activity {
     static final String HOME = "https://haraj.com.sa/";
     static final String EXTRA_PUBLISH = "publish", EXTRA_REFRESH_ALL = "refreshAll", EXTRA_SOLD = "sold",
-            EXTRA_MARKET = "market", EXTRA_AD = "ad", EXTRA_TEACH = "teach";
+            EXTRA_MARKET = "market", EXTRA_AD = "ad", EXTRA_TEACH = "teach",
+            EXTRA_ROUND = "round", EXTRA_AUTO = "auto";
 
     private WebView web;
     private TextView status, log;
@@ -138,13 +139,27 @@ public class HarajActivity extends Activity {
         long pub = i.getLongExtra(EXTRA_PUBLISH, 0), sold = i.getLongExtra(EXTRA_SOLD, 0), teach = i.getLongExtra(EXTRA_TEACH, 0);
         String q = i.getStringExtra(EXTRA_MARKET);
         boolean all = i.getBooleanExtra(EXTRA_REFRESH_ALL, false);
-        i.removeExtra(EXTRA_PUBLISH); i.removeExtra(EXTRA_SOLD); i.removeExtra(EXTRA_TEACH); i.removeExtra(EXTRA_MARKET); i.removeExtra(EXTRA_REFRESH_ALL);
-        if (teach != 0) startTeach(teach);
-        else if (pub != 0) startPublish(pub);
+        int round = i.getIntExtra(EXTRA_ROUND, -1);
+        boolean clock = i.getBooleanExtra(EXTRA_AUTO, false);
+        i.removeExtra(EXTRA_PUBLISH); i.removeExtra(EXTRA_SOLD); i.removeExtra(EXTRA_TEACH); i.removeExtra(EXTRA_MARKET);
+        i.removeExtra(EXTRA_REFRESH_ALL); i.removeExtra(EXTRA_ROUND); i.removeExtra(EXTRA_AUTO);
+        if (clock) wake();
+        if (round >= 0) { Reminder.cancelNotice(this, 4); web.postDelayed(() -> startRound(round), 2500); }
+        else if (teach != 0) startTeach(teach);
+        else if (pub != 0) { if (clock) { autoMode = true; Reminder.cancelNotice(this, 4); } startPublish(pub); }
         else if (sold != 0) startSold(sold);
         else if (q != null) startMarket(i.getLongExtra(EXTRA_AD, 0), q);
         else if (all) web.postDelayed(this::startRefreshAll, 1200);
         buildChips();
+    }
+
+    /** Opened by the schedule: light the screen (also over the lock screen) while it works. */
+    private boolean startedByClock;
+    private void wake() {
+        startedByClock = true;
+        if (android.os.Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
+        else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
     private void buildChips() {
@@ -168,7 +183,11 @@ public class HarajActivity extends Activity {
             chips.addView(chip("🔗 هذا رابط إعلاني", PALE, v -> saveLink(web.getUrl(), true)));
         }
         if (running) chips.addView(chip("⏹ وقّف", RED, v -> { stopRun(); note("⏹ وقّفت"); buildChips(); }));
-        else chips.addView(chip("🔄 حدّث الكل (" + Ad.live(this).size() + ")", PALE, v -> startRefreshAll()));
+        else {
+            int dueN = 0;
+            for (Ad x : Ad.live(this)) if (x.dueNow()) dueN++;
+            chips.addView(chip("🔄 حدّث المستحق (" + dueN + ")", PALE, v -> startRefreshAll()));
+        }
         chips.addView(chip("💰 اقرأ الأسعار هنا", PALE, v -> { job = "market"; run("NS.market()"); }));
         chips.addView(chip("📥 خذ إعلاناتي من الصفحة", PALE, v -> run("NS.myAds()")));
         chips.addView(chip("🏠 حراج", PALE, v -> web.loadUrl(HOME)));
@@ -248,9 +267,10 @@ public class HarajActivity extends Activity {
                 .setMessage("«" + a.title + "»\n\n" + url + "\n\nأحفظ الرابط عشان «حدّث الكل» و«انباع» يشتغلون عليه.")
                 .setPositiveButton("احفظ", (d, w) -> {
                     a.harajUrl = url.split("\\?")[0];
-                    a.status = Ad.POSTED;
-                    if (a.postedAt == 0) a.postedAt = System.currentTimeMillis();
+                    boolean fresh = a.postedAt == 0;
+                    a.becamePosted(this);
                     a.save(this);
+                    if (fresh) Prefs.lastPublish(this, System.currentTimeMillis());
                     note("✅ انحفظ رابط الإعلان");
                     job = ""; adId = 0;
                     buildChips();
@@ -304,16 +324,54 @@ public class HarajActivity extends Activity {
     private Runnable timeout;
     private final Runnable nextRun = this::openNext;
 
+    /** «🔄 حدّث الكل» by hand: the ads Haraj will take now (24 h since their last refresh). */
     private void startRefreshAll() {
         if (running) return;
-        queue.clear();
-        queue.addAll(Ad.live(this));
-        if (queue.isEmpty()) {
+        List<Ad> live = Ad.live(this), due = new ArrayList<>();
+        for (Ad a : live) if (a.dueNow()) due.add(a);
+        if (live.isEmpty()) {
             new AlertDialog.Builder(this).setTitle("🔄 حدّث الكل")
                     .setMessage("ما عندك إعلانات منشورة بروابطها.\n\nانشر إعلان من «ناشر»، أو افتح صفحتك في حراج واضغط «📥 خذ إعلاناتي من الصفحة».")
                     .setPositiveButton("تمام", null).show();
             return;
         }
+        if (due.isEmpty()) {
+            Ad next = live.get(0);
+            for (Ad a : live) if (a.due() < next.due()) next = a;
+            new AlertDialog.Builder(this).setTitle("🔄 ما فيه إعلان مستحق الحين")
+                    .setMessage("حراج يقبل تحديث واحد لكل إعلان كل 24 ساعة.\n\nأقرب واحد: «" + next.title + "»\n" + next.dueText()
+                            + "\n\nلو حدّثتها الحين حراج غالبًا بيرفض.")
+                    .setPositiveButton("تمام", null)
+                    .setNeutralButton("حدّثها كلها غصب", (d, w) -> runRefresh(live, false))
+                    .show();
+            return;
+        }
+        runRefresh(due, false);
+    }
+
+    /** One round of the day (from the schedule): its ads that are due now or within half an hour. */
+    private void startRound(int round) {
+        if (running) return;
+        List<Ad> mine = new ArrayList<>();
+        long soon = System.currentTimeMillis() + 30 * 60_000L;
+        for (Ad a : Ad.live(this)) {
+            if (a.slot < 0) { a.assignSlot(this); a.save(this); }
+            if (a.slotIn(this) == round && a.due() <= soon) mine.add(a);
+        }
+        // ads whose own round passed while they weren't due yet: they ride along with this one
+        for (Ad a : Ad.live(this)) if (a.slotIn(this) != round && a.dueNow() && a.due() > 0 && overdue(a)) mine.add(a);
+        if (mine.isEmpty()) { note("🔄 الدورة " + (round + 1) + ": ما فيه إعلان مستحق"); endAuto("ما فيه إعلان مستحق في هذي الدورة", false); return; }
+        runRefresh(mine, true);
+    }
+
+    /** Due for more than 6 hours: its round was missed (phone off, Haraj said wait…). */
+    private boolean overdue(Ad a) { return System.currentTimeMillis() - a.due() > 6 * Prefs.HOUR; }
+
+    private void runRefresh(List<Ad> list, boolean auto) {
+        queue.clear();
+        queue.addAll(list);
+        queue.sort((x, y) -> Long.compare(x.due(), y.due()));
+        autoMode = auto;
         running = true; job = "refresh";
         qi = 0; okN = 0; waitN = 0; failN = 0;
         report.setLength(0);
@@ -327,7 +385,16 @@ public class HarajActivity extends Activity {
     private void openNext() {
         if (!running) return;
         if (qi >= queue.size()) { finishRefresh(); return; }
-        Ad a = queue.get(qi);
+        Ad a = Ad.get(this, queue.get(qi).id);
+        if (a == null || !a.hasUrl()) { qi++; openNext(); return; }
+        queue.set(qi, a);
+        long wait = a.due() - System.currentTimeMillis();
+        if (wait > 0 && wait <= 35 * 60_000L && autoMode) {
+            // a few minutes short of its 24 h: wait for it rather than lose a day
+            status.setText("⏳ «" + a.title + "» يصير مستحق بعد " + ((wait + 59_999) / 60_000) + " دقيقة — أنتظره");
+            web.postDelayed(nextRun, wait + 20_000);
+            return;
+        }
         status.setText("🔄 " + (qi + 1) + " من " + queue.size() + ": " + a.title);
         armTimeout(45_000, () -> refreshResult("error", "الصفحة ما فتحت خلال 45 ثانية"));
         expectAd = true;
@@ -335,17 +402,24 @@ public class HarajActivity extends Activity {
     }
 
     private boolean expectAd;
+    /** Started by the schedule (not by his hand): no dialogs, a notice at the end, then close. */
+    private boolean autoMode;
 
     private void refreshResult(String kind, String msg) {
         if (!running || qi >= queue.size()) return;
         cancelTimeout();
         Ad a = queue.get(qi);
         String mark;
+        long now = System.currentTimeMillis();
         switch (kind) {
-            case "ok": case "pressed": okN++; mark = "✅"; a.refreshedAt = System.currentTimeMillis(); a.save(this); break;
-            case "wait": waitN++; mark = "⏳"; break;
-            default: failN++; mark = "⛔";
+            case "ok": case "pressed":
+                okN++; mark = "✅"; a.refreshedAt = now; a.nextAt = 0; break;
+            case "wait":
+                waitN++; mark = "⏳"; a.nextAt = now + waitFrom(msg); break;
+            default:
+                failN++; mark = "⛔";
         }
+        a.save(this);
         String line = mark + " " + a.title + " — " + msg;
         report.append(line).append('\n');
         note(line);
@@ -358,17 +432,43 @@ public class HarajActivity extends Activity {
         } else finishRefresh();
     }
 
+    /** «بعد 5 ساعات و 20 دقيقة» → that long; nothing readable → 2 hours. */
+    static long waitFrom(String msg) {
+        String t = msg == null ? "" : msg;
+        StringBuilder d = new StringBuilder();
+        for (char ch : t.toCharArray()) d.append(ch >= '\u0660' && ch <= '\u0669' ? (char) ('0' + ch - '\u0660') : ch);
+        t = d.toString();
+        long ms = 0;
+        java.util.regex.Matcher h = java.util.regex.Pattern.compile("(\\d+)\\s*(ساعة|ساعات|س\\b)").matcher(t);
+        if (h.find()) ms += Long.parseLong(h.group(1)) * Prefs.HOUR;
+        else if (t.contains("ساعتين")) ms += 2 * Prefs.HOUR;
+        else if (t.contains("ساعة")) ms += Prefs.HOUR;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+)\\s*(دقيقة|دقائق|د\\b)").matcher(t);
+        if (m.find()) ms += Long.parseLong(m.group(1)) * 60_000L;
+        return ms > 0 ? ms + 2 * 60_000L : 2 * Prefs.HOUR;
+    }
+
     private void finishRefresh() {
         stopRun();
         Prefs.lastRefreshAll(this, System.currentTimeMillis());
         status.setText("🔄 خلص التحديث");
+        String title = "🔄 خلص: ✅ " + okN + "  ⏳ " + waitN + "  ⛔ " + failN;
+        buildChips();
+        if (autoMode) { endAuto(title + "\n" + report.toString().trim(), true); return; }
         new AlertDialog.Builder(this)
-                .setTitle("🔄 خلص: ✅ " + okN + "  ⏳ " + waitN + "  ⛔ " + failN)
-                .setMessage(report.toString().trim() + (waitN > 0 ? "\n\n⏳ = حراج ما سمح بالتحديث الحين، جرّبه بعدين." : ""))
+                .setTitle(title)
+                .setMessage(report.toString().trim() + (waitN > 0 ? "\n\n⏳ = حراج ما سمح بالتحديث الحين، وحفظت متى يسمح." : ""))
                 .setPositiveButton("تمام", null)
                 .setNeutralButton("انسخ", (d, w) -> copy("نتيجة التحديث", report.toString()))
                 .show();
-        buildChips();
+    }
+
+    /** A scheduled run is over: tell him in a notice, then close the page after a moment. */
+    private void endAuto(String text, boolean notify) {
+        autoMode = false;
+        if (notify) Reminder.notice(this, 5, text.split("\n")[0], text);
+        Reminder.schedule(this);
+        if (startedByClock) web.postDelayed(this::finish, 4000);
     }
 
     private void stopRun() {
@@ -481,7 +581,8 @@ public class HarajActivity extends Activity {
                             x.id = System.currentTimeMillis() + i;
                             x.title = names[i];
                             x.harajUrl = fresh.get(i).optString("url");
-                            x.status = Ad.POSTED;
+                            x.becamePosted(this);
+                            x.postedAt = 1; // its last refresh is unknown: due now
                             x.save(this);
                             n++;
                         }
@@ -536,9 +637,9 @@ public class HarajActivity extends Activity {
         if (a == null) { job = ""; buildChips(); return; }
         if (adUrl != null) {
             a.harajUrl = adUrl.split("\\?")[0];
-            a.status = Ad.POSTED;
-            if (a.postedAt == 0) a.postedAt = System.currentTimeMillis();
+            a.becamePosted(this);
             a.save(this);
+            Prefs.lastPublish(this, System.currentTimeMillis());
             note("✅ انحفظ رابط الإعلان");
         }
         JSONArray steps = Recipes.tidy(recSteps, a);
@@ -593,13 +694,17 @@ public class HarajActivity extends Activity {
         Runnable go = () -> {
             playNext = i + 1; // a page change after the tap must not tap «نشر» again
             published = true;
+            // from here it counts as published (even if its link isn't caught): never twice from the queue
+            Ad p = Ad.get(this, adId);
+            if (p != null && p.queued()) { p.status = Ad.POSTED; p.save(this); }
+            Prefs.lastPublish(this, System.currentTimeMillis());
             try {
                 Ad a = Ad.get(this, adId);
                 JSONObject ad = new JSONObject().put("title", a.title).put("body", a.body).put("price", a.price).put("city", a.city);
                 run("NS.play(" + playSteps + "," + ad + "," + i + ",true)");
             } catch (Exception e) { playStopped(i, String.valueOf(e)); }
         };
-        if (Prefs.autoPublish(this)) { go.run(); return; }
+        if (Prefs.autoPublish(this) || autoMode) { go.run(); return; }
         status.setText("✋ جاهز للنشر");
         new AlertDialog.Builder(this).setTitle("🚀 جاهز، أنشر؟")
                 .setMessage("عبّيت كل شيء. راجع الإعلان في الصفحة لو تبي، وبعدها «انشر».")
@@ -615,6 +720,12 @@ public class HarajActivity extends Activity {
         String step = "";
         try { step = Recipes.describe(new JSONArray().put(playSteps.getJSONObject(Math.min(i, playSteps.length() - 1)))).replaceFirst("^1\\) ", ""); } catch (Exception ignored) {}
         note("⛔ وقف عند " + step + ": " + why);
+        if (autoMode) {
+            Ad a = Ad.get(this, adId);
+            endAuto("⛔ النشر التلقائي وقف\n«" + (a == null ? "" : a.title) + "» وقف عند الخطوة " + (i + 1) + ": " + step + " — " + why
+                    + "\nالإعلان باقي في الطابور. افتحه وانشره، أو علّمني الخطوات من جديد.", true);
+            return;
+        }
         new AlertDialog.Builder(this).setTitle("⛔ النشر وقف")
                 .setMessage("وقف عند الخطوة " + (i + 1) + ": " + step + "\n" + why + "\n\nكمّل أنت من الصفحة، أو علّمني الخطوات من جديد (يمكن حراج غيّر شكله).")
                 .setPositiveButton("أكمل أنا", (d, w) -> { filledOnce = true; buildChips(); })
@@ -626,6 +737,11 @@ public class HarajActivity extends Activity {
     private void playEnded() {
         if (!playing) return;
         stopPlay();
+        if (autoMode) {
+            if (!published) { endAuto("⚠️ خلصت الخطوات وما لقيت زر النشر\nالإعلان باقي في الطابور — علّمني الخطوات من جديد.", true); return; }
+            // published: its page should open and keepLink() reports; if the link never comes, still report
+            web.postDelayed(() -> { if (autoMode) endAuto("✅ نشرت الإعلان من الطابور (رابطه ما انحفظ — الصقه في الإعلان)", true); }, 25_000);
+        }
         note("✅ خلصت الخطوات");
         if (!published) { filledOnce = true; note("👆 اضغط زر النشر في حراج"); }
         buildChips();
@@ -642,15 +758,16 @@ public class HarajActivity extends Activity {
         Ad a = Ad.get(this, adId);
         if (a == null) return;
         a.harajUrl = url.split("\\?")[0];
-        a.status = Ad.POSTED;
-        if (a.postedAt == 0) a.postedAt = System.currentTimeMillis();
+        a.becamePosted(this);
         a.save(this);
+        Prefs.lastPublish(this, System.currentTimeMillis());
         stopPlay();
         status.setText("✅ انشر الإعلان وانحفظ رابطه");
         note("✅ انشر «" + a.title + "» وانحفظ رابطه");
         Toast.makeText(this, "✅ انشر الإعلان", Toast.LENGTH_LONG).show();
         job = ""; adId = 0; published = false;
         buildChips();
+        if (autoMode) endAuto("✅ نشرت «" + a.title + "» من الطابور\n" + Ad.queue(this).size() + " إعلان باقي في الطابور", true);
     }
 
     // ------------------------------------------------------------------ page events

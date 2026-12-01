@@ -36,7 +36,7 @@ public class AdActivity extends Activity {
     private EditText words, extra, price, city, category, title, body, link;
     private LinearLayout photos;
     private TextView state;
-    private android.widget.Button steps;
+    private android.widget.Button steps, queueBtn;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -117,6 +117,8 @@ public class AdActivity extends Activity {
         steps = button(this, "", PALE, INK, v -> chooseSteps(false));
         c4.addView(steps, full(this, 42, 0));
         c4.addView(button(this, "🚀 انشر في حراج", GREEN, WHITE, v -> publish()), full(this, 50, 8));
+        queueBtn = button(this, "", GOLD, INK, v -> toggleQueue());
+        c4.addView(queueBtn, full(this, 44, 8));
         c4.addView(tv(this, "بخطوات محفوظة: يفتح «أضف إعلان» ويختار القسم والمدينة ويكتب ويحط الصور، ويسألك «أنشر؟» قبل الزر الأخير.\nأول مرة: تنشره أنت وهو يتعلم الخطوات.", 12, MUTED, false));
         c4.addView(tv(this, "\n🔗 رابط الإعلان في حراج", 13, INK, true));
         link = input(this, ad.harajUrl, "ينحفظ لحاله بعد النشر، أو الصقه هنا", false);
@@ -169,7 +171,7 @@ public class AdActivity extends Activity {
         String l = link.getText().toString().trim();
         if (!l.equals(ad.harajUrl)) {
             ad.harajUrl = l;
-            if (Ad.isAdUrl(l) && !ad.sold()) { ad.status = Ad.POSTED; if (ad.postedAt == 0) ad.postedAt = System.currentTimeMillis(); }
+            if (Ad.isAdUrl(l) && !ad.sold()) ad.becamePosted(this);
         }
         boolean empty = ad.title.isEmpty() && ad.body.isEmpty() && ad.photos.isEmpty() && ad.harajUrl.isEmpty();
         if (empty && Ad.get(this, ad.id) == null) return false;
@@ -232,6 +234,41 @@ public class AdActivity extends Activity {
         openPublish();
     }
 
+    /** 📅 one new ad a day goes up from the queue, with its learnt steps. */
+    private void toggleQueue() {
+        save(false);
+        if (ad.queued()) {
+            ad.status = Ad.DRAFT;
+            ad.queuedAt = 0;
+            ad.save(this);
+            Reminder.schedule(this);
+            state.setText(ad.statusText());
+            showSteps();
+            Toast.makeText(this, "↩️ شلته من الطابور", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (ad.title.isEmpty() || ad.body.isEmpty()) { Toast.makeText(this, "اكتب العنوان والوصف أول (أو «✍️ رتّب الإعلان»)", Toast.LENGTH_LONG).show(); return; }
+        if (Recipes.get(this, ad.recipe) == null) {
+            new AlertDialog.Builder(this).setTitle("📅 الطابور يحتاج خطوات نشر")
+                    .setMessage("الطابور ينشر لحاله، فلازم يكون للإعلان خطوات نشر محفوظة.\n\nاختر خطوات محفوظة، أو علّمني بإعلان تنشره أنت مرة وحدة.")
+                    .setPositiveButton("🧭 اختر الخطوات", (d, w) -> chooseSteps(false))
+                    .setNegativeButton("إلغاء", null).show();
+            return;
+        }
+        ad.status = Ad.QUEUED;
+        ad.queuedAt = System.currentTimeMillis();
+        ad.save(this);
+        Reminder.schedule(this);
+        java.util.List<Ad> q = Ad.queue(this);
+        state.setText(ad.statusText());
+        showSteps();
+        String first = MainActivity.when(Reminder.nextPublishTime(this));
+        new AlertDialog.Builder(this).setTitle("📅 انضاف للطابور")
+                .setMessage("رقمه " + q.size() + " في الطابور.\n\nأول إعلان في الطابور ينشر " + first + "، وبعده واحد كل 24 ساعة.\n\nيتنشر بخطوات «" + ad.recipe + "» وبدون ما يسألك."
+                        + (Reminder.selfRunOk(this) ? "" : "\n\n🤖 «يشتغل لحاله» مطفي: بيجيك تنبيه وقت النشر وتضغطه."))
+                .setPositiveButton("تمام", null).show();
+    }
+
     private void openPublish() {
         if (Recipes.get(this, ad.recipe) == null) { chooseSteps(true); return; }
         startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_PUBLISH, ad.id));
@@ -240,6 +277,8 @@ public class AdActivity extends Activity {
     private void showSteps() {
         boolean has = Recipes.get(this, ad.recipe) != null;
         steps.setText(has ? "🧭 خطوات النشر: «" + ad.recipe + "»" : "🧭 خطوات النشر: ما اخترت");
+        queueBtn.setVisibility(ad.posted() || ad.sold() ? View.GONE : View.VISIBLE);
+        queueBtn.setText(ad.queued() ? "↩️ شيله من طابور النشر" : "📅 حطه في طابور النشر");
     }
 
     /** Which learnt steps this ad uses; or learn new ones; or fill only. go = publish right after. */
