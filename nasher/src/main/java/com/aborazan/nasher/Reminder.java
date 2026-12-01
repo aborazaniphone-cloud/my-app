@@ -94,7 +94,15 @@ public class Reminder extends BroadcastReceiver {
         List<Ad> q = Ad.queue(c);
         if (q.isEmpty()) return;
         if (System.currentTimeMillis() < Prefs.nextPublishAllowed(c)) return; // schedule() sets the right time
-        Ad a = q.get(0);
+        // the first one Haraj won't ban for; the others wait in the queue with a notice
+        Ad a = null;
+        for (Ad x : q) {
+            java.util.List<Checker.Issue> found = AdActivity.issues(c, x);
+            if (!Checker.stops(found)) { a = x; break; }
+            notice(c, 700 + (int) (x.id % 1000), "⛔ «" + x.title + "» ما انشر من الطابور", "فيه أشياء حراج يحظر عليها — افتحه وعدّله:\n\n" + Checker.text(found),
+                    new Intent(c, AdActivity.class).putExtra("id", x.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        }
+        if (a == null) return;
         if (Recipes.get(c, a.recipe) == null) {
             notice(c, 6, "📅 «" + a.title + "» ينتظر في الطابور", "ما له خطوات نشر — افتحه وعلّمني الخطوات مرة وحدة",
                     new Intent(c, AdActivity.class).putExtra("id", a.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));

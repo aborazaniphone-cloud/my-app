@@ -118,6 +118,7 @@ public class AdActivity extends Activity {
         LinearLayout c4 = card(this);
         steps = button(this, "", PALE, INK, v -> chooseSteps(false));
         c4.addView(steps, full(this, 42, 0));
+        c4.addView(button(this, "🔍 افحص الإعلان", PALE, INK, v -> inspect()), full(this, 42, 8));
         c4.addView(button(this, "🚀 انشر في حراج", GREEN, WHITE, v -> publish()), full(this, 50, 8));
         queueBtn = button(this, "", GOLD, INK, v -> toggleQueue());
         c4.addView(queueBtn, full(this, 44, 8));
@@ -220,6 +221,35 @@ public class AdActivity extends Activity {
     private void publish() {
         save(false);
         if (ad.title.isEmpty() || ad.body.isEmpty()) { Toast.makeText(this, "اكتب العنوان والوصف أول (أو «✍️ رتّب الإعلان»)", Toast.LENGTH_LONG).show(); return; }
+        java.util.List<Checker.Issue> found = issues(this, ad);
+        if (found.isEmpty()) { publishChecked(); return; }
+        boolean stop = Checker.stops(found);
+        new AlertDialog.Builder(this)
+                .setTitle(stop ? "⛔ حراج يحظر على هذا" : "🔍 قبل ما تنشر")
+                .setMessage(Checker.text(found) + (stop ? "\n\nحراج يحظر بدون تنبيه، والحظر نهائي. عدّل الإعلان أول." : ""))
+                .setPositiveButton("✏️ أعدّل", null)
+                .setNegativeButton(stop ? "انشر على مسؤوليتي" : "انشر", (d, x) -> publishChecked())
+                .show();
+    }
+
+    /** «🔍 افحص الإعلان»: what Haraj bans for, before it goes up. */
+    private void inspect() {
+        save(false);
+        java.util.List<Checker.Issue> found = issues(this, ad);
+        new AlertDialog.Builder(this)
+                .setTitle(found.isEmpty() ? "✅ الإعلان سليم" : Checker.stops(found) ? "⛔ فيه أشياء حراج يحظر عليها" : "🔍 ملاحظات")
+                .setMessage(found.isEmpty() ? "العنوان يطابق الوصف، والسعر والمدينة نفسها في كل مكان، والقسم يناسب الإعلان، وما هو مكرر." : Checker.text(found))
+                .setPositiveButton("تمام", null).show();
+    }
+
+    /** The checks on one ad, against his other ads (for the same ad twice). */
+    static java.util.List<Checker.Issue> issues(Context c, Ad a) {
+        java.util.List<Checker.Other> others = new java.util.ArrayList<>();
+        for (Ad o : Ad.all(c)) others.add(new Checker.Other(o.id, o.title, o.posted()));
+        return Checker.check(a.id, a.title, a.body, a.price, a.city, a.category, others);
+    }
+
+    private void publishChecked() {
         if (ad.posted() && ad.hasUrl()) {
             new AlertDialog.Builder(this).setTitle("🚀 الإعلان منشور من قبل")
                     .setMessage("هذا الإعلان له رابط في حراج. تبي تنشره مرة ثانية كإعلان جديد؟\n\nحراج ما يحب الإعلانات المكررة — الأفضل «🔄 حدّث».")
@@ -251,6 +281,13 @@ public class AdActivity extends Activity {
             return;
         }
         if (ad.title.isEmpty() || ad.body.isEmpty()) { Toast.makeText(this, "اكتب العنوان والوصف أول (أو «✍️ رتّب الإعلان»)", Toast.LENGTH_LONG).show(); return; }
+        java.util.List<Checker.Issue> found = issues(this, ad);
+        if (Checker.stops(found)) {
+            new AlertDialog.Builder(this).setTitle("⛔ ما أقدر أحطه في الطابور")
+                    .setMessage("الطابور ينشر بدون ما يسألك، وهذا الإعلان فيه أشياء حراج يحظر عليها:\n\n" + Checker.text(found))
+                    .setPositiveButton("✏️ أعدّل", null).show();
+            return;
+        }
         if (Recipes.get(this, ad.recipe) == null) {
             new AlertDialog.Builder(this).setTitle("📅 الطابور يحتاج خطوات نشر")
                     .setMessage("الطابور ينشر لحاله، فلازم يكون للإعلان خطوات نشر محفوظة.\n\nاختر خطوات محفوظة، أو علّمني بإعلان تنشره أنت مرة وحدة.")
