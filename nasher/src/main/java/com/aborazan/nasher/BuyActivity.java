@@ -248,7 +248,8 @@ public class BuyActivity extends Activity {
             b.append(n++).append(") ").append(o.optString("title")).append('\n')
                     .append(!o.optString("priceText").isEmpty() ? o.optString("priceText") : p >= 0 ? p + " ريال" : "السعر غير مكتوب")
                     .append(o.optString("city").isEmpty() ? "" : " · " + o.optString("city"))
-                    .append(ph != null && ph.length() > 0 ? " · " + ph.optString(0) : "").append('\n')
+                    .append(ph != null && ph.length() > 0 ? " · 📞 " + ph.optString(0) : "")
+                    .append(o.optString("seller").trim().isEmpty() ? "" : (ph != null && ph.length() > 0 ? " — 👤 " : " · 👤 ") + o.optString("seller").trim()).append('\n')
                     .append(o.optString("url")).append("\n\n");
         }
         ((ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("البايعين", b.toString().trim()));

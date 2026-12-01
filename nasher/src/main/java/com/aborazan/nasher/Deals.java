@@ -193,7 +193,9 @@ final class Deals {
             String note = firstNote(d);
             if (!note.isEmpty()) b.append("📝 ").append(note).append('\n');
             JSONArray ph = d.o.optJSONArray("phones");
-            if (ph != null && ph.length() > 0) b.append("📞 ").append(ph.optString(0)).append('\n');
+            String who = d.o.optString("seller").trim();
+            if (ph != null && ph.length() > 0) b.append("📞 ").append(ph.optString(0)).append(who.isEmpty() ? "" : " — 👤 " + who).append('\n');
+            else if (!who.isEmpty()) b.append("👤 ").append(who).append('\n');
             b.append("🔗 ").append(d.o.optString("url")).append('\n');
             b.append("━━━━━━━━━━━━\n");
             n++;
