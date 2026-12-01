@@ -2332,7 +2332,8 @@
       if (!b) { Pilot.followList(kind, JSON.stringify({ count: 0, rows: [] }), ''); return; }
       var count = parseInt((digits(label(b)).match(/(\d+)$/) || [0, '0'])[1], 10) || 0;
       await press(b, status + ' (' + count + ')');
-      if (kind == 'review') { Pilot.followList(kind, JSON.stringify({ count: count, rows: [] }), ''); return; }
+      // «افتحها في سلة»: the list pressed and left on screen for him
+      if (kind == 'reviewOpen') { Pilot.followList(kind, JSON.stringify({ count: count, rows: [] }), ''); return; }
       await sleep(2500);
       if (count > 0) await until(function () { return orderRows().length ? 1 : null; }, 15000, 'قائمة «' + status + '»');
       await sleep(1000);

@@ -440,6 +440,7 @@ public class SallaWebActivity extends Activity {
         lines.setLength(0);
         aborted = false; pageRetried = false; orderId = 0; pending = null;
         followKind = kind;
+        if (Follow.CARTS.equals(kind)) Follow.clearList(this, kind); // a fresh read: the old list goes
         if (Follow.CARTS.equals(kind) || "cart".equals(kind)) {
             pendingCarts = Follow.CARTS.equals(kind) ? "SP.carts()" : "SP.cartPhone(" + idx + "," + org.json.JSONObject.quote(cname == null ? "" : cname) + ")";
             note(Follow.CARTS.equals(kind) ? "🛒 يقرأ السلات المتروكة" : "🛒 يدور جوال " + cname);
@@ -451,6 +452,7 @@ public class SallaWebActivity extends Activity {
             Bubble.halt = false;
             pending = "SP.followBatch(" + org.json.JSONObject.quote(kind) + "," + nos + ")";
         } else {
+            if (!Follow.REVIEW_OPEN.equals(kind)) Follow.clearList(this, kind); // a fresh read: the old list goes
             note("📋 يقرأ «" + Follow.status(kind) + "»");
             pending = "SP.followList(" + org.json.JSONObject.quote(kind) + "," + org.json.JSONObject.quote(Follow.status(kind)) + ")";
         }
@@ -464,12 +466,17 @@ public class SallaWebActivity extends Activity {
         web.postDelayed(() -> run(call), 1500);
     }
 
-    /** A list read: kept, and «📋 المتابعة» back in front (👀 stays here: he wanted to see them in Salla). */
+    /** A list read: kept, and «📋 المتابعة» back in front («افتحها في سلة» stays here: he wanted to see them in Salla). */
     private void followListed(String kind, String json, String err) {
         endRun();
-        Follow.saveList(this, kind, json, err);
+        boolean stay = Follow.REVIEW_OPEN.equals(kind);
+        if (stay) {
+            // only the count: the rows read before are kept
+            try { org.json.JSONObject old = Follow.list(this, Follow.REVIEW); if (json != null && !json.isEmpty()) { old.put("count", new org.json.JSONObject(json).optInt("count", -1)); Follow.saveList(this, Follow.REVIEW, old.toString(), err); } }
+            catch (Exception ignored) {}
+        } else Follow.saveList(this, kind, json, err);
         note(err == null || err.isEmpty() ? "✅ قريت القائمة" : "⛔ " + err);
-        if (Follow.REVIEW.equals(kind)) return;
+        if (stay) return;
         startActivity(new Intent(this, FollowActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
     }
 
@@ -512,8 +519,29 @@ public class SallaWebActivity extends Activity {
         }
         org.json.JSONObject j = new org.json.JSONObject();
         try { j.put("name", name).put("amount", Follow.p(this).getString("cartAmount", "")); } catch (Exception ignored) {}
-        if (Follow.openChat(this, phone, Follow.message(this, Follow.CARTS, j))) Follow.markSent(this, Follow.CARTS, name);
+        if (Follow.openChat(this, phone, Follow.message(this, Follow.CARTS, j))) { askCart = name; askCartAt = System.currentTimeMillis(); }
         else NoticeActivity.show(this, "🛒 " + name, "ما قدرت أفتح الواتساب. الجوال: " + phone);
+    }
+
+    private String askCart;
+    private long askCartAt;
+
+    /** Back from WhatsApp after a cart's chat: did he send it? Only a «yes» marks it sent. */
+    private void askCartSent() {
+        if (askCart == null || System.currentTimeMillis() - askCartAt < 1500) return;
+        final String name = askCart;
+        askCart = null;
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("🛒 " + name)
+                .setMessage("أرسلت له الرسالة؟")
+                .setPositiveButton("✅ أرسلت", (d, w) -> { Follow.markSent(this, Follow.CARTS, name); backToFollow(); })
+                .setNegativeButton("❌ لا", (d, w) -> backToFollow())
+                .setCancelable(false)
+                .show();
+    }
+
+    private void backToFollow() {
+        startActivity(new Intent(this, FollowActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
     }
 
     /** After WhatsApp: Salla's screen back in front, then «then». */
@@ -1010,7 +1038,7 @@ public class SallaWebActivity extends Activity {
     }
 
     @Override protected void onStop() { super.onStop(); floatOut(); }
-    @Override protected void onStart() { super.onStart(); root.removeCallbacks(unfloatLater); unfloat(); }
+    @Override protected void onStart() { super.onStart(); root.removeCallbacks(unfloatLater); unfloat(); root.postDelayed(this::askCartSent, 600); }
 
     private void sendInvoice(java.io.File f) {
         if (intlBatch) { sendIntl(f); return; }

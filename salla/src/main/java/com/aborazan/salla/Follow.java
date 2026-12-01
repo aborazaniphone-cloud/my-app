@@ -26,7 +26,7 @@ import java.util.Locale;
 final class Follow {
     private Follow() {}
 
-    static final String PAY = "pay", TRACK = "track", REVIEW = "review", CARTS = "carts";
+    static final String PAY = "pay", TRACK = "track", REVIEW = "review", CARTS = "carts", REVIEW_OPEN = "reviewOpen";
     static final String CH = "follow";
     private static final long KEEP = 60L * 24 * 3600 * 1000;
 
@@ -47,6 +47,11 @@ final class Follow {
         SharedPreferences.Editor e = p(c).edit().putLong("at_" + kind, System.currentTimeMillis()).putString("err_" + kind, err == null ? "" : err);
         if (json != null && !json.isEmpty()) e.putString("list_" + kind, json);
         e.apply();
+    }
+
+    /** 🗑️ the list gone (who was sent what is kept). */
+    static void clearList(Context c, String kind) {
+        p(c).edit().remove("list_" + kind).remove("err_" + kind).remove("at_" + kind).apply();
     }
 
     /** {count, rows:[…]} for orders; for carts, {rows:[…]}. */
@@ -197,7 +202,7 @@ final class Follow {
                 : n == 0 ? "آخر مرة ما كان فيه شي (" + when(t) + ") — اضغط تتأكد"
                 : "اضغط وتنفتح لك الطلبات اللي بإنتظار المراجعة في سلة";
         PendingIntent open = PendingIntent.getActivity(c, 7402,
-                new Intent(c, SallaWebActivity.class).putExtra("follow", REVIEW).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                new Intent(c, SallaWebActivity.class).putExtra("follow", REVIEW_OPEN).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CH) : new Notification.Builder(c);
         b.setSmallIcon(android.R.drawable.ic_menu_agenda)
