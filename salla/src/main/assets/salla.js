@@ -1760,6 +1760,11 @@
     var fresh = !!opts.fresh; // a new order: the tab is already open on the country, nothing saved before
     var sp = fresh ? null : digits(clean((shipPanel(no) || document.body).innerText)).match(/([0-9]+\.[0-9]{2})/);
     var ship0 = sp ? parseFloat(sp[1]) : NaN;
+    // the courier: the message's, else the order's own (an order from the site keeps its company), else DHL — never «the first in the list»
+    var shT = fresh ? '' : clean((shipPanel(no) || {}).innerText || '');
+    var cur0 = /DHL/i.test(shT) ? 'dhl' : /سمسا|smsa/i.test(shT) ? 'smsa' : /أرامكس|ارامكس|aramex/i.test(shT) ? 'aramex' : '';
+    var wantC = opts.courier || cur0 || 'dhl';
+    if (!fresh) L('شركة الشحن: ' + (opts.courier ? 'من الرسالة' : cur0 ? 'نفس شركة الطلب' : 'DHL (ما لقيت شركة)') + ' — ' + wantC);
     // the city as the order shows it («Muscat، MUSCAT Muscat, OM» → Muscat)
     var apS = [].slice.call((orderView(no) || document).querySelectorAll('s-panel')).filter(function (x) { var h = x.querySelector('s-panel-head'); return h && clean(h.innerText).indexOf('عنوان التوصيل') == 0; })[0];
     var savedCity = apS ? clean(clean(apS.innerText).replace('عنوان التوصيل', '').split(/[،,]/)[0]) : '';
@@ -1811,11 +1816,12 @@
         return SAME.some(function (r) { return r.test(a) && r.test(b); });
       }
       var ksa = /السعودية|saudi/i.test(w.country) && !/السعودية|saudi/i.test(w0.country);
-      var bad = ksa || (ksa && w.short && !w0.short) || !same(w.country, w0.country) || !same(w.city, w0.city);
+      var lost = !!w0.country && !w.country; // the country emptied by the map's pick (a place in another country)
+      var bad = ksa || lost || (ksa && w.short && !w0.short) || !same(w.country, w0.country) || !same(w.city, w0.city);
       L('الخريطة: قبل «' + w0.country + ' / ' + w0.city + '» ← بعد «' + w.country + ' / ' + w.city + '»' + (w.short && !w0.short ? ' (ظهرت خانة العنوان المختصر)' : ''));
       if (bad) {
-        L('⛔ الخريطة غيّرت العنوان — ما حفظت');
-        window.__why = 'الخريطة غيّرت العنوان — ما حفظت';
+        L('⛔ الخريطة غيّرت ' + (lost || ksa ? 'الدولة' : 'العنوان') + ' — ألغيت تعديلات العنوان وما حفظت');
+        window.__why = 'الخريطة غيّرت ' + (lost || ksa ? 'الدولة' : 'العنوان') + ' — ما حفظت شي في العنوان، كمّله بيدك';
         var cx = buttons('إلغاء تعديلات العنوان')[0]; if (cx) cx.click();
         await until(function () { return addrPanel() ? null : 1; }, 4000, null);
         var lv = buttons('مغادرة')[0]; if (lv && vis(lv)) lv.click();
@@ -1896,7 +1902,8 @@
     else L('لقيت خانة البحث فوق الخريطة');
     if (sb) {
       var dv0 = dist0 ? clean(dist0.value) : '';
-      var tries = [q, dv0, COUNTRY[cName] || w0.country].filter(function (x, i, a) { return x && !/^اختر/.test(x) && a.indexOf(x) == i; });
+      var cityOnly = clean(String(city || '').replace(/[0-9]+/g, ' '));
+      var tries = [cityOnly && (COUNTRY[cName] || w0.country) ? cityOnly + ' ' + (COUNTRY[cName] || w0.country) : '', q, dv0, COUNTRY[cName] || w0.country].filter(function (x, i, a) { return x && !/^اختر/.test(x) && a.indexOf(x) == i; });
       for (var tq = 0; tq < tries.length && !picked; tq++) {
         var qq = tries[tq];
         L('الخريطة: محاولة ' + (tq + 1) + ' من ' + tries.length);
@@ -1904,8 +1911,18 @@
         var opts = await until(function () { var o = options(sb); return o.length ? o : null; }, 8000, null);
         if (!opts) { L('الخريطة: ما طلعت اقتراحات'); continue; }
         L('الخريطة: طلعت ' + opts.length + ' اقتراحات');
-        var cl = (city || '').toLowerCase();
-        var op = opts.filter(function (e) { return cl && clean(e.textContent).toLowerCase().indexOf(cl) >= 0; })[0] || opts[0];
+        // only a place in the order's country: «470 Al Doha، جدة السعودية» is not Doha in Qatar
+        var CN_RE = { 'UAE': /امارات|إمارات|emirates|uae/i, 'Kuwait': /kuwait|الكويت/i, 'Qatar': /qatar|قطر/i, 'Bahrain': /bahrain|البحرين/i, 'Oman': /oman|عمان|عُمان/i,
+                      'Jordan': /jordan|الأردن|الاردن/i, 'Egypt': /egypt|مصر/i, 'Iraq': /iraq|العراق/i, 'Lebanon': /lebanon|لبنان/i };
+        var cre = CN_RE[cName] || null, homeKsa = /السعودية|saudi/i.test(w0.country);
+        var good = opts.filter(function (e) {
+          var tx = clean(e.textContent);
+          if (!homeKsa && /السعودية|saudi arabia/i.test(tx)) return false;
+          return !cre || cre.test(tx);
+        });
+        if (!good.length) { L('الخريطة: ولا اقتراح في ' + (w0.country || cName) + ' — ' + opts.slice(0, 3).map(function (e) { return clean(e.textContent); }).join(' | ')); continue; }
+        var cl = (cityOnly || city || '').toLowerCase();
+        var op = good.filter(function (e) { return cl && clean(e.textContent).toLowerCase().indexOf(cl) >= 0; })[0] || good[0];
         var ot = clean(op.textContent); pickedText = ot;
         L('الخريطة: اخترت «' + ot + '»');
         tapEvents(op);
@@ -2031,9 +2048,9 @@
       var lv3 = buttons('مغادرة')[0]; if (lv3 && vis(lv3)) lv3.click();
       return false;
     }
-    var wantRe = opts.courier == 'smsa' ? /سمسا|smsa/i : /DHL/i, wantName = opts.courier == 'smsa' ? 'سمسا' : 'DHL';
+    var wantRe = wantC == 'smsa' ? /سمسا|smsa/i : wantC == 'aramex' ? /أرامكس|ارامكس|aramex/i : /DHL/i, wantName = wantC == 'smsa' ? 'سمسا' : wantC == 'aramex' ? 'أرامكس' : 'DHL';
     L('شركات الشحن: ' + cs.map(function (r) { return (r.getAttribute('aria-label') || '').replace('Select ', ''); }).join(' | '));
-    var dhl = cs.filter(function (r) { return wantRe.test(r.getAttribute('aria-label') || ''); })[0] || (opts.courier ? null : cs[0]);
+    var dhl = cs.filter(function (r) { return wantRe.test(r.getAttribute('aria-label') || ''); })[0] || null;
     if (!dhl) {
       window.__why = wantName + ' ما تشحن لهالعنوان في سلة (الموجود: ' + cs.map(function (r) { return (r.getAttribute('aria-label') || '').replace('Select ', ''); }).join('، ') + ')';
       L('⛔ ' + window.__why);
