@@ -2339,20 +2339,47 @@
     var name = clean(cut >= 0 ? after.slice(0, cut) : after.split(' ').slice(0, 3).join(' ')).replace(/-{2,}/g, '').trim();
     return { no: m[1], name: name, amount: am ? am[1].replace(/,/g, '') : '', cod: after.indexOf('عند الاستلام') >= 0, ago: ago };
   }
-  // «منذ 3 أيام» / «منذ 12 ساعات» / «منذ يومين» / «أمس» → days (unknown → 0: kept)
+  // «منذ 3 أيام» / «منذ 12 ساعات» / «منذ يومين» / «أمس» / «منذ 3 أعوام» → days; -1 when not understood
   function ageDays(ago) {
     var t = digits(clean(ago || ''));
-    if (!t) return 0;
-    if (t.indexOf('أمس') >= 0) return 1;
+    if (!t) return -1;
+    if (t.indexOf('أمس') >= 0 || t.indexOf('امس') >= 0) return 1;
     var m = t.match(/(\d+)/), n = m ? parseInt(m[1], 10) : 1;
-    if (!m && /(يومين|ساعتين|أسبوعين|اسبوعين|شهرين|دقيقتين)/.test(t)) n = 2;
-    if (/دقيق|دقائق|ثاني/.test(t)) return n / 1440;
+    if (!m && /(يومين|ساعتين|أسبوعين|اسبوعين|شهرين|دقيقتين|سنتين|عامين)/.test(t)) n = 2;
+    if (/دقيق|دقائق|ثاني|الآن|الان/.test(t)) return n / 1440;
     if (/ساع/.test(t)) return n / 24;
     if (/أسبوع|اسبوع|أسابيع|اسابيع/.test(t)) return n * 7;
-    if (/شهر|أشهر|اشهر/.test(t)) return n * 30;
-    if (/سنة|سنوات|سنه|عام/.test(t)) return n * 365;
+    if (/شهر|أشهر|اشهر|شهور/.test(t)) return n * 30;
+    if (/سنة|سنه|سنوات|سنين|سنتين|عام|أعوام|اعوام/.test(t)) return n * 365;
     if (/يوم|أيام|ايام/.test(t)) return n;
-    return 0;
+    return -1;
+  }
+  // the full date Salla writes above the orders («الإثنين 30 نوفمبر 2026») — the last one before this row; -1 when none
+  var MONTHS = { 'يناير': 0, 'فبراير': 1, 'مارس': 2, 'أبريل': 3, 'ابريل': 3, 'مايو': 4, 'يونيو': 5, 'يوليو': 6, 'أغسطس': 7, 'اغسطس': 7, 'سبتمبر': 8, 'أكتوبر': 9, 'اكتوبر': 9, 'نوفمبر': 10, 'ديسمبر': 11 };
+  var DATE_RE = /(\d{1,2})\s+(يناير|فبراير|مارس|أبريل|ابريل|مايو|يونيو|يوليو|أغسطس|اغسطس|سبتمبر|أكتوبر|اكتوبر|نوفمبر|ديسمبر)\s+(\d{4})/;
+  function dateMarks() {
+    return all().filter(function (e) {
+      if (!e.childNodes || !vis(e) || e.closest && e.closest('li')) return false;
+      var own = ''; for (var c = e.firstChild; c; c = c.nextSibling) if (c.nodeType == 3) own += c.nodeValue;
+      return DATE_RE.test(digits(clean(own)));
+    });
+  }
+  function dateAge(li, marks) {
+    var last = null;
+    marks.forEach(function (m) { if (m.compareDocumentPosition(li) & Node.DOCUMENT_POSITION_FOLLOWING) last = m; });
+    if (!last) return -1;
+    var own = ''; for (var c = last.firstChild; c; c = c.nextSibling) if (c.nodeType == 3) own += c.nodeValue;
+    var d = digits(clean(own)).match(DATE_RE);
+    if (!d) return -1;
+    var when = new Date(parseInt(d[3], 10), MONTHS[d[2]], parseInt(d[1], 10));
+    return Math.max(0, (Date.now() - when.getTime()) / 86400000);
+  }
+  // a row's age: the older of its date and its «منذ …» (the date is written once above a group, so it can be newer than the row);
+  // neither understood → treated as old
+  function rowAge(li, r, marks) {
+    var a = ageDays(r.ago), d = dateAge(li, marks);
+    if (a < 0 && d < 0) return Infinity;
+    return Math.max(a, d);
   }
   async function followList(kind, status, days) {
     days = days || 0;
@@ -2373,11 +2400,14 @@
       // newest first: reading stops at the first orders older than «days» (0 = all)
       var seen = {}, out = [], old = 0, want = Math.min(count || 300, 300);
       for (var k = 0; k < 30 && old < 2; k++) {
+        var marks = dateMarks();
         orderRows().forEach(function (li) {
           var r = parseRow(li);
           if (!r || seen[r.no]) return;
           seen[r.no] = 1;
-          if (days > 0 && ageDays(r.ago) > days) { old++; return; }
+          var age = rowAge(li, r, marks);
+          r.age = age === Infinity ? -1 : Math.round(age * 10) / 10;
+          if (days > 0 && age > days) { old++; L('📅 #' + r.no + ' «' + r.ago + '» أقدم من ' + days + ' يوم' + (age === Infinity ? ' (ما فهمت عمره)' : '')); return; }
           out.push(r);
         });
         if (out.length >= want || old >= 2) break;

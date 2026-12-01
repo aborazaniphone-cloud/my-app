@@ -135,10 +135,12 @@ public class FollowActivity extends Activity {
         LinearLayout c = card(this);
         JSONArray rows = Follow.list(this, kind).optJSONArray("rows");
         List<JSONObject> left = new ArrayList<>();
-        int done = 0;
+        int done = 0, days = Follow.days(this, kind);
         for (int i = 0; rows != null && i < rows.length(); i++) {
             JSONObject r = rows.optJSONObject(i);
             if (r == null) continue;
+            // 📅 the range applies on screen too (a list read with a longer range): older ones, or of unknown age, hidden
+            if (days > 0 && r.has("age") && (r.optDouble("age", -1) < 0 || r.optDouble("age", -1) > days)) continue;
             if (sent(kind, r.optString("no"))) done++; else left.add(r);
         }
         boolean open = head(c, title, kind, left.size(), done);
