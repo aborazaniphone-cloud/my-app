@@ -262,14 +262,13 @@ public class FollowActivity extends Activity {
         if (!Bubble.on()) { Toast.makeText(this, "⚠️ الفقاعة مطفية — شغّلها أول عشان تضغط إرسال", Toast.LENGTH_LONG).show(); return; }
         int cap = Follow.cap(this), left = Math.max(0, cap - Follow.sentToday(this));
         if (left == 0) { Toast.makeText(this, "🔢 وصلت حد اليوم (" + cap + " رسالة) — كمّل بكرة، أو غيّر الحد تحت", Toast.LENGTH_LONG).show(); return; }
-        String m = msg + "\n\n⏳ بين كل رسالة والثانية 20 إلى 40 ثانية (عشان الواتساب ما يحسبها مزعجة).\n🔢 باقي لك اليوم: " + left + " رسالة من " + cap + ".";
-        Runnable ask = () -> new AlertDialog.Builder(this).setTitle(title).setMessage(m)
+        Runnable ask = () -> new AlertDialog.Builder(this).setTitle(title).setMessage(msg)
                 .setPositiveButton("ابدأ", (d, w) -> go.run())
                 .setNegativeButton("إلغاء", null).show();
         if (Follow.warned(this)) { ask.run(); return; }
-        new AlertDialog.Builder(this).setTitle("⚠️ قبل أول إرسال جماعي")
-                .setMessage("الإرسال التلقائي لعدد كبير من العملاء ممكن يعرّض رقم الواتساب للحظر.\n\nاستخدمه للعملاء اللي يعرفونك وتعاملوا معك. والتطبيق يترك مهلة بين الرسائل وحد يومي عشان يقلل الخطر، بس ما يلغيه.")
-                .setPositiveButton("فاهم، كمّل", (d, w) -> { Follow.setWarned(this); ask.run(); })
+        new AlertDialog.Builder(this).setTitle("⚠️ تنبيه")
+                .setMessage("الإرسال للعملاء يتم من رقم الواتساب حقك، وأي حظر أو مشكلة من الواتساب مسؤوليتك.")
+                .setPositiveButton("موافق", (d, w) -> { Follow.setWarned(this); ask.run(); })
                 .setNegativeButton("إلغاء", null).show();
     }
 
