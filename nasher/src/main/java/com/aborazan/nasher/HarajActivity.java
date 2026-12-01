@@ -1154,6 +1154,8 @@ public class HarajActivity extends Activity {
                     .put("title", r.optString("title").isEmpty() ? link.optString("title") : r.optString("title"))
                     .put("price", r.optString("price"))
                     .put("priceText", r.optString("priceText"))
+                    .put("details", r.optJSONArray("details") == null ? new JSONArray() : r.optJSONArray("details"))
+                    .put("desc", r.optString("desc"))
                     .put("city", r.optString("city"))
                     .put("seller", r.optString("seller"))
                     .put("time", r.optString("time"))

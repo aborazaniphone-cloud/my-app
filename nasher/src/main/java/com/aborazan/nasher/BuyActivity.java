@@ -142,9 +142,28 @@ public class BuyActivity extends Activity {
         TextView ht = tv(this, head, 13, MUTED, false);
         ht.setPadding(dp(this, 6), dp(this, 12), dp(this, 6), dp(this, 4));
         list.addView(ht);
-        if (!rows.isEmpty()) list.addView(button(this, "📋 انسخ القائمة", PALE, INK, v -> copyList(rows)), full(this, 40, 4));
+        Deals.Report rep = Deals.judge(rows);
+        if (!rows.isEmpty()) {
+            LinearLayout acts = new LinearLayout(this);
+            acts.setOrientation(LinearLayout.HORIZONTAL);
+            acts.addView(small("💬 رسالة واتساب", v -> whatsappMenu(rep)));
+            acts.addView(small("📤 أرسل لـClaude", v -> toClaude(rep)));
+            acts.addView(small("📋 انسخ", v -> copyList(rows)));
+            list.addView(acts, lp(4));
+            if (!rep.top.isEmpty()) {
+                LinearLayout tc = card(this);
+                tc.setBackground(round(this, 0xFFFFF4D6, 16));
+                StringBuilder tb = new StringBuilder("⭐ أحسن العروض (تقييم ناشر بالأرقام)\n");
+                for (int i = 0; i < rep.top.size(); i++)
+                    tb.append(i == 0 ? "🥇 " : i == 1 ? "🥈 " : "🥉 ").append(rep.top.get(i).o.optString("title")).append("\n    ").append(rep.top.get(i).reason).append('\n');
+                if (rep.median > 0) tb.append(String.format(java.util.Locale.US, "\n📊 المتوسط %,d ريال · من %,d إلى %,d", rep.median, rep.min, rep.max));
+                tc.addView(tv(this, tb.toString().trim(), 13, INK, false));
+                list.addView(tc);
+            }
+        }
 
-        for (JSONObject o : rows) {
+        for (Deals.Deal dl : rep.deals) {
+            JSONObject o = dl.o;
             LinearLayout c = card(this);
             c.addView(tv(this, o.optString("title", "(بدون عنوان)"), 15, INK, true));
             long p = Buy.price(o);
@@ -156,7 +175,10 @@ public class BuyActivity extends Activity {
             JSONArray ph = o.optJSONArray("phones");
             String phone = ph != null && ph.length() > 0 ? ph.optString(0) : "";
             if (!phone.isEmpty()) line.append("\n📞 ").append(phone);
+            String sl = dl.specs.line();
+            if (!sl.isEmpty()) line.append("\n⚙️ ").append(sl);
             c.addView(tv(this, line.toString(), 13, MUTED, false));
+            if (!dl.badge.isEmpty()) c.addView(tv(this, dl.badge, 13, dl.suspicious ? RED : OK, true));
 
             LinearLayout r = new LinearLayout(this);
             r.setOrientation(LinearLayout.HORIZONTAL);
@@ -171,6 +193,57 @@ public class BuyActivity extends Activity {
             c.addView(r);
             list.addView(c);
         }
+    }
+
+    // ------------------------------------------------------------------ 💬 the WhatsApp message · 📤 for Claude
+
+    private void whatsappMenu(Deals.Report rep) {
+        String[] opts = {"أول 10 عروض (الأرخص)", "كل العروض (" + rep.deals.size() + ")", "⭐ المحفوظين بس"};
+        new AlertDialog.Builder(this).setTitle("💬 وش أحط في الرسالة؟").setItems(opts, (d, w) -> {
+            Deals.Report r = rep;
+            int limit = w == 0 ? 10 : 1000;
+            if (w == 2) {
+                JSONArray s = Buy.starred(this);
+                List<JSONObject> st = new ArrayList<>();
+                for (int i = 0; i < s.length(); i++) st.add(s.optJSONObject(i));
+                if (st.isEmpty()) { Toast.makeText(this, "ما عندك محفوظين — اضغط ☆ احفظ على العروض", Toast.LENGTH_LONG).show(); return; }
+                r = Deals.judge(st);
+            }
+            String msg = Deals.whatsapp(onlyStars || w == 2 ? "عروض محفوظة" : Buy.lastQuery(this), r, limit);
+            preview("💬 رسالة واتساب", msg, true);
+        }).show();
+    }
+
+    private void toClaude(Deals.Report rep) {
+        String msg = Deals.forClaude(onlyStars ? "عروض محفوظة" : Buy.lastQuery(this), rep);
+        preview("📤 أرسل لـClaude", msg, false);
+    }
+
+    /** The text, then: WhatsApp / share (Claude app…) / copy. */
+    private void preview(String title, String msg, boolean whatsapp) {
+        TextView t = tv(this, msg, 12, INK, false);
+        t.setTextIsSelectable(true);
+        t.setPadding(dp(this, 18), dp(this, 8), dp(this, 18), dp(this, 8));
+        ScrollView sv = new ScrollView(this);
+        sv.addView(t);
+        AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle(title).setView(sv)
+                .setNeutralButton("📋 نسخ", (d, w) -> {
+                    ((ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText(title, msg));
+                    Toast.makeText(this, "✅ نسخت", Toast.LENGTH_SHORT).show();
+                });
+        if (whatsapp) b.setPositiveButton("💬 افتح الواتساب", (d, w) -> share(msg, "com.whatsapp"));
+        else b.setPositiveButton("📤 شارك (اختر Claude)", (d, w) -> share(msg, null));
+        b.setNegativeButton("إغلاق", null).show();
+    }
+
+    private void share(String text, String pkg) {
+        Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+        if (pkg != null) {
+            try { startActivity(new Intent(i).setPackage(pkg)); return; } catch (Exception ignored) {}
+            try { startActivity(new Intent(i).setPackage("com.whatsapp.w4b")); return; } catch (Exception ignored) {}
+        }
+        try { startActivity(Intent.createChooser(i, "أرسل إلى")); }
+        catch (Exception e) { Toast.makeText(this, "ما لقيت تطبيق", Toast.LENGTH_SHORT).show(); }
     }
 
     private View small(String text, View.OnClickListener l) {

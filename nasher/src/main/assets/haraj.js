@@ -712,7 +712,11 @@
       }
       city = city ? city.name : '';
       var tm = raw.match(/قبل\s+[^\n]{1,18}/);
-      Nasher.adRead(JSON.stringify({ title: title, price: price, priceText: priceText, phones: phones, city: city, seller: sellerName(), time: tm ? clean(tm[0]) : '', url: location.href.split('?')[0] }));
+      // the seller's own words: the meaningful lines (specs, condition), and the whole text for Claude
+      var body = lines.filter(function (x) { return x != title && x.length >= 3 && !/^(قبل|منذ)\s/.test(x) && CITIES.indexOf(x) < 0; });
+      var details = body.filter(function (x) { return x.length <= 140; }).slice(0, 6);
+      Nasher.adRead(JSON.stringify({ title: title, price: price, priceText: priceText, phones: phones, city: city, seller: sellerName(),
+        time: tm ? clean(tm[0]) : '', url: location.href.split('?')[0], details: details, desc: body.join('\n').slice(0, 900) }));
     } catch (e) { Nasher.adRead(JSON.stringify({ error: String(e), url: location.href })); }
   }
 
