@@ -989,9 +989,36 @@
     // the country list must itself say +974 (typing «+974…» doesn't switch it: Salla then saves +966 974…)
     function ccOk() { return new RegExp('\\+\\s*' + dc + '(?!\\d)').test(country()); }
     function telOk() { var t = telBox(); return t && String(t.value).replace(/\D/g, '').indexOf(phone) >= 0 && (dc == '966' ? reDc.test(country() + ' ' + t.value) : ccOk()) ? 1 : null; }
+    var ISO = { '974': 'qa', '971': 'ae', '965': 'kw', '973': 'bh', '968': 'om', '962': 'jo', '20': 'eg', '964': 'iq', '967': 'ye', '1': 'us', '44': 'gb' };
+    // 1) the phone widget itself told to switch (intl-tel-input), no list needed
+    async function ccDirect() {
+      var iso = ISO[dc], t = telBox(); if (!iso || !t) return false;
+      var hostEl = t.getRootNode && t.getRootNode().host, tried = [];
+      var gs = [window.intlTelInputGlobals, window.intlTelInput];
+      for (var g = 0; g < gs.length; g++) {
+        try { var inst = gs[g] && gs[g].getInstance && gs[g].getInstance(t); if (inst && inst.setCountry) { inst.setCountry(iso); tried.push('intlTelInput'); } } catch (e) {}
+      }
+      for (var hp = hostEl, k = 0; hp && k < 3; k++, hp = hp.getRootNode && hp.getRootNode().host) {
+        ['setCountry', 'selectCountry', 'setCountryCode'].forEach(function (m) { try { if (typeof hp[m] == 'function') { hp[m](iso); tried.push(hp.tagName.toLowerCase() + '.' + m); } } catch (e) {} });
+        ['iti', 'intlTelInput', 'telInput', 'instance'].forEach(function (m) { try { if (hp[m] && typeof hp[m].setCountry == 'function') { hp[m].setCountry(iso); tried.push(hp.tagName.toLowerCase() + '.' + m); } } catch (e) {} });
+      }
+      t.dispatchEvent(new Event('countrychange', { bubbles: true, composed: true }));
+      await sleep(500);
+      L('مفتاح الدولة مباشرة: ' + (tried.length ? tried.join('، ') : 'ما لقيت طريقة') + ' ← «' + country() + '»');
+      return ccOk();
+    }
     async function pickCc() {
       var p = custPanel(), cb = p && all(p).filter(function (e) { return e.getAttribute && e.getAttribute('role') == 'combobox'; })[0];
       if (!cb) { L('⛔ ما لقيت قائمة مفتاح الدولة في خانة الجوال'); return false; }
+      // 2) a line in the open list carrying the code, even if not marked as an option
+      function codeLine() {
+        var iso = ISO[dc] || '#';
+        return all().filter(function (e) {
+          if (!e.getAttribute) return false;
+          if (e.getAttribute('data-dial-code') == dc || (e.getAttribute('data-country-code') || '').toLowerCase() == iso) return true;
+          return e.tagName == 'LI' && new RegExp('\\+\\s*' + dc + '(?!\\d)').test(clean(e.textContent)) && clean(e.textContent).length < 60;
+        })[0] || null;
+      }
       var before = all().filter(function (e) { return e.tagName == 'INPUT' && vis(e); });
       tapEvents(cb); await sleep(300); try { cb.click(); } catch (e) {}
       function opts() { return all().filter(function (e) { return e.getAttribute && /^(option|menuitem)$/.test(e.getAttribute('role') || '') && clean(e.textContent); }); }
@@ -999,10 +1026,16 @@
       var sb = all().filter(function (e) { return e.tagName == 'INPUT' && vis(e) && before.indexOf(e) < 0 && e.type != 'tel'; })[0];
       if (sb) { typeInto(sb, dc); await sleep(900); }
       var re = new RegExp('\\+\\s*' + dc + '(?!\\d)');
-      var os = opts(), hit = os.filter(function (o) { return re.test(clean(o.textContent)); })[0];
+      var os = opts(), hit = os.filter(function (o) { return re.test(clean(o.textContent)); })[0] || codeLine();
       for (var sc = 0; sc < 15 && !hit && os.length; sc++) { os[os.length - 1].scrollIntoView({ block: 'end' }); await sleep(300); os = opts(); hit = os.filter(function (o) { return re.test(clean(o.textContent)); })[0]; }
       if (!hit) {
-        L('⛔ مفتاح +' + dc + ' ما لقيته في القائمة (' + os.length + ' خيار' + (sb ? '، فيها بحث' : '') + ') — ' + os.slice(0, 5).map(function (o) { return clean(o.textContent); }).join(' | '));
+        // 3) what opened, so its shape can be read from the log
+        var ctl = cb.getAttribute('aria-controls'), lst = ctl && (cb.getRootNode().getElementById ? cb.getRootNode().getElementById(ctl) : null);
+        var dd = all().filter(function (e) { return e.getAttribute && (e.hasAttribute('data-dial-code') || e.hasAttribute('data-country-code')); });
+        var lis = all().filter(function (e) { return e.tagName == 'LI' && vis(e); });
+        L('⛔ مفتاح +' + dc + ' ما لقيته (' + os.length + ' خيار' + (sb ? '، فيها بحث' : '') + ') — expanded=' + cb.getAttribute('aria-expanded') + ' controls=' + (ctl || '-') + (lst ? ' (' + lst.children.length + ' داخلها)' : '') +
+          ' | data-dial=' + dd.length + ' | li ظاهرة=' + lis.length + (lis.length ? ' مثل: ' + lis.slice(0, 3).map(function (l) { return clean(l.textContent).slice(0, 25); }).join(' / ') : '') +
+          ' | combobox: ' + cb.tagName.toLowerCase() + ' ' + [].slice.call(cb.attributes).map(function (x) { return x.name + '=' + String(x.value).slice(0, 25); }).join(' '));
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return false;
       }
       hit.scrollIntoView({ block: 'center' });
@@ -1012,7 +1045,7 @@
     }
     if (dc != '966' && !ccOk()) {
       L('مفتاح الجوال الحين «' + country() + '» — أبيه +' + dc);
-      if (!(await pickCc()) && !(await pickCc())) { window.__why = 'ما قدرت أغيّر مفتاح الجوال لـ +' + dc; return false; }
+      if (!(await ccDirect()) && !(await pickCc()) && !(await pickCc())) { window.__why = 'ما قدرت أغيّر مفتاح الجوال لـ +' + dc; return false; }
     }
     for (var tries = 1; tries <= 3 && !telOk(); tries++) {
       var t = telBox(); if (!t) break;
