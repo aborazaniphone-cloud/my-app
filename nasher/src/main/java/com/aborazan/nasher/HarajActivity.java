@@ -1137,35 +1137,87 @@ public class HarajActivity extends Activity {
         JSONObject o = buyLinks.get(buyIdx);
         status.setText("📖 " + (buyIdx + 1) + " من " + buyLinks.size() + ": " + o.optString("title"));
         expectBuyAd = true;
-        armTimeout(40_000, () -> onAdRead("{\"error\":\"الصفحة ما فتحت\"}"));
+        basics = null;
+        armTimeout(45_000, () -> onAdRead("{\"error\":\"الصفحة ما فتحت\"}"));
         web.loadUrl(o.optString("url"));
     }
 
+    /** What was read before «تواصل» (price, city, description…), kept in case the rest never comes. */
+    private JSONObject basics;
+
+    private void readStarted(String url) {
+        if (!"buy".equals(job) || !"read".equals(buyStage)) return;
+        // the page is in: a full minute from now for reading and «تواصل»
+        armTimeout(60_000, () -> onAdRead("{\"error\":\"القراءة طوّلت أكثر من دقيقة\"}"));
+    }
+
+    private void onAdBasics(String json) {
+        try { basics = new JSONObject(json); } catch (Exception ignored) {}
+    }
+
+    private JSONObject rowFrom(JSONObject link, JSONObject r) throws Exception {
+        return new JSONObject()
+                .put("id", link.optString("id"))
+                .put("url", link.optString("url"))
+                .put("title", r.optString("title").isEmpty() ? link.optString("title") : r.optString("title"))
+                .put("price", r.optString("price"))
+                .put("priceText", r.optString("priceText"))
+                .put("details", r.optJSONArray("details") == null ? new JSONArray() : r.optJSONArray("details"))
+                .put("desc", r.optString("desc"))
+                .put("city", r.optString("city"))
+                .put("seller", r.optString("seller"))
+                .put("time", r.optString("time"))
+                .put("phones", r.optJSONArray("phones") == null ? new JSONArray() : r.optJSONArray("phones"));
+    }
+
     private void onAdRead(String json) {
-        if (!"buy".equals(job) || !"read".equals(buyStage) || buyIdx >= buyLinks.size()) return;
+        if (!"buy".equals(job) || !"read".equals(buyStage)) return;
+        JSONObject r;
+        try { r = new JSONObject(json); } catch (Exception e) { r = new JSONObject(); }
+        String key = Ad.key(r.optString("url"));
+        // a late answer for an ad already passed: put it on that ad's row, don't move on again
+        if (!key.isEmpty() && (buyIdx >= buyLinks.size() || !key.equals(Ad.key(buyLinks.get(buyIdx).optString("url"))))) {
+            for (int i = 0; i < buyResults.length(); i++) {
+                JSONObject old = buyResults.optJSONObject(i);
+                if (old != null && key.equals(Ad.key(old.optString("url"))) && !r.has("error")) {
+                    try {
+                        JSONObject fixed = rowFrom(old, r);
+                        buyResults.put(i, fixed);
+                        Buy.results(this, buyResults);
+                        note("↩️ وصلت بيانات «" + fixed.optString("title") + "» متأخرة وانحفظت");
+                    } catch (Exception ignored) {}
+                }
+            }
+            return;
+        }
+        if (buyIdx >= buyLinks.size()) return;
         cancelTimeout();
         expectBuyAd = false;
         JSONObject link = buyLinks.get(buyIdx);
+        // the page never answered in full: keep what was read before «تواصل»
+        if (r.has("error") && basics != null && Ad.key(basics.optString("url")).equals(Ad.key(link.optString("url")))) {
+            String err = r.optString("error");
+            r = basics;
+            try { r.put("how", "timeout"); } catch (Exception ignored) {}
+            note("⚠️ " + err + " — حفظت اللي انقرأ قبل «تواصل»");
+        }
+        basics = null;
         try {
-            JSONObject r = new JSONObject(json);
-            JSONObject row = new JSONObject()
-                    .put("id", link.optString("id"))
-                    .put("url", link.optString("url"))
-                    .put("title", r.optString("title").isEmpty() ? link.optString("title") : r.optString("title"))
-                    .put("price", r.optString("price"))
-                    .put("priceText", r.optString("priceText"))
-                    .put("details", r.optJSONArray("details") == null ? new JSONArray() : r.optJSONArray("details"))
-                    .put("desc", r.optString("desc"))
-                    .put("city", r.optString("city"))
-                    .put("seller", r.optString("seller"))
-                    .put("time", r.optString("time"))
-                    .put("phones", r.optJSONArray("phones") == null ? new JSONArray() : r.optJSONArray("phones"));
-            if (r.has("error") && row.optString("title").isEmpty()) row.put("title", "(ما انقرأ)");
+            JSONObject row = rowFrom(link, r);
+            if (r.has("error")) note("⛔ " + (buyIdx + 1) + ") ما انقرأ: " + r.optString("error"));
             buyResults.put(row);
             Buy.results(this, buyResults); // kept as it goes: stopping halfway loses nothing
             JSONArray ph = row.optJSONArray("phones");
-            note((buyIdx + 1) + ") " + row.optString("title") + (row.optString("price").isEmpty() ? "" : " · " + row.optString("price") + " ريال")
-                    + (ph.length() > 0 ? " · 📞" : ""));
+            String how = r.optString("how");
+            String phoneNote = ph.length() > 0 ? "📞 " + ph.optString(0)
+                    : "private".equals(how) ? "✉️ رسائل خاصة بس"
+                    : "nowindow".equals(how) ? "⚠️ نافذة تواصل ما طلعت"
+                    : "nobutton".equals(how) ? "ما فيه زر تواصل"
+                    : "nonumber".equals(how) ? "⚠️ ما طلع رقم" : "";
+            note((buyIdx + 1) + ") " + row.optString("title")
+                    + " · " + (row.optString("price").isEmpty() ? "بدون سعر" : row.optString("price") + " ريال")
+                    + (row.optString("city").isEmpty() ? "" : " · " + row.optString("city"))
+                    + (phoneNote.isEmpty() ? "" : " · " + phoneNote));
         } catch (Exception e) { note("⛔ " + e); }
         buyIdx++;
         if (buyIdx >= buyLinks.size()) { finishBuy(null); return; }
@@ -1295,6 +1347,8 @@ public class HarajActivity extends Activity {
         @JavascriptInterface public void adsFound(String json) { runOnUiThread(() -> onAdsFound(json)); }
         @JavascriptInterface public void searchFailed(String msg) { runOnUiThread(() -> { if (buyLinks.isEmpty()) finishBuy(msg); else beginRead(); }); }
         @JavascriptInterface public void adRead(String json) { runOnUiThread(() -> onAdRead(json)); }
+        @JavascriptInterface public void readStarted(String url) { runOnUiThread(() -> HarajActivity.this.readStarted(url)); }
+        @JavascriptInterface public void adBasics(String json) { runOnUiThread(() -> onAdBasics(json)); }
         @JavascriptInterface public void tap(float x, float y, float w) { runOnUiThread(() -> tapAt(x, y, w)); }
         @JavascriptInterface public void videoArm() { runOnUiThread(() -> { videoArmed = true; videoGiven = false; }); }
         @JavascriptInterface public boolean videoGiven() { return videoGiven; }

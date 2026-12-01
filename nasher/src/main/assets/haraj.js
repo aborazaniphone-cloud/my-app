@@ -641,10 +641,12 @@
     return u ? clean(u.innerText).split('\n')[0].slice(0, 40) : '';
   }
   async function readAd() {
+    var url = location.href.split('?')[0];
     try {
+      Nasher.readStarted(url);
       var raw = pageText();
       var h1 = document.querySelector('h1');
-      var title = clean(h1 ? h1.innerText : document.title).slice(0, 100);
+      var title = clean(h1 ? h1.innerText : document.title).replace(/\s*\|\s*موقع حراج\s*$/, '').slice(0, 100);
       // the seller's own words: from the title to «تواصل»/«التعليقات», without Haraj's own offers
       var from = title ? raw.indexOf(title) : -1;
       var to = -1;
@@ -660,51 +662,6 @@
         || t.match(/(\d{1,3}(?:[,٬]\d{3})+|\d{2,8})(?:\.\d+)?\s*(?:ريال|ر\.س|﷼|sar)/i)
         || t.match(/(?:^|\s)بـ?\s*(\d{1,3}(?:[,٬]\d{3})+|\d{2,8})/);
       if (m) price = m[1].replace(/[,٬]/g, '');
-      var priceText = priceLines.slice(0, 2).join(' · ').slice(0, 90);
-      var phones = [], seen = {};
-      phonesIn(lines.join('\n'), seen, phones);
-      telLinks(document, seen, phones);
-      // the number behind «تواصل»: open it, read the window, close it
-      if (!phones.length) {
-        var b = clicks(/^تواصل$|^التواصل$|^اتصال$|^تواصل مع المعلن$/, 20)[0];
-        if (b) {
-          var findBox = function () {
-            var d = all().filter(function (e) { return vis(e) && /التواصل مع العارض|التواصل مع المعلن/.test(e.innerText || '') && String(e.innerText).length < 400; });
-            if (!d.length) return null;
-            // the biggest of them is the whole window (its title line alone has no number)
-            d.sort(function (a, b) { return String(b.innerText).length - String(a.innerText).length; });
-            return d[0];
-          };
-          var PRIVATE_ONLY = /الرسائل الخاصة|رسائل خاصة|عبر الخاص|التواصل عبر الرسائل|المراسلة فقط|عبر المراسلة/;
-          // Haraj opens this window only for a real finger tap: tap, wait, tap once more if nothing came
-          var box = null;
-          for (var tries = 0; tries < 2 && !box; tries++) {
-            await realTap(b, tries ? 'ضغط «تواصل» مرة ثانية' : 'ضغط «تواصل»');
-            box = await until(findBox, 6000);
-          }
-          if (!box) L('⚠️ نافذة «تواصل» ما طلعت');
-          // the window shows first, the number comes a moment later: wait for the number itself (up to 10 s)
-          var where = box || document.body;
-          var privateOnly = false;
-          await until(function () {
-            var w = findBox() || where, tmp = [], sn = {};
-            telLinks(w, sn, tmp);
-            phonesIn(w.innerText || '', sn, tmp);
-            if (tmp.length) { where = w; return 1; }
-            // his rule: the window says «messages only» → there is no number, go on at once
-            if (box && PRIVATE_ONLY.test(w.innerText || '')) { privateOnly = true; return 1; }
-            return null;
-          }, 10000);
-          telLinks(where, seen, phones);
-          phonesIn(where.innerText || '', seen, phones);
-          if (!phones.length) L(privateOnly ? '✉️ التواصل بالرسائل الخاصة بس — ما فيه رقم' : '⚠️ ما طلع رقم خلال 10 ثواني');
-          await sleep(400);
-          var x = clicks(/^(×|✕|✖|x|X|إغلاق|اغلاق)$/, 5).filter(function (e) { return !box || box.contains(e) || e.closest('[role=dialog]'); })[0];
-          if (x) x.click();
-          else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
-          if (phones.length) L('📞 ' + phones[0]);
-        }
-      }
       var city = '';
       for (var i = 0; i < CITIES.length; i++) {
         var at = raw.indexOf(CITIES[i]);
@@ -712,12 +669,58 @@
       }
       city = city ? city.name : '';
       var tm = raw.match(/قبل\s+[^\n]{1,18}/);
-      // the seller's own words: the meaningful lines (specs, condition), and the whole text for Claude
       var body = lines.filter(function (x) { return x != title && x.length >= 3 && !/^(قبل|منذ)\s/.test(x) && CITIES.indexOf(x) < 0; });
-      var details = body.filter(function (x) { return x.length <= 140; }).slice(0, 6);
-      Nasher.adRead(JSON.stringify({ title: title, price: price, priceText: priceText, phones: phones, city: city, seller: sellerName(),
-        time: tm ? clean(tm[0]) : '', url: location.href.split('?')[0], details: details, desc: body.join('\n').slice(0, 900) }));
-    } catch (e) { Nasher.adRead(JSON.stringify({ error: String(e), url: location.href })); }
+      var res = { title: title, price: price, priceText: priceLines.slice(0, 2).join(' · ').slice(0, 90), phones: [], city: city,
+        seller: '', time: tm ? clean(tm[0]) : '', url: url,
+        details: body.filter(function (x) { return x.length <= 140; }).slice(0, 6), desc: body.join('\n').slice(0, 900) };
+      try { res.seller = sellerName(); } catch (e) {}
+      var phones = [], seen = {};
+      phonesIn(lines.join('\n'), seen, phones);
+      telLinks(document, seen, phones);
+      res.phones = phones;
+      // everything but the number is safe now, whatever happens with «تواصل»
+      Nasher.adBasics(JSON.stringify(res));
+      var how = phones.length ? 'number' : '';
+      // the number behind «تواصل»: open it, wait for the number itself, close it
+      if (!phones.length) {
+        var b = clicks(/^تواصل$|^التواصل$|^اتصال$|^تواصل مع المعلن$/, 20)[0];
+        if (b) {
+          var findBox = function () {
+            var d = all().filter(function (e) { return vis(e) && /التواصل مع العارض|التواصل مع المعلن/.test(e.innerText || '') && String(e.innerText).length < 400; });
+            if (!d.length) return null;
+            d.sort(function (a, b) { return String(b.innerText).length - String(a.innerText).length; });
+            return d[0];
+          };
+          var PRIVATE_ONLY = /الرسائل الخاصة|رسائل خاصة|عبر الخاص|التواصل عبر الرسائل|المراسلة فقط|عبر المراسلة/;
+          var box = null;
+          for (var tries = 0; tries < 2 && !box; tries++) {
+            await realTap(b, tries ? 'ضغط «تواصل» مرة ثانية' : 'ضغط «تواصل»');
+            box = await until(findBox, 6000);
+          }
+          if (!box) { L('⚠️ نافذة «تواصل» ما طلعت'); how = 'nowindow'; }
+          var where = box || document.body, privateOnly = false;
+          if (box) await until(function () {
+            var w = findBox() || where, tmp = [], sn = {};
+            telLinks(w, sn, tmp);
+            phonesIn(w.innerText || '', sn, tmp);
+            if (tmp.length) { where = w; return 1; }
+            if (PRIVATE_ONLY.test(w.innerText || '')) { privateOnly = true; return 1; }
+            return null;
+          }, 10000);
+          if (box) { telLinks(where, seen, phones); phonesIn(where.innerText || '', seen, phones); }
+          how = phones.length ? 'number' : privateOnly ? 'private' : box ? 'nonumber' : how;
+          if (box) {
+            await sleep(400);
+            var x = clicks(/^(×|✕|✖|x|X|إغلاق|اغلاق)$/, 5).filter(function (e) { return box.contains(e) || e.closest('[role=dialog]'); })[0];
+            if (x) x.click();
+            else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
+          }
+        } else how = 'nobutton';
+      }
+      res.phones = phones;
+      res.how = how;
+      Nasher.adRead(JSON.stringify(res));
+    } catch (e) { Nasher.adRead(JSON.stringify({ error: String(e), url: url })); }
   }
 
   window.NS = { collectAds: collectAds, moreAds: moreAds, searchBox: searchBox, readAd: readAd, addVideo: addVideo, tickPledge: tickPledge, fill: fill, startAdd: startAdd, put: put, refresh: refresh, remove: remove, market: market, myAds: myAds, dump: dump, rec: rec, play: play };
