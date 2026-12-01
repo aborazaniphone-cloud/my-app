@@ -148,7 +148,8 @@ public class BuyActivity extends Activity {
             LinearLayout c = card(this);
             c.addView(tv(this, o.optString("title", "(بدون عنوان)"), 15, INK, true));
             long p = Buy.price(o);
-            StringBuilder line = new StringBuilder(p >= 0 ? String.format(java.util.Locale.US, "💰 %,d ريال", p) : "💰 السعر غير مكتوب");
+            String pt = o.optString("priceText");
+            StringBuilder line = new StringBuilder(!pt.isEmpty() ? "💰 " + pt : p >= 0 ? String.format(java.util.Locale.US, "💰 %,d ريال", p) : "💰 السعر غير مكتوب");
             if (!o.optString("city").isEmpty()) line.append(" · 📍 ").append(o.optString("city"));
             if (!o.optString("time").isEmpty()) line.append(" · ").append(o.optString("time"));
             if (!o.optString("seller").isEmpty()) line.append("\n👤 ").append(o.optString("seller"));
@@ -192,7 +193,7 @@ public class BuyActivity extends Activity {
             long p = Buy.price(o);
             JSONArray ph = o.optJSONArray("phones");
             b.append(n++).append(") ").append(o.optString("title")).append('\n')
-                    .append(p >= 0 ? p + " ريال" : "السعر غير مكتوب")
+                    .append(!o.optString("priceText").isEmpty() ? o.optString("priceText") : p >= 0 ? p + " ريال" : "السعر غير مكتوب")
                     .append(o.optString("city").isEmpty() ? "" : " · " + o.optString("city"))
                     .append(ph != null && ph.length() > 0 ? " · " + ph.optString(0) : "").append('\n')
                     .append(o.optString("url")).append("\n\n");

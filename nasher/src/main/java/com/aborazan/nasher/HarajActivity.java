@@ -49,6 +49,7 @@ public class HarajActivity extends Activity {
             EXTRA_BUY = "buy", EXTRA_BUY_COUNT = "buyCount", EXTRA_OPEN = "open";
 
     private WebView web;
+    private LinearLayout root;
     private TextView status, log;
     private LinearLayout chips;
     private final StringBuilder lines = new StringBuilder();
@@ -63,7 +64,7 @@ public class HarajActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().setStatusBarColor(GREEN);
-        LinearLayout root = new LinearLayout(this);
+        root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(CREAM);
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
@@ -127,7 +128,153 @@ public class HarajActivity extends Activity {
 
     @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }
 
+    // ------------------------------------------------------------------ 🫧 working behind his other apps
+
+    private boolean inBack;
+    private TextView bubble;
+    private WindowManager.LayoutParams webLp;
+    private final Runnable ticker = this::tick;
+
+    private boolean busy() { return "buy".equals(job) || running || playing || "video".equals(job); }
+
+    @Override protected void onStop() {
+        super.onStop();
+        if (busy() && !isFinishing() && !isChangingConfigurations() && !inBack) toBackground();
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        if (inBack) fromBackground();
+    }
+
+    private static int overlayType() {
+        return android.os.Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE;
+    }
+
+    /** He left «ناشر» mid-work: Haraj moves to a see-through window on top (alive, untouchable) and a bubble shows the progress. */
+    private void toBackground() {
+        if (android.os.Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this)) {
+            Reminder.notice(this, 7, "⏸ ناشر وقف لما طلعت منه", "اسمح له بـ«الظهور فوق التطبيقات» عشان يكمل في الخلفية — اضغط هنا وارجع له",
+                    new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return;
+        }
+        WindowManager wm = getWindowManager();
+        try {
+            int w = web.getWidth(), h = web.getHeight();
+            root.removeView(web);
+            webLp = new WindowManager.LayoutParams(w > 0 ? w : -1, h > 0 ? h : -1, overlayType(),
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                            | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                    android.graphics.PixelFormat.TRANSLUCENT);
+            webLp.alpha = 0.01f; // there for Android, invisible to him; his taps go through to the app below
+            webLp.gravity = android.view.Gravity.TOP | android.view.Gravity.START;
+            wm.addView(web, webLp);
+
+            bubble = tv(this, "🫧", 13, WHITE, true);
+            bubble.setGravity(android.view.Gravity.CENTER);
+            bubble.setBackground(round(this, GREEN, 26));
+            bubble.setPadding(dp(this, 14), dp(this, 10), dp(this, 14), dp(this, 10));
+            bubble.setElevation(dp(this, 6));
+            WindowManager.LayoutParams bl = new WindowManager.LayoutParams(-2, -2, overlayType(),
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, android.graphics.PixelFormat.TRANSLUCENT);
+            bl.gravity = android.view.Gravity.TOP | android.view.Gravity.END;
+            bl.x = dp(this, 8);
+            bl.y = dp(this, 140);
+            bubble.setOnTouchListener(new View.OnTouchListener() {
+                float sx, sy; int ox, oy; boolean moved, longDone;
+                final Runnable longPress = () -> { longDone = true; stopEverything(); };
+                @Override public boolean onTouch(View v, android.view.MotionEvent e) {
+                    switch (e.getActionMasked()) {
+                        case android.view.MotionEvent.ACTION_DOWN:
+                            sx = e.getRawX(); sy = e.getRawY(); ox = bl.x; oy = bl.y; moved = false; longDone = false;
+                            v.postDelayed(longPress, 800);
+                            return true;
+                        case android.view.MotionEvent.ACTION_MOVE:
+                            float dx = e.getRawX() - sx, dy = e.getRawY() - sy;
+                            if (Math.abs(dx) + Math.abs(dy) > dp(HarajActivity.this, 8)) { moved = true; v.removeCallbacks(longPress); }
+                            if (moved) { bl.x = ox - (int) dx; bl.y = oy + (int) dy; try { getWindowManager().updateViewLayout(v, bl); } catch (Exception ignored) {} }
+                            return true;
+                        case android.view.MotionEvent.ACTION_UP:
+                            v.removeCallbacks(longPress);
+                            if (!moved && !longDone) bringBack();
+                            return true;
+                        default:
+                            v.removeCallbacks(longPress);
+                            return true;
+                    }
+                }
+            });
+            wm.addView(bubble, bl);
+            inBack = true;
+            Worker.start(this, shortStatus());
+            tick();
+        } catch (Exception e) {
+            note("⛔ ما قدرت أكمل في الخلفية: " + e);
+            try { if (web.getParent() == null) root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1)); } catch (Exception ignored) {}
+        }
+    }
+
+    /** Back in «ناشر»: Haraj returns to the page, the bubble goes. */
+    private void fromBackground() {
+        web.removeCallbacks(ticker);
+        WindowManager wm = getWindowManager();
+        try { wm.removeView(web); } catch (Exception ignored) {}
+        try { if (bubble != null) wm.removeView(bubble); } catch (Exception ignored) {}
+        bubble = null;
+        if (web.getParent() == null) root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
+        inBack = false;
+        Worker.stop(this);
+        Reminder.cancelNotice(this, 7);
+    }
+
+    private void bringBack() {
+        try { startActivity(new Intent(this, HarajActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)); }
+        catch (Exception ignored) {}
+    }
+
+    /** Long press on the bubble: stop whatever runs. */
+    private void stopEverything() {
+        if ("buy".equals(job)) finishBuy("وقّفته من الفقاعة");
+        if (running) { stopRun(); note("⏹ وقّفت التحديث"); }
+        if (playing) { stopPlay(); note("⏹ وقّفت النشر"); }
+        if ("video".equals(job)) { cancelTimeout(); job = ""; note("⏹ وقّفت الفيديو"); }
+        Toast.makeText(this, "⏹ وقّف ناشر", Toast.LENGTH_SHORT).show();
+        buildChips();
+    }
+
+    private String shortStatus() {
+        String t = String.valueOf(status.getText());
+        int k = t.indexOf(':');
+        if (k > 0 && k < 24) t = t.substring(0, k);
+        return t.length() > 26 ? t.substring(0, 26) + "…" : t;
+    }
+
+    /** Every 1.5 s while behind: the bubble and the fixed notice follow the progress; the end is announced. */
+    private void tick() {
+        if (!inBack || bubble == null) return;
+        String s = shortStatus();
+        if (busy()) {
+            bubble.setText(s);
+            Worker.update(this, String.valueOf(status.getText()));
+            web.postDelayed(ticker, 1500);
+            return;
+        }
+        bubble.setText("✅ خلص — اضغط");
+        bubble.setBackground(round(this, OK, 26));
+        Worker.stop(this);
+        try { webLp.flags &= ~WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON; getWindowManager().updateViewLayout(web, webLp); } catch (Exception ignored) {}
+        Reminder.notice(this, 7, "✅ ناشر خلص", String.valueOf(status.getText()),
+                new Intent(this, HarajActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+    }
+
     @Override protected void onDestroy() {
+        if (inBack) {
+            web.removeCallbacks(ticker);
+            try { getWindowManager().removeView(web); } catch (Exception ignored) {}
+            try { if (bubble != null) getWindowManager().removeView(bubble); } catch (Exception ignored) {}
+            inBack = false;
+        }
+        Worker.stop(this);
         stopRun();
         web.destroy();
         super.onDestroy();
@@ -931,6 +1078,7 @@ public class HarajActivity extends Activity {
                     .put("url", link.optString("url"))
                     .put("title", r.optString("title").isEmpty() ? link.optString("title") : r.optString("title"))
                     .put("price", r.optString("price"))
+                    .put("priceText", r.optString("priceText"))
                     .put("city", r.optString("city"))
                     .put("seller", r.optString("seller"))
                     .put("time", r.optString("time"))

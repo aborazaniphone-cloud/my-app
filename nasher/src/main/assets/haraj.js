@@ -230,7 +230,7 @@
 
   // from any Haraj page to the «add an ad» page
   async function startAdd() {
-    var b = clicks(/^(\+\s*)?(أضف|اضف|إضافة|اضافة)\s*(إعلان|اعلان)|^(أعلن|اعلن)( الآن)?$|^إعلان جديد$/)[0];
+    var b = clicks(/^(\+\s*)?(أضف|اضف|إضافة|اضافة)\s*(إعلان|اعلان|عرض)|^(أعلن|اعلن)( الآن)?$|^(إعلان|عرض) جديد$/)[0];
     if (!b) { L('ما لقيت زر «أضف إعلان» — اضغطه بنفسك، وبعدها «🤖 عبّي»'); Nasher.addOpened(false); return; }
     await press(b, 'ضغط «' + label(b) + '»');
     Nasher.addOpened(true);
@@ -614,35 +614,82 @@
     collectAds();
   }
   var CITIES = ['الرياض', 'جدة', 'مكة', 'المدينة', 'الدمام', 'الخبر', 'الظهران', 'الأحساء', 'الاحساء', 'الطائف', 'تبوك', 'بريدة', 'عنيزة', 'الرس', 'حائل', 'أبها', 'ابها', 'خميس مشيط', 'جازان', 'جيزان', 'نجران', 'الباحة', 'الجوف', 'سكاكا', 'عرعر', 'القطيف', 'الجبيل', 'ينبع', 'حفر الباطن', 'القريات', 'بيشة', 'الخرج', 'المجمعة', 'الزلفي', 'شقراء', 'الدوادمي', 'القصيم', 'رابغ', 'الليث', 'القنفذة', 'صبيا', 'أبو عريش', 'محايل', 'النماص', 'رفحاء', 'طريف', 'العلا', 'الوجه', 'ضباء', 'املج', 'الكويت', 'دبي', 'البحرين', 'قطر', 'عمان'];
-  // one ad's page: price, city, seller, time, phone numbers written in it
-  function readAd() {
+  // one ad's page: price (from the seller's own words), city, seller, time, and the number behind «تواصل»
+  var PROMO = /ريدبوكس|RBHaraj|redbox|وفرنا|كود|الكود|خصم|عروض مشابهة|متابعة العروض|مستلزمات/i;
+  function phonesIn(text, seen, out) {
+    var flat = digits(text).replace(/[\s\-–.]/g, ''), pr = /(?:\+?966|00966|0)?(5\d{8})/g, p;
+    while ((p = pr.exec(flat))) { if (!seen[p[1]]) { seen[p[1]] = 1; out.push('0' + p[1]); } }
+  }
+  function telLinks(root, seen, out) {
+    (root || document).querySelectorAll('a[href^="tel:"],a[href*="wa.me"],a[href*="whatsapp"]').forEach(function (a) {
+      var d = digits(a.getAttribute('href')).replace(/\D/g, '').match(/(5\d{8})$/);
+      if (d && !seen[d[1]]) { seen[d[1]] = 1; out.push('0' + d[1]); }
+    });
+  }
+  function sellerName() {
+    // the name sits next to the «متابعة» (follow) button
+    var f = clicks(/^(متابعة|تابع|متابَعة)$/, 10)[0];
+    for (var box = f && f.parentElement, i = 0; box && i < 4; box = box.parentElement, i++) {
+      var lines = String(box.innerText || '').split('\n').map(clean).filter(function (x) {
+        return x && !/^(متابعة|تابع)$/.test(x) && !/تقييم|^[\d.\s()★⭐]+$/.test(x);
+      });
+      if (lines.length) return lines[0].slice(0, 40);
+    }
+    var u = [].filter.call(document.querySelectorAll('a[href]'), function (a) {
+      return /\/users?\/|\/user\/|\/profile/.test(a.getAttribute('href')) && clean(a.innerText) && !/تقييم/.test(a.innerText);
+    })[0];
+    return u ? clean(u.innerText).split('\n')[0].slice(0, 40) : '';
+  }
+  async function readAd() {
     try {
-      var raw = pageText(), t = digits(raw);
+      var raw = pageText();
       var h1 = document.querySelector('h1');
       var title = clean(h1 ? h1.innerText : document.title).slice(0, 100);
-      var price = '';
-      var m = t.match(/(?:السعر|سعر|السوم)\s*[:：]?\s*(\d{1,3}(?:[,٬]\d{3})+|\d{2,8})/);
-      if (!m) m = t.match(/(\d{1,3}(?:[,٬]\d{3})+|\d{2,8})(?:\.\d+)?\s*(?:ريال|ر\.س|﷼|sar)/i);
-      if (m) price = m[1].replace(/[,٬]/g, '');
-      var phones = [], seen = {};
-      var flat = t.replace(/[\s\-–.]/g, '');
-      var pr = /(?:\+?966|00966|0)?(5\d{8})/g, p;
-      while ((p = pr.exec(flat))) { if (!seen[p[1]]) { seen[p[1]] = 1; phones.push('0' + p[1]); } }
-      document.querySelectorAll('a[href^="tel:"],a[href*="wa.me"],a[href*="whatsapp"]').forEach(function (a) {
-        var d = digits(a.getAttribute('href')).replace(/\D/g, '').match(/(5\d{8})$/);
-        if (d && !seen[d[1]]) { seen[d[1]] = 1; phones.push('0' + d[1]); }
+      // the seller's own words: from the title to «تواصل»/«التعليقات», without Haraj's own offers
+      var from = title ? raw.indexOf(title) : -1;
+      var to = -1;
+      ['تواصل', 'التعليقات', 'مراسلة'].forEach(function (w) { var k = raw.indexOf(w, Math.max(0, from)); if (k > from && (to < 0 || k < to)) to = k; });
+      var desc = from >= 0 && to > from ? raw.slice(from, to) : raw;
+      var lines = desc.split('\n').map(clean).filter(function (x) { return x && !PROMO.test(x); });
+      var t = digits(lines.join('\n'));
+      var priceLines = lines.filter(function (x) {
+        return /\d{2,}/.test(digits(x)) && /(السعر|سعر|السوم|ريال|ر\.س|﷼|(^|\s)بـ?\s*\d)/.test(digits(x));
       });
+      var price = '', m;
+      m = t.match(/(?:السعر|سعر|السوم)\s*[:：]?\s*(\d{1,3}(?:[,٬]\d{3})+|\d{2,8})/)
+        || t.match(/(\d{1,3}(?:[,٬]\d{3})+|\d{2,8})(?:\.\d+)?\s*(?:ريال|ر\.س|﷼|sar)/i)
+        || t.match(/(?:^|\s)بـ?\s*(\d{1,3}(?:[,٬]\d{3})+|\d{2,8})/);
+      if (m) price = m[1].replace(/[,٬]/g, '');
+      var priceText = priceLines.slice(0, 2).join(' · ').slice(0, 90);
+      var phones = [], seen = {};
+      phonesIn(lines.join('\n'), seen, phones);
+      telLinks(document, seen, phones);
+      // the number behind «تواصل»: open it, read the window, close it
+      if (!phones.length) {
+        var b = clicks(/^تواصل$|^التواصل$|^اتصال$|^تواصل مع المعلن$/, 20)[0];
+        if (b) {
+          await press(b, 'ضغط «تواصل»');
+          var box = await until(function () {
+            var d = all().filter(function (e) { return vis(e) && /التواصل مع العارض|التواصل مع المعلن/.test(e.innerText || '') && String(e.innerText).length < 400; });
+            return d.length ? d[d.length - 1] : null;
+          }, 5000);
+          var where = box || document.body;
+          telLinks(where, seen, phones);
+          phonesIn(where.innerText || '', seen, phones);
+          var x = clicks(/^(×|✕|✖|x|X|إغلاق|اغلاق)$/, 5).filter(function (e) { return !box || box.contains(e) || e.closest('[role=dialog]'); })[0];
+          if (x) x.click();
+          else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
+          if (phones.length) L('📞 ' + phones[0]);
+        }
+      }
       var city = '';
       for (var i = 0; i < CITIES.length; i++) {
         var at = raw.indexOf(CITIES[i]);
         if (at >= 0 && (city === '' || at < city.at)) city = { name: CITIES[i], at: at };
       }
       city = city ? city.name : '';
-      var seller = '';
-      var u = [].filter.call(document.querySelectorAll('a[href]'), function (a) { return /\/users?\/|\/user\/|\/profile/.test(a.getAttribute('href')) && clean(a.innerText); })[0];
-      if (u) seller = clean(u.innerText).split('\n')[0].slice(0, 40);
       var tm = raw.match(/قبل\s+[^\n]{1,18}/);
-      Nasher.adRead(JSON.stringify({ title: title, price: price, phones: phones, city: city, seller: seller, time: tm ? clean(tm[0]) : '', url: location.href.split('?')[0] }));
+      Nasher.adRead(JSON.stringify({ title: title, price: price, priceText: priceText, phones: phones, city: city, seller: sellerName(), time: tm ? clean(tm[0]) : '', url: location.href.split('?')[0] }));
     } catch (e) { Nasher.adRead(JSON.stringify({ error: String(e), url: location.href })); }
   }
 
