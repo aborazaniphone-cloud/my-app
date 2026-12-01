@@ -81,42 +81,11 @@ public class MainActivity extends Activity {
         try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return "?"; }
     }
 
-    private boolean updating;
-
-    /** Downloads the new APK inside the app and opens Android's «update this app?». */
+    /** The new APK opens in the browser (its download installs it): no install permission in the app. */
     private void update() {
-        if (updating) return;
-        if (!getPackageManager().canRequestPackageInstalls()) {
-            toast("اسمح للتطبيق يثبّت التحديثات، وبعدها ارجع واضغط التحديث مرة ثانية");
-            try { startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:" + getPackageName()))); } catch (Exception ignored) {}
-            return;
-        }
-        updating = true;
-        toast("⬇️ ينزّل التحديث…");
-        new Thread(() -> {
-            java.io.File f = new java.io.File(Waybill.dir(this), "update.apk");
-            try {
-                java.net.HttpURLConnection k = (java.net.HttpURLConnection) new java.net.URL(Store.UPDATE_BASE + "Salla.apk").openConnection();
-                k.setConnectTimeout(15000);
-                k.setReadTimeout(30000);
-                k.setInstanceFollowRedirects(true);
-                try (java.io.InputStream in = k.getInputStream(); java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
-                    byte[] buf = new byte[65536];
-                    int n;
-                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-                } finally { k.disconnect(); }
-                runOnUiThread(() -> {
-                    updating = false;
-                    try {
-                        Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(Waybill.uri(f), "application/vnd.android.package-archive")
-                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                        startActivity(i);
-                    } catch (Exception e) { toast("ما قدرت أفتح التثبيت"); }
-                });
-            } catch (Exception e) {
-                runOnUiThread(() -> { updating = false; toast("ما قدرت أنزّل التحديث — جرب بعد شوي"); });
-            }
-        }).start();
+        toast("⬇️ ينزّل التحديث من المتصفح — افتحه بعد ما يخلص");
+        try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Store.UPDATE_BASE + "Salla.apk")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+        catch (Exception e) { toast("ما قدرت أفتح المتصفح"); }
     }
 
     private int myVersion() {
