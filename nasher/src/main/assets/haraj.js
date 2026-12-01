@@ -668,11 +668,17 @@
       if (!phones.length) {
         var b = clicks(/^تواصل$|^التواصل$|^اتصال$|^تواصل مع المعلن$/, 20)[0];
         if (b) {
-          await press(b, 'ضغط «تواصل»');
-          var box = await until(function () {
+          var findBox = function () {
             var d = all().filter(function (e) { return vis(e) && /التواصل مع العارض|التواصل مع المعلن/.test(e.innerText || '') && String(e.innerText).length < 400; });
             return d.length ? d[d.length - 1] : null;
-          }, 5000);
+          };
+          // Haraj opens this window only for a real finger tap: tap, wait, tap once more if nothing came
+          var box = null;
+          for (var tries = 0; tries < 2 && !box; tries++) {
+            await realTap(b, tries ? 'ضغط «تواصل» مرة ثانية' : 'ضغط «تواصل»');
+            box = await until(findBox, 6000);
+          }
+          if (!box) L('⚠️ نافذة «تواصل» ما طلعت');
           var where = box || document.body;
           telLinks(where, seen, phones);
           phonesIn(where.innerText || '', seen, phones);
