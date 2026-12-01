@@ -179,6 +179,9 @@ public class MainActivity extends Activity {
         setup.addView(button(this, "📨 وش يوصل للعميل", PALE, INK, v -> sendsDialog()), full(this, 44, 8));
         sendsNote = tv(this, Bubble.sendsSummary(this), 13, MUTED, false);
         setup.addView(sendsNote);
+        setup.addView(button(this, "📊 تقرير اليوم", TEAL, WHITE,
+                v -> startActivity(new Intent(this, ReportActivity.class))), full(this, 44, 8));
+        Report.schedule(this);
         setup.addView(button(this, "📘 دليل الرسائل — كيف تكون رسالة الطلب", PALE, TEAL,
                 v -> startActivity(new Intent(this, GuideActivity.class))), full(this, 44, 8));
         android.widget.CheckBox floatOn = new android.widget.CheckBox(this);

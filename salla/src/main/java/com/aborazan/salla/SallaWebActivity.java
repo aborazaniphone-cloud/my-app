@@ -363,7 +363,7 @@ public class SallaWebActivity extends Activity {
             if (!ok) run("window.__warnDone=1");
         }); }
         /** One international order couldn't be done (its reason): told on WhatsApp, and the batch goes on. */
-        @JavascriptInterface public void intlSkip(String no, String why) { runOnUiThread(() -> note("⛔ #" + no + ": " + why)); }
+        @JavascriptInterface public void intlSkip(String no, String why) { runOnUiThread(() -> { note("⛔ #" + no + ": " + why); Report.stopped(SallaWebActivity.this, "دولي #" + no, why); }); }
         @JavascriptInterface public void intlEnd(String summary) {
             runOnUiThread(() -> {
                 note(summary);
@@ -382,7 +382,8 @@ public class SallaWebActivity extends Activity {
                 return;
             }
             Bubble.progress(-1, where);
-            runOnUiThread(() -> { endRun(); if (orderId != 0) { NoticeActivity.show(SallaWebActivity.this, "⛔ الطلب وقف", "وقف عند «" + where + "» وما انعمل الطلب. شوف السجل في سلة داخل التطبيق."); orderId = 0; } });
+            runOnUiThread(() -> { endRun(); if (orderId != 0) {
+                Order so = Order.get(SallaWebActivity.this, orderId); Report.stopped(SallaWebActivity.this, so == null ? "" : so.title(), where); NoticeActivity.show(SallaWebActivity.this, "⛔ الطلب وقف", "وقف عند «" + where + "» وما انعمل الطلب. شوف السجل في سلة داخل التطبيق."); orderId = 0; } });
         }
     }
 
@@ -514,6 +515,7 @@ public class SallaWebActivity extends Activity {
         Order o = Order.get(this, orderId);
         orderId = 0;
         if (o == null) return;
+        Report.created(this, o, no);
         o.sallaNo = no;
         o.done = true;
         o.save(this);
@@ -722,6 +724,7 @@ public class SallaWebActivity extends Activity {
         try {
             org.json.JSONObject j = new org.json.JSONObject(invInfo == null ? "{}" : invInfo);
             t.append(j.optBoolean("print") ? "🖨️ إعادة طباعة — طلب دولي #" : "🌍 طلب دولي #").append(j.optString("no")).append("\n");
+            Report.intl(this, j.optString("no"), j.optString("courier", "DHL"), j.optBoolean("print"));
             t.append("👤 ").append(j.optString("name")).append(" ").append(j.optString("phone")).append("\n");
             if (!j.optString("addr").isEmpty()) t.append("📍 ").append(j.optString("addr")).append("\n");
             if (!j.optString("track").isEmpty()) t.append("📦 ").append(j.optString("courier", "DHL")).append(": ").append(j.optString("track")).append("\n");
@@ -912,6 +915,8 @@ public class SallaWebActivity extends Activity {
         } catch (Exception ignored) {}
         java.io.File label = labelFile;
         labelFile = null; labelWanted = false;
+        Report.total(this, no, total);
+        if (label != null) Report.label(this, no);
         Runnable chain = intlChain(no);
         if (!Bubble.sendsAnything(this) && label == null) { note("📨 الإرسال للعميل كله مطفي — الطلب انشأ والفاتورة محفوظة في الجوال"); if (chain != null) chain.run(); return; }
         if (phone.length() < 8) { note("⛔ ما لقيت رقم العميل في الطلب — أفتح الفاتورة بس"); viewPdf(f); return; }

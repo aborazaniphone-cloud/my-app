@@ -153,12 +153,18 @@
         if (sel) [].slice.call(sel.options).forEach(function (o) { if (!clean(o.textContent) || (!o.value && !o.id)) return; out.push({ text: clean(o.textContent), pick: function () { sel.value = o.value || o.id; sel.dispatchEvent(new Event('change', { bubbles: true, composed: true })); } }); });
         return out;
       }
-      all(c).filter(function (e) { return e.tagName == 'INPUT' && (e.type == 'radio' || e.type == 'checkbox'); }).forEach(function (inp) {
+      (c.shadowRoot ? all(c.shadowRoot) : []).concat(all(c)).filter(function (e) { return e.tagName == 'INPUT' && (e.type == 'radio' || e.type == 'checkbox'); }).forEach(function (inp) {
         var rr = inp.getRootNode ? inp.getRootNode() : sr;
         var lab = (inp.id && rr.querySelector && rr.querySelector('label[for="' + inp.id + '"]')) || inp.closest('label') || (inp.parentElement && inp.parentElement.querySelector('label')) || inp.nextElementSibling;
         var t = lab ? clean(lab.textContent) : '';
         if (!t) return;
-        out.push({ text: t, pick: function () { inp.click(); if (!inp.checked) { inp.checked = true; } inp.dispatchEvent(new Event('input', { bubbles: true, composed: true })); inp.dispatchEvent(new Event('change', { bubbles: true, composed: true })); } });
+        out.push({ text: t, pick: function () {
+          // a real tap: the label, then the circle itself if it didn't take
+          if (lab && lab.tagName == 'LABEL') { tapEvents(lab); try { lab.click(); } catch (e) {} }
+          if (!inp.checked) { try { inp.click(); } catch (e) {} }
+          if (!inp.checked) inp.checked = true;
+          inp.dispatchEvent(new Event('input', { bubbles: true, composed: true })); inp.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+        } });
       });
       return out;
     }
