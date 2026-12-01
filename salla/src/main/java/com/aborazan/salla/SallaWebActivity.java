@@ -448,13 +448,14 @@ public class SallaWebActivity extends Activity {
             return;
         }
         if (nos != null && !nos.isEmpty()) {
-            note("📋 " + (Follow.PAY.equals(kind) ? "تذكير الدفع" : "أرقام التتبع") + ": " + nos);
+            note("📋 " + (Follow.PAY.equals(kind) ? "تذكير الدفع" : Follow.REVIEW.equals(kind) ? "رسالة المراجعة" : "أرقام التتبع") + ": " + nos);
             Bubble.halt = false;
             pending = "SP.followBatch(" + org.json.JSONObject.quote(kind) + "," + nos + ")";
         } else {
             if (!Follow.REVIEW_OPEN.equals(kind)) Follow.clearList(this, kind); // a fresh read: the old list goes
             note("📋 يقرأ «" + Follow.status(kind) + "»");
-            pending = "SP.followList(" + org.json.JSONObject.quote(kind) + "," + org.json.JSONObject.quote(Follow.status(kind)) + ")";
+            int days = Follow.REVIEW_OPEN.equals(kind) ? 0 : Follow.days(this, kind);
+            pending = "SP.followList(" + org.json.JSONObject.quote(kind) + "," + org.json.JSONObject.quote(Follow.status(kind)) + "," + days + ")";
         }
         web.loadUrl(HOME); // a fresh orders list (no filter left from before)
     }
@@ -504,7 +505,7 @@ public class SallaWebActivity extends Activity {
     private void followDone(String kind, int ok, String bad) {
         endRun();
         Bubble.progress(100, "المتابعة");
-        String title = Follow.PAY.equals(kind) ? "🔔 تذكير الدفع" : "📦 أرقام التتبع";
+        String title = Follow.PAY.equals(kind) ? "🔔 تذكير الدفع" : Follow.REVIEW.equals(kind) ? "👀 رسالة المراجعة" : "📦 أرقام التتبع";
         String msg = "✅ انرسل: " + ok + (bad == null || bad.isEmpty() ? "" : "\n\n⛔ ما انرسل:\n" + bad);
         note(title + " — " + msg.replace("\n", " "));
         NoticeActivity.show(this, title, msg);

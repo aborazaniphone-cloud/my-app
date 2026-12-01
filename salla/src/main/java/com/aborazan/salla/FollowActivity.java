@@ -67,7 +67,9 @@ public class FollowActivity extends Activity {
         int n = Follow.list(this, kind).optInt("count", -1);
         String err = Follow.err(this, kind);
         long at = Follow.at(this, kind);
+        boolean ranged = !Follow.CARTS.equals(kind);
         StringBuilder sub = new StringBuilder(Follow.when(at));
+        if (ranged) sub.append(" — 📅 ").append(Follow.daysName(Follow.days(this, kind)));
         if (at > 0) {
             if (n >= 0 && !Follow.CARTS.equals(kind)) sub.append(" — في سلة: ").append(n);
             sub.append(" — باقي: ").append(left);
@@ -88,7 +90,21 @@ public class FollowActivity extends Activity {
             render();
         }), weight());
         c.addView(row, full(this, 42, 6));
+        if (ranged) c.addView(button(this, "📅 المدة: " + Follow.daysName(Follow.days(this, kind)), PALE, INK, v -> pickDays(kind)), full(this, 40, 4));
         return open && left > 0;
+    }
+
+    private void pickDays(String kind) {
+        String[] names = new String[Follow.DAYS.length];
+        for (int i = 0; i < names.length; i++) names[i] = Follow.daysName(Follow.DAYS[i]);
+        new AlertDialog.Builder(this).setTitle("📅 من متى يقرأ الطلبات؟")
+                .setItems(names, (d, i) -> {
+                    Follow.setDays(this, kind, Follow.DAYS[i]);
+                    new AlertDialog.Builder(this).setMessage("✅ صارت المدة: " + names[i] + "\nأحدّث القائمة الحين؟")
+                            .setPositiveButton("🔄 حدّث", (x, y) -> refresh(kind))
+                            .setNegativeButton("بعدين", (x, y) -> render()).show();
+                })
+                .setNegativeButton("إلغاء", null).show();
     }
 
     private LinearLayout.LayoutParams weight() {
@@ -97,19 +113,35 @@ public class FollowActivity extends Activity {
         return p;
     }
 
-    // ------------------------------------------------------------------ 🔔 بإنتظار الدفع
+    // ------------------------------------------------------------------ 🔔 الدفع، 📦 التتبع، 👀 المراجعة: one list with checkboxes
 
     private void payCard() {
+        pickCard("🔔 بإنتظار الدفع", Follow.PAY, "📤 ذكّر المحددين في الواتساب",
+                "بيفتح كل طلب في سلة، ياخذ رابط الدفع، ويرسل للعميل رسالة في الواتساب (الفقاعة تضغط إرسال).\nالعميل اللي له أكثر من طلب توصله رسالة وحدة.\nواللي انرسل له ينشال من القائمة لين بكرة.");
+    }
+
+    private void trackCard() {
+        pickCard("📦 أرقام التتبع (جاري التوصيل)", Follow.TRACK, "📤 أرسل رقم التتبع للمحددين",
+                "بيفتح كل طلب في سلة، ياخذ رقم التتبع، ويرسله للعميل في الواتساب (الفقاعة تضغط إرسال).\nواللي انرسل له ينشال من القائمة وما يتكرر عليه.");
+    }
+
+    /** Sent already? Payment and review: today (again tomorrow). Tracking: ever. */
+    private boolean sent(String kind, String no) {
+        long t = Follow.sentAt(this, kind, no);
+        return Follow.TRACK.equals(kind) ? t > 0 : Follow.today(t);
+    }
+
+    private void pickCard(String title, String kind, String sendLabel, String explain) {
         LinearLayout c = card(this);
-        JSONArray rows = Follow.list(this, Follow.PAY).optJSONArray("rows");
+        JSONArray rows = Follow.list(this, kind).optJSONArray("rows");
         List<JSONObject> left = new ArrayList<>();
-        int sent = 0;
+        int done = 0;
         for (int i = 0; rows != null && i < rows.length(); i++) {
             JSONObject r = rows.optJSONObject(i);
             if (r == null) continue;
-            if (Follow.today(Follow.sentAt(this, Follow.PAY, r.optString("no")))) sent++; else left.add(r);
+            if (sent(kind, r.optString("no"))) done++; else left.add(r);
         }
-        boolean open = head(c, "🔔 بإنتظار الدفع", Follow.PAY, left.size(), sent);
+        boolean open = head(c, title, kind, left.size(), done);
         if (open) {
             final List<CheckBox> boxes = new ArrayList<>();
             final List<String> nos = new ArrayList<>();
@@ -123,44 +155,15 @@ public class FollowActivity extends Activity {
                 nos.add(r.optString("no"));
             }
             c.addView(button(this, "☑️ حدد الكل", PALE, INK, v -> { boolean all = true; for (CheckBox x : boxes) all &= x.isChecked(); for (CheckBox x : boxes) x.setChecked(!all); }), full(this, 40, 8));
-            c.addView(button(this, "📤 ذكّر المحددين في الواتساب", TEAL, WHITE, v -> {
+            c.addView(button(this, sendLabel, TEAL, WHITE, v -> {
                 JSONArray pick = new JSONArray();
                 for (int k = 0; k < boxes.size(); k++) if (boxes.get(k).isChecked()) pick.put(nos.get(k));
                 if (pick.length() == 0) { Toast.makeText(this, "حدد طلب واحد على الأقل", Toast.LENGTH_SHORT).show(); return; }
-                confirm("🔔 تذكير الدفع", "بيفتح كل طلب في سلة، ياخذ رابط الدفع، ويرسل للعميل رسالة في الواتساب (الفقاعة تضغط إرسال).\n\nالعدد: " + pick.length()
-                                + "\nالعميل اللي له أكثر من طلب توصله رسالة وحدة.\nواللي انرسل له ينشال من القائمة لين بكرة.",
-                        () -> open(new Intent().putExtra("follow", Follow.PAY).putExtra("followNos", pick.toString())));
+                String warn = pick.length() > 20 ? "\n\n⚠️ العدد كبير (" + pick.length() + ")، بياخذ وقت تقريباً " + (pick.length() * 40 / 60) + " دقيقة. خل الجوال شغال." : "";
+                confirm(title, explain + "\n\nالعدد: " + pick.length() + warn,
+                        () -> open(new Intent().putExtra("follow", kind).putExtra("followNos", pick.toString())));
             }), full(this, 46, 6));
         }
-        list.addView(c);
-    }
-
-    // ------------------------------------------------------------------ 📦 جاري التوصيل
-
-    private void trackCard() {
-        LinearLayout c = card(this);
-        JSONArray rows = Follow.list(this, Follow.TRACK).optJSONArray("rows");
-        List<JSONObject> left = new ArrayList<>();
-        int sent = 0;
-        for (int i = 0; rows != null && i < rows.length(); i++) {
-            JSONObject r = rows.optJSONObject(i);
-            if (r == null) continue;
-            if (Follow.sentAt(this, Follow.TRACK, r.optString("no")) > 0) sent++; else left.add(r);
-        }
-        boolean open = head(c, "📦 أرقام التتبع (جاري التوصيل)", Follow.TRACK, left.size(), sent);
-        if (open) {
-            for (int i = 0; i < left.size() && i < 30; i++)
-                c.addView(tv(this, "⬜ #" + left.get(i).optString("no") + " — " + left.get(i).optString("name"), 14, INK, false));
-            if (left.size() > 30) c.addView(tv(this, "… و" + (left.size() - 30) + " غيرها", 13, MUTED, false));
-        }
-        if (!left.isEmpty()) {
-            final JSONArray batch = new JSONArray();
-            for (int k = 0; k < left.size() && k < 20; k++) batch.put(left.get(k).optString("no"));
-            c.addView(button(this, "📤 أرسل رقم التتبع لـ " + batch.length() + " عميل", TEAL, WHITE, v ->
-                    confirm("📦 أرقام التتبع", "بيفتح كل طلب في سلة، ياخذ رقم التتبع، ويرسله للعميل في الواتساب (الفقاعة تضغط إرسال).\n\nالعدد: " + batch.length()
-                                    + (left.size() > 20 ? "\n(الباقي " + (left.size() - 20) + " في المرة الجاية)" : "") + "\nاللي انرسل له ينشال من القائمة وما يتكرر عليه.",
-                            () -> open(new Intent().putExtra("follow", Follow.TRACK).putExtra("followNos", batch.toString())))), full(this, 46, 8));
-        } else if (Follow.at(this, Follow.TRACK) > 0) c.addView(tv(this, "✅ كلهم وصلهم رقم التتبع.", 14, OK, false));
         list.addView(c);
     }
 
@@ -197,15 +200,10 @@ public class FollowActivity extends Activity {
     // ------------------------------------------------------------------ 👀 بإنتظار المراجعة
 
     private void reviewCard() {
-        LinearLayout c = card(this);
-        JSONArray rows = Follow.list(this, Follow.REVIEW).optJSONArray("rows");
-        int n = rows == null ? 0 : rows.length();
-        boolean open = head(c, "👀 بإنتظار المراجعة", Follow.REVIEW, n, 0);
-        if (open) for (int i = 0; i < n && i < 40; i++) {
-            JSONObject r = rows.optJSONObject(i);
-            if (r != null) c.addView(tv(this, "#" + r.optString("no") + " — " + r.optString("name") + (r.optString("amount").isEmpty() ? "" : " — " + r.optString("amount") + " ريال"), 14, INK, false));
-        }
-        c.addView(button(this, "👀 افتحها في سلة", TEAL, WHITE, v -> refresh(Follow.REVIEW_OPEN)), full(this, 44, 6));
+        pickCard("👀 بإنتظار المراجعة", Follow.REVIEW, "📤 طمّن المحددين في الواتساب",
+                "يرسل لكل عميل إن طلبه وصل وجاري مراجعته (الفقاعة تضغط إرسال).\nالعميل اللي له أكثر من طلب توصله رسالة وحدة.\nواللي انرسل له ينشال من القائمة لين بكرة.");
+        LinearLayout c = (LinearLayout) list.getChildAt(list.getChildCount() - 1);
+        c.addView(button(this, "👀 افتحها في سلة", PALE, TEAL, v -> refresh(Follow.REVIEW_OPEN)), full(this, 42, 6));
         CheckBox on = new CheckBox(this);
         on.setText("⏰ ذكّرني كل يوم الساعة " + Follow.time(this));
         on.setTextSize(14);
@@ -220,7 +218,6 @@ public class FollowActivity extends Activity {
             Follow.setAlarm(this, Follow.alarmOn(this), h, m);
             render();
         }, Follow.hour(this), Follow.minute(this), false).show()), full(this, 40, 4));
-        list.addView(c);
     }
 
     // ------------------------------------------------------------------ ✏️ the messages
@@ -235,6 +232,9 @@ public class FollowActivity extends Activity {
         box.addView(tv(this, "📦 رقم التتبع", 14, INK, true));
         EditText track = input(this, Follow.template(this, Follow.TRACK), "", true);
         box.addView(track);
+        box.addView(tv(this, "👀 طلبك بإنتظار المراجعة", 14, INK, true));
+        EditText review = input(this, Follow.template(this, Follow.REVIEW), "", true);
+        box.addView(review);
         box.addView(tv(this, "🛒 السلة المتروكة", 14, INK, true));
         EditText cart = input(this, Follow.template(this, Follow.CARTS), "", true);
         box.addView(cart);
@@ -244,11 +244,12 @@ public class FollowActivity extends Activity {
                 .setPositiveButton("حفظ", (d, w) -> {
                     Follow.setTemplate(this, Follow.PAY, pay.getText().toString());
                     Follow.setTemplate(this, Follow.TRACK, track.getText().toString());
+                    Follow.setTemplate(this, Follow.REVIEW, review.getText().toString());
                     Follow.setTemplate(this, Follow.CARTS, cart.getText().toString());
                     Toast.makeText(this, "✅ حفظت", Toast.LENGTH_SHORT).show();
                 })
                 .setNeutralButton("رجّع الأصل", (d, w) -> {
-                    Follow.setTemplate(this, Follow.PAY, ""); Follow.setTemplate(this, Follow.TRACK, ""); Follow.setTemplate(this, Follow.CARTS, "");
+                    Follow.setTemplate(this, Follow.PAY, ""); Follow.setTemplate(this, Follow.TRACK, ""); Follow.setTemplate(this, Follow.REVIEW, ""); Follow.setTemplate(this, Follow.CARTS, "");
                     Toast.makeText(this, "رجعت النصوص الأصلية", Toast.LENGTH_SHORT).show();
                 })
                 .setNegativeButton("إلغاء", null).show();

@@ -145,6 +145,7 @@ public class MainActivity extends Activity {
         setup.addView(button(this, "⚙️ إعدادات متجري" + (Store.ready(this) ? " — المنتج: " + Store.product(this) : " (ما اكتملت)"), Store.ready(this) ? PALE : 0xFFF6D5D0, INK,
                 v -> startActivity(new Intent(this, StoreActivity.class))), full(this, 44, 8));
         setup.addView(button(this, "🌐 سلة (متصفح)", PALE, INK, v -> startActivity(new Intent(this, SallaWebActivity.class))), full(this, 44, 8));
+        setup.addView(tv(this, storesLine(), 12, MUTED, false));
         setup.addView(button(this, "📨 وش يوصل للعميل", PALE, INK, v -> sendsDialog()), full(this, 44, 8));
         sendsNote = tv(this, Bubble.sendsSummary(this), 13, MUTED, false);
         setup.addView(sendsNote);
@@ -174,6 +175,17 @@ public class MainActivity extends Activity {
         }), full(this, 44, 8));
         list.addView(setup);
 
+    }
+
+    /** 🏪 Can this phone keep one Salla login per store? (the in-app browser's profiles) */
+    private String storesLine() {
+        String ver = "";
+        try { android.content.pm.PackageInfo pi = android.webkit.WebView.getCurrentWebViewPackage(); if (pi != null) ver = pi.versionName; } catch (Throwable ignored) {}
+        boolean ok = false;
+        try { ok = androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.MULTI_PROFILE); } catch (Throwable ignored) {}
+        String v = ver.isEmpty() ? "" : " (المتصفح الداخلي " + ver.split(" ")[0] + ")";
+        return ok ? "🏪 ✅ جوالك يدعم أكثر من متجر، كل متجر بدخوله" + v
+                : "🏪 ❌ جوالك ما يدعم أكثر من متجر للحين" + v + " — حدّث «عارض الويب» من متجر قوقل بلاي وارجع شيّك";
     }
 
     private void editProduct() {

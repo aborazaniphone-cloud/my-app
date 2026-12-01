@@ -75,6 +75,28 @@ final class Follow {
         return "قبل " + (m / 1440) + " يوم";
     }
 
+    // ---- 📅 how far back a list is read (days; 0 = all)
+
+    static final int[] DAYS = {3, 7, 10, 14, 30, 0};
+
+    static int days(Context c, String kind) {
+        return p(c).getInt("days_" + kind, TRACK.equals(kind) ? 10 : 7);
+    }
+
+    static void setDays(Context c, String kind, int d) { p(c).edit().putInt("days_" + kind, d).apply(); }
+
+    static String daysName(int d) {
+        switch (d) {
+            case 0: return "الكل";
+            case 3: return "آخر 3 أيام";
+            case 7: return "آخر أسبوع";
+            case 10: return "آخر 10 أيام";
+            case 14: return "آخر أسبوعين";
+            case 30: return "آخر شهر";
+            default: return "آخر " + d + " يوم";
+        }
+    }
+
     // ---- who was sent what
 
     static synchronized void markSent(Context c, String kind, String no) {
@@ -103,10 +125,11 @@ final class Follow {
 
     static final String DEF_PAY = "هلا {الاسم} 👋\nطلبك رقم #{رقم} بمبلغ {المبلغ} ريال ينتظر الدفع.\nتقدر تدفع من هنا:\n{الرابط}\nوإذا دفعت تجاهل الرسالة 🌹";
     static final String DEF_TRACK = "هلا {الاسم} 👋\nطلبك رقم #{رقم} طلع مع {الشركة} 🚚\nرقم التتبع: {التتبع}\n{رابط_التتبع}";
+    static final String DEF_REVIEW = "هلا {الاسم} 👋\nطلبك رقم #{رقم} وصلنا، وجاري مراجعته والتأكد من الدفع.\nبنبلغك أول ما يتأكد ويبدأ تجهيزه 🌹";
     static final String DEF_CART = "هلا {الاسم} 👋\nلاحظنا إن سلتك فيها منتجات بـ {المبلغ} ريال وما كمل الطلب.\nتبغى نساعدك تكمله؟ 🌹";
 
     static String template(Context c, String kind) {
-        String d = PAY.equals(kind) ? DEF_PAY : TRACK.equals(kind) ? DEF_TRACK : DEF_CART;
+        String d = PAY.equals(kind) ? DEF_PAY : TRACK.equals(kind) ? DEF_TRACK : REVIEW.equals(kind) ? DEF_REVIEW : DEF_CART;
         String s = p(c).getString("msg_" + kind, "");
         return s.trim().isEmpty() ? d : s;
     }

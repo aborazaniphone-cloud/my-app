@@ -2322,7 +2322,23 @@
     var name = clean(cut >= 0 ? after.slice(0, cut) : after.split(' ').slice(0, 3).join(' ')).replace(/-{2,}/g, '').trim();
     return { no: m[1], name: name, amount: am ? am[1].replace(/,/g, '') : '', cod: after.indexOf('عند الاستلام') >= 0, ago: ago };
   }
-  async function followList(kind, status) {
+  // «منذ 3 أيام» / «منذ 12 ساعات» / «منذ يومين» / «أمس» → days (unknown → 0: kept)
+  function ageDays(ago) {
+    var t = digits(clean(ago || ''));
+    if (!t) return 0;
+    if (t.indexOf('أمس') >= 0) return 1;
+    var m = t.match(/(\d+)/), n = m ? parseInt(m[1], 10) : 1;
+    if (!m && /(يومين|ساعتين|أسبوعين|اسبوعين|شهرين|دقيقتين)/.test(t)) n = 2;
+    if (/دقيق|دقائق|ثاني/.test(t)) return n / 1440;
+    if (/ساع/.test(t)) return n / 24;
+    if (/أسبوع|اسبوع|أسابيع|اسابيع/.test(t)) return n * 7;
+    if (/شهر|أشهر|اشهر/.test(t)) return n * 30;
+    if (/سنة|سنوات|سنه|عام/.test(t)) return n * 365;
+    if (/يوم|أيام|ايام/.test(t)) return n;
+    return 0;
+  }
+  async function followList(kind, status, days) {
+    days = days || 0;
     T0 = Date.now(); window.__abort = 0;
     try {
       var any = await until(function () { return statusBtn('كل الطلبات') || statusBtn(status); }, 20000, 'فلاتر الطلبات');
@@ -2337,15 +2353,22 @@
       await sleep(2500);
       if (count > 0) await until(function () { return orderRows().length ? 1 : null; }, 15000, 'قائمة «' + status + '»');
       await sleep(1000);
-      var seen = {}, out = [], want = Math.min(count || 60, 60);
-      for (var k = 0; k < 8; k++) {
-        orderRows().forEach(function (li) { var r = parseRow(li); if (r && !seen[r.no]) { seen[r.no] = 1; out.push(r); } });
-        if (out.length >= want) break;
+      // newest first: reading stops at the first orders older than «days» (0 = all)
+      var seen = {}, out = [], old = 0, want = Math.min(count || 300, 300);
+      for (var k = 0; k < 30 && old < 2; k++) {
+        orderRows().forEach(function (li) {
+          var r = parseRow(li);
+          if (!r || seen[r.no]) return;
+          seen[r.no] = 1;
+          if (days > 0 && ageDays(r.ago) > days) { old++; return; }
+          out.push(r);
+        });
+        if (out.length >= want || old >= 2) break;
         window.scrollTo(0, document.body.scrollHeight);
         [].slice.call(document.querySelectorAll('ul,ol')).forEach(function (u) { try { u.scrollTop = u.scrollHeight; } catch (e) {} });
         await sleep(1800);
       }
-      L('📋 ' + status + ': ' + out.length + ' من ' + count);
+      L('📋 ' + status + ': ' + out.length + ' من ' + count + (days > 0 ? ' (آخر ' + days + ' يوم)' : ''));
       Pilot.followList(kind, JSON.stringify({ count: count, rows: out }), '');
     } catch (e) { Pilot.followList(kind, '', String(e)); }
   }
@@ -2399,7 +2422,7 @@
       var groups = [], byPhone = {};
       infos.forEach(function (x) {
         var k = digitsOnly(x.phone);
-        if (kind == 'pay' && byPhone[k]) byPhone[k].push(x);
+        if ((kind == 'pay' || kind == 'review') && byPhone[k]) byPhone[k].push(x);
         else { byPhone[k] = [x]; groups.push(byPhone[k]); }
       });
       for (var g = 0; g < groups.length; g++) {
@@ -2411,7 +2434,8 @@
           m.no = m.nos.join('، #');
           m.total = sumOk ? String(Math.round(sum * 100) / 100) : '';
           m.link = os.map(function (o) { return (os.length > 1 ? '#' + o.no + ': ' : '') + o.link; }).join('\n');
-        } else { m.track = first.track; m.courier = first.courier; m.total = first.total; }
+        } else if (kind == 'review') { m.no = m.nos.join('، #'); m.total = first.total; }
+        else { m.track = first.track; m.courier = first.courier; m.total = first.total; }
         window.__fDone = 0; window.__fWhy = '';
         try { Pilot.progress(80 + Math.round(g * 20 / groups.length), 'الإرسال ' + (g + 1) + '/' + groups.length); } catch (e) {}
         Pilot.followSend(kind, JSON.stringify(m));

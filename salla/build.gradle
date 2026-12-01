@@ -10,8 +10,8 @@ android {
         applicationId 'com.aborazan.salla'
         minSdk 29
         targetSdk 34
-        versionCode 220
-        versionName '17.12'
+        versionCode 221
+        versionName '17.13'
     }
 
     signingConfigs {
@@ -32,4 +32,9 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    // 🏪 several Salla stores: one WebView profile each (only to check support for now)
+    implementation 'androidx.webkit:webkit:1.11.0'
 }
