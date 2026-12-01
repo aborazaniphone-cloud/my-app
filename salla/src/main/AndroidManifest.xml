@@ -69,13 +69,6 @@
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:windowSoftInputMode="adjustResize" />
 
-        <!-- «🧭 افهم سلة»: reads Salla's dashboard page by page (opens links only) and keeps a log -->
-        <activity
-            android:name=".ExploreActivity"
-            android:exported="false"
-            android:configChanges="orientation|screenSize|keyboardHidden"
-            android:windowSoftInputMode="adjustResize" />
-
         <activity
             android:name=".GuideActivity"
             android:exported="false" />
