@@ -670,8 +670,12 @@
         if (b) {
           var findBox = function () {
             var d = all().filter(function (e) { return vis(e) && /التواصل مع العارض|التواصل مع المعلن/.test(e.innerText || '') && String(e.innerText).length < 400; });
-            return d.length ? d[d.length - 1] : null;
+            if (!d.length) return null;
+            // the biggest of them is the whole window (its title line alone has no number)
+            d.sort(function (a, b) { return String(b.innerText).length - String(a.innerText).length; });
+            return d[0];
           };
+          var PRIVATE_ONLY = /الرسائل الخاصة|رسائل خاصة|عبر الخاص|التواصل عبر الرسائل|المراسلة فقط|عبر المراسلة/;
           // Haraj opens this window only for a real finger tap: tap, wait, tap once more if nothing came
           var box = null;
           for (var tries = 0; tries < 2 && !box; tries++) {
@@ -681,16 +685,19 @@
           if (!box) L('⚠️ نافذة «تواصل» ما طلعت');
           // the window shows first, the number comes a moment later: wait for the number itself (up to 10 s)
           var where = box || document.body;
+          var privateOnly = false;
           await until(function () {
             var w = findBox() || where, tmp = [], sn = {};
             telLinks(w, sn, tmp);
             phonesIn(w.innerText || '', sn, tmp);
             if (tmp.length) { where = w; return 1; }
+            // his rule: the window says «messages only» → there is no number, go on at once
+            if (box && PRIVATE_ONLY.test(w.innerText || '')) { privateOnly = true; return 1; }
             return null;
           }, 10000);
           telLinks(where, seen, phones);
           phonesIn(where.innerText || '', seen, phones);
-          if (!phones.length) L('⚠️ ما طلع رقم خلال 10 ثواني');
+          if (!phones.length) L(privateOnly ? '✉️ التواصل بالرسائل الخاصة بس — ما فيه رقم' : '⚠️ ما طلع رقم خلال 10 ثواني');
           await sleep(400);
           var x = clicks(/^(×|✕|✖|x|X|إغلاق|اغلاق)$/, 5).filter(function (e) { return !box || box.contains(e) || e.closest('[role=dialog]'); })[0];
           if (x) x.click();

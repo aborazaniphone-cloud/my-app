@@ -50,7 +50,7 @@ public class HarajActivity extends Activity {
 
     private WebView web;
     private LinearLayout root;
-    private TextView status, log;
+    private TextView status, log, progressLine;
     private LinearLayout chips;
     private final StringBuilder lines = new StringBuilder();
 
@@ -72,6 +72,10 @@ public class HarajActivity extends Activity {
         status = tv(this, "⏳ يفتح حراج…", 15, INK, true);
         status.setPadding(dp(this, 12), dp(this, 8), dp(this, 12), dp(this, 4));
         root.addView(status);
+        progressLine = tv(this, "", 13, GREEN, true);
+        progressLine.setPadding(dp(this, 12), 0, dp(this, 12), dp(this, 4));
+        progressLine.setVisibility(View.GONE);
+        root.addView(progressLine);
 
         chips = new LinearLayout(this);
         chips.setOrientation(LinearLayout.HORIZONTAL);
@@ -122,6 +126,7 @@ public class HarajActivity extends Activity {
         setContentView(root);
         web.loadUrl(HOME);
         take(getIntent());
+        web.post(progressTick);
     }
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); take(i); }
@@ -225,6 +230,7 @@ public class HarajActivity extends Activity {
         inBack = false;
         Worker.stop(this);
         Reminder.cancelNotice(this, 7);
+        Reminder.cancelNotice(this, 8);
     }
 
     private void bringBack() {
@@ -250,16 +256,84 @@ public class HarajActivity extends Activity {
     }
 
     /** Every 1.5 s while behind: the bubble and the fixed notice follow the progress; the end is announced. */
+    // ------------------------------------------------------------------ 📊 the progress: % under «حراج», on the bubble, in the notice
+
+    private final Runnable progressTick = this::progressTick;
+    private String lastMark = "";
+    private long lastMove;
+    private boolean stallTold;
+
+    /** 0–100 for what is running now, or -1. */
+    private int percent() {
+        if ("buy".equals(job)) {
+            if ("search".equals(buyStage)) return Math.min(10, 10 * buyLinks.size() / Math.max(1, buyCount));
+            if ("read".equals(buyStage)) return 10 + 90 * buyIdx / Math.max(1, buyLinks.size());
+            return 0;
+        }
+        if (running) return 100 * qi / Math.max(1, queue.size());
+        if (playing && playSteps != null) return Math.min(99, 100 * playNext / Math.max(1, playSteps.length()));
+        if ("video".equals(job)) return videoGiven ? 70 : 30;
+        return -1;
+    }
+
+    private String progressLabel() {
+        if ("buy".equals(job)) return "search".equals(buyStage) ? "يجمع الإعلانات " + buyLinks.size() + " من " + buyCount : "قرأ " + buyIdx + " من " + buyLinks.size() + " إعلان";
+        if (running) return "حدّث " + qi + " من " + queue.size() + " إعلان";
+        if (playing && playSteps != null) return "خطوة " + Math.min(playNext + 1, playSteps.length()) + " من " + playSteps.length();
+        if ("video".equals(job)) return "يرفع الفيديو";
+        return "";
+    }
+
+    private static String bar(int p) {
+        int n = Math.max(0, Math.min(10, Math.round(p / 10f)));
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < 10; i++) b.append(i < n ? '▓' : '░');
+        return b.toString();
+    }
+
+    /** He is needed (a question waits, or Haraj shows something only he can do). */
+    private boolean waitingForHim() { return String.valueOf(status.getText()).contains("✋"); }
+
+    /** No progress for a minute (and not a planned wait): stuck. */
+    private boolean stalled() {
+        if (!busy() || waitingForHim()) return false;
+        String st = String.valueOf(status.getText());
+        if (st.contains("⏳") || st.contains("⏸")) return false; // waiting on purpose (a person's pace, a 24-hour clock)
+        return System.currentTimeMillis() - lastMove > 60_000;
+    }
+
+    private void progressTick() {
+        int p = percent();
+        String mark = job + "|" + p + "|" + status.getText() + "|" + lines.length();
+        if (!mark.equals(lastMark)) { lastMark = mark; lastMove = System.currentTimeMillis(); stallTold = false; }
+        if (p >= 0) {
+            progressLine.setVisibility(View.VISIBLE);
+            progressLine.setText(bar(p) + "  " + p + "٪ · " + progressLabel() + (stalled() ? "  ⚠️ واقف" : ""));
+        } else progressLine.setVisibility(View.GONE);
+        web.postDelayed(progressTick, 1000);
+    }
+
     private void tick() {
         if (!inBack || bubble == null) return;
-        String s = shortStatus();
         if (busy()) {
-            bubble.setText(s);
-            Worker.update(this, String.valueOf(status.getText()));
+            int p = Math.max(0, percent());
+            String text, note;
+            int color;
+            if (waitingForHim()) { text = "✋ يبيك — ارجع"; color = GOLD; note = "ناشر ينتظرك: " + status.getText(); }
+            else if (stalled()) { text = "🟠 واقف — ارجع"; color = 0xFFD98A1E; note = "ناشر واقف من دقيقة — ارجع شوف وش صار"; }
+            else { text = "🟢 شغال " + p + "٪"; color = GREEN; note = "🟢 شغال " + p + "٪ · " + progressLabel(); }
+            bubble.setText(text);
+            bubble.setBackground(round(this, color, 26));
+            Worker.update(this, note);
+            if ((stalled() || waitingForHim()) && !stallTold) {
+                stallTold = true;
+                Reminder.notice(this, 8, waitingForHim() ? "✋ ناشر ينتظرك" : "🟠 ناشر واقف", "اضغط هنا وارجع له",
+                        new Intent(this, HarajActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+            }
             web.postDelayed(ticker, 1500);
             return;
         }
-        bubble.setText("✅ خلص — اضغط");
+        bubble.setText("✅ خلص 100٪ — اضغط");
         bubble.setBackground(round(this, OK, 26));
         Worker.stop(this);
         try { webLp.flags &= ~WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON; getWindowManager().updateViewLayout(web, webLp); } catch (Exception ignored) {}
@@ -268,6 +342,7 @@ public class HarajActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        web.removeCallbacks(progressTick);
         if (inBack) {
             web.removeCallbacks(ticker);
             try { getWindowManager().removeView(web); } catch (Exception ignored) {}
