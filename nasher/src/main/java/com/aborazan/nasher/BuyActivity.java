@@ -29,7 +29,6 @@ public class BuyActivity extends Activity {
     private TextView countBtn;
     private int count;
     private LinearLayout list;
-    private boolean onlyStars;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -64,13 +63,8 @@ public class BuyActivity extends Activity {
         c1.addView(button(this, "🔍 ابدأ البحث", GREEN, WHITE, v -> start()), full(this, 50, 8));
         col.addView(c1);
 
-        LinearLayout tabs = new LinearLayout(this);
-        tabs.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams t1 = new LinearLayout.LayoutParams(0, dp(this, 42), 1);
-        t1.setMarginEnd(dp(this, 6));
-        tabs.addView(button(this, "📋 نتيجة آخر بحث", WHITE, INK, v -> { onlyStars = false; fill(); }), t1);
-        tabs.addView(button(this, "⭐ المحفوظين", WHITE, INK, v -> { onlyStars = true; fill(); }), new LinearLayout.LayoutParams(0, dp(this, 42), 1));
-        col.addView(tabs, lp(10));
+        TextView note = tv(this, "🔒 النتائج ما تنحفظ: تطلع لك هنا وترسلها واتساب أو تنسخها، وتنمسح أول ما تقفل التطبيق.", 12, MUTED, false);
+        col.addView(note, lp(8));
 
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
@@ -111,7 +105,7 @@ public class BuyActivity extends Activity {
 
     private void fill() {
         list.removeAllViews();
-        JSONArray a = onlyStars ? Buy.starred(this) : Buy.results(this);
+        JSONArray a = Buy.results(this);
         String wantCity = Buy.lastCity(this);
         long maxP = -1;
         try { maxP = Long.parseLong(Buy.lastMax(this).replaceAll("[^0-9]", "")); } catch (Exception ignored) {}
@@ -120,11 +114,9 @@ public class BuyActivity extends Activity {
         for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i);
             if (o == null) continue;
-            if (!onlyStars) {
-                long p = Buy.price(o);
-                if (maxP > 0 && p > maxP) { hidden++; continue; }
-                if (!wantCity.isEmpty() && !o.optString("city").isEmpty() && !o.optString("city").contains(wantCity) && !wantCity.contains(o.optString("city"))) { hidden++; continue; }
-            }
+            long p = Buy.price(o);
+            if (maxP > 0 && p > maxP) { hidden++; continue; }
+            if (!wantCity.isEmpty() && !o.optString("city").isEmpty() && !o.optString("city").contains(wantCity) && !wantCity.contains(o.optString("city"))) { hidden++; continue; }
             rows.add(o);
         }
         rows.sort((x, y) -> {
@@ -136,8 +128,7 @@ public class BuyActivity extends Activity {
         });
         int withPhone = 0;
         for (JSONObject o : rows) if (o.optJSONArray("phones") != null && o.optJSONArray("phones").length() > 0) withPhone++;
-        String head = onlyStars ? "⭐ " + rows.size() + " بايع محفوظ"
-                : rows.isEmpty() ? "ما فيه نتيجة للحين — اكتب وش تبي واضغط «🔍 ابدأ البحث»."
+        String head = rows.isEmpty() ? "ما فيه نتيجة للحين — اكتب وش تبي واضغط «🔍 ابدأ البحث»."
                 : "📋 «" + Buy.lastQuery(this) + "»: " + rows.size() + " إعلان · 📞 " + withPhone + " فيه رقم" + (hidden > 0 ? " · مخفي " + hidden + " (السعر أو المدينة)" : "");
         TextView ht = tv(this, head, 13, MUTED, false);
         ht.setPadding(dp(this, 6), dp(this, 12), dp(this, 6), dp(this, 4));
@@ -188,8 +179,6 @@ public class BuyActivity extends Activity {
                 r.addView(small("💬 واتساب", v -> open("https://wa.me/966" + phone.substring(1))));
             }
             r.addView(small("🗨️ الإعلان", v -> startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_OPEN, o.optString("url")))));
-            boolean st = Buy.isStarred(this, o.optString("id"));
-            r.addView(small(st ? "★ محفوظ" : "☆ احفظ", v -> { Buy.star(this, o, !Buy.isStarred(this, o.optString("id"))); fill(); }));
             c.addView(r);
             list.addView(c);
         }
@@ -198,24 +187,15 @@ public class BuyActivity extends Activity {
     // ------------------------------------------------------------------ 💬 the WhatsApp message · 📤 for Claude
 
     private void whatsappMenu(Deals.Report rep) {
-        String[] opts = {"أول 10 عروض (الأرخص)", "كل العروض (" + rep.deals.size() + ")", "⭐ المحفوظين بس"};
+        String[] opts = {"أول 10 عروض (الأرخص)", "كل العروض (" + rep.deals.size() + ")"};
         new AlertDialog.Builder(this).setTitle("💬 وش أحط في الرسالة؟").setItems(opts, (d, w) -> {
-            Deals.Report r = rep;
-            int limit = w == 0 ? 10 : 1000;
-            if (w == 2) {
-                JSONArray s = Buy.starred(this);
-                List<JSONObject> st = new ArrayList<>();
-                for (int i = 0; i < s.length(); i++) st.add(s.optJSONObject(i));
-                if (st.isEmpty()) { Toast.makeText(this, "ما عندك محفوظين — اضغط ☆ احفظ على العروض", Toast.LENGTH_LONG).show(); return; }
-                r = Deals.judge(st);
-            }
-            String msg = Deals.whatsapp(onlyStars || w == 2 ? "عروض محفوظة" : Buy.lastQuery(this), r, limit);
+            String msg = Deals.whatsapp(Buy.lastQuery(this), rep, w == 0 ? 10 : 1000);
             preview("💬 رسالة واتساب", msg, true);
         }).show();
     }
 
     private void toClaude(Deals.Report rep) {
-        String msg = Deals.forClaude(onlyStars ? "عروض محفوظة" : Buy.lastQuery(this), rep);
+        String msg = Deals.forClaude(Buy.lastQuery(this), rep);
         preview("📤 أرسل لـClaude", msg, false);
     }
 

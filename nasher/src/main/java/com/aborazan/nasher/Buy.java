@@ -6,7 +6,7 @@ import android.content.SharedPreferences;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** «🛒 دوّر بايعين»: the last search's sellers, and the ones he starred (kept across searches). */
+/** «🛒 دوّر بايعين»: the search form, and the last search's results in memory only (nothing about sellers is saved). */
 final class Buy {
     private Buy() {}
 
@@ -20,27 +20,18 @@ final class Buy {
         sp(c).edit().putString("q", q).putString("city", city).putString("max", max).putInt("count", count).apply();
     }
 
-    static JSONArray results(Context c) {
-        try { return new JSONArray(sp(c).getString("results", "[]")); } catch (Exception e) { return new JSONArray(); }
-    }
-    static void results(Context c, JSONArray a) { sp(c).edit().putString("results", a.toString()).apply(); }
+    /** The last search's results: in memory only, never written to the phone. Gone when the app closes. */
+    private static JSONArray results = new JSONArray();
+    private static boolean wiped;
 
-    static JSONArray starred(Context c) {
-        try { return new JSONArray(sp(c).getString("stars", "[]")); } catch (Exception e) { return new JSONArray(); }
-    }
+    static JSONArray results(Context c) { wipeOld(c); return results; }
+    static void results(Context c, JSONArray a) { wipeOld(c); results = a; }
 
-    static boolean isStarred(Context c, String id) {
-        JSONArray s = starred(c);
-        for (int i = 0; i < s.length(); i++) if (id.equals(s.optJSONObject(i).optString("id"))) return true;
-        return false;
-    }
-
-    static void star(Context c, JSONObject o, boolean on) {
-        JSONArray s = starred(c), out = new JSONArray();
-        String id = o.optString("id");
-        for (int i = 0; i < s.length(); i++) if (!id.equals(s.optJSONObject(i).optString("id"))) out.put(s.optJSONObject(i));
-        if (on) out.put(o);
-        sp(c).edit().putString("stars", out.toString()).apply();
+    /** Versions up to 2.2 kept the results and the starred sellers (with their numbers) on the phone: delete them. */
+    static void wipeOld(Context c) {
+        if (wiped) return;
+        wiped = true;
+        sp(c).edit().remove("results").remove("stars").apply();
     }
 
     /** «3,500» / «٣٥٠٠» → 3500; nothing → -1. */

@@ -33,6 +33,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Buy.wipeOld(this);
         getWindow().setStatusBarColor(GREEN);
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(CREAM);
@@ -54,9 +55,7 @@ public class MainActivity extends Activity {
         col.addView(row(
                 button(this, "🔄 حدّث الكل", WHITE, INK, v -> startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_REFRESH_ALL, true))),
                 button(this, "⚙️ الإعدادات", WHITE, INK, v -> settings())));
-        col.addView(row(
-                button(this, "🛒 دوّر بايعين", GOLD, INK, v -> startActivity(new Intent(this, BuyActivity.class))),
-                button(this, "⭐ البايعين المحفوظين", WHITE, INK, v -> startActivity(new Intent(this, BuyActivity.class)))));
+        col.addView(button(this, "🛒 دوّر بايعين", GOLD, INK, v -> startActivity(new Intent(this, BuyActivity.class))), full(this, 48, 8));
         col.addView(row(
                 button(this, "⬆️ تحديث التطبيق", WHITE, INK, v -> updateNow()),
                 button(this, "ℹ️ نسختك " + Updater.myName(this), PALE, MUTED, v -> updateNow())));

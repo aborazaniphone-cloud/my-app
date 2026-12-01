@@ -1206,7 +1206,7 @@ public class HarajActivity extends Activity {
             JSONObject row = rowFrom(link, r);
             if (r.has("error")) note("⛔ " + (buyIdx + 1) + ") ما انقرأ: " + r.optString("error"));
             buyResults.put(row);
-            Buy.results(this, buyResults); // kept as it goes: stopping halfway loses nothing
+            Buy.results(this, buyResults); // in memory as it goes: stopping halfway loses nothing (nothing is written to the phone)
             JSONArray ph = row.optJSONArray("phones");
             String how = r.optString("how");
             String phoneNote = ph.length() > 0 ? "📞 " + ph.optString(0)
