@@ -55,6 +55,7 @@ public class FollowActivity extends Activity {
         cartsCard();
         reviewCard();
         list.addView(button(this, "✏️ نصوص الرسائل", PALE, INK, v -> editMessages()), full(this, 46, 12));
+        list.addView(button(this, "🔢 الحد اليومي: " + Follow.cap(this) + " — أرسلت اليوم " + Follow.sentToday(this), PALE, INK, v -> editCap()), full(this, 46, 6));
     }
 
     private void open(Intent i) { startActivity(i.setClass(this, SallaWebActivity.class)); }
@@ -259,8 +260,30 @@ public class FollowActivity extends Activity {
 
     private void confirm(String title, String msg, Runnable go) {
         if (!Bubble.on()) { Toast.makeText(this, "⚠️ الفقاعة مطفية — شغّلها أول عشان تضغط إرسال", Toast.LENGTH_LONG).show(); return; }
-        new AlertDialog.Builder(this).setTitle(title).setMessage(msg)
+        int cap = Follow.cap(this), left = Math.max(0, cap - Follow.sentToday(this));
+        if (left == 0) { Toast.makeText(this, "🔢 وصلت حد اليوم (" + cap + " رسالة) — كمّل بكرة، أو غيّر الحد تحت", Toast.LENGTH_LONG).show(); return; }
+        String m = msg + "\n\n⏳ بين كل رسالة والثانية 20 إلى 40 ثانية (عشان الواتساب ما يحسبها مزعجة).\n🔢 باقي لك اليوم: " + left + " رسالة من " + cap + ".";
+        Runnable ask = () -> new AlertDialog.Builder(this).setTitle(title).setMessage(m)
                 .setPositiveButton("ابدأ", (d, w) -> go.run())
+                .setNegativeButton("إلغاء", null).show();
+        if (Follow.warned(this)) { ask.run(); return; }
+        new AlertDialog.Builder(this).setTitle("⚠️ قبل أول إرسال جماعي")
+                .setMessage("الإرسال التلقائي لعدد كبير من العملاء ممكن يعرّض رقم الواتساب للحظر.\n\nاستخدمه للعملاء اللي يعرفونك وتعاملوا معك. والتطبيق يترك مهلة بين الرسائل وحد يومي عشان يقلل الخطر، بس ما يلغيه.")
+                .setPositiveButton("فاهم، كمّل", (d, w) -> { Follow.setWarned(this); ask.run(); })
+                .setNegativeButton("إلغاء", null).show();
+    }
+
+    private void editCap() {
+        EditText n = input(this, String.valueOf(Follow.cap(this)), "50", false);
+        n.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        LinearLayout box = column(this);
+        box.addView(tv(this, "أقصى عدد رسائل جماعية في اليوم (الدفع والتتبع والمراجعة مع بعض). أرسلت اليوم: " + Follow.sentToday(this), 13, MUTED, false));
+        box.addView(n, full(this, 48, 6));
+        new AlertDialog.Builder(this).setTitle("🔢 الحد اليومي").setView(box)
+                .setPositiveButton("حفظ", (d, w) -> {
+                    try { Follow.setCap(this, Integer.parseInt(n.getText().toString().trim())); } catch (Exception ignored) {}
+                    render();
+                })
                 .setNegativeButton("إلغاء", null).show();
     }
 }

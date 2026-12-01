@@ -2488,7 +2488,22 @@
         Pilot.followSend(kind, JSON.stringify(m));
         var d = await until(function () { return window.__fDone || null; }, 150000, null);
         if (d == 1) ok += os.length; else bad.push('#' + m.nos.join('، #') + ': ' + (window.__fWhy || 'الإرسال ما كمل'));
+        if (d == 3) {
+          // 🔢 today's limit reached: the rest waits for tomorrow
+          for (var g2 = g + 1; g2 < groups.length; g2++) bad.push('#' + groups[g2].map(function (o) { return o.no; }).join('، #') + ': وصلت حد اليوم — بكرة');
+          break;
+        }
         await sleep(2000);
+        // ⏳ a random 20–40 s between two messages, so WhatsApp doesn't see a burst of the same text
+        if (d == 1 && g < groups.length - 1) {
+          var wait = 20 + Math.floor(Math.random() * 21);
+          L('⏳ ينتظر ' + wait + ' ث قبل العميل الجاي');
+          for (var w = wait; w > 0 && !window.__abort; w--) {
+            try { Pilot.progress(80 + Math.round((g + 1) * 20 / groups.length), '⏳ ينتظر ' + w + ' ث — الجاي ' + (g + 2) + '/' + groups.length); } catch (e) {}
+            await sleep(1000);
+          }
+          if (window.__abort) break;
+        }
       }
     } catch (e) { bad.push(String(e)); }
     finally { keepT0 = false; }

@@ -492,6 +492,11 @@ public class SallaWebActivity extends Activity {
             org.json.JSONObject j = new org.json.JSONObject(infoJson);
             String text = Follow.message(this, kind, j);
             String no = j.optString("no");
+            if (Follow.sentToday(this) >= Follow.cap(this)) {
+                note("🔢 وصلت حد اليوم (" + Follow.cap(this) + " رسالة) — الباقي بكرة");
+                run("window.__fWhy='وصلت حد اليوم';window.__fDone=3");
+                return;
+            }
             root.removeCallbacks(endRunLater);
             root.postDelayed(endRunLater, 5 * 60_000L);
             note("📤 #" + no + " → " + j.optString("phone") + (Follow.PAY.equals(kind) && j.optString("link").isEmpty() ? " (بدون رابط الدفع)" : ""));
@@ -499,6 +504,7 @@ public class SallaWebActivity extends Activity {
                 org.json.JSONArray all = j.optJSONArray("nos");
                 if (all == null || all.length() == 0) Follow.markSent(this, kind, no);
                 else for (int k = 0; k < all.length(); k++) Follow.markSent(this, kind, all.optString(k));
+                Follow.countSent(this);
                 toFront(() -> run("window.__fDone=1"));
             }));
             if (!ok) run("window.__fWhy='خدمة الفقاعة مطفية';window.__fDone=2");

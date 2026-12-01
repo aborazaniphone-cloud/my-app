@@ -121,6 +121,27 @@ final class Follow {
         return a.get(Calendar.YEAR) == b.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR);
     }
 
+    // ---- 🔢 how many follow-up messages a day (WhatsApp bans numbers that send too many alike)
+
+    static int cap(Context c) { return p(c).getInt("cap", 50); }
+    static void setCap(Context c, int n) { p(c).edit().putInt("cap", Math.max(1, n)).apply(); }
+
+    private static String todayKey() {
+        Calendar k = Calendar.getInstance();
+        return "sentDay_" + k.get(Calendar.YEAR) + "_" + k.get(Calendar.DAY_OF_YEAR);
+    }
+
+    static int sentToday(Context c) { return p(c).getInt(todayKey(), 0); }
+
+    static void countSent(Context c) {
+        SharedPreferences.Editor e = p(c).edit();
+        for (String k : p(c).getAll().keySet()) if (k.startsWith("sentDay_") && !k.equals(todayKey())) e.remove(k);
+        e.putInt(todayKey(), sentToday(c) + 1).apply();
+    }
+
+    static boolean warned(Context c) { return p(c).getBoolean("warned", false); }
+    static void setWarned(Context c) { p(c).edit().putBoolean("warned", true).apply(); }
+
     // ---- the messages
 
     static final String DEF_PAY = "هلا {الاسم} 👋\nطلبك رقم #{رقم} بمبلغ {المبلغ} ريال ينتظر الدفع.\nتقدر تدفع من هنا:\n{الرابط}\nوإذا دفعت تجاهل الرسالة 🌹";
