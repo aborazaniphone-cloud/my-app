@@ -122,6 +122,7 @@ public class SallaWebActivity extends Activity {
                 showStatus(url, true); CookieManager.getInstance().flush();
                 if (url != null && url.contains("s.salla.sa")) run("0"); // the window.open / download catcher, also for his own taps
                 maybeRunPending(url);
+                maybeRunCarts(url);
             }
         });
         root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -184,6 +185,8 @@ public class SallaWebActivity extends Activity {
     }
 
     private void takeOrder(Intent i) {
+        String fk = i == null ? null : i.getStringExtra("follow");
+        if (fk != null && !fk.isEmpty()) { startFollow(i, fk); return; }
         String inos = i == null ? null : i.getStringExtra("intlNos");
         if (inos != null && !inos.isEmpty()) {
             i.removeExtra("intlNos");
@@ -373,6 +376,12 @@ public class SallaWebActivity extends Activity {
                 Bubble.sendToStaff(intlStaff, summary, null, null);
             });
         }
+        // 📋 المتابعة
+        @JavascriptInterface public void followList(String kind, String json, String err) { runOnUiThread(() -> followListed(kind, json, err)); }
+        @JavascriptInterface public void followSend(String kind, String info) { runOnUiThread(() -> sendFollow(kind, info)); }
+        @JavascriptInterface public void followEnd(String kind, int ok, String bad) { runOnUiThread(() -> followDone(kind, ok, bad)); }
+        @JavascriptInterface public void cartList(String json, String err) { runOnUiThread(() -> followListed(Follow.CARTS, json, err)); }
+        @JavascriptInterface public void cartPhone(String name, String phone, String err) { runOnUiThread(() -> cartFound(name, phone, err)); }
         @JavascriptInterface public void labelFailed(String why) { runOnUiThread(() -> SallaWebActivity.this.labelFailed(why)); }
         @JavascriptInterface public void stopped(String where) {
             if (aborted) return; // ⏹ pressed: the chip already says so
@@ -414,6 +423,110 @@ public class SallaWebActivity extends Activity {
             } catch (Exception e) { note("⛔ " + e); return; }
         }
         web.evaluateJavascript(helpers + "\n;" + call, null);
+    }
+
+    // ------------------------------------------------------------------ 📋 المتابعة
+
+    static final String CARTS_URL = "https://s.salla.sa/marketing/carts";
+    private String pendingCarts;   // SP.carts() / SP.cartPhone(...), waiting for the carts page
+    private String followKind;
+
+    /** From «📋 المتابعة»: read a list, send to a list of orders, or find one cart's customer. */
+    private void startFollow(Intent i, String kind) {
+        String nos = i.getStringExtra("followNos");
+        int idx = i.getIntExtra("cartIdx", 0);
+        String cname = i.getStringExtra("cartName");
+        i.removeExtra("follow"); i.removeExtra("followNos"); i.removeExtra("cartIdx"); i.removeExtra("cartName");
+        lines.setLength(0);
+        aborted = false; pageRetried = false; orderId = 0; pending = null;
+        followKind = kind;
+        if (Follow.CARTS.equals(kind) || "cart".equals(kind)) {
+            pendingCarts = Follow.CARTS.equals(kind) ? "SP.carts()" : "SP.cartPhone(" + idx + "," + org.json.JSONObject.quote(cname == null ? "" : cname) + ")";
+            note(Follow.CARTS.equals(kind) ? "🛒 يقرأ السلات المتروكة" : "🛒 يدور جوال " + cname);
+            web.loadUrl(CARTS_URL);
+            return;
+        }
+        if (nos != null && !nos.isEmpty()) {
+            note("📋 " + (Follow.PAY.equals(kind) ? "تذكير الدفع" : "أرقام التتبع") + ": " + nos);
+            Bubble.halt = false;
+            pending = "SP.followBatch(" + org.json.JSONObject.quote(kind) + "," + nos + ")";
+        } else {
+            note("📋 يقرأ «" + Follow.status(kind) + "»");
+            pending = "SP.followList(" + org.json.JSONObject.quote(kind) + "," + org.json.JSONObject.quote(Follow.status(kind)) + ")";
+        }
+        web.loadUrl(HOME); // a fresh orders list (no filter left from before)
+    }
+
+    private void maybeRunCarts(String url) {
+        if (pendingCarts == null || url == null || !url.contains("/marketing/carts")) return;
+        String call = pendingCarts;
+        pendingCarts = null;
+        web.postDelayed(() -> run(call), 1500);
+    }
+
+    /** A list read: kept, and «📋 المتابعة» back in front (👀 stays here: he wanted to see them in Salla). */
+    private void followListed(String kind, String json, String err) {
+        endRun();
+        Follow.saveList(this, kind, json, err);
+        note(err == null || err.isEmpty() ? "✅ قريت القائمة" : "⛔ " + err);
+        if (Follow.REVIEW.equals(kind)) return;
+        startActivity(new Intent(this, FollowActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+    }
+
+    /** One order's customer, link or tracking number → its WhatsApp message (the bubble presses send) → the next. */
+    private void sendFollow(String kind, String infoJson) {
+        try {
+            org.json.JSONObject j = new org.json.JSONObject(infoJson);
+            String text = Follow.message(this, kind, j);
+            String no = j.optString("no");
+            root.removeCallbacks(endRunLater);
+            root.postDelayed(endRunLater, 5 * 60_000L);
+            note("📤 #" + no + " → " + j.optString("phone") + (Follow.PAY.equals(kind) && j.optString("link").isEmpty() ? " (بدون رابط الدفع)" : ""));
+            boolean ok = Bubble.sendToStaff(j.optString("phone"), text, null, () -> runOnUiThread(() -> {
+                Follow.markSent(this, kind, no);
+                toFront(() -> run("window.__fDone=1"));
+            }));
+            if (!ok) run("window.__fWhy='خدمة الفقاعة مطفية';window.__fDone=2");
+        } catch (Exception e) {
+            run("window.__fWhy=" + org.json.JSONObject.quote(String.valueOf(e)) + ";window.__fDone=2");
+        }
+    }
+
+    private void followDone(String kind, int ok, String bad) {
+        endRun();
+        Bubble.progress(100, "المتابعة");
+        String title = Follow.PAY.equals(kind) ? "🔔 تذكير الدفع" : "📦 أرقام التتبع";
+        String msg = "✅ انرسل: " + ok + (bad == null || bad.isEmpty() ? "" : "
+
+⛔ ما انرسل:
+" + bad);
+        note(title + " — " + msg.replace("
+", " "));
+        NoticeActivity.show(this, title, msg);
+    }
+
+    /** A cart's customer: WhatsApp opens on their chat with the message written; without a phone, the cart stays open here. */
+    private void cartFound(String name, String phone, String err) {
+        if (phone == null || phone.isEmpty()) {
+            note("🛒 " + (err == null ? "" : err));
+            NoticeActivity.show(this, "🛒 " + name, "ما بان جوال العميل في صفحة السلة.
+السلة مفتوحة قدامك في سلة — تقدر تشوفها وتتواصل منها.");
+            return;
+        }
+        org.json.JSONObject j = new org.json.JSONObject();
+        try { j.put("name", name).put("amount", Follow.p(this).getString("cartAmount", "")); } catch (Exception ignored) {}
+        if (Follow.openChat(this, phone, Follow.message(this, Follow.CARTS, j))) Follow.markSent(this, Follow.CARTS, name);
+        else NoticeActivity.show(this, "🛒 " + name, "ما قدرت أفتح الواتساب. الجوال: " + phone);
+    }
+
+    /** After WhatsApp: Salla's screen back in front, then «then». */
+    private void toFront(Runnable then) {
+        try {
+            startActivity(new Intent(this, SallaWebActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_NEW_TASK));
+            android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            if (am != null) am.moveTaskToFront(getTaskId(), 0);
+        } catch (Exception e) { note("↩️ ما قدرت أرجع لشاشة سلة: " + e); }
+        root.postDelayed(then, 1500);
     }
 
     /** Which of «منتجاتي» to try with (remembered). */

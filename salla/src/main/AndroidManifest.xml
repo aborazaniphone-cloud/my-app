@@ -69,6 +69,15 @@
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- 📋 المتابعة: payment reminders, tracking numbers, abandoned carts, orders waiting review -->
+        <activity
+            android:name=".FollowActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <receiver
+            android:name=".Follow$Alarm"
+            android:exported="false" />
+
         <activity
             android:name=".GuideActivity"
             android:exported="false" />

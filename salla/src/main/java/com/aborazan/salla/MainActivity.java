@@ -148,6 +148,9 @@ public class MainActivity extends Activity {
         setup.addView(button(this, "📨 وش يوصل للعميل", PALE, INK, v -> sendsDialog()), full(this, 44, 8));
         sendsNote = tv(this, Bubble.sendsSummary(this), 13, MUTED, false);
         setup.addView(sendsNote);
+        setup.addView(button(this, "📋 المتابعة (الدفع، التتبع، السلات، المراجعة)", TEAL, WHITE,
+                v -> startActivity(new Intent(this, FollowActivity.class))), full(this, 44, 8));
+        Follow.schedule(this);
         setup.addView(button(this, "📊 تقرير اليوم", TEAL, WHITE,
                 v -> startActivity(new Intent(this, ReportActivity.class))), full(this, 44, 8));
         Report.schedule(this);

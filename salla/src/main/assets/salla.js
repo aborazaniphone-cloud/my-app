@@ -2292,6 +2292,164 @@
     } catch (e) { L('⛔ ' + e); Pilot.stopped(String(e)); return false; }
     finally { keepT0 = false; SLOW = 1; }
   }
+
+  // ------------------------------------------------------------------ 📋 المتابعة (follow-ups)
+  // The orders list filtered by a status (بإنتظار الدفع / جاري التوصيل / بإنتظار المراجعة), read row by row;
+  // then, one order at a time: its customer, payment link or tracking number → the app sends the WhatsApp message.
+  function statusBtn(w) {
+    return all().filter(function (e) {
+      if (!clickable(e) || !vis(e)) return false;
+      var root = e.getRootNode && e.getRootNode();
+      if (root && root.host && String(root.host.tagName).toLowerCase() == 's-button') return false;
+      var l = digits(label(e));
+      return l.indexOf(w) == 0 && /\d+$/.test(l);
+    })[0] || null;
+  }
+  function orderRows() {
+    return [].slice.call(document.querySelectorAll('li')).filter(function (e) { return vis(e) && /#\s*\d{6,}/.test(digits(clean(e.innerText))); });
+  }
+  function parseRow(li) {
+    var t = digits(clean(li.innerText));
+    var m = t.match(/#\s*(\d{6,})/); if (!m) return null;
+    var ago = clean((t.match(/منذ[^#]*?(?=\s*-\s*#|#)/) || [''])[0]);
+    var after = clean(t.slice(t.indexOf(m[0]) + m[0].length));
+    var am = after.match(/([0-9][0-9,]*\.[0-9]{2})/);
+    var cut = am ? after.indexOf(am[0]) : after.search(/\s(عند الاستلام|توصيل|استلام من الفرع|لا يتطلب شحن)/);
+    var name = clean(cut >= 0 ? after.slice(0, cut) : after.split(' ').slice(0, 3).join(' ')).replace(/-{2,}/g, '').trim();
+    return { no: m[1], name: name, amount: am ? am[1].replace(/,/g, '') : '', cod: after.indexOf('عند الاستلام') >= 0, ago: ago };
+  }
+  async function followList(kind, status) {
+    T0 = Date.now(); window.__abort = 0;
+    try {
+      var any = await until(function () { return statusBtn('كل الطلبات') || statusBtn(status); }, 20000, 'فلاتر الطلبات');
+      if (!any) { Pilot.followList(kind, '', 'صفحة الطلبات ما حمّلت (ما لقيت فلاتر الحالات)'); return; }
+      await sleep(800);
+      var b = statusBtn(status);
+      if (!b) { Pilot.followList(kind, JSON.stringify({ count: 0, rows: [] }), ''); return; }
+      var count = parseInt((digits(label(b)).match(/(\d+)$/) || [0, '0'])[1], 10) || 0;
+      await press(b, status + ' (' + count + ')');
+      if (kind == 'review') { Pilot.followList(kind, JSON.stringify({ count: count, rows: [] }), ''); return; }
+      await sleep(2500);
+      if (count > 0) await until(function () { return orderRows().length ? 1 : null; }, 15000, 'قائمة «' + status + '»');
+      await sleep(1000);
+      var seen = {}, out = [], want = Math.min(count || 60, 60);
+      for (var k = 0; k < 8; k++) {
+        orderRows().forEach(function (li) { var r = parseRow(li); if (r && !seen[r.no]) { seen[r.no] = 1; out.push(r); } });
+        if (out.length >= want) break;
+        window.scrollTo(0, document.body.scrollHeight);
+        [].slice.call(document.querySelectorAll('ul,ol')).forEach(function (u) { try { u.scrollTop = u.scrollHeight; } catch (e) {} });
+        await sleep(1800);
+      }
+      L('📋 ' + status + ': ' + out.length + ' من ' + count);
+      Pilot.followList(kind, JSON.stringify({ count: count, rows: out }), '');
+    } catch (e) { Pilot.followList(kind, '', String(e)); }
+  }
+  function closeOrder() { for (var k = 0; k < 2; k++) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); }
+  function courierOf(no) {
+    var sp = shipPanel(no);
+    var t = sp ? clean(sp.innerText) : '';
+    var names = ['سمسا', 'أرامكس', 'ارامكس', 'DHL', 'سبل', 'ناقل', 'ريدبوكس', 'J&T', 'جي اند تي', 'عناية', 'زاجل', 'ساعي', 'فاست لو', 'Aramex', 'SMSA'];
+    for (var i = 0; i < names.length; i++) if (t.indexOf(names[i]) >= 0) return names[i];
+    return '';
+  }
+  async function followBatch(kind, nos) {
+    keepT0 = true; T0 = Date.now(); window.__abort = 0;
+    var ok = 0, bad = [];
+    try {
+      await until(function () { return statusBtn('كل الطلبات') || document.querySelector('#resource-search'); }, 20000, 'صفحة الطلبات');
+      for (var i = 0; i < nos.length; i++) {
+        var no = nos[i];
+        window.__fDone = 0; window.__fWhy = '';
+        try { Pilot.progress(Math.max(1, Math.round(i * 100 / nos.length)), '#' + no + ' (' + (i + 1) + '/' + nos.length + ')'); } catch (e) {}
+        L('📋 ' + (i + 1) + '/' + nos.length + ' — #' + no);
+        if (!(await openOrder(no))) { bad.push('#' + no + ': ما انفتح'); closeOrder(); await sleep(1200); continue; }
+        var view = orderView(no) || document.body;
+        var t = digits(clean(view.innerText));
+        var info = orderInfo();
+        if (!info.phone) { var pm = t.match(/\+\d{10,14}/); if (pm) info.phone = pm[0]; }
+        info.no = no;
+        if (!info.phone) { bad.push('#' + no + ': ما لقيت جوال العميل'); closeOrder(); await sleep(1200); continue; }
+        if (kind == 'pay') {
+          if (t.indexOf('الطلب مدفوع') >= 0) { bad.push('#' + no + ': صار مدفوع'); closeOrder(); await sleep(1200); continue; }
+          info.link = await payLink(no);
+        } else if (kind == 'track') {
+          var tm = t.match(/رقم التتبع\s*([A-Za-z0-9-]{6,})/) || t.match(/بوليصة الشحن\s*([A-Za-z0-9-]{8,})/);
+          info.track = tm ? tm[1] : '';
+          info.courier = courierOf(no);
+          if (!info.track) { bad.push('#' + no + ': ما فيه رقم تتبع'); closeOrder(); await sleep(1200); continue; }
+        }
+        Pilot.followSend(kind, JSON.stringify(info));
+        var d = await until(function () { return window.__fDone || null; }, 150000, null);
+        if (d == 1) ok++; else bad.push('#' + no + ': ' + (window.__fWhy || 'الإرسال ما كمل'));
+        closeOrder();
+        await sleep(2500);
+      }
+    } catch (e) { bad.push(String(e)); }
+    finally { keepT0 = false; }
+    L('📋 خلص: ✅ ' + ok + (bad.length ? ' — ⛔ ' + bad.length : ''));
+    Pilot.followEnd(kind, ok, bad.join('\n'));
+  }
+  // abandoned carts: each row has «أُنشئت منذ …» and «حالة السلة»
+  function cartRows() {
+    var rows = [];
+    all().forEach(function (e) {
+      if (!e.children || e.children.length || !vis(e)) return;
+      if (clean(e.textContent).indexOf('أُنشئت منذ') < 0 && clean(e.textContent).indexOf('أنشئت منذ') < 0) return;
+      var r = e;
+      for (var k = 0; k < 8 && r.parentElement; k++) { r = r.parentElement; if (clean(r.innerText).indexOf('حالة السلة') >= 0) break; }
+      if (rows.indexOf(r) < 0 && clean(r.innerText).indexOf('حالة السلة') >= 0) rows.push(r);
+    });
+    return rows;
+  }
+  function parseCart(r, i) {
+    var t = digits(clean(r.innerText));
+    var am = t.match(/([0-9][0-9,]*\.[0-9]{2})/);
+    var ag = t.match(/أ?ُ?نشئت منذ\s*(\d+)\s*(\S+)/);
+    var a = ag ? t.indexOf(ag[0]) + ag[0].length : 0, b = t.indexOf('حالة السلة');
+    var name = clean(b > a ? t.slice(a, b) : '');
+    var rest = clean(b >= 0 ? t.slice(b + 'حالة السلة'.length) : '');
+    var tid = r.querySelector('[data-testid^="checkout-stage-toggle-"]');
+    return { i: i, id: tid ? tid.getAttribute('data-testid').replace('checkout-stage-toggle-', '') : '', name: name, amount: am ? am[1].replace(/,/g, '') : '',
+             ago: ag ? ag[1] + ' ' + ag[2] : '', status: rest };
+  }
+  async function carts() {
+    T0 = Date.now(); window.__abort = 0;
+    try {
+      if (!(await until(function () { return cartRows().length || hasText('لا توجد') ? 1 : null; }, 20000, 'السلات المتروكة'))) { Pilot.cartList('', 'صفحة السلات ما حمّلت'); return; }
+      await sleep(1200);
+      var out = cartRows().map(parseCart);
+      L('🛒 ' + out.length + ' سلة');
+      Pilot.cartList(JSON.stringify(out), '');
+    } catch (e) { Pilot.cartList('', String(e)); }
+  }
+  // one cart: its customer's name pressed — the customer's card shows their phone
+  async function cartPhone(i, name) {
+    T0 = Date.now(); window.__abort = 0;
+    try {
+      await until(function () { return cartRows().length ? 1 : null; }, 20000, 'السلات المتروكة');
+      await sleep(1000);
+      var rows = cartRows().map(parseCart), r = rows.filter(function (x) { return x.name == name; })[0] || rows[i];
+      var row = r ? cartRows()[rows.indexOf(r)] : null;
+      if (!row) { Pilot.cartPhone(name, '', 'ما لقيت السلة'); return; }
+      var before = digits(clean(document.body.innerText));
+      var nb = [].slice.call(row.querySelectorAll('*')).filter(function (e) { return vis(e) && clean(e.innerText) == r.name && (e.getAttribute('role') == 'button' || clickable(e)); })[0]
+            || [].slice.call(row.querySelectorAll('*')).filter(function (e) { return vis(e) && e.children.length == 0 && clean(e.textContent) == r.name; })[0];
+      var phone = '';
+      if (nb) {
+        await press(nb, 'العميل ' + r.name);
+        phone = await until(function () {
+          var t = digits(clean(document.body.innerText));
+          var m = t.match(/(\+?966\s?5\d{8}|\b05\d{8}\b|\+\d{10,14})/g) || [];
+          var old = before.match(/(\+?966\s?5\d{8}|\b05\d{8}\b|\+\d{10,14})/g) || [];
+          var fresh = m.filter(function (x) { return old.indexOf(x) < 0; });
+          return fresh[0] || null;
+        }, 8000, null) || '';
+      }
+      L(phone ? '🛒 جوال ' + r.name + ': ' + phone : '🛒 ما بان جوال ' + r.name);
+      Pilot.cartPhone(r.name, phone.replace(/\s/g, ''), phone ? '' : 'ما بان الجوال');
+    } catch (e) { Pilot.cartPhone(name, '', String(e)); }
+  }
+
   var busy = false;
   function once(f) {
     return async function () {
@@ -2300,5 +2458,5 @@
       try { await f.apply(null, arguments); } finally { window.__spBusy = false; }
     };
   }
-  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), reprint: reprint };
+  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), reprint: reprint, followList: once(followList), followBatch: once(followBatch), carts: once(carts), cartPhone: once(cartPhone) };
 })();
