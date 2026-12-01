@@ -496,12 +496,8 @@ public class SallaWebActivity extends Activity {
         endRun();
         Bubble.progress(100, "المتابعة");
         String title = Follow.PAY.equals(kind) ? "🔔 تذكير الدفع" : "📦 أرقام التتبع";
-        String msg = "✅ انرسل: " + ok + (bad == null || bad.isEmpty() ? "" : "
-
-⛔ ما انرسل:
-" + bad);
-        note(title + " — " + msg.replace("
-", " "));
+        String msg = "✅ انرسل: " + ok + (bad == null || bad.isEmpty() ? "" : "\n\n⛔ ما انرسل:\n" + bad);
+        note(title + " — " + msg.replace("\n", " "));
         NoticeActivity.show(this, title, msg);
     }
 
@@ -509,8 +505,7 @@ public class SallaWebActivity extends Activity {
     private void cartFound(String name, String phone, String err) {
         if (phone == null || phone.isEmpty()) {
             note("🛒 " + (err == null ? "" : err));
-            NoticeActivity.show(this, "🛒 " + name, "ما بان جوال العميل في صفحة السلة.
-السلة مفتوحة قدامك في سلة — تقدر تشوفها وتتواصل منها.");
+            NoticeActivity.show(this, "🛒 " + name, "ما بان جوال العميل في صفحة السلة.\nالسلة مفتوحة قدامك في سلة — تقدر تشوفها وتتواصل منها.");
             return;
         }
         org.json.JSONObject j = new org.json.JSONObject();
