@@ -568,5 +568,83 @@
     } catch (e) { Nasher.videoDone(false, String(e)); }
   }
 
-  window.NS = { addVideo: addVideo, tickPledge: tickPledge, fill: fill, startAdd: startAdd, put: put, refresh: refresh, remove: remove, market: market, myAds: myAds, dump: dump, rec: rec, play: play };
+  // ---------------------------------------------------------------- 🛒 find sellers (to buy): read the search, then each ad
+  var AD_RE = /haraj\.com(?:\.sa)?\/(?:[a-z]{2}\/)?(\d{6,})/;
+  // the ad links on this page: number, link, title
+  function collectAds() {
+    var out = [], seen = {};
+    document.querySelectorAll('a[href]').forEach(function (a) {
+      var k = (a.href || '').match(AD_RE);
+      if (!k || seen[k[1]]) return;
+      seen[k[1]] = 1;
+      var t = clean(a.innerText || a.getAttribute('title') || '');
+      if (!t) { var h = a.querySelector('h1,h2,h3,h4,img[alt]'); t = h ? clean(h.innerText || h.alt) : ''; }
+      out.push({ id: k[1], url: a.href.split('?')[0].split('#')[0], title: t.split('\n')[0].slice(0, 90) });
+    });
+    Nasher.adsFound(JSON.stringify(out));
+  }
+  // more results: a «more / next» button, else scroll to the bottom (the page loads more by itself)
+  async function moreAds() {
+    var b = clicks(/^(المزيد|عرض المزيد|اعرض المزيد|تحميل المزيد|حمل المزيد|التالي|الصفحة التالية|›|»|التالي ›)$/, 20)[0];
+    if (b) { await press(b, 'ضغط «' + label(b) + '»'); }
+    else { window.scrollTo(0, document.body.scrollHeight); L('↓ نزلت لتحت'); }
+    await sleep(2500);
+    collectAds();
+  }
+  // the search link didn't work: type into the site's own search box
+  async function searchBox(q) {
+    var f = fields().filter(function (e) { return e.type == 'search' || /بحث|ابحث|search/i.test(nameOf(e)); })[0];
+    if (!f) {
+      var open = clicks(/^(بحث|ابحث|🔍)$/, 10)[0];
+      if (open) { await press(open, 'فتح البحث'); await sleep(800); f = fields().filter(function (e) { return e.type == 'search' || /بحث|ابحث|search/i.test(nameOf(e)); })[0]; }
+    }
+    if (!f) { Nasher.searchFailed('ما لقيت خانة البحث في حراج'); return; }
+    setVal(f, q);
+    await sleep(300);
+    var form = f.closest && f.closest('form');
+    if (form && form.requestSubmit) form.requestSubmit();
+    else {
+      f.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
+      f.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
+      var go = clicks(/^(بحث|ابحث)$/, 10)[0];
+      if (go) await press(go, 'بحث');
+    }
+    L('🔍 بحثت عن «' + q + '»');
+    await sleep(3000);
+    collectAds();
+  }
+  var CITIES = ['الرياض', 'جدة', 'مكة', 'المدينة', 'الدمام', 'الخبر', 'الظهران', 'الأحساء', 'الاحساء', 'الطائف', 'تبوك', 'بريدة', 'عنيزة', 'الرس', 'حائل', 'أبها', 'ابها', 'خميس مشيط', 'جازان', 'جيزان', 'نجران', 'الباحة', 'الجوف', 'سكاكا', 'عرعر', 'القطيف', 'الجبيل', 'ينبع', 'حفر الباطن', 'القريات', 'بيشة', 'الخرج', 'المجمعة', 'الزلفي', 'شقراء', 'الدوادمي', 'القصيم', 'رابغ', 'الليث', 'القنفذة', 'صبيا', 'أبو عريش', 'محايل', 'النماص', 'رفحاء', 'طريف', 'العلا', 'الوجه', 'ضباء', 'املج', 'الكويت', 'دبي', 'البحرين', 'قطر', 'عمان'];
+  // one ad's page: price, city, seller, time, phone numbers written in it
+  function readAd() {
+    try {
+      var raw = pageText(), t = digits(raw);
+      var h1 = document.querySelector('h1');
+      var title = clean(h1 ? h1.innerText : document.title).slice(0, 100);
+      var price = '';
+      var m = t.match(/(?:السعر|سعر|السوم)\s*[:：]?\s*(\d{1,3}(?:[,٬]\d{3})+|\d{2,8})/);
+      if (!m) m = t.match(/(\d{1,3}(?:[,٬]\d{3})+|\d{2,8})(?:\.\d+)?\s*(?:ريال|ر\.س|﷼|sar)/i);
+      if (m) price = m[1].replace(/[,٬]/g, '');
+      var phones = [], seen = {};
+      var flat = t.replace(/[\s\-–.]/g, '');
+      var pr = /(?:\+?966|00966|0)?(5\d{8})/g, p;
+      while ((p = pr.exec(flat))) { if (!seen[p[1]]) { seen[p[1]] = 1; phones.push('0' + p[1]); } }
+      document.querySelectorAll('a[href^="tel:"],a[href*="wa.me"],a[href*="whatsapp"]').forEach(function (a) {
+        var d = digits(a.getAttribute('href')).replace(/\D/g, '').match(/(5\d{8})$/);
+        if (d && !seen[d[1]]) { seen[d[1]] = 1; phones.push('0' + d[1]); }
+      });
+      var city = '';
+      for (var i = 0; i < CITIES.length; i++) {
+        var at = raw.indexOf(CITIES[i]);
+        if (at >= 0 && (city === '' || at < city.at)) city = { name: CITIES[i], at: at };
+      }
+      city = city ? city.name : '';
+      var seller = '';
+      var u = [].filter.call(document.querySelectorAll('a[href]'), function (a) { return /\/users?\/|\/user\/|\/profile/.test(a.getAttribute('href')) && clean(a.innerText); })[0];
+      if (u) seller = clean(u.innerText).split('\n')[0].slice(0, 40);
+      var tm = raw.match(/قبل\s+[^\n]{1,18}/);
+      Nasher.adRead(JSON.stringify({ title: title, price: price, phones: phones, city: city, seller: seller, time: tm ? clean(tm[0]) : '', url: location.href.split('?')[0] }));
+    } catch (e) { Nasher.adRead(JSON.stringify({ error: String(e), url: location.href })); }
+  }
+
+  window.NS = { collectAds: collectAds, moreAds: moreAds, searchBox: searchBox, readAd: readAd, addVideo: addVideo, tickPledge: tickPledge, fill: fill, startAdd: startAdd, put: put, refresh: refresh, remove: remove, market: market, myAds: myAds, dump: dump, rec: rec, play: play };
 })();

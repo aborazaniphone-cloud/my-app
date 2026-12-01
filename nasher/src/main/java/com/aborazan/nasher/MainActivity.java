@@ -55,6 +55,9 @@ public class MainActivity extends Activity {
                 button(this, "🔄 حدّث الكل", WHITE, INK, v -> startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_REFRESH_ALL, true))),
                 button(this, "⚙️ الإعدادات", WHITE, INK, v -> settings())));
         col.addView(row(
+                button(this, "🛒 دوّر بايعين", GOLD, INK, v -> startActivity(new Intent(this, BuyActivity.class))),
+                button(this, "⭐ البايعين المحفوظين", WHITE, INK, v -> startActivity(new Intent(this, BuyActivity.class)))));
+        col.addView(row(
                 button(this, "⬆️ تحديث التطبيق", WHITE, INK, v -> updateNow()),
                 button(this, "ℹ️ نسختك " + Updater.myName(this), PALE, MUTED, v -> updateNow())));
 

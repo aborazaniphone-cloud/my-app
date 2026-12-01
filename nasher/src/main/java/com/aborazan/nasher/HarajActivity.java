@@ -45,7 +45,8 @@ public class HarajActivity extends Activity {
     static final String HOME = "https://haraj.com.sa/";
     static final String EXTRA_PUBLISH = "publish", EXTRA_REFRESH_ALL = "refreshAll", EXTRA_SOLD = "sold",
             EXTRA_MARKET = "market", EXTRA_AD = "ad", EXTRA_TEACH = "teach",
-            EXTRA_ROUND = "round", EXTRA_AUTO = "auto", EXTRA_VIDEO = "video";
+            EXTRA_ROUND = "round", EXTRA_AUTO = "auto", EXTRA_VIDEO = "video",
+            EXTRA_BUY = "buy", EXTRA_BUY_COUNT = "buyCount", EXTRA_OPEN = "open";
 
     private WebView web;
     private TextView status, log;
@@ -141,12 +142,16 @@ public class HarajActivity extends Activity {
         boolean all = i.getBooleanExtra(EXTRA_REFRESH_ALL, false);
         int round = i.getIntExtra(EXTRA_ROUND, -1);
         long vid = i.getLongExtra(EXTRA_VIDEO, 0);
-        i.removeExtra(EXTRA_VIDEO);
+        String buy = i.getStringExtra(EXTRA_BUY), openUrl = i.getStringExtra(EXTRA_OPEN);
+        int buyCount = i.getIntExtra(EXTRA_BUY_COUNT, 30);
+        i.removeExtra(EXTRA_VIDEO); i.removeExtra(EXTRA_BUY); i.removeExtra(EXTRA_OPEN);
         boolean clock = i.getBooleanExtra(EXTRA_AUTO, false);
         i.removeExtra(EXTRA_PUBLISH); i.removeExtra(EXTRA_SOLD); i.removeExtra(EXTRA_TEACH); i.removeExtra(EXTRA_MARKET);
         i.removeExtra(EXTRA_REFRESH_ALL); i.removeExtra(EXTRA_ROUND); i.removeExtra(EXTRA_AUTO);
         if (clock) wake();
         if (round >= 0) { Reminder.cancelNotice(this, 4); web.postDelayed(() -> startRound(round), 2500); }
+        else if (buy != null) web.postDelayed(() -> startBuy(buy, buyCount), 800);
+        else if (openUrl != null && openUrl.startsWith("http")) web.loadUrl(openUrl);
         else if (vid != 0) web.postDelayed(() -> startVideo(vid, false), 1500);
         else if (teach != 0) startTeach(teach);
         else if (pub != 0) { if (clock) { autoMode = true; Reminder.cancelNotice(this, 4); } startPublish(pub); }
@@ -172,6 +177,7 @@ public class HarajActivity extends Activity {
             chips.addView(chip("⏹ خلصت — احفظ الخطوات (" + recSteps.size() + ")", GOLD, v -> finishTeach(null)));
             chips.addView(chip("✕ إلغاء التعليم", PALE, v -> { recording = false; job = ""; note("✕ ألغيت التعليم"); buildChips(); }));
         }
+        if ("buy".equals(job)) chips.addView(chip("⏹ وقّف واعرض اللي جمعته", RED, v -> finishBuy("وقّفته أنت")));
         if (playing) chips.addView(chip("⏹ وقّف النشر", RED, v -> { stopPlay(); note("⏹ وقّفت النشر — كمّل أنت"); buildChips(); }));
         if (a != null && ("publish".equals(job) || "teach".equals(job))) {
             chips.addView(chip("🔗 هذا رابط إعلاني", PALE, v -> saveLink(web.getUrl(), true)));
@@ -837,6 +843,129 @@ public class HarajActivity extends Activity {
         if (autoMode) endAuto("✅ نشرت «" + a.title + "» من الطابور\n" + Ad.queue(this).size() + " إعلان باقي في الطابور", true);
     }
 
+    // ------------------------------------------------------------------ 🛒 find sellers (to buy)
+
+    private String buyQuery = "", buyStage = "";
+    private int buyCount, buyIdx, noGrowth;
+    private boolean searchBoxTried, expectBuyAd;
+    private final List<JSONObject> buyLinks = new ArrayList<>();
+    private final java.util.Set<String> buySeen = new java.util.HashSet<>();
+    private JSONArray buyResults = new JSONArray();
+    private final Runnable buyNext = this::readNext;
+
+    private void startBuy(String q, int count) {
+        stopRun(); stopPlay(); recording = false;
+        job = "buy"; buyQuery = q; buyCount = Math.max(1, count); buyStage = "search";
+        buyLinks.clear(); buySeen.clear(); buyResults = new JSONArray();
+        buyIdx = 0; noGrowth = 0; searchBoxTried = false;
+        lines.setLength(0);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        note("🛒 أدوّر على «" + q + "» — أبي " + buyCount + " إعلان");
+        status.setText("🔍 يبحث في حراج…");
+        buildChips();
+        armTimeout(45_000, () -> { if ("search".equals(buyStage)) { if (buyLinks.isEmpty()) trySearchBox(); else beginRead(); } });
+        web.loadUrl(HOME + "search/" + Uri.encode(q));
+    }
+
+    private void trySearchBox() {
+        if (searchBoxTried) { finishBuy("ما لقيت إعلانات لـ«" + buyQuery + "»"); return; }
+        searchBoxTried = true;
+        note("🔍 رابط البحث ما جاب شيء، أجرب خانة البحث في حراج");
+        run("NS.searchBox(" + JSONObject.quote(buyQuery) + ")");
+    }
+
+    private void onAdsFound(String json) {
+        if (!"buy".equals(job) || !"search".equals(buyStage)) return;
+        int before = buyLinks.size();
+        try {
+            JSONArray a = new JSONArray(json);
+            for (int i = 0; i < a.length() && buyLinks.size() < buyCount; i++) {
+                JSONObject o = a.getJSONObject(i);
+                if (buySeen.add(o.optString("id"))) buyLinks.add(o);
+            }
+        } catch (Exception ignored) {}
+        int got = buyLinks.size() - before;
+        status.setText("🔍 لقيت " + buyLinks.size() + " من " + buyCount + " إعلان…");
+        if (buyLinks.size() >= buyCount) { beginRead(); return; }
+        if (buyLinks.isEmpty() && !searchBoxTried) { trySearchBox(); return; }
+        noGrowth = got == 0 ? noGrowth + 1 : 0;
+        if (noGrowth >= 3) {
+            if (buyLinks.isEmpty()) { finishBuy("ما لقيت إعلانات لـ«" + buyQuery + "»"); return; }
+            note("ℹ️ حراج ما عنده أكثر من " + buyLinks.size() + " إعلان لهذا البحث");
+            beginRead();
+            return;
+        }
+        armTimeout(45_000, () -> { if ("search".equals(buyStage)) beginRead(); });
+        web.postDelayed(() -> { if ("search".equals(buyStage)) run("NS.moreAds()"); }, 1200);
+    }
+
+    private void beginRead() {
+        if (!"buy".equals(job) || "read".equals(buyStage)) return;
+        cancelTimeout();
+        if (buyLinks.isEmpty()) { finishBuy("ما لقيت إعلانات"); return; }
+        buyStage = "read";
+        buyIdx = 0;
+        note("📖 أقرأ " + buyLinks.size() + " إعلان واحد واحد");
+        readNext();
+    }
+
+    private void readNext() {
+        if (!"buy".equals(job) || !"read".equals(buyStage)) return;
+        if (buyIdx >= buyLinks.size()) { finishBuy(null); return; }
+        JSONObject o = buyLinks.get(buyIdx);
+        status.setText("📖 " + (buyIdx + 1) + " من " + buyLinks.size() + ": " + o.optString("title"));
+        expectBuyAd = true;
+        armTimeout(40_000, () -> onAdRead("{\"error\":\"الصفحة ما فتحت\"}"));
+        web.loadUrl(o.optString("url"));
+    }
+
+    private void onAdRead(String json) {
+        if (!"buy".equals(job) || !"read".equals(buyStage) || buyIdx >= buyLinks.size()) return;
+        cancelTimeout();
+        expectBuyAd = false;
+        JSONObject link = buyLinks.get(buyIdx);
+        try {
+            JSONObject r = new JSONObject(json);
+            JSONObject row = new JSONObject()
+                    .put("id", link.optString("id"))
+                    .put("url", link.optString("url"))
+                    .put("title", r.optString("title").isEmpty() ? link.optString("title") : r.optString("title"))
+                    .put("price", r.optString("price"))
+                    .put("city", r.optString("city"))
+                    .put("seller", r.optString("seller"))
+                    .put("time", r.optString("time"))
+                    .put("phones", r.optJSONArray("phones") == null ? new JSONArray() : r.optJSONArray("phones"));
+            if (r.has("error") && row.optString("title").isEmpty()) row.put("title", "(ما انقرأ)");
+            buyResults.put(row);
+            Buy.results(this, buyResults); // kept as it goes: stopping halfway loses nothing
+            JSONArray ph = row.optJSONArray("phones");
+            note((buyIdx + 1) + ") " + row.optString("title") + (row.optString("price").isEmpty() ? "" : " · " + row.optString("price") + " ريال")
+                    + (ph.length() > 0 ? " · 📞" : ""));
+        } catch (Exception e) { note("⛔ " + e); }
+        buyIdx++;
+        if (buyIdx >= buyLinks.size()) { finishBuy(null); return; }
+        long wait = 4000 + (long) (Math.random() * 3000);
+        web.postDelayed(buyNext, wait);
+    }
+
+    private void finishBuy(String why) {
+        if (!"buy".equals(job)) return;
+        cancelTimeout();
+        web.removeCallbacks(buyNext);
+        job = ""; buyStage = "";
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        Buy.results(this, buyResults);
+        buildChips();
+        int n = buyResults.length(), phones = 0;
+        for (int i = 0; i < n; i++) { JSONArray p = buyResults.optJSONObject(i).optJSONArray("phones"); if (p != null && p.length() > 0) phones++; }
+        status.setText("🛒 خلص: " + n + " إعلان");
+        new AlertDialog.Builder(this)
+                .setTitle(n > 0 ? "🛒 قرأت " + n + " إعلان" : "🛒 ما لقيت شيء")
+                .setMessage((why == null ? "" : why + "\n\n") + (n > 0 ? "📞 " + phones + " منها فيها رقم، والباقي تراسلهم من محادثة حراج." : "جرّب كلمة ثانية، أو أرسل لي «📄 انسخ الصفحة» من صفحة البحث."))
+                .setPositiveButton(n > 0 ? "اعرض القائمة" : "تمام", (d, w) -> { if (n > 0) { startActivity(new Intent(this, BuyActivity.class)); finish(); } })
+                .show();
+    }
+
     // ------------------------------------------------------------------ page events
 
     private void pageReady(String url) {
@@ -844,6 +973,11 @@ public class HarajActivity extends Activity {
         if (recording) {
             Ad ra = Ad.get(this, adId);
             web.postDelayed(() -> run("NS.rec(" + (ra == null ? "null" : adJson(ra).toString()) + ")"), 700);
+            return;
+        }
+        if ("buy".equals(job)) {
+            if ("search".equals(buyStage)) web.postDelayed(() -> { if ("search".equals(buyStage)) run("NS.collectAds()"); }, 2500);
+            else if ("read".equals(buyStage) && expectBuyAd && Ad.isAdUrl(url)) { expectBuyAd = false; web.postDelayed(() -> run("NS.readAd()"), 2000); }
             return;
         }
         if ("video".equals(job) && expectAd && Ad.isAdUrl(url)) {
@@ -933,6 +1067,9 @@ public class HarajActivity extends Activity {
         @JavascriptInterface public void playStopped(int i, String why) { runOnUiThread(() -> HarajActivity.this.playStopped(i, why)); }
         @JavascriptInterface public void playEnded() { runOnUiThread(() -> HarajActivity.this.playEnded()); }
         @JavascriptInterface public boolean photosGiven() { return photosGiven; }
+        @JavascriptInterface public void adsFound(String json) { runOnUiThread(() -> onAdsFound(json)); }
+        @JavascriptInterface public void searchFailed(String msg) { runOnUiThread(() -> { if (buyLinks.isEmpty()) finishBuy(msg); else beginRead(); }); }
+        @JavascriptInterface public void adRead(String json) { runOnUiThread(() -> onAdRead(json)); }
         @JavascriptInterface public void tap(float x, float y, float w) { runOnUiThread(() -> tapAt(x, y, w)); }
         @JavascriptInterface public void videoArm() { runOnUiThread(() -> { videoArmed = true; videoGiven = false; }); }
         @JavascriptInterface public boolean videoGiven() { return videoGiven; }
