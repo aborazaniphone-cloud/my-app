@@ -1372,16 +1372,16 @@
     var view = function () { return orderView(no) || orderView(); };
     var b = await until(function () {
       var v = view(); if (!v) return null;
-      var c = buttons('إرسال رابط الدفع').filter(function (e) { return v.contains(e) && !e.disabled && !e.hasAttribute('disabled'); });
-      if (c.length < 2) return c[0] || null;
-      // two of them (split button): the text part sends Salla's own message to the customer — never that one;
-      // the part with the aria-label opens the menu with «نسخ رابط الدفع»
-      return c.filter(function (e) { return clean(e.getAttribute && e.getAttribute('aria-label')) == 'إرسال رابط الدفع'; })[0] || null;
+      // a split button: the text part sends Salla's own message to the customer — never that one, even alone;
+      // only the part with the aria-label (it opens the menu with «نسخ رابط الدفع») is pressed
+      return buttons('إرسال رابط الدفع').filter(function (e) {
+        return v.contains(e) && !e.disabled && !e.hasAttribute('disabled') && clean(e.getAttribute && e.getAttribute('aria-label')) == 'إرسال رابط الدفع';
+      })[0] || null;
     }, 10000, 'زر قائمة «إرسال رابط الدفع» في الطلب');
-    if (!b) return '';
+    if (!b) { L('⛔ ما لقيت زر قائمة «إرسال رابط الدفع» — ما ضغطت شي (عشان سلة ما ترسل بنفسها)'); return ''; }
     await press(b, 'إرسال رابط الدفع');
     var cp = await until(function () { var d = dialogWith('نسخ رابط الدفع'); return d ? inside(d, 'نسخ رابط الدفع') : null; }, 8000, 'نافذة «نسخ رابط الدفع»');
-    if (!cp) return '';
+    if (!cp) { L('⛔ نافذة «نسخ رابط الدفع» ما طلعت — ما ضغطت شي ثاني'); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return ''; }
     await sleep(400);
     await press(cp, 'نسخ رابط الدفع');
     var link = await until(function () { var m = String(window.__copied || '').match(/https?:\/\/\S+/); return m ? m[0] : null; }, 4000, null);
