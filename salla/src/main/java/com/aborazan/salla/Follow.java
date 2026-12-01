@@ -30,7 +30,7 @@ final class Follow {
     static final String CH = "follow";
     private static final long KEEP = 60L * 24 * 3600 * 1000;
 
-    static SharedPreferences p(Context c) { return c.getSharedPreferences("follow", Context.MODE_PRIVATE); }
+    static SharedPreferences p(Context c) { return c.getSharedPreferences("follow" + Stores.suffix(c), Context.MODE_PRIVATE); }
 
     /** The status button's words in Salla's orders list. */
     static String status(String kind) {

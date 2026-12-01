@@ -318,6 +318,7 @@ public class Bubble extends AccessibilityService {
             }
         });
         bubble.setOnClickListener(v -> {
+            if (Stores.count(this) > 1) toast("🏪 " + Stores.activeName(this));
             {
                 int[] at = new int[2];
                 bubble.getLocationOnScreen(at);

@@ -129,6 +129,7 @@ public class MainActivity extends Activity {
         TextView ver = tv(this, "النسخة " + myName(), 12, MUTED, false);
         ver.setGravity(android.view.Gravity.CENTER);
         list.addView(ver);
+        list.addView(button(this, "🏪 المتجر المفعّل: " + Stores.activeName(this) + "  ▾", TEAL, WHITE, v -> storesDialog()), full(this, 50, 8));
         onboarding();
 
         // ---- setup
@@ -175,6 +176,92 @@ public class MainActivity extends Activity {
         }), full(this, 44, 8));
         list.addView(setup);
 
+    }
+
+    // ------------------------------------------------------------------ 🏪 the stores
+
+    private void storesDialog() {
+        org.json.JSONArray a = Stores.all(this);
+        String act = Stores.active(this);
+        int n = a.length();
+        String[] items = new String[n + 3];
+        for (int i = 0; i < n; i++) {
+            org.json.JSONObject o = a.optJSONObject(i);
+            items[i] = (o.optString("id").equals(act) ? "✅ " : "🏪 ") + o.optString("name");
+        }
+        items[n] = "➕ أضف متجر";
+        items[n + 1] = "✏️ غيّر اسم المتجر المفعّل";
+        items[n + 2] = "🗑️ احذف متجر";
+        new AlertDialog.Builder(this).setTitle("🏪 المتاجر")
+                .setItems(items, (d, i) -> {
+                    if (i < n) {
+                        org.json.JSONObject o = a.optJSONObject(i);
+                        if (o.optString("id").equals(act)) return;
+                        new AlertDialog.Builder(this).setTitle("🏪 " + o.optString("name"))
+                                .setMessage("تبدّل للمتجر هذا؟\nالفقاعة والطلبات والمتابعة والتقرير كلها بتمشي عليه.\nوإذا فيه طلب شغّال الحين بيوقف.")
+                                .setPositiveButton("بدّل", (x, y) -> {
+                                    Stores.switchTo(this, o.optString("id"));
+                                    toast("🏪 المتجر المفعّل: " + o.optString("name"));
+                                    render();
+                                })
+                                .setNegativeButton("إلغاء", null).show();
+                    } else if (i == n) addStore();
+                    else if (i == n + 1) renameStore();
+                    else removeStore();
+                })
+                .setNegativeButton("إغلاق", null).show();
+    }
+
+    private void addStore() {
+        if (!Stores.multi()) {
+            new AlertDialog.Builder(this).setTitle("🏪 أكثر من متجر")
+                    .setMessage("جوالك ما يدعم حفظ أكثر من دخول للحين. حدّث «عارض الويب» من متجر قوقل بلاي وارجع جرّب.")
+                    .setPositiveButton("تمام", null).show();
+            return;
+        }
+        EditText name = input(this, "", "اسم المتجر", false);
+        LinearLayout box = column(this);
+        box.addView(name, full(this, 48, 4));
+        new AlertDialog.Builder(this).setTitle("➕ متجر جديد").setView(box)
+                .setPositiveButton("أضف", (d, w) -> {
+                    String nm = name.getText().toString().trim();
+                    if (nm.isEmpty()) { toast("اكتب اسم المتجر"); return; }
+                    String id = Stores.add(this, nm);
+                    Stores.switchTo(this, id);
+                    render();
+                    toast("🏪 سجّل دخولك في سلة لمتجر " + nm);
+                    startActivity(new Intent(this, SallaWebActivity.class));
+                })
+                .setNegativeButton("إلغاء", null).show();
+    }
+
+    private void renameStore() {
+        EditText name = input(this, Stores.activeName(this), "اسم المتجر", false);
+        LinearLayout box = column(this);
+        box.addView(name, full(this, 48, 4));
+        new AlertDialog.Builder(this).setTitle("✏️ اسم المتجر").setView(box)
+                .setPositiveButton("حفظ", (d, w) -> {
+                    String nm = name.getText().toString().trim();
+                    if (!nm.isEmpty()) { Stores.rename(this, Stores.active(this), nm); render(); }
+                })
+                .setNegativeButton("إلغاء", null).show();
+    }
+
+    private void removeStore() {
+        org.json.JSONArray a = Stores.all(this);
+        String act = Stores.active(this);
+        java.util.List<String> ids = new java.util.ArrayList<>(), names = new java.util.ArrayList<>();
+        for (int i = 0; i < a.length(); i++) {
+            org.json.JSONObject o = a.optJSONObject(i);
+            if (!o.optString("id").equals(act)) { ids.add(o.optString("id")); names.add(o.optString("name")); }
+        }
+        if (ids.isEmpty()) { toast("ما فيه متجر ثاني تحذفه (المتجر المفعّل ما ينحذف)"); return; }
+        new AlertDialog.Builder(this).setTitle("🗑️ أي متجر تحذف؟")
+                .setItems(names.toArray(new String[0]), (d, i) -> new AlertDialog.Builder(this).setTitle("🗑️ " + names.get(i))
+                        .setMessage("بيمسح دخوله في سلة وكل إعداداته ورسائله وتقريره ومتابعته من التطبيق.\nالمتجر نفسه في سلة ما يتأثر.")
+                        .setPositiveButton("احذف", (x, y) -> { if (Stores.remove(this, ids.get(i))) { toast("انحذف"); render(); } })
+                        .setNegativeButton("إلغاء", null).show())
+                .setNegativeButton("إلغاء", null).show();
     }
 
     /** 🏪 Can this phone keep one Salla login per store? (the in-app browser's profiles) */

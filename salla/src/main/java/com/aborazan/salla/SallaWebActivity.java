@@ -77,13 +77,14 @@ public class SallaWebActivity extends Activity {
         root.addView(log);
 
         web = new WebView(this);
+        Stores.attach(this, web); // 🏪 the active store's login
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
-        CookieManager cm = CookieManager.getInstance();
+        CookieManager cm = Stores.cookies(SallaWebActivity.this);
         cm.setAcceptCookie(true);
         cm.setAcceptThirdPartyCookies(web, true);
         web.addJavascriptInterface(new Bridge(), "Pilot");
@@ -95,6 +96,7 @@ public class SallaWebActivity extends Activity {
             // a link or window.open to a new window (the shipping label): load it in a throwaway view just to learn its address
             @Override public boolean onCreateWindow(WebView v, boolean dialog, boolean user, android.os.Message msg) {
                 WebView w = new WebView(SallaWebActivity.this);
+                Stores.attach(SallaWebActivity.this, w);
                 w.setWebViewClient(new WebViewClient() {
                     boolean got;
                     @Override public boolean shouldOverrideUrlLoading(WebView x, android.webkit.WebResourceRequest r) { take(r.getUrl().toString()); return true; }
@@ -119,7 +121,7 @@ public class SallaWebActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageStarted(WebView v, String url, Bitmap f) { showStatus(url, false); }
             @Override public void onPageFinished(WebView v, String url) {
-                showStatus(url, true); CookieManager.getInstance().flush();
+                showStatus(url, true); Stores.cookies(SallaWebActivity.this).flush();
                 if (url != null && url.contains("s.salla.sa")) run("0"); // the window.open / download catcher, also for his own taps
                 maybeRunPending(url);
                 maybeRunCarts(url);
@@ -151,6 +153,9 @@ public class SallaWebActivity extends Activity {
     private String lastCall;       // the call that ran (for one retry if the orders page wasn't up)
     private boolean pageRetried, aborted;
     private static SallaWebActivity live;
+
+    /** 🏪 Another store chosen: this screen (on the old store's login) closes. */
+    static void closeForSwitch() { if (live != null) live.finish(); }
     private boolean intlBatch;     // «طلب دولي»: the papers go to his own number, one order after another
     private String intlStaff = "";
 
@@ -688,9 +693,10 @@ public class SallaWebActivity extends Activity {
         invDone = false;
         stage("يفتح الفاتورة في الخلفية…", t0);
         invWeb = new WebView(this);
+        Stores.attach(this, invWeb);
         invWeb.getSettings().setJavaScriptEnabled(true);
         invWeb.getSettings().setDomStorageEnabled(true);
-        CookieManager.getInstance().setAcceptThirdPartyCookies(invWeb, true);
+        Stores.cookies(SallaWebActivity.this).setAcceptThirdPartyCookies(invWeb, true);
         root.addView(invWeb, new LinearLayout.LayoutParams(1, 1)); // on screen as one dot: some phones only print a shown page
         final boolean[] loaded = {false};
         invWeb.setWebViewClient(new WebViewClient() {
@@ -906,7 +912,7 @@ public class SallaWebActivity extends Activity {
         note("📥 فتح ملف: " + (url.length() > 90 ? url.substring(0, 90) + "…" : url));
         if (url.startsWith("blob:") || url.startsWith("data:")) return; // the page's own catcher reads those
         final java.io.File out = new java.io.File(Waybill.dir(this), fileName());
-        final String cookies = CookieManager.getInstance().getCookie(url);
+        final String cookies = Stores.cookies(SallaWebActivity.this).getCookie(url);
         final String ua = web.getSettings().getUserAgentString();
         new Thread(() -> {
             try {
@@ -952,9 +958,10 @@ public class SallaWebActivity extends Activity {
         note("📄 البوليصة صفحة — أطبعها PDF…");
         if (labelWeb != null) { root.removeView(labelWeb); labelWeb.destroy(); }
         labelWeb = new WebView(this);
+        Stores.attach(this, labelWeb);
         labelWeb.getSettings().setJavaScriptEnabled(true);
         labelWeb.getSettings().setDomStorageEnabled(true);
-        CookieManager.getInstance().setAcceptThirdPartyCookies(labelWeb, true);
+        Stores.cookies(SallaWebActivity.this).setAcceptThirdPartyCookies(labelWeb, true);
         root.addView(labelWeb, new LinearLayout.LayoutParams(1, 1));
         final boolean[] once = {false};
         labelWeb.setWebViewClient(new WebViewClient() {
@@ -1242,6 +1249,6 @@ public class SallaWebActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        CookieManager.getInstance().flush();
+        Stores.cookies(SallaWebActivity.this).flush();
     }
 }

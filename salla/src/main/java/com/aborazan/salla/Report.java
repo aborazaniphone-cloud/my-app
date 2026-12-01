@@ -27,7 +27,7 @@ final class Report {
     static final String CH = "report";
     private static final long KEEP = 62L * 24 * 3600 * 1000; // two months
 
-    static SharedPreferences p(Context c) { return c.getSharedPreferences("report", Context.MODE_PRIVATE); }
+    static SharedPreferences p(Context c) { return c.getSharedPreferences("report" + Stores.suffix(c), Context.MODE_PRIVATE); }
 
     private static synchronized JSONArray events(Context c) {
         try { return new JSONArray(p(c).getString("ev", "[]")); } catch (Exception e) { return new JSONArray(); }
