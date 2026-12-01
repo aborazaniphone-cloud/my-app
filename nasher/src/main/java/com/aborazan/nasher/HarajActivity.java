@@ -45,7 +45,7 @@ public class HarajActivity extends Activity {
     static final String HOME = "https://haraj.com.sa/";
     static final String EXTRA_PUBLISH = "publish", EXTRA_REFRESH_ALL = "refreshAll", EXTRA_SOLD = "sold",
             EXTRA_MARKET = "market", EXTRA_AD = "ad", EXTRA_TEACH = "teach",
-            EXTRA_ROUND = "round", EXTRA_AUTO = "auto";
+            EXTRA_ROUND = "round", EXTRA_AUTO = "auto", EXTRA_VIDEO = "video";
 
     private WebView web;
     private TextView status, log;
@@ -140,11 +140,14 @@ public class HarajActivity extends Activity {
         String q = i.getStringExtra(EXTRA_MARKET);
         boolean all = i.getBooleanExtra(EXTRA_REFRESH_ALL, false);
         int round = i.getIntExtra(EXTRA_ROUND, -1);
+        long vid = i.getLongExtra(EXTRA_VIDEO, 0);
+        i.removeExtra(EXTRA_VIDEO);
         boolean clock = i.getBooleanExtra(EXTRA_AUTO, false);
         i.removeExtra(EXTRA_PUBLISH); i.removeExtra(EXTRA_SOLD); i.removeExtra(EXTRA_TEACH); i.removeExtra(EXTRA_MARKET);
         i.removeExtra(EXTRA_REFRESH_ALL); i.removeExtra(EXTRA_ROUND); i.removeExtra(EXTRA_AUTO);
         if (clock) wake();
         if (round >= 0) { Reminder.cancelNotice(this, 4); web.postDelayed(() -> startRound(round), 2500); }
+        else if (vid != 0) web.postDelayed(() -> startVideo(vid, false), 1500);
         else if (teach != 0) startTeach(teach);
         else if (pub != 0) { if (clock) { autoMode = true; Reminder.cancelNotice(this, 4); } startPublish(pub); }
         else if (sold != 0) startSold(sold);
@@ -171,15 +174,6 @@ public class HarajActivity extends Activity {
         }
         if (playing) chips.addView(chip("⏹ وقّف النشر", RED, v -> { stopPlay(); note("⏹ وقّفت النشر — كمّل أنت"); buildChips(); }));
         if (a != null && ("publish".equals(job) || "teach".equals(job))) {
-            if (!recording) chips.addView(chip("🤖 عبّي الإعلان", GOLD, v -> fill()));
-            if (!a.title.isEmpty()) chips.addView(chip("📝 العنوان", PALE, v -> put(a.title)));
-            if (!a.body.isEmpty()) chips.addView(chip("📄 الوصف", PALE, v -> put(a.body)));
-            if (!a.price.isEmpty()) chips.addView(chip("💰 السعر", PALE, v -> put(a.price)));
-            if (!a.photos.isEmpty()) chips.addView(chip("🖼 الصور (" + a.photos.size() + ")", PALE, v -> {
-                photoArmed = true;
-                photoNext = 0;
-                Toast.makeText(this, "اضغط زر إضافة الصور في حراج، وصور الإعلان تنحط لحالها", Toast.LENGTH_LONG).show();
-            }));
             chips.addView(chip("🔗 هذا رابط إعلاني", PALE, v -> saveLink(web.getUrl(), true)));
         }
         if (running) chips.addView(chip("⏹ وقّف", RED, v -> { stopRun(); note("⏹ وقّفت"); buildChips(); }));
@@ -219,10 +213,17 @@ public class HarajActivity extends Activity {
             web.loadUrl(HOME);
             return;
         }
-        note("🚀 نشر: " + a.title);
-        note("١) يفتح «أضف إعلان»  ٢) اختر القسم إذا سألك  ٣) اضغط «🤖 عبّي الإعلان»");
-        pendingAdd = true;
-        if (web.getProgress() == 100) web.loadUrl(HOME);
+        // no learnt steps yet: this first one is published while learning
+        startTeach(id);
+    }
+
+    /** The ad as the page script needs it. */
+    private JSONObject adJson(Ad a) {
+        JSONObject j = new JSONObject();
+        try {
+            j.put("title", a.title).put("body", a.body).put("price", a.price).put("city", a.city).put("hasVideo", a.hasVideo());
+        } catch (Exception ignored) {}
+        return j;
     }
 
     private boolean pendingAdd;
@@ -286,8 +287,24 @@ public class HarajActivity extends Activity {
 
     private boolean chooseFiles(ValueCallback<Uri[]> cb, WebChromeClient.FileChooserParams p) {
         Ad a = adId == 0 ? null : Ad.get(this, adId);
+        boolean ours = a != null && ("publish".equals(job) || "teach".equals(job) || "video".equals(job));
+        boolean wantsVideo = false, wantsImage = false;
+        for (String t : p.getAcceptTypes() == null ? new String[0] : p.getAcceptTypes()) {
+            String x = t == null ? "" : t.toLowerCase();
+            if (x.contains("video") || x.contains("mp4") || x.contains("mov")) wantsVideo = true;
+            if (x.contains("image") || x.contains("jpg") || x.contains("jpeg") || x.contains("png")) wantsImage = true;
+        }
+        boolean generic = !wantsVideo && !wantsImage;
+        // his ad's video: when Haraj asks for a video (or the video button was just tapped)
+        if (ours && a.hasVideo() && ((wantsVideo && !wantsImage) || ("video".equals(job) && (wantsVideo || generic)) || (videoArmed && (wantsVideo || generic)))) {
+            videoGiven = true;
+            videoArmed = false;
+            cb.onReceiveValue(new Uri[]{Uri.parse(a.video)});
+            note("🎬 أعطى حراج الفيديو");
+            return true;
+        }
         // publishing one of his ads: Haraj gets that ad's own photos (⭐ first), never the phone's gallery
-        if (a != null && ("publish".equals(job) || "teach".equals(job)) && !a.photos.isEmpty()) {
+        if (ours && !a.photos.isEmpty() && !(wantsVideo && !wantsImage)) {
             photosGiven = true;
             boolean many = p.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE;
             List<Uri> out = new ArrayList<>();
@@ -309,6 +326,53 @@ public class HarajActivity extends Activity {
     }
 
     private ValueCallback<Uri[]> pickCb;
+    private boolean videoArmed, videoGiven;
+
+    // ------------------------------------------------------------------ 🎬 the video, on the ad's own page in Haraj
+
+    private boolean videoChained; // straight after publishing (a scheduled run ends after it)
+
+    private void startVideo(long id, boolean chained) {
+        Ad a = Ad.get(this, id);
+        if (a == null || !a.hasUrl() || !a.hasVideo()) { if (chained && autoMode) endAuto("✅ نشرت «" + (a == null ? "" : a.title) + "»", true); return; }
+        adId = id; job = "video"; videoChained = chained; videoGiven = false; videoArmed = false;
+        note("🎬 يرفع الفيديو لإعلان «" + a.title + "»");
+        expectAd = true;
+        armTimeout(120_000, () -> videoDone(false, "ما خلص رفع الفيديو خلال دقيقتين"));
+        web.loadUrl(a.harajUrl);
+    }
+
+    private void videoDone(boolean ok, String msg) {
+        if (!"video".equals(job)) return;
+        cancelTimeout();
+        Ad a = Ad.get(this, adId);
+        String t = a == null ? "" : a.title;
+        note((ok ? "🎬 " : "⛔ ") + msg);
+        job = ""; adId = 0;
+        buildChips();
+        if (videoChained && autoMode) { endAuto((ok ? "✅ نشرت «" + t + "» مع الفيديو" : "✅ نشرت «" + t + "» — ⚠️ الفيديو: " + msg), true); return; }
+        new AlertDialog.Builder(this).setTitle(ok ? "🎬 الفيديو" : "⛔ الفيديو ما انرفع")
+                .setMessage(msg + (ok ? "" : "\n\nارفعه بنفسك من صفحة الإعلان، أو أرسل لي «📄 انسخ الصفحة» عشان أضبطه."))
+                .setPositiveButton("تمام", null).show();
+    }
+
+    /** A real finger tap at a spot of the page (CSS pixels): file pickers open only for real taps. */
+    private void tapAt(float cssX, float cssY, float innerWidth) {
+        float k = innerWidth > 0 ? web.getWidth() / innerWidth : getResources().getDisplayMetrics().density;
+        float x = cssX * k, y = cssY * k;
+        long t = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0);
+        down.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+        web.dispatchTouchEvent(down);
+        down.recycle();
+        web.postDelayed(() -> {
+            long u = android.os.SystemClock.uptimeMillis();
+            android.view.MotionEvent up = android.view.MotionEvent.obtain(t, u, android.view.MotionEvent.ACTION_UP, x, y, 0);
+            up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+            web.dispatchTouchEvent(up);
+            up.recycle();
+        }, 70);
+    }
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
@@ -605,10 +669,9 @@ public class HarajActivity extends Activity {
         adId = id; job = "teach"; recording = true; published = false; filledOnce = false; photoArmed = false; photoNext = 0;
         recSteps.clear();
         lines.setLength(0);
-        note("🎓 انشر الإعلان بنفسك من «أضف إعلان» إلى زر النشر. أنا أسجّل كل زر تضغطه.");
-        note("✍️ للعنوان والوصف والسعر: اضغط على الخانة، وبعدها الزر فوق (📝 📄 💰).");
+        note("🎓 أول مرة: اختر أنت القسم والمدينة، والباقي أعبّيه لحالي. أسجّل كل زر تضغطه.");
         new AlertDialog.Builder(this).setTitle("🎓 علّمني الخطوات")
-                .setMessage("انشر «" + a.title + "» بنفسك هنا مرة وحدة:\n\n١) اضغط «أضف إعلان»\n٢) اختر القسم والمدينة وكل اللي يطلبه حراج\n٣) اكتب العنوان والوصف والسعر (أو اضغط الخانة وبعدها الأزرار فوق)\n٤) حط الصور\n٥) اضغط زر النشر\n\nأسجّل كل خطوة، والمرة الجاية أسويها كلها بدالك.")
+                .setMessage("هذا أول إعلان، فأتعلم منك الخطوات مرة وحدة:\n\n١) اضغط «أضف إعلان»\n٢) اختر القسم والمدينة وكل اللي يطلبه حراج\n٣) العنوان والوصف والسعر والصور والتعهد بالعمولة أعبّيها لحالي أول ما تطلع صفحتها\n٤) اضغط زر النشر\n\nأسجّل كل خطوة، ومن الإعلان الجاي أسويها كلها بدالك.")
                 .setPositiveButton("ابدأ", null).show();
         web.loadUrl(HOME);
     }
@@ -663,6 +726,9 @@ public class HarajActivity extends Activity {
                     Ad x = Ad.get(this, adId);
                     if (x != null) { x.recipe = n; if (x.category.isEmpty()) x.category = n; x.save(this); }
                     note("✅ حفظت «" + n + "» — المرة الجاية «🚀 انشر» يسويها كلها");
+                    boolean hadVideo = false;
+                    for (int k = 0; k < steps.length(); k++) if ("video".equals(steps.optJSONObject(k).optString("kind"))) hadVideo = true;
+                    if (adUrl != null && x != null && x.hasVideo() && !hadVideo) { long vid = x.id; web.postDelayed(() -> startVideo(vid, false), 1500); }
                     job = ""; adId = 0;
                     buildChips();
                 })
@@ -683,7 +749,7 @@ public class HarajActivity extends Activity {
         if (a == null) { stopPlay(); return; }
         if (playNext >= playSteps.length()) { playEnded(); return; }
         try {
-            JSONObject ad = new JSONObject().put("title", a.title).put("body", a.body).put("price", a.price).put("city", a.city);
+            JSONObject ad = adJson(a);
             run("NS.play(" + playSteps + "," + ad + "," + playNext + ",false)");
         } catch (Exception e) { playStopped(playNext, String.valueOf(e)); }
     }
@@ -700,7 +766,7 @@ public class HarajActivity extends Activity {
             Prefs.lastPublish(this, System.currentTimeMillis());
             try {
                 Ad a = Ad.get(this, adId);
-                JSONObject ad = new JSONObject().put("title", a.title).put("body", a.body).put("price", a.price).put("city", a.city);
+                JSONObject ad = adJson(a);
                 run("NS.play(" + playSteps + "," + ad + "," + i + ",true)");
             } catch (Exception e) { playStopped(i, String.valueOf(e)); }
         };
@@ -767,6 +833,7 @@ public class HarajActivity extends Activity {
         Toast.makeText(this, "✅ انشر الإعلان", Toast.LENGTH_LONG).show();
         job = ""; adId = 0; published = false;
         buildChips();
+        if (a.hasVideo()) { long vid = a.id; web.postDelayed(() -> startVideo(vid, true), 2500); return; }
         if (autoMode) endAuto("✅ نشرت «" + a.title + "» من الطابور\n" + Ad.queue(this).size() + " إعلان باقي في الطابور", true);
     }
 
@@ -774,7 +841,16 @@ public class HarajActivity extends Activity {
 
     private void pageReady(String url) {
         if (url == null) return;
-        if (recording) { web.postDelayed(() -> run("NS.rec()"), 700); return; }
+        if (recording) {
+            Ad ra = Ad.get(this, adId);
+            web.postDelayed(() -> run("NS.rec(" + (ra == null ? "null" : adJson(ra).toString()) + ")"), 700);
+            return;
+        }
+        if ("video".equals(job) && expectAd && Ad.isAdUrl(url)) {
+            expectAd = false;
+            web.postDelayed(() -> run("NS.addVideo()"), 2500);
+            return;
+        }
         if (playing) { web.postDelayed(this::playFrom, 1500); return; }
         if (pendingAdd && "publish".equals(job)) {
             pendingAdd = false;
@@ -857,6 +933,10 @@ public class HarajActivity extends Activity {
         @JavascriptInterface public void playStopped(int i, String why) { runOnUiThread(() -> HarajActivity.this.playStopped(i, why)); }
         @JavascriptInterface public void playEnded() { runOnUiThread(() -> HarajActivity.this.playEnded()); }
         @JavascriptInterface public boolean photosGiven() { return photosGiven; }
+        @JavascriptInterface public void tap(float x, float y, float w) { runOnUiThread(() -> tapAt(x, y, w)); }
+        @JavascriptInterface public void videoArm() { runOnUiThread(() -> { videoArmed = true; videoGiven = false; }); }
+        @JavascriptInterface public boolean videoGiven() { return videoGiven; }
+        @JavascriptInterface public void videoDone(boolean ok, String msg) { runOnUiThread(() -> HarajActivity.this.videoDone(ok, msg)); }
         @JavascriptInterface public void market(String json) { runOnUiThread(() -> showMarket(json)); }
         @JavascriptInterface public void myAds(String json) { runOnUiThread(() -> takeMyAds(json)); }
         @JavascriptInterface public int photoCount() {

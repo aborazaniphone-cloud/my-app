@@ -17,7 +17,9 @@ final class Ad {
     long id;
     String title = "", body = "", price = "", city = "", category = "";
     String harajUrl = "";
-    String recipe = "";      // the learnt publishing steps it uses (Recipes)
+    String recipe = "";
+    String video = "";       // one video: its place in the phone's gallery (content://), not a copy
+    boolean hasVideo() { return video != null && video.startsWith("content://"); }      // the learnt publishing steps it uses (Recipes)
     String status = DRAFT;
     long postedAt, refreshedAt;
     long nextAt;             // Haraj said «not before»: the earliest next refresh
@@ -66,7 +68,7 @@ final class Ad {
         JSONObject j = new JSONObject();
         try {
             j.put("id", id).put("title", title).put("body", body).put("price", price).put("city", city)
-                    .put("category", category).put("recipe", recipe).put("harajUrl", harajUrl).put("status", status)
+                    .put("category", category).put("recipe", recipe).put("video", video).put("harajUrl", harajUrl).put("status", status)
                     .put("postedAt", postedAt).put("refreshedAt", refreshedAt).put("nextAt", nextAt)
                     .put("queuedAt", queuedAt).put("slot", slot);
             JSONArray p = new JSONArray();
@@ -86,6 +88,7 @@ final class Ad {
         a.category = j.optString("category");
         a.harajUrl = j.optString("harajUrl");
         a.recipe = j.optString("recipe");
+        a.video = j.optString("video");
         a.status = j.optString("status", DRAFT);
         a.postedAt = j.optLong("postedAt");
         a.refreshedAt = j.optLong("refreshedAt");

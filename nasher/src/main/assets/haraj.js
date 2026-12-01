@@ -129,8 +129,49 @@
     return all().filter(function (e) {
       if (e.tagName != 'INPUT' || e.type != 'file' || e.disabled) return false;
       var acc = String(e.accept || '');
+      if (/video|mp4|mov/i.test(acc) && !/image/i.test(acc)) return false; // the video box is not for photos
       return !acc || /image|jpg|jpeg|png|\*/i.test(acc);
     });
+  }
+  function isVideoBox(e) { return /video|mp4|mov/i.test(String(e.accept || '')) && !/image/i.test(String(e.accept || '')); }
+
+  // a real finger on the screen (Android taps the spot): file pickers open only for a real tap
+  async function realTap(e, why) {
+    e.scrollIntoView({ block: 'center' });
+    await sleep(500);
+    var r = rect(e);
+    Nasher.tap(r.left + r.width / 2, r.top + r.height / 2, innerWidth);
+    L('👆 ' + why);
+    await sleep(400);
+  }
+
+  // ✅ the «أتعهد بدفع العمولة» box (and any terms box next to it)
+  var PLEDGE = /عمولة|العمولة|أتعهد|اتعهد|أقر|اقر|أوافق على|اوافق على|الشروط|شروط الاستخدام/;
+  function checkLabel(e) {
+    var t = nameOf(e);
+    if (!t && e.parentElement) t = clean(e.parentElement.innerText);
+    return t;
+  }
+  function pledgeBoxes() {
+    return all().filter(function (e) {
+      var box = (e.tagName == 'INPUT' && e.type == 'checkbox') || (e.getAttribute && e.getAttribute('role') == 'checkbox');
+      return box && PLEDGE.test(checkLabel(e));
+    });
+  }
+  function isChecked(e) { return e.tagName == 'INPUT' ? e.checked : e.getAttribute('aria-checked') == 'true'; }
+  async function tickPledge() {
+    var n = 0, bs = pledgeBoxes();
+    for (var i = 0; i < bs.length; i++) {
+      var b = bs[i];
+      if (isChecked(b)) continue;
+      var lb = b.id ? document.querySelector('label[for="' + b.id + '"]') : null;
+      (vis(b) ? b : (lb || b.closest('label') || b.parentElement || b)).click();
+      await sleep(300);
+      if (!isChecked(b) && b.tagName == 'INPUT') { b.checked = true; b.dispatchEvent(new Event('change', { bubbles: true })); }
+      n++;
+    }
+    if (n) L('✅ علّمت على التعهد');
+    return n;
   }
   function photoFile(i) {
     var b64 = Nasher.photo(i);
@@ -337,7 +378,37 @@
     }
     return t.slice(0, 40);
   }
-  function rec() {
+  // learning: whenever the writing page shows, its title/description/price/photos/pledge fill themselves
+  async function autoFill(ad) {
+    if (window.__nsFilling) return;
+    window.__nsFilling = true;
+    try {
+      var did = [];
+      var plan = [['title', ad.title, 'العنوان'], ['body', ad.body, 'الوصف'], ['price', ad.price, 'السعر']];
+      for (var i = 0; i < plan.length; i++) {
+        var k = plan[i];
+        if (!k[1]) continue;
+        var f = field(k[0]);
+        if (!f || filled(f)) continue;
+        setVal(f, k[1]); did.push(k[2]);
+        await sleep(250);
+      }
+      var box = fileBoxes()[0];
+      if (box && box.getAttribute('data-nasher') != 'done' && Nasher.photoCount() > 0 && !Nasher.photosGiven()) {
+        var up = await uploadPhotos();
+        if (up > 0) did.push(up + ' صورة');
+      }
+      if (await tickPledge()) did.push('التعهد');
+      if (did.length) L('✍️ عبّيت لحالي: ' + did.join('، '));
+    } catch (e) {}
+    finally { window.__nsFilling = false; }
+  }
+
+  function rec(ad) {
+    if (ad) {
+      clearInterval(window.__nsFillT);
+      window.__nsFillT = setInterval(function () { autoFill(ad); }, 1500);
+    }
     if (window.__nsRec) return;
     window.__nsRec = true;
     document.addEventListener('click', function (ev) {
@@ -360,7 +431,15 @@
           Nasher.recStep(JSON.stringify({ kind: 'select', name: nameOf(e).slice(0, 60), text: clean(o ? o.text : '') }));
           return;
         }
-        if (e.tagName == 'INPUT' && e.type == 'file') { Nasher.recStep(JSON.stringify({ kind: 'photos' })); return; }
+        if (e.tagName == 'INPUT' && e.type == 'file') {
+          var vid = isVideoBox(e) || [].some.call(e.files || [], function (f) { return /^video/.test(f.type); });
+          Nasher.recStep(JSON.stringify({ kind: vid ? 'video' : 'photos' }));
+          return;
+        }
+        if (e.tagName == 'INPUT' && (e.type == 'checkbox' || e.type == 'radio')) {
+          if (e.checked) Nasher.recStep(JSON.stringify({ kind: 'check', name: checkLabel(e).slice(0, 60) }));
+          return;
+        }
         if (typable(e)) Nasher.recStep(JSON.stringify({ kind: 'field', name: nameOf(e).slice(0, 60), value: e.isContentEditable ? e.innerText : e.value }));
       } catch (x) {}
     }, true);
@@ -393,11 +472,32 @@
   }
   async function doStep(s, ad) {
     if (s.kind == 'click' || s.kind == 'publish') {
+      if (s.before == 'video' && !ad.hasVideo) return ''; // no video in this ad: its picker button is skipped
       var e = await until(function () { return byText(s.text)[0]; }, 15000);
       if (!e) return 'ما لقيت «' + s.text + '»';
-      await press(e, '▶ «' + s.text + '»');
+      if (s.kind == 'publish') await tickPledge();
+      if (s.before) await realTap(e, '«' + s.text + '»'); // it opens the photos/video picker
+      else await press(e, '▶ «' + s.text + '»');
       return '';
     }
+    if (s.kind == 'check') {
+      var c = await until(function () {
+        return all().filter(function (x) {
+          var box = (x.tagName == 'INPUT' && (x.type == 'checkbox' || x.type == 'radio')) || (x.getAttribute && x.getAttribute('role') == 'checkbox');
+          return box && checkLabel(x).slice(0, 60) == s.name;
+        })[0];
+      }, 10000);
+      if (!c) { if (PLEDGE.test(s.name)) { await tickPledge(); return ''; } return 'ما لقيت المربع «' + s.name.slice(0, 30) + '»'; }
+      if (!isChecked(c)) {
+        var lb = c.id ? document.querySelector('label[for="' + c.id + '"]') : null;
+        (vis(c) ? c : (lb || c.closest('label') || c.parentElement || c)).click();
+        await sleep(300);
+        if (!isChecked(c) && c.tagName == 'INPUT') { c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); }
+        L('✅ «' + s.name.slice(0, 30) + '»');
+      }
+      return '';
+    }
+    if (s.kind == 'video') { await sleep(1500); return ''; } // the picker got it from the app
     if (s.kind == 'field') {
       var v = s.what == 'title' ? ad.title : s.what == 'body' ? ad.body : s.what == 'price' ? ad.price : s.what == 'city' ? ad.city : s.value;
       if (v == null || v === '') return '';
@@ -437,7 +537,7 @@
       await sleep(800);
       for (var i = from; i < steps.length; i++) {
         var s = steps[i];
-        if (s.kind == 'publish' && !publishNow) { Nasher.askPublish(i); return; }
+        if (s.kind == 'publish' && !publishNow) { await tickPledge(); Nasher.askPublish(i); return; }
         publishNow = false;
         Nasher.stepStart(i); // the app moves on first: if this tap changes the page, the next page starts at i+1
         var bad = await doStep(s, ad);
@@ -449,5 +549,24 @@
     finally { window.__nsPlay = false; }
   }
 
-  window.NS = { fill: fill, startAdd: startAdd, put: put, refresh: refresh, remove: remove, market: market, myAds: myAds, dump: dump, rec: rec, play: play };
+  async function addVideo() {
+    try {
+      var b = await until(function () {
+        return clicks(/فيديو|فديو|video/i, 30)[0] || all().filter(function (e) { return e.tagName == 'INPUT' && e.type == 'file' && isVideoBox(e); })[0];
+      }, 10000);
+      if (!b) { Nasher.videoDone(false, 'ما لقيت زر الفيديو في صفحة الإعلان'); return; }
+      Nasher.videoArm();
+      await realTap(b, 'زر الفيديو «' + (label(b) || 'ملف') + '»');
+      // the app's picker hands over the video; then a «رفع/حفظ» if Haraj asks
+      var ok = await until(function () { return Nasher.videoGiven() ? 1 : null; }, 15000);
+      if (!ok) { Nasher.videoDone(false, 'ضغطت زر الفيديو بس حراج ما طلب الملف'); return; }
+      await sleep(2500);
+      var save = clicks(/^(رفع|ارفع|حفظ|احفظ|تم|إضافة|اضافة|أضف|اضف|تأكيد|تاكيد|موافق|نشر)$/, 15)[0];
+      if (save) await press(save, 'ضغط «' + label(save) + '»');
+      var done = await until(function () { return /تم رفع|تم إضافة|تم اضافة|تم حفظ|تمت إضافة|تمت اضافة/.test(pageText()) ? 1 : null; }, 60000);
+      Nasher.videoDone(true, done ? 'انرفع الفيديو' : 'عطيت حراج الفيديو — تأكد بعينك إنه انرفع');
+    } catch (e) { Nasher.videoDone(false, String(e)); }
+  }
+
+  window.NS = { addVideo: addVideo, tickPledge: tickPledge, fill: fill, startAdd: startAdd, put: put, refresh: refresh, remove: remove, market: market, myAds: myAds, dump: dump, rec: rec, play: play };
 })();

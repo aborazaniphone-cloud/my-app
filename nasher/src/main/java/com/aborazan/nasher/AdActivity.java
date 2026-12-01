@@ -36,7 +36,7 @@ public class AdActivity extends Activity {
     private EditText words, extra, price, city, category, title, body, link;
     private LinearLayout photos;
     private TextView state;
-    private android.widget.Button steps, queueBtn;
+    private android.widget.Button steps, queueBtn, videoBtn;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -110,6 +110,8 @@ public class AdActivity extends Activity {
         hs.setLayoutParams(wrap(6));
         c3.addView(hs);
         c3.addView(button(this, "➕ أضف صور", PALE, INK, v -> pickPhotos()), full(this, 42, 8));
+        videoBtn = button(this, "", PALE, INK, v -> videoMenu());
+        c3.addView(videoBtn, full(this, 42, 8));
         col.addView(c3);
 
         // 4) actions
@@ -138,6 +140,7 @@ public class AdActivity extends Activity {
         setContentView(sv);
         showPhotos();
         showSteps();
+        showVideo();
     }
 
     private LinearLayout.LayoutParams wrap(int top) {
@@ -270,7 +273,11 @@ public class AdActivity extends Activity {
     }
 
     private void openPublish() {
-        if (Recipes.get(this, ad.recipe) == null) { chooseSteps(true); return; }
+        if (Recipes.get(this, ad.recipe) == null) {
+            if (Recipes.names(this).isEmpty()) { startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_TEACH, ad.id)); return; }
+            chooseSteps(true);
+            return;
+        }
         startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_PUBLISH, ad.id));
     }
 
@@ -286,8 +293,7 @@ public class AdActivity extends Activity {
         java.util.List<String> names = Recipes.names(this);
         java.util.List<String> opts = new java.util.ArrayList<>();
         for (String n : names) opts.add("🧭 " + n);
-        opts.add("🎓 علّمني خطوات جديدة (أنشره أنا مرة)");
-        opts.add("✍️ بدون خطوات (يعبّي بس، والباقي علي)");
+        opts.add("🎓 علّمني خطوات جديدة (تختار القسم والمدينة مرة، والباقي علي)");
         new AlertDialog.Builder(this)
                 .setTitle(names.isEmpty() ? "🧭 أول مرة: علّمني الخطوات" : "🧭 أي خطوات للنشر؟")
                 .setItems(opts.toArray(new String[0]), (d, w) -> {
@@ -296,14 +302,9 @@ public class AdActivity extends Activity {
                         ad.save(this);
                         showSteps();
                         if (go) startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_PUBLISH, ad.id));
-                    } else if (w == names.size()) {
+                    } else {
                         save(false); ad.save(this);
                         startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_TEACH, ad.id));
-                    } else {
-                        ad.recipe = "";
-                        ad.save(this);
-                        showSteps();
-                        if (go) startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_PUBLISH, ad.id));
                     }
                 })
                 .show();
@@ -356,6 +357,14 @@ public class AdActivity extends Activity {
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == 6 && res == RESULT_OK && data != null && data.getData() != null) {
+            Uri u = data.getData();
+            try { getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) {}
+            ad.video = u.toString();
+            ad.save(this);
+            showVideo();
+            return;
+        }
         if (req != 5 || res != RESULT_OK || data == null) return;
         int added = 0;
         if (data.getClipData() != null) {
@@ -396,6 +405,37 @@ public class AdActivity extends Activity {
             Toast.makeText(this, "⛔ صورة ما انفتحت", Toast.LENGTH_SHORT).show();
             return false;
         }
+    }
+
+    // ------------------------------------------------------------------ 🎬 one video
+
+    private void showVideo() {
+        if (!ad.hasVideo()) { videoBtn.setText("🎬 أضف فيديو (اختياري)"); return; }
+        String name = "فيديو";
+        try (android.database.Cursor c = getContentResolver().query(Uri.parse(ad.video), new String[]{android.provider.OpenableColumns.DISPLAY_NAME, android.provider.OpenableColumns.SIZE}, null, null, null)) {
+            if (c != null && c.moveToFirst()) name = c.getString(0) + " · " + (c.getLong(1) / (1024 * 1024)) + " MB";
+            else name = "⚠️ الفيديو ما عاد موجود في الاستوديو";
+        } catch (Exception e) { name = "⚠️ ما أقدر أفتح الفيديو"; }
+        videoBtn.setText("🎬 " + name);
+    }
+
+    private void videoMenu() {
+        if (!ad.hasVideo()) { pickVideo(); return; }
+        java.util.List<String> o = new java.util.ArrayList<>();
+        o.add("🔁 بدّل الفيديو");
+        o.add("🗑 شيل الفيديو");
+        if (ad.posted() && ad.hasUrl()) o.add("⬆️ ارفعه لإعلانه في حراج الحين");
+        new AlertDialog.Builder(this).setItems(o.toArray(new String[0]), (d, w) -> {
+            if (w == 0) pickVideo();
+            else if (w == 1) { ad.video = ""; ad.save(this); showVideo(); }
+            else startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_VIDEO, ad.id));
+        }).show();
+    }
+
+    private void pickVideo() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("video/*").addCategory(Intent.CATEGORY_OPENABLE)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        try { startActivityForResult(i, 6); } catch (Exception e) { Toast.makeText(this, "ما لقيت الاستوديو", Toast.LENGTH_SHORT).show(); }
     }
 
     private void showPhotos() {

@@ -75,9 +75,15 @@ final class Recipes {
                     s.put("what", what);
                     if (!"text".equals(what)) s.remove("value");
                     if (v.trim().isEmpty()) continue;
-                } else if ("photos".equals(k)) {
+                } else if ("photos".equals(k) || "video".equals(k)) {
                     boolean had = false;
-                    for (JSONObject o : out) if ("photos".equals(o.optString("kind"))) had = true;
+                    for (JSONObject o : out) if (k.equals(o.optString("kind"))) had = true;
+                    if (had) continue;
+                    // the tap just before opened the picker: replay it as a real finger tap
+                    if (!out.isEmpty() && "click".equals(out.get(out.size() - 1).optString("kind"))) out.get(out.size() - 1).put("before", k);
+                } else if ("check".equals(k)) {
+                    boolean had = false;
+                    for (JSONObject o : out) if ("check".equals(o.optString("kind")) && o.optString("name").equals(s.optString("name"))) had = true;
                     if (had) continue;
                 } else if ("click".equals(k) && !out.isEmpty()) {
                     JSONObject last = out.get(out.size() - 1);
@@ -114,6 +120,8 @@ final class Recipes {
                 case "publish": line = "🚀 «" + s.optString("text") + "» (النشر)"; break;
                 case "select": line = "📋 يختار «" + s.optString("text") + "»"; break;
                 case "photos": line = "🖼 الصور"; break;
+                case "video": line = "🎬 الفيديو (إذا الإعلان فيه فيديو)"; break;
+                case "check": line = "✅ يعلّم على «" + s.optString("name").split("\\|")[0].trim() + "»"; break;
                 case "field": {
                     String w = s.optString("what");
                     String n = s.optString("name").split("\\|")[0].trim();
