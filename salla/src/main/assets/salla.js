@@ -1182,7 +1182,15 @@
     return !!(await until(function () { return couriers().length ? 1 : null; }, 6000, null));
   }
   // test 5: delivery — 'none' (no shipping) or 'ksa' (national short code, SMSA, shipping price)
-  async function address(mode, code, price, amt, units) {
+  // a courier as Salla names it → the pattern for its option («سمسا - شحن عادي», «أرامكس - …», «DHL Express»)
+  function courierRe(name) {
+    var n = clean(name || '');
+    if (/سمس|smsa/i.test(n)) return /سمسا|smsa/i;
+    if (/رامكس|رمكس|راميكس|aramex/i.test(n)) return /أرامكس|ارامكس|آرامكس|aramex/i;
+    if (/dhl|دي\s?[اإآ]?تش/i.test(n)) return /dhl/i;
+    return new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+  }
+  async function address(mode, code, price, amt, units, courier) {
     window.__ship = 0;
     if (!keepT0) T0 = Date.now();
     try {
@@ -1198,10 +1206,17 @@
         var p = addrPanel();
         var street = all(p).filter(function (e) { return e.tagName == 'INPUT' && e.type == 'text' && e.value && vis(e) && e.getAttribute('role') != 'combobox' && !/^editable-input/.test(e.id); }).map(function (e) { return e.value; }).slice(0, 4).join(' / ');
         L('العنوان تعبى: ' + street);
-        var cs = couriers();
-        var smsa = cs.filter(function (r) { return (r.getAttribute('aria-label') || '').indexOf('سمسا') >= 0; })[0] || cs[0];
+        var cs = couriers(), want = courier || 'سمسا', wre = courierRe(want);
+        // the courier he wants (the message's, else his default) — never «the first one in the list»
+        var smsa = cs.filter(function (r) { return wre.test(r.getAttribute('aria-label') || ''); })[0];
+        if (!smsa) {
+          var have = cs.map(function (r) { return (r.getAttribute('aria-label') || '').replace('Select ', ''); }).join(' | ');
+          L('⛔ «' + want + '» مو موجودة في شركات الشحن لهالعنوان — الموجود: ' + (have || 'ولا شي'));
+          window.__why = '«' + want + '» مو موجودة في شركات الشحن لهالعنوان في سلة (الموجود: ' + (have || 'ولا شي') + ')';
+          return;
+        }
         if (!smsa.checked) await press(smsa, 'اختار ' + (smsa.getAttribute('aria-label') || 'الشركة').replace('Select ', ''));
-        if (!(await until(function () { return smsa.checked ? 1 : null; }, 3000, 'تأشير سمسا'))) return;
+        if (!(await until(function () { return smsa.checked ? 1 : null; }, 3000, 'تأشير ' + want))) return;
         var pi = inner(document.getElementById('editable-input-' + smsa.value) || byIdDeep('editable-input-' + smsa.value));
         var cur = pi ? parseFloat(digits(pi.value)) : NaN;
         if ((price === '' || price == null) && amt >= 0 && !isNaN(cur) && amt - cur < units) {
@@ -1290,9 +1305,9 @@
       L('✅ الدولة: ' + countryDrop().val);
       await sleep(1500);
       var city = cityFrom(o.addr || '', names);
-      L('المدينة من الرسالة: «' + (city || '—') + '» — الشحن ' + (o.courier == 'smsa' ? 'سمسا' : 'DHL'));
+      L('المدينة من الرسالة: «' + (city || '—') + '» — الشحن ' + (o.courier || '؟'));
       window.__why = '';
-      if (!(await fixPostal(null, o.postal || '00000', { fresh: true, city: city, courier: o.courier || 'dhl' }))) { window.__why = window.__why || 'ما قدر يضبط العنوان الدولي'; return; }
+      if (!(await fixPostal(null, o.postal || '00000', { fresh: true, city: city, courier: o.courier || '' }))) { window.__why = window.__why || 'ما قدر يضبط العنوان الدولي'; return; }
       await sleep(800);
       var ok = !!(await until(function () { return !deepText('لم يُضف عنوان بعد') || hasText('تم الحفظ بنجاح') ? 1 : null; }, 8000, null));
       L((ok ? '✅ انحفظ العنوان الدولي' : '⚠️ ضغط الحفظ بس المسودة باقي «لم يُضف عنوان بعد»') + ' — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية');
@@ -1761,10 +1776,10 @@
     var sp = fresh ? null : digits(clean((shipPanel(no) || document.body).innerText)).match(/([0-9]+\.[0-9]{2})/);
     var ship0 = sp ? parseFloat(sp[1]) : NaN;
     // the courier: the message's, else the order's own (an order from the site keeps its company), else DHL — never «the first in the list»
-    var shT = fresh ? '' : clean((shipPanel(no) || {}).innerText || '');
-    var cur0 = /DHL/i.test(shT) ? 'dhl' : /سمسا|smsa/i.test(shT) ? 'smsa' : /أرامكس|ارامكس|aramex/i.test(shT) ? 'aramex' : '';
-    var wantC = opts.courier || cur0 || 'dhl';
-    if (!fresh) L('شركة الشحن: ' + (opts.courier ? 'من الرسالة' : cur0 ? 'نفس شركة الطلب' : 'DHL (ما لقيت شركة)') + ' — ' + wantC);
+    // the courier he chose (the message's, else his default) — nothing guessed
+    var wantC = clean(opts.courier || '');
+    if (!wantC) { L('⛔ ما تحددت شركة الشحن'); window.__why = 'ما تحددت شركة الشحن'; return false; }
+    L('شركة الشحن: ' + wantC);
     // the city as the order shows it («Muscat، MUSCAT Muscat, OM» → Muscat)
     var apS = [].slice.call((orderView(no) || document).querySelectorAll('s-panel')).filter(function (x) { var h = x.querySelector('s-panel-head'); return h && clean(h.innerText).indexOf('عنوان التوصيل') == 0; })[0];
     var savedCity = apS ? clean(clean(apS.innerText).replace('عنوان التوصيل', '').split(/[،,]/)[0]) : '';
@@ -2048,7 +2063,7 @@
       var lv3 = buttons('مغادرة')[0]; if (lv3 && vis(lv3)) lv3.click();
       return false;
     }
-    var wantRe = wantC == 'smsa' ? /سمسا|smsa/i : wantC == 'aramex' ? /أرامكس|ارامكس|aramex/i : /DHL/i, wantName = wantC == 'smsa' ? 'سمسا' : wantC == 'aramex' ? 'أرامكس' : 'DHL';
+    var wantRe = courierRe(wantC), wantName = wantC;
     L('شركات الشحن: ' + cs.map(function (r) { return (r.getAttribute('aria-label') || '').replace('Select ', ''); }).join(' | '));
     var dhl = cs.filter(function (r) { return wantRe.test(r.getAttribute('aria-label') || ''); })[0] || null;
     if (!dhl) {
@@ -2157,7 +2172,7 @@
       }
       // 2) postal code
       try { Pilot.progress(window.__pBase + 9, '#' + no + ' — العنوان'); } catch (e) {}
-      window.__why = ''; if (!(await fixPostal(no, cfg.postal || '00000', { courier: cfg.courier || '' }))) { window.__why = window.__why || 'ما قدر يضبط العنوان'; return false; }
+      window.__why = ''; if (!(await fixPostal(no, cfg.postal || '00000', { courier: (cfg.couriers && cfg.couriers[no]) || cfg.courier || '' }))) { window.__why = window.__why || 'ما قدر يضبط العنوان'; return false; }
       window.__touched = 1;
       await sleep(2000);
     } else L('البوليصة صادرة من قبل — أطبعها وأرسل');
@@ -2169,7 +2184,7 @@
     var id = orderId();
     var info = orderInfo(); if (!info.no) info.no = no;
     info.intl = true;
-    info.courier = cfg.courier == 'smsa' ? 'سمسا' : 'DHL';
+    info.courier = (cfg.couriers && cfg.couriers[no]) || cfg.courier || courierOf(no) || '';
     var tr = clean((shipPanel(no) || document.body).innerText).match(/\b(\d{10,})\b/);
     info.track = tr ? tr[1] : '';
     var ap = [].slice.call((orderView(no) || document).querySelectorAll('s-panel')).filter(function (p) { var h = p.querySelector('s-panel-head'); return h && clean(h.innerText).indexOf('عنوان التوصيل') == 0; })[0];
@@ -2263,7 +2278,7 @@
       if (!lines.length) { L('⛔ ما فيه منتجات'); return false; }
       var amt = o.amount === '' || o.amount == null ? -1 : parseFloat(o.amount);
       var units = lines.reduce(function (u, l) { return u + Math.max(1, parseInt(l.qty) || 1); }, 0);
-      L('🚀 ' + lines.map(function (l) { return l.name + ' ×' + l.qty + (l.price ? ' بـ' + l.price : ''); }).join(' + ') + (amt >= 0 ? ' — المبلغ ' + amt : '') + ' — ' + (o.intl ? '+' + o.dial + ' ' + o.phone + ' — 🌍 ' + o.country + ' (' + (o.courier == 'smsa' ? 'سمسا' : 'DHL') + ')' : o.phone + ' — ' + (o.code ? o.code : 'لا يتطلب شحن')));
+      L('🚀 ' + lines.map(function (l) { return l.name + ' ×' + l.qty + (l.price ? ' بـ' + l.price : ''); }).join(' + ') + (amt >= 0 ? ' — المبلغ ' + amt : '') + ' — ' + (o.intl ? '+' + o.dial + ' ' + o.phone + ' — 🌍 ' + o.country + ' (' + (o.courier || '؟') + ')' : o.phone + ' — ' + (o.code ? o.code + ' — ' + (o.courier || 'سمسا') : 'لا يتطلب شحن')));
       var net = await netCheck();
       if (net < 0) { L('⛔ النت مقطوع (سلة ما ردّت) — ما بدأت'); return stop('النت مقطوع'); }
       SLOW = net < 500 ? 1 : net < 2000 ? 1.5 : 2.5;
@@ -2278,7 +2293,7 @@
       lines.forEach(function (l) { var r = window.__ren[clean(l.name)]; if (r) l.name = r; });
       await settle();
       if (o.intl) { if (!(await intlAddress(o))) return stop('العنوان الدولي'); }
-      else if (!(await address(o.code ? 'ksa' : 'none', o.code, o.ship || '', amt, units))) return stop('العنوان');
+      else if (!(await address(o.code ? 'ksa' : 'none', o.code, o.ship || '', amt, units, o.courier || ''))) return stop(window.__why || 'العنوان');
       mark('العنوان');
       await settle();
       if (!(await setLines(lines, amt, window.__ship || 0))) return stop('المنتجات'); mark('المنتجات');

@@ -57,7 +57,10 @@ final class Store {
     /** The store's address in English on international invoices (empty = left as it is). */
     static String storeAddrEn(Context c) { return p(c).getString("storeAddrEn", "Jeddah, Saudi Arabia").trim(); }
     static String staffPhone(Context c) { return p(c).getString("staffPhone", "").replaceAll("\\D", ""); }
+    static final String ASK = "اسألني";
+    /** The courier when the message names none (as Salla names it, or «اسألني»). */
     static String carrier(Context c) { String s = p(c).getString("carrier", "سمسا").trim(); return s.isEmpty() ? "سمسا" : s; }
+    static String intlCarrier(Context c) { String s = p(c).getString("intlCarrier", "سمسا").trim(); return s.isEmpty() ? "سمسا" : s; }
     /** Empty = the first account in Salla's list. */
     static String bank(Context c) { return p(c).getString("bankName", "").trim(); }
     static String[] payMethods(Context c) {

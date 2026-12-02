@@ -52,6 +52,7 @@ public class QuickActivity extends Activity {
         }
         java.util.List<String> inos = Order.intlNos(t);
         intlPrint = Order.intlPrint(t);
+        intlText = t;
         if (!inos.isEmpty()) { showIntl(inos); return; }
         if (Order.isOurConfirmation(t)) {
             java.util.regex.Matcher m = java.util.regex.Pattern.compile("#\\s*(\\d{6,})").matcher(Order.latinDigits(t));
@@ -75,6 +76,7 @@ public class QuickActivity extends Activity {
         if (t.trim().isEmpty()) { if (tap) Toast.makeText(this, "انسخ رسالة الطلب أول (اضغط عليها مطوّل ← نسخ)", Toast.LENGTH_LONG).show(); finish(); return; }
         java.util.List<String> inos = Order.intlNos(t);
         intlPrint = Order.intlPrint(t);
+        intlText = t;
         if (!inos.isEmpty()) { showIntl(inos); return; }
         if (Order.isOurConfirmation(t)) {
             java.util.regex.Matcher m = java.util.regex.Pattern.compile("#\\s*(\\d{6,})").matcher(Order.latinDigits(t));
@@ -164,6 +166,7 @@ public class QuickActivity extends Activity {
         int pad = dp(this, 10);
         card.setPadding(pad, pad / 2 + 2, pad, pad / 2 + 2);
         card.setClickable(true);
+        if (Stores.count(this) > 1) card.addView(tv(this, "🏪 " + Stores.activeName(this), 14, INK, true));
         card.addView(tv(this, o.title(), 15, TEAL, true));
         card.addView(tv(this, line(o), 13, INK, false));
         for (Catalog.Match mm : items) card.addView(itemRow(mm));
@@ -171,9 +174,9 @@ public class QuickActivity extends Activity {
         if (bad != null) card.addView(tv(this, "⚠️ " + bad + " — بيحط المنتج الافتراضي", 13, RED, true));
         if (sumOff != null) card.addView(tv(this, "⚠️ " + sumOff, 13, RED, true));
         if (dup != null) card.addView(tv(this, "⚠️ هذا الطلب انضاف من قبل #" + dup.sallaNo + " يوم " + new java.text.SimpleDateFormat("d/M h:mm a", new java.util.Locale("ar")).format(new java.util.Date(dup.at)), 13, RED, true));
-        String cn = Order.courierName(o.courier());
+        String cn = o.courierFor(this);
         card.addView(tv(this, !ok ? "⛔ ناقص " + String.join(" و", o.missing())
-                : o.intl() ? (o.paid() ? "🤖 إنشاء ← بوليصة " + (cn.isEmpty() ? "DHL/سمسا (يسألك)" : cn) + " ← الأوراق لرقمك" : "🤖 إنشاء + رابط دفع (البوليصة بعد الدفع: «طلب دولي»)")
+                : o.intl() ? (o.paid() ? "🤖 إنشاء ← بوليصة " + (cn.isEmpty() ? "(يسألك عن الشركة)" : cn) + " ← الأوراق لرقمك" : "🤖 إنشاء + رابط دفع (البوليصة بعد الدفع: «طلب دولي»)")
                 : labelChoice ? "🤖 إنشاء بس   📦 إنشاء + بوليصة" : !o.paid() ? "🤖 إنشاء (بدون بوليصة — غير مدفوع)" : "🤖 تنفيذ مباشر", 12, ok ? MUTED : RED, !ok));
         boolean rightSide = colX + size / 2 < dm.widthPixels / 2;
         int cardW = rightSide ? root.getWidth() - (colX + size + gap) - gap : colX - gap * 2;
@@ -201,7 +204,20 @@ public class QuickActivity extends Activity {
         final boolean pr = intlPrint;
         View go = circle(pr ? "🖨️" : "📦", staff.isEmpty() ? RED : TEAL, v -> {
             if (Store.staffPhone(this).isEmpty()) { Toast.makeText(this, "⚙️ اكتب «رقم الواتساب اللي توصله الأوراق» في إعدادات متجري أول", Toast.LENGTH_LONG).show(); return; }
-            if (startIntl(this, nos, pr)) finish();
+            if (pr) { if (startIntl(this, nos, true, "", null)) finish(); return; }
+            org.json.JSONObject per = couriersPerNo(intlText, nos);
+            String all = Order.courierName(Order.courierIn(linesWithout(intlText, nos)));
+            String def = all.isEmpty() ? Store.intlCarrier(this) : all;
+            boolean missing = per.length() < nos.size();
+            if (missing && Store.ASK.equals(def)) {
+                String[] names = {"سمسا", "أرامكس", "DHL"};
+                new android.app.AlertDialog.Builder(this)
+                        .setTitle("🚚 الشحن الدولي — " + (nos.size() - per.length()) + " طلب ما تحددت شركته")
+                        .setItems(names, (d, w) -> { if (startIntl(this, nos, false, names[w], per)) finish(); })
+                        .setNegativeButton("إلغاء", null).show();
+                return;
+            }
+            if (startIntl(this, nos, false, def, per)) finish();
         });
         root.addView(go, at(colX, top, size, size));
 
@@ -215,7 +231,16 @@ public class QuickActivity extends Activity {
         card.setClickable(true);
         card.addView(tv(this, (pr ? "🖨️ طباعة بوليصة — " : "🌍 طلب دولي — ") + nos.size() + (nos.size() == 1 ? " طلب" : " طلبات"), 15, TEAL, true));
         card.addView(tv(this, "#" + String.join(" • #", nos), 13, INK, false));
-        card.addView(tv(this, pr ? "البوليصة الصادرة + الفاتورة بالإنجليزي + جهّزوا ← لرقمك (ما يغيّر شي في الطلب)" : "📦 «" + Store.intlProduct(this) + "» بدل المنتجات ← بوليصة DHL ← الأوراق لرقمك", 12, MUTED, false));
+        String shipTo = "";
+        if (!pr) {
+            org.json.JSONObject per = couriersPerNo(intlText, nos);
+            String all = Order.courierName(Order.courierIn(linesWithout(intlText, nos)));
+            String def = all.isEmpty() ? Store.intlCarrier(this) : all;
+            shipTo = per.length() == 0 ? (Store.ASK.equals(def) ? "(يسألك عن الشركة)" : def)
+                    : per.length() == nos.size() ? "حسب المكتوب جنب كل رقم" : "حسب المكتوب، والباقي " + (Store.ASK.equals(def) ? "يسألك" : def);
+        }
+        if (Stores.count(this) > 1) card.addView(tv(this, "🏪 " + Stores.activeName(this), 14, INK, true));
+        card.addView(tv(this, pr ? "البوليصة الصادرة + الفاتورة بالإنجليزي + جهّزوا ← لرقمك (ما يغيّر شي في الطلب)" : "📦 «" + Store.intlProduct(this) + "» بدل المنتجات ← بوليصة " + shipTo + " ← الأوراق لرقمك", 12, MUTED, false));
         if (staff.isEmpty()) card.addView(tv(this, "⛔ اكتب رقم الواتساب في ⚙️ إعدادات متجري", 13, RED, true));
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
         boolean rightSide = colX + size / 2 < dm.widthPixels / 2;
@@ -230,9 +255,36 @@ public class QuickActivity extends Activity {
     }
 
     private boolean intlPrint;
-    static boolean startIntl(Activity a, java.util.List<String> nos) { return startIntl(a, nos, false); }
-    static boolean startIntl(Activity a, java.util.List<String> nos, boolean print) {
+    private String intlText = "";
+
+    /** «طلب دولي» with a courier written beside a number: {number: courier as Salla names it}. */
+    static org.json.JSONObject couriersPerNo(String text, java.util.List<String> nos) {
+        org.json.JSONObject m = new org.json.JSONObject();
+        if (text == null) return m;
+        for (String line : text.split("\n")) {
+            String l = Order.latinDigits(line), c = Order.courierName(Order.courierIn(line));
+            if (c.isEmpty()) continue;
+            for (String no : nos) if (l.contains(no)) try { m.put(no, c); } catch (Exception ignored) {}
+        }
+        return m;
+    }
+
+    /** The message's lines that have none of the numbers (a courier there is for all of them). */
+    static String linesWithout(String text, java.util.List<String> nos) {
+        StringBuilder b = new StringBuilder();
+        if (text == null) return "";
+        for (String line : text.split("\n")) {
+            String l = Order.latinDigits(line);
+            boolean has = false;
+            for (String no : nos) if (l.contains(no)) { has = true; break; }
+            if (!has) b.append(line).append('\n');
+        }
+        return b.toString();
+    }
+
+    static boolean startIntl(Activity a, java.util.List<String> nos, boolean print, String courier, org.json.JSONObject per) {
         a.startActivity(new Intent(a, SallaWebActivity.class).putExtra("intlNos", new org.json.JSONArray(nos).toString()).putExtra("intlPrint", print)
+                .putExtra("intlCourier", courier == null ? "" : courier).putExtra("intlCouriers", per == null ? "" : per.toString())
                 .putExtra("bg", Order.prefs(a).getBoolean("floatOn", true) && Bubble.on())
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
         Toast.makeText(a, "🌍 بدأ " + nos.size() + " طلب دولي — التقدم فوق الفقاعة", Toast.LENGTH_LONG).show();
@@ -368,14 +420,13 @@ public class QuickActivity extends Activity {
         o.save(a);
         Order.setCurrent(a, o.id);
         // international with no courier in the message: asked here, the word added to the message, then on
-        if (o.intl() && o.courier().isEmpty()) {
+        if ((o.intl() || o.needsShipping()) && o.courierFor(a).isEmpty()) {
             final Order fo = o; final boolean fl = withLabel;
+            final String[] names = {"سمسا", "أرامكس", "DHL"};
             new android.app.AlertDialog.Builder(a)
-                    .setTitle("🚚 الشحن الدولي — " + o.country)
-                    .setMessage("الرسالة ما فيها شركة الشحن. DHL ولا سمسا؟")
-                    .setPositiveButton("DHL", (d, w) -> { fo.raw = fo.raw.trim() + "\nDHL"; fo.save(a); if (startInSalla(a, fo, fl)) a.finish(); })
-                    .setNegativeButton("سمسا", (d, w) -> { fo.raw = fo.raw.trim() + "\nسمسا"; fo.save(a); if (startInSalla(a, fo, fl)) a.finish(); })
-                    .setNeutralButton("إلغاء", null)
+                    .setTitle("🚚 شركة الشحن" + (o.intl() ? " — " + o.country : ""))
+                    .setItems(names, (d, w) -> { fo.raw = fo.raw.trim() + "\n" + names[w]; fo.save(a); if (startInSalla(a, fo, fl)) a.finish(); })
+                    .setNegativeButton("إلغاء", null)
                     .show();
             return false;
         }

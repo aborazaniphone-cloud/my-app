@@ -39,18 +39,27 @@ final class Order {
     /** The lines under «الطلب:» (empty = the default product). */
     java.util.List<Catalog.Item> items = new ArrayList<>();
     boolean intl() { return !country.isEmpty() || !dial.isEmpty(); }
-    /** «DHL» / «سمسا» written in the message: "dhl", "smsa" or "" (not said). */
+    /** «DHL» / «سمسا» / «أرامكس» written in the message (any spelling): "dhl", "smsa", "aramex" or "" (not said). */
     String courier() { return courierIn(raw); }
-    static final Pattern COURIER_DHL = Pattern.compile("(?i)(?<![\\p{L}])(?:dhl|دي\\s?اتش\\s?[اإ]ل|دي\\s?اتش)(?![\\p{L}])");
-    static final Pattern COURIER_SMSA = Pattern.compile("(?i)(?<![\\p{L}])(?:smsa|سمسا|سمسه|سمسة)(?![\\p{L}])");
+    static final Pattern COURIER_DHL = Pattern.compile("(?i)(?<![\\p{L}])(?:dhl|d\\.h\\.l|دي\\s?[اإآ]?تش\\s?[اإآ]?ل|دي\\s?[اإآ]?تش|دي\\s?[اإآ]ش\\s?[اإآ]ل)(?![\\p{L}])");
+    static final Pattern COURIER_SMSA = Pattern.compile("(?i)(?<![\\p{L}])(?:smsa|سمسا|سمسه|سمسة|سمسى|سمصا)(?![\\p{L}])");
+    static final Pattern COURIER_ARAMEX = Pattern.compile("(?i)(?<![\\p{L}])(?:aramex|[اأإآ]ر[اأ]?مكس|[اأإآ]ر[اأ]?ميكس|[اأإآ]رامكس)(?![\\p{L}])");
     static String courierIn(String t) {
         if (t == null) return "";
         if (COURIER_DHL.matcher(t).find()) return "dhl";
         if (COURIER_SMSA.matcher(t).find()) return "smsa";
+        if (COURIER_ARAMEX.matcher(t).find()) return "aramex";
         return "";
     }
+    /** The courier for this order, as Salla names it: the message's, else this store's default; "" = ask him. */
+    String courierFor(android.content.Context c) {
+        String w = courierName(courier());
+        if (!w.isEmpty()) return w;
+        String d = intl() ? Store.intlCarrier(c) : Store.carrier(c);
+        return Store.ASK.equals(d) ? "" : d;
+    }
     static final Pattern HEADING = Pattern.compile("(?i)^(?:(?:طلب|طلبية|طلبيه|الطلب|اوردر|أوردر|order|عميل|زبون)(?:\\s+(?:جديد|جديدة|جديده|new))?|new\\s+order)$");
-    static String courierName(String c) { return "dhl".equals(c) ? "DHL" : "smsa".equals(c) ? "سمسا" : ""; }
+    static String courierName(String c) { return "dhl".equals(c) ? "DHL" : "smsa".equals(c) ? "سمسا" : "aramex".equals(c) ? "أرامكس" : ""; }
     String dialCode() { return dial.isEmpty() ? "966" : dial; }
     boolean done;
 

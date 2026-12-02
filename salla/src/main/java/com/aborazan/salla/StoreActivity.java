@@ -18,7 +18,7 @@ import static com.aborazan.salla.Ui.*;
 
 /** إعدادات متجري: everything that differs from one Salla store to another. */
 public class StoreActivity extends Activity {
-    private EditText product, intl, price, weight, cost, carrier, bank, intlTypes, intlPostal, staff, storeEn, maxFee, storeAddr;
+    private EditText product, intl, price, weight, cost, carrier, bank, intlTypes, intlPostal, staff, storeEn, maxFee, storeAddr, intlCarrier;
     private final CheckBox[] pay = new CheckBox[Store.PAY_ALL.length];
 
     @Override
@@ -61,6 +61,8 @@ public class StoreActivity extends Activity {
         c3.addView(tv(this, "🌍 الطلبات الدولية (طلب دولي + أرقام)", 17, INK, true));
         c3.addView(tv(this, "المنتجات تتبدل بـ«منتج الطلبات الدولية» فوق بنفس المجموع، وتنصدر البوليصة، وتوصلك الأوراق على رقمك.", 12, MUTED, false));
         intlTypes = field(c3, "نوع المنتجات في البوليصة", p.getString("intlTypes", "Oud sample"), "Oud sample", null);
+        intlCarrier = field(c3, "شركة الشحن الدولية (لو الرسالة ما فيها شركة)", p.getString("intlCarrier", "سمسا"), "سمسا / أرامكس / DHL / اسألني",
+                "لو الرسالة فيها شركة ياخذها هي. «اسألني» = يسألك كل مرة.");
         intlPostal = field(c3, "الرمز البريدي لو العنوان ما فيه", p.getString("intlPostal", "00000"), "00000", null);
         staff = field(c3, "رقم الواتساب اللي توصله الأوراق *", p.getString("staffPhone", ""), "05xxxxxxxx", "البوليصة والفاتورة وقائمة المنتجات — ما يوصل العميل شي.");
         maxFee = field(c3, "أعلى رسوم للبوليصة (ريال)", p.getString("intlMaxFee", "100"), "100", "لو رسوم إصدار البوليصة أكثر منها ما يصدرها ويقول لك — 0 = بدون حد.");
@@ -71,8 +73,8 @@ public class StoreActivity extends Activity {
         // ---- shipping & payment
         LinearLayout c2 = card(this);
         c2.addView(tv(this, "🚚 الشحن والدفع", 17, INK, true));
-        carrier = field(c2, "شركة الشحن", p.getString("carrier", "سمسا"), "سمسا / أرامكس / SPL …",
-                "مثل ما تطلع في «خيارات الشحن» بعد ما ينكتب العنوان.");
+        carrier = field(c2, "شركة الشحن (لو الرسالة ما فيها شركة)", p.getString("carrier", "سمسا"), "سمسا / أرامكس / DHL / اسألني",
+                "مثل ما تطلع في «خيارات الشحن» بعد ما ينكتب العنوان. لو الرسالة فيها شركة ياخذها هي. «اسألني» = يسألك كل مرة. ولو الشركة مو موجودة في سلة للطلب يوقف ويقولك."); 
         bank = field(c2, "الحساب البنكي للطلب المدفوع (اختياري)", p.getString("bankName", ""), "فاضي = أول حساب في القائمة",
                 "مثال: مصرف الراجحي");
         c2.addView(tv(this, "طرق الدفع اللي يعلّم عليها في الطلب غير المدفوع:", 13, MUTED, true));
@@ -130,6 +132,7 @@ public class StoreActivity extends Activity {
                 .putString("pWeight", weight.getText().toString().trim())
                 .putString("pCost", cost.getText().toString().trim())
                 .putString("carrier", carrier.getText().toString().trim())
+                .putString("intlCarrier", intlCarrier.getText().toString().trim())
                 .putString("intlTypes", intlTypes.getText().toString().trim())
                 .putString("intlPostal", intlPostal.getText().toString().trim())
                 .putString("staffPhone", staff.getText().toString().trim())
