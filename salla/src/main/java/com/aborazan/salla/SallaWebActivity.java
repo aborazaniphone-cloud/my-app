@@ -192,6 +192,18 @@ public class SallaWebActivity extends Activity {
     private void takeOrder(Intent i) {
         String fk = i == null ? null : i.getStringExtra("follow");
         if (fk != null && !fk.isEmpty()) { startFollow(i, fk); return; }
+        String cnos = i == null ? null : i.getStringExtra("cancelNos");
+        if (cnos != null && !cnos.isEmpty()) {
+            i.removeExtra("cancelNos");
+            orderId = 0;
+            pending = "SP.cancelBatch(" + cnos + ")";
+            startRun();
+            lines.setLength(0);
+            note("🚫 إلغاء بوليصات: " + cnos);
+            aborted = false; pageRetried = false;
+            freshOrders();
+            return;
+        }
         String lnos = i == null ? null : i.getStringExtra("labelsNos");
         if (lnos != null && !lnos.isEmpty()) {
             i.removeExtra("labelsNos");
@@ -394,6 +406,7 @@ public class SallaWebActivity extends Activity {
         }); }
         /** One international order couldn't be done (its reason): told on WhatsApp, and the batch goes on. */
         @JavascriptInterface public void intlSkip(String no, String why) { runOnUiThread(() -> { note("⛔ #" + no + ": " + why); Report.stopped(SallaWebActivity.this, "دولي #" + no, why); }); }
+        @JavascriptInterface public void cancelEnd(String json) { runOnUiThread(() -> cancelDone(json)); }
         @JavascriptInterface public void labelsEnd(String ok, String none, String bad) { runOnUiThread(() -> labelsDone(ok, none, bad)); }
         @JavascriptInterface public void intlEnd(String summary) {
             runOnUiThread(() -> {
@@ -940,6 +953,26 @@ public class SallaWebActivity extends Activity {
         catch (Exception e) { return ""; }
     }
     private static int count(String json) { try { return new org.json.JSONArray(json).length(); } catch (Exception e) { return 0; } }
+
+    private void cancelDone(String json) {
+        endRun();
+        Bubble.progress(100, "إلغاء البوليصات");
+        StringBuilder t = new StringBuilder("🚫 إلغاء البوليصات — 🏪 ").append(Stores.activeName(this));
+        try {
+            org.json.JSONObject j = new org.json.JSONObject(json);
+            org.json.JSONArray ok = j.optJSONArray("ok"), none = j.optJSONArray("none"), bad = j.optJSONArray("bad"), uns = j.optJSONArray("unsure");
+            t.append("\n✅ انلغت وتأكدت: ").append(ok == null ? 0 : ok.length());
+            if (ok != null && ok.length() > 0) t.append("\n").append(joinNos(ok.toString()));
+            if (bad != null) for (int k = 0; k < bad.length(); k++) t.append("\n⛔ ").append(bad.optString(k));
+            if (uns != null) for (int k = 0; k < uns.length(); k++) t.append("\n⚠️ ما تأكدت — ").append(uns.optString(k));
+            if (none != null && none.length() > 0) t.append("\n— ما لها بوليصة: ").append(joinNos(none.toString()));
+        } catch (Exception e) { t.append("\n").append(json); }
+        String sum = t.toString();
+        note(sum);
+        String staff = Store.staffPhone(this);
+        boolean sent = !staff.isEmpty() && Bubble.sendToStaff(staff, sum, null, null);
+        NoticeActivity.show(this, "🚫 إلغاء البوليصات", sum + (sent ? "" : "\n\n(ما انرسل الملخص على الواتساب)"));
+    }
 
     private void labelsDone(String ok, String none, String bad) {
         labelsBatch = false; labelWanted = false;

@@ -350,16 +350,27 @@ final class Order {
         return text != null && text.replace("ـ", "").replace('ة', 'ه').replace('أ', 'ا').contains("طباعه بوليص");
     }
     /** «بوليصات» and under it order numbers: the labels already out, gathered in one PDF (nothing issued, nothing changed). */
+    /** «إلغاء بوليصات» + numbers: those labels cancelled (nothing else changed). */
+    static boolean isCancel(String text) {
+        return text != null && java.util.regex.Pattern.compile("الغا[ءئ]?(?:ال)?بوليص").matcher(norm(text).replaceAll("\\s+", "")).find();
+    }
+    static java.util.List<String> cancelNos(String text) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (!isCancel(text)) return out;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?<!\\d)(\\d{6,12})(?!\\d)").matcher(latinDigits(text));
+        while (m.find()) if (!out.contains(m.group(1))) out.add(m.group(1));
+        return out;
+    }
     static java.util.List<String> labelsNos(String text) {
         java.util.List<String> out = new java.util.ArrayList<>();
-        if (text == null || !norm(text).contains("بوليصات")) return out;
+        if (text == null || isCancel(text) || !norm(text).contains("بوليصات")) return out;
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?<!\\d)(\\d{6,12})(?!\\d)").matcher(latinDigits(text));
         while (m.find()) if (!out.contains(m.group(1))) out.add(m.group(1));
         return out;
     }
     static java.util.List<String> intlNos(String text) {
         java.util.List<String> out = new java.util.ArrayList<>();
-        if (text == null || !(text.replace("ـ", "").contains("طلب دولي") || intlPrint(text))) return out;
+        if (text == null || isCancel(text) || !(text.replace("ـ", "").contains("طلب دولي") || intlPrint(text))) return out;
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?<!\\d)(\\d{6,12})(?!\\d)").matcher(latinDigits(text));
         while (m.find()) if (!out.contains(m.group(1))) out.add(m.group(1));
         return out;

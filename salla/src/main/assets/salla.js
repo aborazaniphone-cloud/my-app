@@ -2377,6 +2377,78 @@
     Pilot.labelsEnd(JSON.stringify(ok), JSON.stringify(none), JSON.stringify(bad));
   }
 
+  // «إلغاء بوليصات» + numbers: each label cancelled, then the order opened again to be sure it's gone
+  async function cancelOne(no) {
+    var opened = await openOrder(no);
+    if (!opened) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(1500); opened = await openOrder(no); }
+    if (!opened) return { r: 'bad', why: 'ما لقيته في سلة' };
+    await until(function () { return labelIssued(no) || inside(shipPanel(no), 'إصدار البوليصة') ? 1 : null; }, 8000, null);
+    if (!labelIssued(no)) return { r: 'none' };
+    var trk = (clean((shipPanel(no) || document.body).innerText).match(/\b(\d{8,})\b/) || [])[1] || '';
+    L('رقم التتبع قبل الإلغاء: ' + (trk || 'ما لقيته'));
+    // the arrow of the split button (the one with the aria-label) — never the text part (that prints)
+    var arrow = await until(function () {
+      var v = orderView(no) || document.body, sp = shipPanel(no);
+      return buttons('طباعة بوليصة الشحن').filter(function (e) {
+        return v.contains(e) && !(sp && sp.contains(e)) && clean(e.getAttribute && e.getAttribute('aria-label')) == 'طباعة بوليصة الشحن';
+      })[0] || null;
+    }, 8000, 'سهم «طباعة بوليصة الشحن»');
+    if (!arrow) return { r: 'bad', why: 'ما لقيت سهم قائمة البوليصة' };
+    await press(arrow, 'قائمة البوليصة');
+    var cb = await until(function () { var d = dialogWith('إلغاء بوليصة الشحن'); return d ? inside(d, 'إلغاء بوليصة الشحن') : null; }, 8000, '«إلغاء بوليصة الشحن»');
+    if (!cb) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return { r: 'bad', why: 'القائمة ما فيها «إلغاء بوليصة الشحن»' }; }
+    if (cb.disabled || cb.hasAttribute('disabled')) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return { r: 'bad', why: 'سلة ما تسمح بالإلغاء (الزر مقفل)' }; }
+    await sleep(400);
+    await press(cb, 'إلغاء بوليصة الشحن');
+    // «سجل العمليات»: «جاري الغاء…» → «تم الغاء…» (it can take a while)
+    function log() { var d = dialogWith('سجل العمليات'); return d ? clean(d.innerText).replace('سجل العمليات', '').trim() : ''; }
+    var res = await until(function () {
+      var t = log();
+      if (!t || /جاري/.test(t)) return null;
+      return t;
+    }, 120000, null);
+    L('سجل العمليات: ' + (res || log() || 'ما طلع شي'));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await sleep(800);
+    if (!res) return { r: 'unsure', why: 'سلة ما ردت خلال دقيقتين' + (log() ? ' (' + log() + ')' : '') };
+    if (!/تم ال[غإ]اء/.test(res)) return { r: 'bad', why: res };
+    // be sure: the order opened afresh — «إصدار البوليصة» back, the old tracking number gone
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await sleep(1500);
+    if (!(await openOrder(no))) return { r: 'unsure', why: 'انلغت حسب سلة، بس ما قدرت أفتح الطلب أتأكد' };
+    var ok = await until(function () {
+      var sp = shipPanel(no); if (!sp) return null;
+      return !labelIssued(no) && inside(sp, 'إصدار البوليصة') && !(trk && clean(sp.innerText).indexOf(trk) >= 0) ? 1 : null;
+    }, 10000, null);
+    if (!ok) return { r: 'unsure', why: 'سلة قالت «تم» بس الطلب لسه فيه البوليصة أو رقم التتبع' };
+    return { r: 'ok' };
+  }
+  async function cancelBatch(nos) {
+    keepT0 = true; T0 = Date.now();
+    window.__abort = 0;
+    var out = { ok: [], none: [], bad: [], unsure: [] };
+    try {
+      var net = await netCheck();
+      if (net < 0) { out.bad.push('النت مقطوع — ما سويت شي'); Pilot.cancelEnd(JSON.stringify(out)); return; }
+      SLOW = net < 500 ? 1 : net < 2000 ? 1.5 : 2.5;
+      for (var i = 0; i < nos.length; i++) {
+        var no = nos[i];
+        try { Pilot.progress(Math.round(i * 100 / nos.length), 'إلغاء #' + no); } catch (e) {}
+        L('🚫 ' + (i + 1) + ' من ' + nos.length + ': #' + no);
+        var r;
+        try { r = await cancelOne(no); } catch (e) { if (String(e).indexOf('أوقفته') >= 0) throw e; r = { r: 'bad', why: String(e) }; }
+        if (r.r == 'ok') { out.ok.push(no); L('✅ #' + no + ' انلغت وتأكدت'); }
+        else if (r.r == 'none') { out.none.push(no); L('— #' + no + ' ما لها بوليصة'); }
+        else if (r.r == 'unsure') { out.unsure.push('#' + no + ': ' + r.why); L('⚠️ #' + no + ': ' + r.why); }
+        else { out.bad.push('#' + no + ': ' + r.why); L('⛔ #' + no + ': ' + r.why); }
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await sleep(1200);
+      }
+    } catch (e) { out.bad.push(String(e)); }
+    finally { keepT0 = false; SLOW = 1; }
+    Pilot.cancelEnd(JSON.stringify(out));
+  }
+
   // one small request to Salla: ms it took, -1 = no answer in 8 s
   async function netCheck() {
     var t = Date.now();
@@ -2726,5 +2798,5 @@
       try { await f.apply(null, arguments); } finally { window.__spBusy = false; }
     };
   }
-  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), labelsBatch: once(labelsBatch), reprint: reprint, followList: once(followList), followBatch: once(followBatch), carts: once(carts), cartPhone: once(cartPhone) };
+  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), labelsBatch: once(labelsBatch), cancelBatch: once(cancelBatch), reprint: reprint, followList: once(followList), followBatch: once(followBatch), carts: once(carts), cartPhone: once(cartPhone) };
 })();

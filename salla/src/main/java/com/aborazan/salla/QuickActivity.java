@@ -50,6 +50,7 @@ public class QuickActivity extends Activity {
             finish();
             return;
         }
+        if (askCancel(t)) return;
         if (startLabels(this, t)) { finish(); return; }
         java.util.List<String> inos = Order.intlNos(t);
         intlPrint = Order.intlPrint(t);
@@ -75,6 +76,7 @@ public class QuickActivity extends Activity {
     private void auto(String t) {
         boolean tap = getIntent().getBooleanExtra("tap", false);
         if (t.trim().isEmpty()) { if (tap) Toast.makeText(this, "انسخ رسالة الطلب أول (اضغط عليها مطوّل ← نسخ)", Toast.LENGTH_LONG).show(); finish(); return; }
+        if (askCancel(t)) return;
         if (startLabels(this, t)) { finish(); return; }
         java.util.List<String> inos = Order.intlNos(t);
         intlPrint = Order.intlPrint(t);
@@ -284,6 +286,27 @@ public class QuickActivity extends Activity {
             if (!has) b.append(line).append('\n');
         }
         return b.toString();
+    }
+
+    /** «إلغاء بوليصات» + numbers: asked once (it can't be undone), then each label cancelled and checked. */
+    private boolean askCancel(String t) {
+        final java.util.List<String> nos = Order.cancelNos(t);
+        if (!Order.isCancel(t)) return false;
+        if (nos.isEmpty()) { Toast.makeText(this, "⛔ «إلغاء بوليصات» بدون أرقام طلبات", Toast.LENGTH_LONG).show(); finish(); return true; }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("🚫 إلغاء بوليصات")
+                .setMessage("بيلغي بوليصات " + nos.size() + (nos.size() == 1 ? " طلب" : " طلبات") + " في متجر «" + Stores.activeName(this) + "»:\n#" + String.join(" • #", nos)
+                        + "\n\nالإلغاء ما يرجع. متأكد؟")
+                .setPositiveButton("ألغِها", (d, w) -> {
+                    startActivity(new Intent(this, SallaWebActivity.class).putExtra("cancelNos", new org.json.JSONArray(nos).toString())
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+                    Toast.makeText(this, "🚫 بدأ إلغاء " + nos.size() + " بوليصة — التقدم فوق الفقاعة", Toast.LENGTH_LONG).show();
+                    finish();
+                })
+                .setNegativeButton("لا", (d, w) -> finish())
+                .setOnCancelListener(d -> finish())
+                .show();
+        return true;
     }
 
     /** «بوليصات» + numbers: the labels already out, in one PDF to his number. */
