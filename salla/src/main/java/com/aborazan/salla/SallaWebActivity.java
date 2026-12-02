@@ -345,7 +345,10 @@ public class SallaWebActivity extends Activity {
     /** JavaScript → app. */
     private class Bridge {
         @JavascriptInterface public void log(String s) { runOnUiThread(() -> note(s)); }
-        @JavascriptInterface public void page(String s) { runOnUiThread(() -> copy("شكل الصفحة", s)); }
+        @JavascriptInterface public void page(String s) { runOnUiThread(() -> {
+            if (reportPage) { reportPage = false; NoticeActivity.writeReport(SallaWebActivity.this, "\n\n===== الصفحة =====\n" + s, true); note("📄 الصفحة انحفظت مع السجل"); }
+            else copy("شكل الصفحة", s);
+        }); }
         @JavascriptInterface public void invoice(String no, String id, String info) { runOnUiThread(() -> { invInfo = info; markDone(no); makeInvoice(no, id); }); }
         /** The phone's clipboard text (Android lets the app read it only while it's on screen). */
         @JavascriptInterface public String clip() {
@@ -404,9 +407,14 @@ public class SallaWebActivity extends Activity {
             runOnUiThread(() -> { endRun(); if (orderId != 0) {
                 Order so = Order.get(SallaWebActivity.this, orderId); Report.stopped(SallaWebActivity.this, so == null ? "" : so.title(), where); String hint = where != null && where.contains("ما لقيته في سلة") && Stores.count(SallaWebActivity.this) > 1
                         ? "\n\n🏪 أنت الحين على «" + Stores.activeName(SallaWebActivity.this) + "». لو الطلب لمتجر ثاني، بدّل المتجر من فوق في الرئيسية وانسخ الرسالة مرة ثانية." : "";
-                NoticeActivity.show(SallaWebActivity.this, "⛔ الطلب وقف", "وقف عند «" + where + "» وما انعمل الطلب." + hint + "\n\nشوف السجل في سلة داخل التطبيق."); orderId = 0; } });
+                NoticeActivity.writeReport(SallaWebActivity.this, "⛔ وقف عند «" + where + "» — نسخة " + verName() + "\n\n===== السجل =====\n" + lines, false);
+                reportPage = true; run("SP.dump()"); // the page as it is now, saved beside the log for «📤 أرسل لكلود»
+                NoticeActivity.show(SallaWebActivity.this, "⛔ الطلب وقف", "وقف عند «" + where + "» وما انعمل الطلب." + hint + "\n\nشوف السجل في سلة داخل التطبيق.", true); orderId = 0; } });
         }
     }
+
+    private String verName() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return "؟"; } }
+    private boolean reportPage; // the next page dump goes to the report file (after a stop), not the clipboard
 
     /** The page's buttons, fields and ids (and whether they are on screen), for building the steps. */
     private void dumpPage() {

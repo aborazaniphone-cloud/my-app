@@ -18,7 +18,7 @@ import static com.aborazan.salla.Ui.*;
 
 /** إعدادات متجري: everything that differs from one Salla store to another. */
 public class StoreActivity extends Activity {
-    private EditText product, intl, price, weight, cost, carrier, bank, intlTypes, intlPostal, staff, storeEn, maxFee, storeAddr, intlCarrier;
+    private EditText product, intl, price, weight, cost, carrier, bank, intlTypes, intlPostal, staff, storeEn, maxFee, storeAddr, intlCarrier, claude;
     private final CheckBox[] pay = new CheckBox[Store.PAY_ALL.length];
 
     @Override
@@ -87,6 +87,13 @@ public class StoreActivity extends Activity {
         }
         col.addView(c2);
 
+        // ---- support
+        LinearLayout c4 = card(this);
+        c4.addView(tv(this, "🛟 الدعم", 17, INK, true));
+        claude = field(c4, "رابط محادثة كلود", NoticeActivity.claudeLink(this), NoticeActivity.CLAUDE_DEF,
+                "زر «📤 أرسل لكلود» تحت رسالة الخطأ يفتح هالمحادثة والسجل منسوخ — الصقه وأرسل.");
+        col.addView(c4);
+
         col.addView(button(this, "💾 حفظ", TEAL, WHITE, v -> save()), full(this, 50, 12));
         setContentView(root);
     }
@@ -143,6 +150,7 @@ public class StoreActivity extends Activity {
                 .putString("payMethods", methods.toString())
                 .putBoolean("storeDone", true)
                 .apply();
+        getSharedPreferences("support", MODE_PRIVATE).edit().putString("claude", claude.getText().toString().trim()).apply();
         Toast.makeText(this, "✅ انحفظت إعدادات متجرك", Toast.LENGTH_SHORT).show();
         finish();
     }

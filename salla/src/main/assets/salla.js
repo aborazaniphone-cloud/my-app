@@ -356,13 +356,18 @@
       L('قائمة المنتجات ظهرت');
       var orig = name, h = productHead(name), sp0 = splitOpt(name), mem = memGet(name);
       if (!h) {
-        // the whole list loaded once (fast), then looked up: the remembered product, the name, its base, the closest
-        for (var k3 = 0, last = -1, same = 0; k3 < 25; k3++) {
+        // the products themselves come a moment after the list: wait for the first ones
+        await until(function () { return document.querySelectorAll('button h2').length ? 1 : null; }, 8000, null);
+        // then the list loaded (scrolling) till the remembered product, the name or its base shows — else all of it
+        function found() {
+          if (mem && productHead(mem.real)) return true;
+          return !!(productHead(name) || (sp0 && productHead(sp0.base))); // a close name only after the whole list (two may match)
+        }
+        for (var k3 = 0, last = -1, same = 0; k3 < 40 && !found(); k3++) {
           var nh = document.querySelectorAll('button h2').length;
-          if (nh == last) { if (++same >= 2) break; } else same = 0;
+          if (nh == last) { if (++same >= 3) break; } else same = 0; // the same count three times running: the whole list is in
           last = nh;
-          if (mem && productHead(mem.real)) break;
-          window.scrollBy(0, innerHeight * 2); await sleep(300);
+          window.scrollBy(0, innerHeight * 2); await sleep(350);
         }
       }
       if (!h && mem) {
