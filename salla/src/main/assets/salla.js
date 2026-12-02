@@ -369,7 +369,8 @@
         if (sbox && !found()) {
           var sq = mem ? mem.real : sp0 ? sp0.base : name, h0 = heads();
           typeInto(sbox, sq); L('بحث سلة: «' + sq + '»');
-          var chg = await until(function () { return heads() != h0 ? 1 : null; }, 8000, null);
+          // the results (or Salla's «لا توجد») — an empty list in between is only loading
+          var chg = await until(function () { var hs = heads(); return hs && hs != h0 ? 1 : /لا توجد|لا يوجد|لم يتم العثور/.test(clean(document.body.innerText)) ? 1 : null; }, 8000, null);
           if (chg) {
             for (var st = 0, prev = ''; st < 6; st++) { var hh = heads(); if (hh == prev) break; prev = hh; await sleep(500); } // till the results stop changing
             L('بحث سلة: ' + document.querySelectorAll('button h2').length + ' نتيجة');
@@ -818,20 +819,21 @@
   async function saveTab(label, panelSel) {
     var s = await until(function () { var b = buttons(label)[0]; return b && !b.disabled && !b.hasAttribute('disabled') ? b : null; }, 6000, 'زر ' + label);
     if (!s) return false;
-    function saved() { var p = document.querySelector(panelSel); return !p || !vis(p) || hasText('تم الحفظ بنجاح'); }
+    function okToast() { return hasText('تم الحفظ بنجاح') || hasText('تم حفظ الطلب بنجاح'); }
+    function saved() { var p = document.querySelector(panelSel); return !p || !vis(p) || okToast(); }
     function confirmBtn() { var c = buttons('حفظ التعديلات'); return c.length ? c[c.length - 1] : null; }
     // a «تم الحفظ بنجاح» still on screen from the save before would read as this one's: wait till it's gone
-    if (hasText('تم الحفظ بنجاح')) {
+    if (okToast()) {
       L('ينتظر «تم الحفظ بنجاح» السابقة تختفي');
-      var gone = await until(function () { return hasText('تم الحفظ بنجاح') ? null : 1; }, 8000, null);
+      var gone = await until(function () { return okToast() ? null : 1; }, 8000, null);
       if (!gone) {
         // still there: close it, so only a new one counts
         all().filter(function (e) { return vis(e) && e.getAttribute && e.getAttribute('role') == 'alert'; }).forEach(function (al) {
           var x = all(al.parentElement || al).filter(function (b) { return b.tagName == 'BUTTON' && /close/i.test(b.getAttribute('aria-label') || ''); })[0];
           if (x) x.click();
         });
-        await until(function () { return hasText('تم الحفظ بنجاح') ? null : 1; }, 3000, null);
-        if (hasText('تم الحفظ بنجاح')) { L('⛔ «تم الحفظ بنجاح» القديمة ما اختفت — ما أقدر أتأكد من الحفظ'); return false; }
+        await until(function () { return okToast() ? null : 1; }, 3000, null);
+        if (okToast()) { L('⛔ «تم الحفظ بنجاح» القديمة ما اختفت — ما أقدر أتأكد من الحفظ'); return false; }
       }
     }
     var ok = null;
@@ -855,7 +857,7 @@
       return false;
     }
     await press(ok, 'حفظ التعديلات');
-    return !!(await until(function () { var p = document.querySelector(panelSel); return !p || !vis(p) || hasText('تم الحفظ بنجاح') ? 1 : null; }, 10000, 'انحفظ'));
+    return !!(await until(function () { return saved() ? 1 : null; }, 20000, 'انحفظ'));
   }
   // test 3: paid in full, bank transfer, the first bank account, a receipt, save
   // cash on delivery: «مدفوع كاملًا» → «دفع عند الاستلام» (open once the address and SMSA are in)
@@ -974,6 +976,16 @@
       return true;
     } catch (e) { L('⛔ ' + e); }
   }
+  // the draft itself says «الطلب مدفوع» (the save went through, its message just didn't show in time)
+  async function paidOnDraft() {
+    var ok = await until(function () {
+      var pp = [].slice.call(document.querySelectorAll('s-panel')).filter(function (x) { var h = x.querySelector('s-panel-head'); return h && clean(h.innerText) == 'الدفع' && vis(x); })[0];
+      var ep = document.querySelector('#mobile-edit-panel-payment');
+      return pp && clean(pp.innerText).indexOf('الطلب مدفوع') >= 0 && !(ep && vis(ep)) ? 1 : null;
+    }, 5000, null);
+    if (ok) L('✅ المسودة تقول «الطلب مدفوع» — الدفع انحفظ');
+    return !!ok;
+  }
   async function payment(b64) {
     if (!keepT0) T0 = Date.now();
     try {
@@ -985,7 +997,7 @@
       L('الإيصال انرفع');
       var bs = payPanel() && payPanel().querySelector('s-select');
       if (bs && bankLabel(bs).indexOf('الراجحي') < 0) { L('⛔ البنك راح قبل الحفظ (' + bankLabel(bs) + ')'); return; }
-      if (!(await saveTab('حفظ تعديلات الدفع', '#mobile-edit-panel-payment'))) {
+      if (!(await saveTab('حفظ تعديلات الدفع', '#mobile-edit-panel-payment')) && !(await paidOnDraft())) {
         if (!(deepText('receipt') || deepText('الإيصال') || deepText('صورة التحويل'))) return;
         L('سلة تقول الإيصال ناقص — أرفعه مرة ثانية');
         await sleep(1000);
