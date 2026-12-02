@@ -349,6 +349,14 @@ final class Order {
     static boolean intlPrint(String text) {
         return text != null && text.replace("ـ", "").replace('ة', 'ه').replace('أ', 'ا').contains("طباعه بوليص");
     }
+    /** «بوليصات» and under it order numbers: the labels already out, gathered in one PDF (nothing issued, nothing changed). */
+    static java.util.List<String> labelsNos(String text) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (text == null || !norm(text).contains("بوليصات")) return out;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?<!\\d)(\\d{6,12})(?!\\d)").matcher(latinDigits(text));
+        while (m.find()) if (!out.contains(m.group(1))) out.add(m.group(1));
+        return out;
+    }
     static java.util.List<String> intlNos(String text) {
         java.util.List<String> out = new java.util.ArrayList<>();
         if (text == null || !(text.replace("ـ", "").contains("طلب دولي") || intlPrint(text))) return out;

@@ -192,6 +192,20 @@ public class SallaWebActivity extends Activity {
     private void takeOrder(Intent i) {
         String fk = i == null ? null : i.getStringExtra("follow");
         if (fk != null && !fk.isEmpty()) { startFollow(i, fk); return; }
+        String lnos = i == null ? null : i.getStringExtra("labelsNos");
+        if (lnos != null && !lnos.isEmpty()) {
+            i.removeExtra("labelsNos");
+            labelsBatch = true; batchFiles.clear();
+            resetLabel(true);
+            orderId = 0;
+            pending = "SP.labelsBatch(" + lnos + ")";
+            startRun();
+            lines.setLength(0);
+            note("🖨️ بوليصات: " + lnos);
+            aborted = false; pageRetried = false;
+            freshOrders();
+            return;
+        }
         String inos = i == null ? null : i.getStringExtra("intlNos");
         if (inos != null && !inos.isEmpty()) {
             i.removeExtra("intlNos");
@@ -365,7 +379,7 @@ public class SallaWebActivity extends Activity {
         @JavascriptInterface public void progress(int pct, String next) { Bubble.progress(pct, next); }
         @JavascriptInterface public void fileUrl(String url) { runOnUiThread(() -> SallaWebActivity.this.fileUrl(url)); }
         @JavascriptInterface public void fileData(String b64, String mime) { runOnUiThread(() -> SallaWebActivity.this.fileData(b64, mime)); }
-        @JavascriptInterface public void labelArm(String no) { runOnUiThread(() -> { labelArmedNo = no; lastLabelNo = no; labelArmedAt = System.currentTimeMillis(); note("📦 ينتظر ملف البوليصة…"); root.postDelayed(() -> { if (labelArmedNo != null && System.currentTimeMillis() - labelArmedAt >= 29000) fileFailed("ملف البوليصة ما وصل خلال 30 ثانية"); }, 30000); }); }
+        @JavascriptInterface public void labelArm(String no) { runOnUiThread(() -> { if (labelsBatch) { if (!no.equals(lastLabelNo)) labelRetries = 0; labelDone = false; labelWanted = true; } labelArmedNo = no; lastLabelNo = no; labelArmedAt = System.currentTimeMillis(); note("📦 ينتظر ملف البوليصة…"); root.postDelayed(() -> { if (labelArmedNo != null && System.currentTimeMillis() - labelArmedAt >= 29000) fileFailed("ملف البوليصة ما وصل خلال 30 ثانية"); }, 30000); }); }
         @JavascriptInterface public void intlStart(String no, int i, int n) { runOnUiThread(() -> {
             resetLabel(true); note("🌍 " + i + "/" + n + " — #" + no);
             // a long list: the run (and the page above the other apps) kept alive, 5 minutes from each order
@@ -380,6 +394,7 @@ public class SallaWebActivity extends Activity {
         }); }
         /** One international order couldn't be done (its reason): told on WhatsApp, and the batch goes on. */
         @JavascriptInterface public void intlSkip(String no, String why) { runOnUiThread(() -> { note("⛔ #" + no + ": " + why); Report.stopped(SallaWebActivity.this, "دولي #" + no, why); }); }
+        @JavascriptInterface public void labelsEnd(String ok, String none, String bad) { runOnUiThread(() -> labelsDone(ok, none, bad)); }
         @JavascriptInterface public void intlEnd(String summary) {
             runOnUiThread(() -> {
                 note(summary);
@@ -866,6 +881,7 @@ public class SallaWebActivity extends Activity {
     }
 
     private void labelFailed(String why) {
+        if (labelsBatch) { labelArmedNo = null; labelDone = true; note("⛔ " + why); run("window.__lblWhy=" + org.json.JSONObject.quote(why) + ";window.__lblDone=2"); return; }
         if (labelDone && labelFile != null) return;
         labelArmedNo = null;
         if (intlBatch) {
@@ -914,9 +930,79 @@ public class SallaWebActivity extends Activity {
         if (!ok) { note("⚠️ خدمة الفقاعة مطفية — ما انرسلت الأوراق"); run("window.__intlWhy='خدمة الفقاعة مطفية';window.__intlDone=2"); }
     }
 
+    // ---- «بوليصات» + numbers: the labels already out, in one PDF
+    private boolean labelsBatch;
+    private final java.util.List<java.io.File> batchFiles = new java.util.ArrayList<>();
+
+    private static String joinNos(String json) {
+        try { org.json.JSONArray a = new org.json.JSONArray(json); StringBuilder b = new StringBuilder();
+            for (int k = 0; k < a.length(); k++) b.append(k > 0 ? "، " : "").append(a.optString(k)); return b.toString(); }
+        catch (Exception e) { return ""; }
+    }
+    private static int count(String json) { try { return new org.json.JSONArray(json).length(); } catch (Exception e) { return 0; } }
+
+    private void labelsDone(String ok, String none, String bad) {
+        labelsBatch = false; labelWanted = false;
+        endRun();
+        Bubble.progress(100, "البوليصات");
+        StringBuilder t = new StringBuilder("🖨️ البوليصات: ✅ ").append(count(ok)).append(" في الملف");
+        if (count(ok) > 0) t.append("\n✅ ").append(joinNos(ok));
+        if (count(none) > 0) t.append("\n⛔ ما هي صادرة: ").append(joinNos(none));
+        try { org.json.JSONArray b = new org.json.JSONArray(bad); for (int k = 0; k < b.length(); k++) t.append("\n⚠️ ").append(b.optString(k)); } catch (Exception ignored) {}
+        final String sum = t.toString();
+        note(sum);
+        final java.util.List<java.io.File> fs = new java.util.ArrayList<>(batchFiles);
+        batchFiles.clear();
+        if (fs.isEmpty()) { NoticeActivity.show(this, "🖨️ البوليصات", sum); return; }
+        note("📄 يجمع " + fs.size() + " بوليصة في ملف واحد…");
+        final java.io.File out = new java.io.File(Waybill.dir(this), "labels-" + new java.text.SimpleDateFormat("MM-dd-HHmm", java.util.Locale.US).format(new java.util.Date()) + ".pdf");
+        new Thread(() -> {
+            String err = null;
+            try { mergePdfs(fs, out); } catch (Throwable e) { err = String.valueOf(e.getMessage()); }
+            final String e2 = err;
+            runOnUiThread(() -> {
+                if (e2 != null) { NoticeActivity.show(this, "🖨️ البوليصات", sum + "\n\n⛔ ما قدرت أجمعها في ملف: " + e2); return; }
+                note("✅ الملف جاهز (" + (out.length() / 1024) + " ك.ب)");
+                String staff = Store.staffPhone(this);
+                boolean sent = !staff.isEmpty() && Bubble.sendToStaff(staff, sum, java.util.Collections.singletonList(out), null);
+                if (!sent) { viewPdf(out); NoticeActivity.show(this, "🖨️ البوليصات", sum + (staff.isEmpty() ? "\n\n(ما فيه رقم للأوراق في ⚙️ إعدادات متجري — فتحت الملف هنا)" : "")); }
+            });
+        }).start();
+    }
+
+    /** Several PDFs → one (each page drawn at print quality). */
+    static void mergePdfs(java.util.List<java.io.File> in, java.io.File out) throws Exception {
+        android.graphics.pdf.PdfDocument doc = new android.graphics.pdf.PdfDocument();
+        int pn = 0;
+        try {
+            for (java.io.File f : in) {
+                android.os.ParcelFileDescriptor pfd = android.os.ParcelFileDescriptor.open(f, android.os.ParcelFileDescriptor.MODE_READ_ONLY);
+                android.graphics.pdf.PdfRenderer r = new android.graphics.pdf.PdfRenderer(pfd);
+                try {
+                    for (int k = 0; k < r.getPageCount(); k++) {
+                        android.graphics.pdf.PdfRenderer.Page p = r.openPage(k);
+                        try {
+                            int w = p.getWidth(), h = p.getHeight();
+                            float sc = 3f;
+                            Bitmap bm = Bitmap.createBitmap(Math.round(w * sc), Math.round(h * sc), Bitmap.Config.ARGB_8888);
+                            bm.eraseColor(android.graphics.Color.WHITE);
+                            p.render(bm, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_PRINT);
+                            android.graphics.pdf.PdfDocument.Page np = doc.startPage(new android.graphics.pdf.PdfDocument.PageInfo.Builder(w, h, ++pn).create());
+                            np.getCanvas().drawBitmap(bm, null, new android.graphics.Rect(0, 0, w, h), new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG));
+                            doc.finishPage(np);
+                            bm.recycle();
+                        } finally { p.close(); }
+                    }
+                } finally { r.close(); pfd.close(); }
+            }
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(out)) { doc.writeTo(o); }
+        } finally { doc.close(); }
+    }
+
     private void labelReady(java.io.File f) {
         labelArmedNo = null;
         note("✅ البوليصة PDF جاهزة (" + (f.length() / 1024) + " ك.ب)");
+        if (labelsBatch) { labelDone = true; batchFiles.add(f); run("window.__lblDone=1"); return; }
         if (!labelWanted) { viewPdf(f); return; } // he pressed «طباعة» himself: just open it
         labelFile = f;
         labelDone = true;

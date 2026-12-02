@@ -2338,6 +2338,45 @@
     Pilot.intlEnd(sum);
   }
 
+  // «بوليصات» + numbers: each order opened; a label that's out is printed (the app gathers the files), one that isn't is only reported
+  async function labelsBatch(nos) {
+    keepT0 = true; T0 = Date.now();
+    window.__abort = 0;
+    var ok = [], none = [], bad = [];
+    try {
+      var net = await netCheck();
+      if (net < 0) { Pilot.labelsEnd('[]', '[]', JSON.stringify(['النت مقطوع — ما سويت شي'])); return; }
+      SLOW = net < 500 ? 1 : net < 2000 ? 1.5 : 2.5;
+      for (var i = 0; i < nos.length; i++) {
+        var no = nos[i];
+        try { Pilot.progress(Math.round(i * 100 / nos.length), '#' + no); } catch (e) {}
+        L('🖨️ ' + (i + 1) + ' من ' + nos.length + ': #' + no);
+        var opened = await openOrder(no);
+        if (!opened) {
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+          await sleep(1500);
+          opened = await openOrder(no);
+        }
+        if (!opened) { bad.push('#' + no + ': ما لقيته في سلة'); continue; }
+        // the shipping panel: «طباعة بوليصة الشحن» (out) or «إصدار البوليصة» (not out)
+        await until(function () { return labelIssued(no) || inside(shipPanel(no), 'إصدار البوليصة') ? 1 : null; }, 8000, null);
+        if (!labelIssued(no)) {
+          none.push(no); L('— #' + no + ' البوليصة ما هي صادرة');
+        } else {
+          window.__lblDone = 0; window.__lblWhy = '';
+          await reprint(no);
+          var d = await until(function () { return window.__lblDone || null; }, 75000, null);
+          if (d == 1) { ok.push(no); L('✅ #' + no); }
+          else bad.push('#' + no + ': ' + (window.__lblWhy || 'ملف البوليصة ما وصل'));
+        }
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await sleep(1200);
+      }
+    } catch (e) { bad.push(String(e)); }
+    finally { keepT0 = false; SLOW = 1; }
+    Pilot.labelsEnd(JSON.stringify(ok), JSON.stringify(none), JSON.stringify(bad));
+  }
+
   // one small request to Salla: ms it took, -1 = no answer in 8 s
   async function netCheck() {
     var t = Date.now();
@@ -2687,5 +2726,5 @@
       try { await f.apply(null, arguments); } finally { window.__spBusy = false; }
     };
   }
-  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), reprint: reprint, followList: once(followList), followBatch: once(followBatch), carts: once(carts), cartPhone: once(cartPhone) };
+  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), labelsBatch: once(labelsBatch), reprint: reprint, followList: once(followList), followBatch: once(followBatch), carts: once(carts), cartPhone: once(cartPhone) };
 })();

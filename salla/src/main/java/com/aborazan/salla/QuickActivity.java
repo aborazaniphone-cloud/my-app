@@ -50,6 +50,7 @@ public class QuickActivity extends Activity {
             finish();
             return;
         }
+        if (startLabels(this, t)) { finish(); return; }
         java.util.List<String> inos = Order.intlNos(t);
         intlPrint = Order.intlPrint(t);
         intlText = t;
@@ -74,6 +75,7 @@ public class QuickActivity extends Activity {
     private void auto(String t) {
         boolean tap = getIntent().getBooleanExtra("tap", false);
         if (t.trim().isEmpty()) { if (tap) Toast.makeText(this, "انسخ رسالة الطلب أول (اضغط عليها مطوّل ← نسخ)", Toast.LENGTH_LONG).show(); finish(); return; }
+        if (startLabels(this, t)) { finish(); return; }
         java.util.List<String> inos = Order.intlNos(t);
         intlPrint = Order.intlPrint(t);
         intlText = t;
@@ -282,6 +284,16 @@ public class QuickActivity extends Activity {
             if (!has) b.append(line).append('\n');
         }
         return b.toString();
+    }
+
+    /** «بوليصات» + numbers: the labels already out, in one PDF to his number. */
+    static boolean startLabels(Activity a, String t) {
+        java.util.List<String> nos = Order.labelsNos(t);
+        if (nos.isEmpty()) return false;
+        a.startActivity(new Intent(a, SallaWebActivity.class).putExtra("labelsNos", new org.json.JSONArray(nos).toString())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+        Toast.makeText(a, "🖨️ يجمع بوليصات " + nos.size() + " طلب — التقدم فوق الفقاعة", Toast.LENGTH_LONG).show();
+        return true;
     }
 
     static boolean startIntl(Activity a, java.util.List<String> nos, boolean print, String courier, org.json.JSONObject per) {
