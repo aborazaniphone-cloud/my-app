@@ -236,18 +236,20 @@ public class SallaWebActivity extends Activity {
         if (i.getBooleanExtra("bg", false)) { i.removeExtra("bg"); goBack(); }
         Order oo = Order.get(this, id);
         if (withLabel && oo != null && !oo.paid() && !oo.cod()) { withLabel = false; Toast.makeText(this, "📦 الطلب غير مدفوع — ما تنصدر بوليصة قبل الدفع", Toast.LENGTH_LONG).show(); }
+        boolean intlLabel = withLabel && oo != null && oo.intl(); // international: the label comes by the «طلب دولي» way after it
+        if (intlLabel) withLabel = false;
         resetLabel(withLabel);
         Order o = Order.get(this, id);
         if (o == null) { note("⛔ ما لقيت الطلب"); return; }
         // a paid international order: once the customer has his messages, its label + papers (the «طلب دولي» way)
-        chainCourier = o.intl() && o.paid() ? o.courierFor(this) : null;
+        chainCourier = intlLabel && o.paid() ? o.courierFor(this) : null;
         try {
             orderId = id;
             org.json.JSONObject oj = orderJson(this, o, o.paid() ? receiptB64(o) : "");
             if (withLabel) oj.put("label", true);
             pending = "SP.full(" + oj.toString() + ")";
             lines.setLength(0);
-            note("🚀 طلب من الواتساب: " + o.title() + (withLabel ? " + 📦 بوليصة" : ""));
+            note("🚀 طلب من الواتساب: " + o.title() + (withLabel || intlLabel ? " + 📦 بوليصة" : ""));
             aborted = false; pageRetried = false;
             freshOrders(); // a fresh orders page first, whatever page he left it on
         } catch (Exception e) { note("⛔ " + e); }

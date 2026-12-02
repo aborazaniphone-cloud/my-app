@@ -116,8 +116,9 @@ public class QuickActivity extends Activity {
         int size = dp(this, 50), gap = dp(this, 8);
         int colX = bx + (bw - size) / 2;
         boolean ok0 = o.missing().isEmpty();
-        boolean labelChoice = (o.paid() || o.cod()) && o.needsShipping() && !o.intl(); // 📦: create + issue the shipping label — never for an unpaid order (international: the label comes by itself after)
-        int colH = size * (labelChoice ? 2 : 1) + gap * (labelChoice ? 1 : 0);
+        boolean labelChoice = (o.paid() || o.cod()) && o.needsShipping(); // 📦: create + issue the shipping label — never for an unpaid order
+        boolean onlyLabel = labelChoice && o.direct; // «هدية / بوليصة / كاش»: straight to create + label
+        int colH = size * (labelChoice && !onlyLabel ? 2 : 1) + gap * (labelChoice && !onlyLabel ? 1 : 0);
         int top = by + bh + gap;
         if (top + colH > root.getHeight() - gap) top = Math.max(gap, by - gap - colH); // no room under it: above
         boolean ok = o.missing().isEmpty();
@@ -144,8 +145,8 @@ public class QuickActivity extends Activity {
             if (!armed[0]) { armed[0] = true; Toast.makeText(this, "⚠️ " + warn + " — اضغط مرة ثانية لو تبي تكمل", Toast.LENGTH_LONG).show(); return; }
             if (startInSalla(this, o)) finish();
         });
-        root.addView(go, at(colX, top, size, size));
-        int next = top + size + gap;
+        int next = top;
+        if (!onlyLabel) { root.addView(go, at(colX, top, size, size)); next = top + size + gap; }
         if (labelChoice) {
             final String lwarn = warn;
             final boolean[] larmed = {lwarn == null};
@@ -176,7 +177,8 @@ public class QuickActivity extends Activity {
         if (dup != null) card.addView(tv(this, "⚠️ هذا الطلب انضاف من قبل #" + dup.sallaNo + " يوم " + new java.text.SimpleDateFormat("d/M h:mm a", new java.util.Locale("ar")).format(new java.util.Date(dup.at)), 13, RED, true));
         String cn = o.courierFor(this);
         card.addView(tv(this, !ok ? "⛔ ناقص " + String.join(" و", o.missing())
-                : o.intl() ? (o.paid() ? "🤖 إنشاء ← بوليصة " + (cn.isEmpty() ? "(يسألك عن الشركة)" : cn) + " ← الأوراق لرقمك" : "🤖 إنشاء + رابط دفع (البوليصة بعد الدفع: «طلب دولي»)")
+                : onlyLabel ? (o.intl() ? "📦 إنشاء ← بوليصة " + (cn.isEmpty() ? "(يسألك عن الشركة)" : cn) + " ← الأوراق لرقمك" : "📦 إنشاء + بوليصة" + (cn.isEmpty() ? "" : " " + cn))
+                : o.intl() ? (o.paid() ? "🤖 إنشاء بس   📦 إنشاء ← بوليصة " + (cn.isEmpty() ? "(يسألك عن الشركة)" : cn) + " ← الأوراق لرقمك" : "🤖 إنشاء + رابط دفع (البوليصة بعد الدفع: «طلب دولي»)")
                 : labelChoice ? "🤖 إنشاء بس   📦 إنشاء + بوليصة" : !o.paid() ? "🤖 إنشاء (بدون بوليصة — غير مدفوع)" : "🤖 تنفيذ مباشر", 12, ok ? MUTED : RED, !ok));
         boolean rightSide = colX + size / 2 < dm.widthPixels / 2;
         int cardW = rightSide ? root.getWidth() - (colX + size + gap) - gap : colX - gap * 2;
@@ -394,15 +396,15 @@ public class QuickActivity extends Activity {
     static String line(Order o) {
         return "💰 " + (o.amount.isEmpty() ? "سعر المنتج" : o.amount)
                 + " • " + (o.needsShipping() ? "📦 شحن" : "🏪 بدون شحن")
-                + " • " + (o.paid() ? "✅ مدفوع" : o.cod() ? "💵 عند الاستلام" : "⏳ غير مدفوع");
+                + " • " + (o.direct && o.paid() ? "🎁 مدفوع (هدية/كاش)" : o.paid() ? "✅ مدفوع" : o.cod() ? "💵 عند الاستلام" : "⏳ غير مدفوع");
     }
 
     static String summary(Order o) {
         StringBuilder s = new StringBuilder();
         s.append(o.phone.isEmpty() ? "📱 بدون جوال" : "📱 " + o.phoneShown());
         s.append("  •  💰 ").append(o.amount.isEmpty() ? "سعر المنتج" : o.amount + " ريال");
-        s.append("\n").append(o.needsShipping() ? (o.intl() ? "🌍 شحن دولي — " + o.country + " (العنوان تعبّيه بيدك)" : "📦 شحن سمسا " + o.shortAddr) : "🏪 بدون شحن");
-        s.append("  •  ").append(o.paid() ? "✅ مدفوع" : o.cod() ? "💵 الدفع عند الاستلام" : "⏳ غير مدفوع + رابط دفع");
+        s.append("\n").append(o.needsShipping() ? (o.intl() ? "🌍 شحن دولي — " + o.country : "📦 شحن سمسا " + o.shortAddr) : "🏪 بدون شحن");
+        s.append("  •  ").append(o.direct && o.paid() ? "🎁 مدفوع (هدية/كاش)" : o.paid() ? "✅ مدفوع" : o.cod() ? "💵 الدفع عند الاستلام" : "⏳ غير مدفوع + رابط دفع");
         return s.toString();
     }
 
@@ -430,7 +432,7 @@ public class QuickActivity extends Activity {
                     .show();
             return false;
         }
-        if (o.intl() && o.paid() && Store.staffPhone(a).isEmpty()) {
+        if (o.intl() && o.paid() && withLabel && Store.staffPhone(a).isEmpty()) {
             Toast.makeText(a, "⚙️ اكتب «رقم الواتساب اللي توصله الأوراق» في إعدادات متجري أول", Toast.LENGTH_LONG).show();
             return false;
         }

@@ -29,6 +29,8 @@ final class Order {
     boolean paid() { return "paid".equals(pay) || (!"unpaid".equals(pay) && !"cod".equals(pay) && !needsShipping()); }
     /** Cash on delivery: the courier collects; the label is fine. */
     boolean cod() { return "cod".equals(pay); }
+    /** The message said «هدية» / «بوليصة» / «كاش»: paid, one button — create + label. */
+    boolean direct;
     /** The name was guessed from an unlabelled line (it may really be part of the address). */
     transient boolean nameGuessed;
     String raw = "", name = "", phone = "", city = "", district = "", shortAddr = "", location = "", notes = "";
@@ -149,7 +151,9 @@ final class Order {
     private static final Pattern UNPAID = Pattern.compile(
             "غير\\s*مدفوع|(?:لم|ما|مو|ماهو|ما\\s*هو)\\s*(?:يدفع|دفع|مدفوع|محول)");
     /** Cash on delivery: paid to the courier («الدفع عند الاستلام» / «كاش»). */
-    private static final Pattern COD = Pattern.compile("(?:ال)?دفع\\s*عند\\s*الاستلام|عند\\s*الاستلام|كاش|cod");
+    private static final Pattern COD = Pattern.compile("(?:ال)?دفع\\s*عند\\s*الاستلام|عند\\s*الاستلام|cod");
+    /** «هدية» / «بوليصة» / «كاش» (on norm()): paid already — straight to create + label. */
+    static final Pattern DIRECT = Pattern.compile("(?<![\\p{L}])(?:ال)?(?:هديه|بوليصه|كاش)(?![\\p{L}])");
     private static final Pattern PAID = Pattern.compile("(?:تم\\s*)?(?:الدفع|التحويل)\\s*(?:تم)?|مدفوع(?:\\s*كامل(?:ا|اً)?)?|محول|دفع");
     // words that may sit around them on the same line ("الطلب مدفوع ✅")
     private static final Pattern FILLER = Pattern.compile("[\\s\\p{P}\\p{S}]|الطلب|و|والطلب|العميل|الحاله|ريال");
@@ -217,6 +221,17 @@ final class Order {
                 line = COURIER_SMSA.matcher(COURIER_DHL.matcher(line).replaceAll(" ")).replaceAll(" ").trim()
                         .replaceAll("^(?:شحن|الشحن|عن طريق|مع|بـ?|شركة)?\\s*[:：\\-]?\\s*$", "").trim();
                 if (line.replaceAll("[^\\p{L}\\d]", "").isEmpty()) continue;
+            }
+
+            { // «هدية» / «بوليصة» / «كاش»: taken out of the line
+                String nl = norm(line);
+                Matcher dm = DIRECT.matcher(nl);
+                if (dm.find()) {
+                    o.direct = true;
+                    String left = dm.replaceAll(" ").replaceAll("[\\s\\p{P}\\p{S}]+", " ").trim()
+                            .replaceAll("^(?:الطلب|طلب|الدفع|دفع|مع|و)?\\s*$", "").trim();
+                    if (left.replaceAll("[^\\p{L}\\d]", "").isEmpty()) continue;
+                }
             }
 
             // "الاسم" on its own line → the next line is the name
@@ -295,6 +310,8 @@ final class Order {
                 if (ci != null && !ci.query.isEmpty()) { o.items.add(ci); it.remove(); }
             }
         }
+        if (!o.direct && DIRECT.matcher(norm(o.raw)).find()) o.direct = true; // also on a «الطلب:» line
+        if (o.direct && !"cod".equals(o.pay)) o.pay = "paid";
         String a = String.join(" - ", addr).trim();
         String pad = " " + norm(text.replace('_', ' ').replace('-', ' ')) + " ";
         for (String[] c : COUNTRIES) {
@@ -469,7 +486,7 @@ final class Order {
         JSONObject j = new JSONObject();
         try {
             j.put("id", id).put("at", at).put("raw", raw).put("name", name).put("phone", phone).put("city", city)
-                    .put("district", district).put("short", shortAddr).put("loc", location).put("notes", notes).put("done", done).put("sno", sallaNo).put("plink", payLink).put("total", total).put("amt", amount).put("ship", ship).put("pay", pay).put("cty", country).put("dial", dial).put("lblAt", labelAt).put("items", itemsJson());
+                    .put("district", district).put("short", shortAddr).put("loc", location).put("notes", notes).put("done", done).put("sno", sallaNo).put("plink", payLink).put("total", total).put("amt", amount).put("ship", ship).put("pay", pay).put("cty", country).put("dial", dial).put("lblAt", labelAt).put("direct", direct).put("items", itemsJson());
         } catch (Exception ignored) {}
         return j;
     }
@@ -481,7 +498,7 @@ final class Order {
         o.raw = j.optString("raw"); o.name = j.optString("name"); o.phone = j.optString("phone");
         o.city = j.optString("city"); o.district = j.optString("district"); o.shortAddr = j.optString("short");
         o.location = j.optString("loc"); o.notes = j.optString("notes"); o.done = j.optBoolean("done"); o.sallaNo = j.optString("sno"); o.payLink = j.optString("plink", ""); o.total = j.optString("total", "");
-        o.amount = j.optString("amt"); o.ship = j.optString("ship", "auto"); o.pay = j.optString("pay", "auto");
+        o.amount = j.optString("amt"); o.ship = j.optString("ship", "auto"); o.pay = j.optString("pay", "auto"); o.direct = j.optBoolean("direct");
         o.country = j.optString("cty", ""); o.dial = j.optString("dial", "");
         o.labelAt = j.optLong("lblAt", 0);
         JSONArray ia = j.optJSONArray("items");

@@ -322,6 +322,14 @@
     return !!(await until(function () { return !draftOpen() && !hasText('مسح هذه المسودة') ? 1 : null; }, 8000, 'اختفاء المسودة'));
   }
 
+  // the message's product name → Salla's product (+ option), remembered in this store's own browser storage
+  function memAll() { try { return JSON.parse(localStorage.getItem('__prodMem') || '{}') || {}; } catch (e) { return {}; } }
+  function memGet(q) { var m = memAll()[norm(q)]; return m && m.real ? m : null; }
+  function memPut(q, real, opt) {
+    if (!q || !real || norm(q) == norm(real) && !opt) return;
+    try { var m = memAll(); m[norm(q)] = { real: real, opt: opt || '' }; localStorage.setItem('__prodMem', JSON.stringify(m)); } catch (e) {}
+  }
+
   // light test: «طلب جديد» → (an old draft: clear it, again) → the product → the draft
   async function test(name) {
     if (!keepT0) T0 = Date.now();
@@ -346,19 +354,31 @@
         }
       }
       L('قائمة المنتجات ظهرت');
-      var h = productHead(name);
-      for (var k = 0; k < 12 && !h; k++) { window.scrollBy(0, innerHeight * 0.7); await sleep(400); h = productHead(name); }
-      var sp0 = splitOpt(name);
+      var orig = name, h = productHead(name), sp0 = splitOpt(name), mem = memGet(name);
+      if (!h) {
+        // the whole list loaded once (fast), then looked up: the remembered product, the name, its base, the closest
+        for (var k3 = 0, last = -1, same = 0; k3 < 25; k3++) {
+          var nh = document.querySelectorAll('button h2').length;
+          if (nh == last) { if (++same >= 2) break; } else same = 0;
+          last = nh;
+          if (mem && productHead(mem.real)) break;
+          window.scrollBy(0, innerHeight * 2); await sleep(300);
+        }
+      }
+      if (!h && mem) {
+        h = productHead(mem.real);
+        if (h) {
+          window.__ren[name] = mem.real; if (mem.opt) window.__opt[mem.real] = mem.opt;
+          L('«' + name + '» ← من الذاكرة «' + mem.real + '»' + (mem.opt ? ' بالخيار «' + mem.opt + '»' : ''));
+          name = mem.real;
+        }
+      }
+      if (!h) h = productHead(name);
       if (!h && sp0) {
-        window.scrollTo(0, 0); await sleep(400);
         h = productHead(sp0.base);
-        for (var k2 = 0; k2 < 12 && !h; k2++) { window.scrollBy(0, innerHeight * 0.7); await sleep(400); h = productHead(sp0.base); }
         if (h) { window.__ren[name] = sp0.base; window.__opt[sp0.base] = sp0.opt; L('«' + sp0.base + '» بالخيار «' + sp0.opt + '»'); name = sp0.base; }
       }
       if (!h) {
-        // the whole list loaded, then the closest name (the base first when there's an option)
-        window.scrollTo(0, 0); await sleep(300);
-        for (var k3 = 0, last = -1; k3 < 20; k3++) { var nh = document.querySelectorAll('button h2').length; if (nh == last) break; last = nh; window.scrollBy(0, innerHeight * 2); await sleep(400); }
         var qs = sp0 ? [sp0.base, name] : [name];
         for (var qi = 0; qi < qs.length && !h; qi++) {
           var r = pickClose(qs[qi]);
@@ -367,12 +387,13 @@
         }
         if (h) h.scrollIntoView({ block: 'center' });
       }
+      if (h) try { h.scrollIntoView({ block: 'center' }); } catch (e) {}
       if (!h) { L('⛔ ما لقيت «' + name + '» في قائمة منتجات سلة'); window.__why = '«' + name + '» ما لقيته في سلة'; return; }
       if (soldOut(h)) { L('⛔ «' + name + '» نفدت كميته في سلة'); window.__why = '«' + name + '» نفدت كميته في سلة'; return; }
       await press(h.closest('button') || h, 'اختار «' + name + '»');
       if (!(await chooseOptions(name))) return;
       var d = await until(function () { return hasText('تفاصيل الطلب') && hasText('مسح المسودة') ? 1 : null; }, 15000, 'المسودة');
-      if (d) { L('✅ المسودة مفتوحة — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية'); return true; }
+      if (d) { memPut(orig, name, window.__opt[name] || ''); L('✅ المسودة مفتوحة — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية'); return true; }
     } catch (e) { L('⛔ ' + e); }
   }
 
@@ -1253,7 +1274,7 @@
   }
 
   // ---- a new international order: the country from its list, then the same map + English fields as «طلب دولي» ----
-  var CNAMES = { 'قطر': ['قطر', 'Qatar'], 'الكويت': ['الكويت', 'Kuwait'], 'الإمارات': ['الإمارات', 'الامارات', 'United Arab Emirates', 'Emirates', 'UAE'], 'البحرين': ['البحرين', 'Bahrain'], 'عُمان': ['عمان', 'عُمان', 'سلطنة عمان', 'Oman'] };
+  var CNAMES = { 'قطر': ['قطر', 'Qatar', 'دولة قطر', 'State of Qatar'], 'الكويت': ['الكويت', 'Kuwait', 'دولة الكويت'], 'الإمارات': ['الإمارات', 'الامارات', 'الإمارات العربية المتحدة', 'الامارات العربية المتحدة', 'United Arab Emirates', 'Emirates', 'UAE'], 'البحرين': ['البحرين', 'Bahrain', 'مملكة البحرين'], 'عُمان': ['عمان', 'عُمان', 'سلطنة عمان', 'Oman'] };
   function addrDrops() {
     var out = [], cur = null;
     all(addrPanel() || document).forEach(function (e) {
@@ -1264,6 +1285,26 @@
     return out;
   }
   function countryDrop() { return addrDrops().filter(function (d) { return /الدولة|country/i.test(d.label); })[0] || null; }
+  // the map's own search box and its suggestions (Google places) — never the country list
+  function inMap(e) {
+    if (e.getAttribute && /predictions-list/.test((e.getAttribute('aria-controls') || '') + (e.getAttribute('aria-owns') || ''))) return true;
+    for (var n = e, k = 0; n && k < 40; k++) {
+      if (n.id == 'predictions-list' || (n.getAttribute && n.getAttribute('aria-label') == 'الخريطة')) return true;
+      if (k > 0 && k < 4 && n.querySelector && n.querySelector('#predictions-list')) return true;
+      n = n.parentNode; if (n && n.nodeType == 11) n = n.host;
+    }
+    return false;
+  }
+  // a line that is the country's name itself («قطر» / «قطر قطر» / «Qatar») — not «قطرة الثلج» or «Embassy Qatar، جدة»
+  function isCountryExact(v, names) {
+    var t = String(v == null ? '' : v).split(/[\s\p{P}\p{S}]+/u).map(norm).filter(function (x) { return x; });
+    if (!t.length) return false;
+    var ws = names.map(norm);
+    if (ws.indexOf(norm('السعودية')) < 0 && t.some(function (x) { return x == norm('السعودية') || /^saudi/i.test(x); })) return false;
+    var whole = t.join('');
+    if (ws.indexOf(whole) >= 0) return true;
+    return t.every(function (x) { return ws.indexOf(x) >= 0; });
+  }
   function isCountry(v, names) { var n = norm(v); return !!n && names.some(function (x) { var m = norm(x); return n == m || n.indexOf(m) >= 0; }); }
   // the list opened, the name typed in its search (if it has one), the matching line pressed
   async function pickCountry(names) {
@@ -1274,17 +1315,18 @@
     if (leaves().length - seen0.length < 2) { try { d.btn.click(); } catch (e) {} }
     await sleep(1200);
     function opts() {
-      var r = all().filter(function (e) { return e.getAttribute && /^(option|menuitem|menuitemradio)$/.test(e.getAttribute('role') || '') && vis(e) && clean(e.textContent); });
+      var r = all().filter(function (e) { return e.getAttribute && /^(option|menuitem|menuitemradio)$/.test(e.getAttribute('role') || '') && vis(e) && clean(e.textContent) && !inMap(e); });
       if (r.length) return r;
-      return leaves().filter(function (e) { var t = clean(e.textContent); return seen0.indexOf(e) < 0 && t.length < 50 && !/^(ابحث|اختر|لا توجد|لم يتم)/.test(t); });
+      return leaves().filter(function (e) { var t = clean(e.textContent); return seen0.indexOf(e) < 0 && t.length < 50 && !/^(ابحث|اختر|لا توجد|لم يتم)/.test(t) && !inMap(e); });
     }
-    var box = all().filter(function (e) { return e.tagName == 'INPUT' && vis(e) && before.indexOf(e) < 0 && (e.type || 'text') == 'text'; })[0];
+    var box = all().filter(function (e) { return e.tagName == 'INPUT' && vis(e) && before.indexOf(e) < 0 && (e.type || 'text') == 'text' && !inMap(e) && e.getAttribute('role') != 'combobox'; })[0]
+      || all().filter(function (e) { return e.tagName == 'INPUT' && vis(e) && before.indexOf(e) < 0 && /^(text|search)$/.test(e.type || 'text') && !inMap(e) && /بحث|search/i.test(e.placeholder || ''); })[0];
     for (var k = 0; k < names.length; k++) {
       if (box) { typeInto(box, ''); typeInto(box, names[k]); await sleep(1200); }
       var os = opts();
       if (k == 0) L('قائمة الدولة: ' + os.length + ' خيارات' + (box ? ' (فيها بحث)' : '') + (os.length ? ' — ' + os.slice(0, 5).map(function (o) { return clean(o.textContent); }).join(' | ') : ''));
-      var hit = os.filter(function (o) { return isCountry(o.textContent, [names[k]]); })[0];
-      if (!hit && !box) { for (var sc = 0; sc < 8 && !hit; sc++) { var lst = os[os.length - 1]; if (lst) lst.scrollIntoView({ block: 'end' }); await sleep(400); os = opts(); hit = os.filter(function (o) { return isCountry(o.textContent, names); })[0]; } }
+      var hit = os.filter(function (o) { return isCountryExact(o.textContent, names); })[0];
+      if (!hit && !box) { for (var sc = 0; sc < 8 && !hit; sc++) { var lst = os[os.length - 1]; if (lst) lst.scrollIntoView({ block: 'end' }); await sleep(400); os = opts(); hit = os.filter(function (o) { return isCountryExact(o.textContent, names); })[0]; } }
       if (hit) {
         var tg = hit.closest('[role=option],li,button,label') || hit;
         L('قائمة الدولة: اخترت «' + clean(hit.textContent) + '»');
@@ -1370,10 +1412,10 @@
         await sleep(600); // the window still sliding in ignores a tap
         var inb = cb.shadowRoot && cb.shadowRoot.querySelector('button');
         (inb || cb).click(); L('أكد «إنشاء الطلب»');
-        // a second tap only if, after 5 s, the dialog is still there and the order is not made (never two orders)
-        await until(function () { return created() || !dialogWith('هل أنت متأكد من إنشاء الطلب') ? 1 : null; }, 5000, null);
+        // a second tap only if, after 2.5 s, the dialog is still there and the order is not made (never two orders)
+        await until(function () { return created() || !dialogWith('هل أنت متأكد من إنشاء الطلب') ? 1 : null; }, 2500, null);
         if (!created() && dialogWith('هل أنت متأكد من إنشاء الطلب')) {
-          cb.click(); L('أكد مرة ثانية (بعد 5 ثواني)');
+          cb.click(); L('أكد مرة ثانية');
         }
         if (!(await until(created, 15000, 'تم إنشاء الطلب'))) return;
         L('✅ انشأ الطلب' + (no ? ' #' + no : ''));
@@ -1389,7 +1431,7 @@
         info.cod = !info.paid && vt.indexOf('عند الاستلام') >= 0;
       }
       if (!info.paid && !info.cod) info.link = await payLink(no);
-      L('الفاتورة: order_id=' + id + ' — ' + info.name + ' ' + info.phone + ' — ' + info.total + ' ريال' + (info.paid ? '' : info.cod ? ' — عند الاستلام' : ' — غير مدفوع' + (info.link ? ' + الرابط' : ' (بدون رابط)')));
+      L('الفاتورة: order_id=' + id + ' — ' + info.name + ' ' + info.phone + ' — ' + (info.total ? info.total + ' ريال' : 'المبلغ من الفاتورة') + (info.paid ? '' : info.cod ? ' — عند الاستلام' : ' — غير مدفوع' + (info.link ? ' + الرابط' : ' (بدون رابط)')));
       Pilot.invoice(no || id, id, JSON.stringify(info));
       return true;
     } catch (e) { L('⛔ ' + e); }
@@ -2283,7 +2325,8 @@
       try { Pilot.progress(PCT[n] || 0, NEXT[n] || ''); } catch (e) {}
       var now = Date.now(), took = (now - last) / 1000;
       marks.push(n + ' ' + took.toFixed(1)); last = now;
-      if (took > 20 * SLOW && SLOW < 3) { SLOW = Math.min(3, SLOW + 0.5); L('🐢 «' + n + '» أخذت ' + took.toFixed(0) + ' ث — الانتظار صار ×' + SLOW); }
+      // «طلب جديد» is slow by the product search / an old draft, not the net
+      if (n != 'طلب جديد' && took > 20 * SLOW && SLOW < 3) { SLOW = Math.min(3, SLOW + 0.5); L('🐢 «' + n + '» أخذت ' + took.toFixed(0) + ' ث — الانتظار صار ×' + SLOW); }
     }
     function stop(n) { if (window.__why) n = window.__why; L('⛔ وقف عند «' + n + '» — ما انعمل الطلب'); Pilot.stopped(n); return false; }
     try {
