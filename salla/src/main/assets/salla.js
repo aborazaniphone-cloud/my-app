@@ -363,11 +363,30 @@
           if (mem && productHead(mem.real)) return true;
           return !!(productHead(name) || (sp0 && productHead(sp0.base))); // a close name only after the whole list (two may match)
         }
-        for (var k3 = 0, last = -1, same = 0; k3 < 40 && !found(); k3++) {
+        // Salla's own «ابحث عن منتج» first: the name (no option) or the remembered product typed, its results read
+        var sbox = all().filter(function (e) { return e.tagName == 'INPUT' && /ابحث عن منتج/.test(e.placeholder || '') && !inMap(e); })[0];
+        function heads() { return [].map.call(document.querySelectorAll('button h2'), function (e) { return clean(e.innerText); }).join('|'); }
+        if (sbox && !found()) {
+          var sq = mem ? mem.real : sp0 ? sp0.base : name, h0 = heads();
+          typeInto(sbox, sq); L('بحث سلة: «' + sq + '»');
+          var chg = await until(function () { return heads() != h0 ? 1 : null; }, 8000, null);
+          if (chg) {
+            for (var st = 0, prev = ''; st < 6; st++) { var hh = heads(); if (hh == prev) break; prev = hh; await sleep(500); } // till the results stop changing
+            L('بحث سلة: ' + document.querySelectorAll('button h2').length + ' نتيجة');
+          }
+          if (!found() && !closeHeads(sp0 ? sp0.base : name).length && !closeHeads(name).length) {
+            L('البحث ما جاب شي — أرجع للقائمة كاملة');
+            var h1 = heads(); typeInto(sbox, '');
+            await until(function () { return heads() != h1 ? 1 : null; }, 6000, null); await sleep(600);
+            sbox = null;
+          }
+        }
+        // no search box (or it found nothing): the whole list, scrolled till nothing new comes for ~4 s
+        if (!sbox) for (var k3 = 0, last = -1, same = 0; k3 < 80 && !found(); k3++) {
           var nh = document.querySelectorAll('button h2').length;
-          if (nh == last) { if (++same >= 3) break; } else same = 0; // the same count three times running: the whole list is in
+          if (nh == last) { if (++same >= 7) break; } else same = 0;
           last = nh;
-          window.scrollBy(0, innerHeight * 2); await sleep(350);
+          window.scrollBy(0, innerHeight * 2); await sleep(400);
         }
       }
       if (!h && mem) {
