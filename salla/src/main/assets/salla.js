@@ -775,6 +775,20 @@
     if (!s) return false;
     function saved() { var p = document.querySelector(panelSel); return !p || !vis(p) || hasText('تم الحفظ بنجاح'); }
     function confirmBtn() { var c = buttons('حفظ التعديلات'); return c.length ? c[c.length - 1] : null; }
+    // a «تم الحفظ بنجاح» still on screen from the save before would read as this one's: wait till it's gone
+    if (hasText('تم الحفظ بنجاح')) {
+      L('ينتظر «تم الحفظ بنجاح» السابقة تختفي');
+      var gone = await until(function () { return hasText('تم الحفظ بنجاح') ? null : 1; }, 8000, null);
+      if (!gone) {
+        // still there: close it, so only a new one counts
+        all().filter(function (e) { return vis(e) && e.getAttribute && e.getAttribute('role') == 'alert'; }).forEach(function (al) {
+          var x = all(al.parentElement || al).filter(function (b) { return b.tagName == 'BUTTON' && /close/i.test(b.getAttribute('aria-label') || ''); })[0];
+          if (x) x.click();
+        });
+        await until(function () { return hasText('تم الحفظ بنجاح') ? null : 1; }, 3000, null);
+        if (hasText('تم الحفظ بنجاح')) { L('⛔ «تم الحفظ بنجاح» القديمة ما اختفت — ما أقدر أتأكد من الحفظ'); return false; }
+      }
+    }
     var ok = null;
     for (var tries = 1; tries <= 3 && !ok; tries++) {
       if (tries == 1) await press(s, label);
