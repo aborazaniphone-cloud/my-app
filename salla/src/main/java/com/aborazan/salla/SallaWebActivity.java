@@ -41,6 +41,7 @@ public class SallaWebActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (!License.allowed(this)) { License.lock(this); finish(); return; }
         live = this;
         getWindow().setStatusBarColor(TEAL);
         WebView.enableSlowWholeDocumentDraw();

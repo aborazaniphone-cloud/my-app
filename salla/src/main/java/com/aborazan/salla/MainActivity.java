@@ -27,6 +27,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (!License.gate(this)) return;
         getWindow().setStatusBarColor(TEAL2);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -42,7 +43,7 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onResume() { super.onResume(); Store.migrate(this); render(); checkUpdate(); }
+    protected void onResume() { super.onResume(); if (!License.allowed(this)) { License.lock(this); finish(); return; } Store.migrate(this); render(); checkUpdate(); }
 
     private int latest; // the newest build on GitHub (0 = not known)
     private String latestName = "";
@@ -255,8 +256,10 @@ public class MainActivity extends Activity {
         menu.addView(row("٣", "دليل الرسائل", "كيف تكون رسالة الطلب، مع أمثلة", false, v -> startActivity(new Intent(this, GuideActivity.class))));
         menu.addView(row("٤", "أرسل السجل", "لما يوقف شي، يوصل للمطوّر", false, v -> {
             String s = !Pilot.lastLog(this).isEmpty() ? Pilot.lastLog(this) : "(ما فيه سجل — صار شي غلط؟ اكتب وش صار)";
-            Bubble.sendToDeveloper(this, "مساعد الطلبات " + versionName() + " — Android " + android.os.Build.VERSION.RELEASE + "\n" + s);
+            Bubble.sendToDeveloper(this, "مساعد الطلبات " + versionName() + " — Android " + android.os.Build.VERSION.RELEASE + " — جهاز " + License.code(this) + "\n" + s);
         }));
+        if (License.owner(this))
+            menu.addView(row("٥", "إدارة الأجهزة", "التفعيل والتجربة لكل جهاز", false, v -> startActivity(new Intent(this, DevicesActivity.class))));
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, -2);
         mp.setMargins(px16, 0, px16, 0);
         list.addView(menu, mp);

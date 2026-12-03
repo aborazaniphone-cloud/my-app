@@ -80,6 +80,16 @@
             android:name=".Follow$Alarm"
             android:exported="false" />
 
+        <!-- 🔑 التفعيل: the device code screen, and the owners' device list -->
+        <activity
+            android:name=".LicenseActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".DevicesActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
         <activity
             android:name=".GuideActivity"
             android:exported="false" />

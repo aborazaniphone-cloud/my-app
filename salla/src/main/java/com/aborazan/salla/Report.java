@@ -224,7 +224,7 @@ final class Report {
     /** Fires each evening (and after a restart, to set the next one). */
     public static class Alarm extends BroadcastReceiver {
         @Override public void onReceive(Context c, Intent i) {
-            if (i == null || i.getAction() == null) notifyNow(c);
+            if ((i == null || i.getAction() == null) && License.allowed(c)) notifyNow(c);
             schedule(c);
         }
     }

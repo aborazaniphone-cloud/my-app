@@ -24,6 +24,7 @@ public class OrderActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (!License.gate(this)) return;
         getWindow().setStatusBarColor(TEAL);
         Intent i = getIntent();
         if (Intent.ACTION_SEND.equals(i.getAction())) {

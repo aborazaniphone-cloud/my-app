@@ -261,7 +261,7 @@ final class Follow {
     /** Fires each day at his time, then sets the next one. */
     public static class Alarm extends BroadcastReceiver {
         @Override public void onReceive(Context c, Intent i) {
-            notifyReview(c);
+            if (License.allowed(c)) notifyReview(c);
             schedule(c);
         }
     }
