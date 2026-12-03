@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.View;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -26,22 +27,15 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        getWindow().setStatusBarColor(TEAL);
+        getWindow().setStatusBarColor(TEAL2);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(CREAM);
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-
-        LinearLayout header = new LinearLayout(this);
-        header.setOrientation(LinearLayout.VERTICAL);
-        header.setBackgroundColor(TEAL);
-        header.setPadding(dp(this, 18), dp(this, 14), dp(this, 18), dp(this, 14));
-        header.addView(tv(this, "🧾 مساعد الطلبات", 26, WHITE, true));
-        header.addView(tv(this, "من رسالة الواتساب إلى طلب في سلة", 13, 0xFFBAF3E6, false));
-        root.addView(header);
-
         ScrollView sv = new ScrollView(this);
-        list = column(this);
+        list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(0, 0, 0, dp(this, 28));
         sv.addView(list);
         root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
@@ -125,58 +119,249 @@ public class MainActivity extends Activity {
 
     private void render() {
         list.removeAllViews();
-        if (latest > 0) list.addView(button(this, "⬆️ تحديث متوفر: " + (latestName.isEmpty() ? "#" + latest : latestName) + " (عندك " + myName() + ")", 0xFF2E7D5B, WHITE, v -> update()), full(this, 50, 8));
-        TextView ver = tv(this, "النسخة " + myName(), 12, MUTED, false);
-        ver.setGravity(android.view.Gravity.CENTER);
-        list.addView(ver);
-        list.addView(button(this, "🏪 المتجر المفعّل: " + Stores.activeName(this) + "  ▾", TEAL, WHITE, v -> storesDialog()), full(this, 50, 8));
-        onboarding();
+        int px16 = dp(this, 16);
 
-        // ---- setup
-        LinearLayout setup = card(this);
-        setup.addView(tv(this, "⚙️ التشغيل", 17, INK, true));
+        // ---- the header: logo, name, the active store
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.VERTICAL);
+        float r32 = dp(this, 32);
+        head.setBackground(grad(TEAL2, DEEP, 0, 0, r32, r32));
+        head.setPadding(dp(this, 20), dp(this, 22), dp(this, 20), dp(this, 64));
+        LinearLayout brand = new LinearLayout(this);
+        brand.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        TextView logo = tv(this, "م", 24, DEEP, true);
+        logo.setTypeface(title(this));
+        logo.setGravity(android.view.Gravity.CENTER);
+        logo.setBackground(grad(0xFFF0D596, 0xFFBE9246, dp(this, 14), dp(this, 14), dp(this, 14), dp(this, 14)));
+        brand.addView(logo, new LinearLayout.LayoutParams(dp(this, 48), dp(this, 48)));
+        LinearLayout names = new LinearLayout(this);
+        names.setOrientation(LinearLayout.VERTICAL);
+        names.setPadding(dp(this, 12), 0, 0, 0);
+        TextView appName = tv(this, "مساعد الطلبات", 24, WHITE, true);
+        appName.setTypeface(title(this));
+        names.addView(appName);
+        names.addView(tv(this, "من رسالة الواتساب إلى طلب في سلة", 13, SAGE, false));
+        brand.addView(names, new LinearLayout.LayoutParams(0, -2, 1));
+        head.addView(brand);
+
+        LinearLayout store = new LinearLayout(this);
+        store.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        store.setBackground(stroke(this, 0x12FFFFFF, 0x66E7C987, 18));
+        store.setPadding(px16, dp(this, 10), px16, dp(this, 10));
+        store.setClickable(true);
+        store.setOnClickListener(v -> storesDialog());
+        LinearLayout sn = new LinearLayout(this);
+        sn.setOrientation(LinearLayout.VERTICAL);
+        sn.addView(tv(this, "المتجر المفعّل", 12, SAGE, false));
+        sn.addView(tv(this, Stores.activeName(this), 17, WHITE, true));
+        store.addView(sn, new LinearLayout.LayoutParams(0, -2, 1));
+        store.addView(tv(this, "بدّل ▾", 14, GOLD2, true));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
+        sp.topMargin = dp(this, 20);
+        head.addView(store, sp);
+        list.addView(head);
+
+        // ---- the bubble + today
         boolean on = Bubble.on();
-        setup.addView(tv(this, on ? "✅ الفقاعة شغالة: تطلع في الواتساب لما تنسخ رسالة."
-                : "الفقاعة مطفية. شغّلها من إعدادات تسهيل الاستخدام ← التطبيقات المثبتة ← فقاعة مساعد الطلبات.", 14, on ? OK : MUTED, false));
-        if (!on) setup.addView(button(this, "شغّل الفقاعة", TEAL, WHITE, v -> {
+        LinearLayout stat = new LinearLayout(this);
+        stat.setOrientation(LinearLayout.VERTICAL);
+        stat.setBackground(round(this, WHITE, 24));
+        stat.setElevation(dp(this, 6));
+        stat.setPadding(dp(this, 18), dp(this, 18), dp(this, 18), dp(this, 18));
+        LinearLayout brow = new LinearLayout(this);
+        brow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        TextView dot = new TextView(this);
+        dot.setBackground(grad(on ? 0xFFF0D596 : 0xFFDDD5C4, on ? 0xFFBE9246 : 0xFFC9C2B3, dp(this, 23), dp(this, 23), dp(this, 23), dp(this, 23)));
+        brow.addView(dot, new LinearLayout.LayoutParams(dp(this, 46), dp(this, 46)));
+        LinearLayout bt = new LinearLayout(this);
+        bt.setOrientation(LinearLayout.VERTICAL);
+        bt.setPadding(dp(this, 12), 0, dp(this, 8), 0);
+        bt.addView(tv(this, on ? "الفقاعة شغّالة" : "الفقاعة مطفية", 16, on ? INK : RED, true));
+        bt.addView(tv(this, on ? "انسخ رسالة الطلب في الواتساب واضغطها" : "شغّلها من إعدادات تسهيل الاستخدام", 13, MUTED, false));
+        brow.addView(bt, new LinearLayout.LayoutParams(0, -2, 1));
+        if (!on) brow.addView(button(this, "شغّلها", TEAL, WHITE, v -> {
             try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Exception e) { toast("افتح إعدادات تسهيل الاستخدام"); }
-        }), full(this, 46, 8));
-        setup.addView(tv(this, "الطريقة: انسخ رسالة الطلب في الواتساب واضغط الفقاعة 🧾.", 13, MUTED, false));
-        setup.addView(button(this, "📩 نص رسائل العميل (مدفوع / غير مدفوع / عند الاستلام)", PALE, INK, v -> editMessage()), full(this, 44, 8));
-        setup.addView(button(this, "⚙️ إعدادات متجري" + (Store.ready(this) ? " — المنتج: " + Store.product(this) : " (ما اكتملت)"), Store.ready(this) ? PALE : 0xFFF6D5D0, INK,
-                v -> startActivity(new Intent(this, StoreActivity.class))), full(this, 44, 8));
-        setup.addView(button(this, "🌐 سلة (متصفح)", PALE, INK, v -> startActivity(new Intent(this, SallaWebActivity.class))), full(this, 44, 8));
-        setup.addView(tv(this, storesLine(), 12, MUTED, false));
-        setup.addView(button(this, "📨 وش يوصل للعميل", PALE, INK, v -> sendsDialog()), full(this, 44, 8));
-        sendsNote = tv(this, Bubble.sendsSummary(this), 13, MUTED, false);
-        setup.addView(sendsNote);
-        setup.addView(button(this, "📋 المتابعة (الدفع، التتبع، السلات، المراجعة)", TEAL, WHITE,
-                v -> startActivity(new Intent(this, FollowActivity.class))), full(this, 44, 8));
+        }), new LinearLayout.LayoutParams(dp(this, 84), dp(this, 44)));
+        stat.addView(brow);
+        View line = new View(this);
+        line.setBackgroundColor(PALE);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(this, 1));
+        lp.setMargins(0, px16, 0, px16);
+        stat.addView(line, lp);
+        int[] n = Report.todayCounts(this);
+        LinearLayout tiles = new LinearLayout(this);
+        String[] tl = {"طلبات اليوم", "بوليصات", "توقّفت"};
+        for (int i = 0; i < 3; i++) {
+            LinearLayout t = new LinearLayout(this);
+            t.setOrientation(LinearLayout.VERTICAL);
+            t.setGravity(android.view.Gravity.CENTER);
+            t.setBackground(round(this, CREAM, 16));
+            t.setPadding(0, dp(this, 10), 0, dp(this, 10));
+            TextView num = tv(this, String.valueOf(n[i]), 26, i == 2 && n[i] > 0 ? RED : TEAL, true);
+            num.setTypeface(title(this));
+            num.setGravity(android.view.Gravity.CENTER);
+            t.addView(num);
+            TextView lab = tv(this, tl[i], 12, MUTED, true);
+            lab.setGravity(android.view.Gravity.CENTER);
+            t.addView(lab);
+            t.setClickable(true);
+            t.setOnClickListener(v -> startActivity(new Intent(this, ReportActivity.class)));
+            LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(0, -2, 1);
+            q.setMargins(dp(this, 4), 0, dp(this, 4), 0);
+            tiles.addView(t, q);
+        }
+        stat.addView(tiles);
+        LinearLayout.LayoutParams stp = new LinearLayout.LayoutParams(-1, -2);
+        stp.setMargins(px16, -dp(this, 40), px16, 0);
+        list.addView(stat, stp);
+
+        // ---- an update, the first-run steps
+        if (latest > 0) {
+            Button up = button(this, "⬆️ تحديث متوفر: " + (latestName.isEmpty() ? "#" + latest : latestName) + " (عندك " + myName() + ")", GOLD3, DEEP, v -> update());
+            up.setBackground(grad(0xFFEBCF91, GOLD3, dp(this, 18), dp(this, 18), dp(this, 18), dp(this, 18)));
+            LinearLayout.LayoutParams uq = new LinearLayout.LayoutParams(-1, dp(this, 54));
+            uq.setMargins(px16, px16, px16, 0);
+            list.addView(up, uq);
+        }
+        LinearLayout ob = new LinearLayout(this);
+        ob.setOrientation(LinearLayout.VERTICAL);
+        ob.setPadding(dp(this, 12), 0, dp(this, 12), 0);
+        LinearLayout keep = list; list = ob; onboarding(); list = keep;
+        if (ob.getChildCount() > 0) list.addView(ob);
+
+        // ---- the daily work: four big cards
+        section("الشغل اليومي");
+        LinearLayout g1 = new LinearLayout(this), g2 = new LinearLayout(this);
+        g1.addView(bigCard("📋", "المتابعة", "الدفع، التتبع، المراجعة، السلات", true, v -> startActivity(new Intent(this, FollowActivity.class))), cell(0));
+        g1.addView(bigCard("📊", "تقرير اليوم", "الطلبات والمبالغ والبوليصات", false, v -> startActivity(new Intent(this, ReportActivity.class))), cell(1));
+        g2.addView(bigCard("🌐", "سلة", "لوحة التحكم داخل التطبيق", false, v -> startActivity(new Intent(this, SallaWebActivity.class))), cell(0));
+        g2.addView(bigCard("💬", "رسائل العميل", "مدفوع، غير مدفوع، عند الاستلام", false, v -> editMessage()), cell(1));
+        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(-1, -2);
+        gp.setMargins(dp(this, 10), 0, dp(this, 10), 0);
+        list.addView(g1, gp);
+        LinearLayout.LayoutParams gp2 = new LinearLayout.LayoutParams(-1, -2);
+        gp2.setMargins(dp(this, 10), dp(this, 12), dp(this, 10), 0);
+        list.addView(g2, gp2);
         Follow.schedule(this);
-        setup.addView(button(this, "📊 تقرير اليوم", TEAL, WHITE,
-                v -> startActivity(new Intent(this, ReportActivity.class))), full(this, 44, 8));
         Report.schedule(this);
-        setup.addView(button(this, "📘 دليل الرسائل — كيف تكون رسالة الطلب", PALE, TEAL,
-                v -> startActivity(new Intent(this, GuideActivity.class))), full(this, 44, 8));
-        android.widget.CheckBox floatOn = new android.widget.CheckBox(this);
-        floatOn.setText("🪟 يكمل الطلب وأنا برا التطبيق");
-        floatOn.setTextSize(14);
-        floatOn.setChecked(Order.prefs(this).getBoolean("floatOn", true));
-        floatOn.setOnCheckedChangeListener((b, yes) -> Order.prefs(this).edit().putBoolean("floatOn", yes).apply());
-        setup.addView(floatOn);
-        android.widget.CheckBox noDup = new android.widget.CheckBox(this);
-        noDup.setText("🛡️ منع تكرار الطلب (نفس الرسالة ما تنضاف مرتين)");
-        noDup.setTextSize(14);
-        noDup.setChecked(Order.prefs(this).getBoolean("noDup", false));
-        noDup.setOnCheckedChangeListener((b, yes) -> Order.prefs(this).edit().putBoolean("noDup", yes).apply());
-        setup.addView(noDup);
-        setup.addView(button(this, "📤 أرسل السجل للمطوّر", PALE, INK, v -> {
+
+        // ---- settings & help
+        section("الإعدادات والمساعدة");
+        LinearLayout menu = new LinearLayout(this);
+        menu.setOrientation(LinearLayout.VERTICAL);
+        menu.setBackground(stroke(this, WHITE, PALE, 22));
+        boolean ready = Store.ready(this);
+        menu.addView(row("١", "إعدادات متجري", ready ? "المنتج: " + Store.product(this) : "ما اكتملت — كمّلها", !ready, v -> startActivity(new Intent(this, StoreActivity.class))));
+        menu.addView(row("٢", "وش يوصل للعميل", Bubble.sendsSummary(this), false, v -> sendsDialog()));
+        menu.addView(row("٣", "دليل الرسائل", "كيف تكون رسالة الطلب، مع أمثلة", false, v -> startActivity(new Intent(this, GuideActivity.class))));
+        menu.addView(row("٤", "أرسل السجل", "لما يوقف شي، يوصل للمطوّر", false, v -> {
             String s = !Pilot.lastLog(this).isEmpty() ? Pilot.lastLog(this) : "(ما فيه سجل — صار شي غلط؟ اكتب وش صار)";
             Bubble.sendToDeveloper(this, "مساعد الطلبات " + versionName() + " — Android " + android.os.Build.VERSION.RELEASE + "\n" + s);
-        }), full(this, 44, 8));
-        list.addView(setup);
+        }));
+        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, -2);
+        mp.setMargins(px16, 0, px16, 0);
+        list.addView(menu, mp);
 
+        LinearLayout opts = new LinearLayout(this);
+        opts.setOrientation(LinearLayout.VERTICAL);
+        opts.setBackground(stroke(this, WHITE, PALE, 22));
+        opts.setPadding(px16, dp(this, 8), px16, dp(this, 10));
+        android.widget.CheckBox floatOn = new android.widget.CheckBox(this);
+        floatOn.setText("يكمل الطلب وأنا برا التطبيق");
+        floatOn.setTextSize(14); floatOn.setTypeface(font(this, false)); floatOn.setTextColor(INK);
+        floatOn.setChecked(Order.prefs(this).getBoolean("floatOn", true));
+        floatOn.setOnCheckedChangeListener((b, yes) -> Order.prefs(this).edit().putBoolean("floatOn", yes).apply());
+        opts.addView(floatOn);
+        android.widget.CheckBox noDup = new android.widget.CheckBox(this);
+        noDup.setText("منع تكرار الطلب (نفس الرسالة ما تنضاف مرتين)");
+        noDup.setTextSize(14); noDup.setTypeface(font(this, false)); noDup.setTextColor(INK);
+        noDup.setChecked(Order.prefs(this).getBoolean("noDup", false));
+        noDup.setOnCheckedChangeListener((b, yes) -> Order.prefs(this).edit().putBoolean("noDup", yes).apply());
+        opts.addView(noDup);
+        opts.addView(tv(this, storesLine(), 12, MUTED, false));
+        LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(-1, -2);
+        op.setMargins(px16, dp(this, 12), px16, 0);
+        list.addView(opts, op);
+
+        // ---- the version strip
+        LinearLayout ver = new LinearLayout(this);
+        ver.setOrientation(LinearLayout.VERTICAL);
+        ver.setBackground(grad(0xFFEBCF91, GOLD3, dp(this, 20), dp(this, 20), dp(this, 20), dp(this, 20)));
+        ver.setPadding(dp(this, 18), dp(this, 12), dp(this, 18), dp(this, 12));
+        ver.addView(tv(this, "النسخة " + myName(), 14, DEEP, true));
+        ver.addView(tv(this, latest > 0 ? "فيه تحديث أحدث — اضغط فوق" : "آخر تحديث مركّب", 12, 0xFF4A3D22, false));
+        LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, -2);
+        vp.setMargins(px16, dp(this, 20), px16, 0);
+        list.addView(ver, vp);
+        sendsNote = null;
     }
+
+    private LinearLayout.LayoutParams cell(int i) {
+        LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(0, -2, 1);
+        q.setMargins(dp(this, 6), 0, dp(this, 6), 0);
+        return q;
+    }
+
+    private void section(String title) {
+        LinearLayout s = new LinearLayout(this);
+        s.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        s.addView(tv(this, title, 15, BROWN, true));
+        View l = new View(this);
+        l.setBackgroundColor(0xFFE4D9C3);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(this, 1), 1);
+        lp.setMargins(dp(this, 12), 0, 0, 0);
+        s.addView(l, lp);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.setMargins(dp(this, 20), dp(this, 24), dp(this, 20), dp(this, 12));
+        list.addView(s, p);
+    }
+
+    /** A big tile: an icon in a soft square, its name, one line under it. */
+    private View bigCard(String icon, String title, String sub, boolean hero, View.OnClickListener go) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setBackground(hero ? round(this, TEAL, 22) : stroke(this, WHITE, PALE, 22));
+        c.setPadding(px(16), px(16), px(16), px(16));
+        c.setMinimumHeight(px(128));
+        c.setClickable(true);
+        c.setOnClickListener(go);
+        TextView ic = tv(this, icon, 20, INK, false);
+        ic.setGravity(android.view.Gravity.CENTER);
+        ic.setBackground(round(this, hero ? 0x29E7C987 : 0xFFEAF3F1, 14));
+        c.addView(ic, new LinearLayout.LayoutParams(px(44), px(44)));
+        TextView t = tv(this, title, 16, hero ? CREAM : INK, true);
+        t.setPadding(0, px(10), 0, px(2));
+        c.addView(t);
+        c.addView(tv(this, sub, 12, hero ? SAGE : MUTED, false));
+        return c;
+    }
+
+    /** A settings row: a number badge, its name and state, an arrow. */
+    private View row(String mark, String title, String sub, boolean warn, View.OnClickListener go) {
+        LinearLayout r = new LinearLayout(this);
+        r.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        r.setPadding(px(16), px(12), px(16), px(12));
+        r.setMinimumHeight(px(64));
+        r.setClickable(true);
+        r.setOnClickListener(go);
+        TextView m = tv(this, mark, 15, BROWN, true);
+        m.setGravity(android.view.Gravity.CENTER);
+        m.setBackground(round(this, CREAM, 12));
+        r.addView(m, new LinearLayout.LayoutParams(px(40), px(40)));
+        LinearLayout tx = new LinearLayout(this);
+        tx.setOrientation(LinearLayout.VERTICAL);
+        tx.setPadding(px(14), 0, px(8), 0);
+        tx.addView(tv(this, title, 15, INK, true));
+        TextView st = tv(this, sub, 12, warn ? RED : MUTED, false);
+        st.setMaxLines(2);
+        st.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        tx.addView(st);
+        r.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
+        r.addView(tv(this, "‹", 22, 0xFFB0A487, true));
+        return r;
+    }
+
+    private int px(float v) { return dp(this, v); }
 
     // ------------------------------------------------------------------ 🏪 the stores
 
@@ -354,7 +539,7 @@ public class MainActivity extends Activity {
                     android.content.SharedPreferences.Editor e = p.edit();
                     for (int i = 0; i < 2; i++) e.putBoolean(keys[i], on[i]);
                     e.apply();
-                    if (sendsNote != null) sendsNote.setText(Bubble.sendsSummary(this));
+                    if (sendsNote != null) sendsNote.setText(Bubble.sendsSummary(this)); else render();
                     Toast.makeText(this, (on[0] || on[1]) ? "انحفظ" : "انحفظ — ما بيوصل شي للعميل، الطلب ينشأ في سلة بس", Toast.LENGTH_LONG).show();
                 })
                 .setNegativeButton("إلغاء", null)

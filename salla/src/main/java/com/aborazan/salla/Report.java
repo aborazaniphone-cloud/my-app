@@ -157,6 +157,22 @@ final class Report {
         return hs.isEmpty() ? ms : ms.isEmpty() ? hs : hs + " و " + ms;
     }
 
+    /** Today's counts for the home screen: {orders made, labels issued, orders that stopped}. */
+    static int[] todayCounts(Context c) {
+        int[] n = new int[3];
+        long from = dayStart(0);
+        JSONArray a = events(c);
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject x = a.optJSONObject(i);
+            if (x == null || x.optLong("t") < from) continue;
+            String k = x.optString("k");
+            if ("new".equals(k)) n[0]++;
+            else if ("label".equals(k) || "intl".equals(k)) n[1]++;
+            else if ("stop".equals(k)) n[2]++;
+        }
+        return n;
+    }
+
     static String today(Context c) {
         return text(c, dayStart(0), dayStart(-1), "تقرير اليوم — " + new java.text.SimpleDateFormat("EEEE d MMMM", new Locale("ar")).format(new java.util.Date()));
     }

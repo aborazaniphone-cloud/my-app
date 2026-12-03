@@ -15,9 +15,35 @@ import android.widget.TextView;
 final class Ui {
     private Ui() {}
 
-    static final int GREEN = 0xFF1F3B2D, GREEN2 = 0xFF2F5543, GOLD = 0xFFC9A24A, CREAM = 0xFFF7F2E7,
-            WHITE = 0xFFFFFFFF, INK = 0xFF1B1B1B, MUTED = 0xFF6E6A60, PALE = 0xFFEDE4CF, RED = 0xFFB3412E, OK = 0xFF2F8F5B,
-            TEAL = 0xFF004D5A, TEAL2 = 0xFF0B6B78, MINT = 0xFFBAF3E6, ORANGE = 0xFFE07B24;
+    static final int GREEN = 0xFF1F3B2D, GREEN2 = 0xFF2F5543, GOLD = 0xFFC9A24A, CREAM = 0xFFF6F1E7,
+            WHITE = 0xFFFFFFFF, INK = 0xFF10302F, MUTED = 0xFF5E7472, PALE = 0xFFEFE6D3, RED = 0xFFB3412E, OK = 0xFF2F8F5B,
+            TEAL = 0xFF0F5450, TEAL2 = 0xFF11403E, MINT = 0xFFBAF3E6, ORANGE = 0xFFE07B24,
+            DEEP = 0xFF0B2C2C, GOLD2 = 0xFFE7C987, GOLD3 = 0xFFBC8F43, BROWN = 0xFF8A6A2E, SAGE = 0xFFA9C7C2;
+
+    // the app's fonts (in assets/fonts): IBM Plex Sans Arabic for text, El Messiri for titles
+    private static Typeface plex, plexBold, messiri;
+    static Typeface font(Context c, boolean bold) {
+        try {
+            if (bold) { if (plexBold == null) plexBold = Typeface.createFromAsset(c.getAssets(), "fonts/plex-bold.ttf"); return plexBold; }
+            if (plex == null) plex = Typeface.createFromAsset(c.getAssets(), "fonts/plex.ttf"); return plex;
+        } catch (Exception e) { return bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT; }
+    }
+    static Typeface title(Context c) {
+        try {
+            if (messiri == null) messiri = new Typeface.Builder(c.getAssets(), "fonts/messiri.ttf").setFontVariationSettings("'wght' 700").build();
+            return messiri;
+        } catch (Exception e) { return font(c, true); }
+    }
+    static GradientDrawable grad(int a, int b, float tl, float tr, float br, float bl) {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{a, b});
+        g.setCornerRadii(new float[]{tl, tl, tr, tr, br, br, bl, bl});
+        return g;
+    }
+    static GradientDrawable stroke(Context c, int fill, int line, int r) {
+        GradientDrawable g = round(c, fill, r);
+        g.setStroke(dp(c, 1), line);
+        return g;
+    }
 
     static int dp(Context c, float v) { return (int) (v * c.getResources().getDisplayMetrics().density); }
 
@@ -34,7 +60,7 @@ final class Ui {
         t.setTextSize(sp);
         t.setTextColor(color);
         t.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
-        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setTypeface(font(c, bold));
         t.setLineSpacing(0, 1.15f);
         return t;
     }
@@ -45,6 +71,7 @@ final class Ui {
         b.setAllCaps(false);
         b.setTextColor(fg);
         b.setTextSize(14);
+        b.setTypeface(font(c, true));
         b.setBackground(round(c, bg, 12));
         b.setPadding(dp(c, 10), 0, dp(c, 10), 0);
         b.setStateListAnimator(null);
@@ -81,6 +108,7 @@ final class Ui {
         e.setText(text);
         e.setHint(hint);
         e.setTextSize(15);
+        e.setTypeface(font(c, false));
         e.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
         e.setBackground(round(c, CREAM, 12));
         e.setPadding(dp(c, 12), dp(c, 10), dp(c, 12), dp(c, 10));
