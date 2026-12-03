@@ -716,7 +716,13 @@
     L('⛔ ما طلع: تبويب ' + which);
     return false;
   }
-  function byIdDeep(id) { return all().filter(function (e) { return e.id == id; })[0]; }
+  // by id; Salla's newer radios have no «option_x» id, only value «x» — found by that too
+  function byIdDeep(id) {
+    var a = all(), e = a.filter(function (x) { return x.id == id; })[0];
+    if (e || id.indexOf('option_') != 0) return e;
+    var v = id.slice(7);
+    return a.filter(function (x) { return x.tagName == 'INPUT' && String(x.type).toLowerCase() == 'radio' && x.value == v; })[0];
+  }
   async function choosePaid() {
     var r = await until(function () { return byIdDeep('option_paid'); }, 6000, 'خيار مدفوع كاملًا'); if (!r) return false;
     if (!r.checked) {
