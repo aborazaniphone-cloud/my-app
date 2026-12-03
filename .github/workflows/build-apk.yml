@@ -123,3 +123,22 @@ jobs:
             nasher-version.txt
             nasher-name.txt
           make_latest: true
+
+      # A fixed link on another server (GitHub Pages): https://aborazaniphone-cloud.github.io/salla-releases/Salla.apk
+      # Some networks hang on release downloads; Pages works there. Always only the newest files (one commit, force-pushed).
+      - name: Publish Salla to GitHub Pages (fixed link)
+        if: steps.rel.outputs.has == '1'
+        env:
+          T: ${{ secrets.RELEASES_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          mkdir -p pages && cp Salla.apk salla-version.txt salla-name.txt pages/ && touch pages/.nojekyll
+          printf '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="font-family:sans-serif;text-align:center;padding:40px" dir="rtl"><h2>مساعد الطلبات %s</h2><p><a href="Salla.apk" style="font-size:22px">⬇️ تنزيل التطبيق</a></p></body>' "$(cat salla-name.txt)" > pages/index.html
+          cd pages
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Salla $(cat salla-name.txt)"
+          git push -qf "https://x-access-token:${T}@github.com/aborazaniphone-cloud/salla-releases.git" gh-pages
+          gh api repos/aborazaniphone-cloud/salla-releases/pages >/dev/null 2>&1 || \
+            gh api -X POST repos/aborazaniphone-cloud/salla-releases/pages -f "source[branch]=gh-pages" -f "source[path]=/" >/dev/null 2>&1 && echo "Pages on" || echo "Pages: could not switch on (needs Pages permission on the token)"
+          echo "Pages ready at https://aborazaniphone-cloud.github.io/salla-releases/Salla.apk"

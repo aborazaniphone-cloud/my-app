@@ -11,6 +11,8 @@ final class Store {
     static final String APK_URL = "https://github.com/aborazaniphone-cloud/my-app/releases/latest/download/Salla.apk";
     static final String VERSION_URL = "https://github.com/aborazaniphone-cloud/my-app/releases/latest/download/salla-version.txt";
     /** The public repo with only the built app (the code repo is private, so the app can't read it). */
+    /** Same files on GitHub Pages (another server): works where release downloads hang. Always the newest. */
+    static final String PAGES_BASE = "https://aborazaniphone-cloud.github.io/salla-releases/";
     static final String UPDATE_BASE = "https://github.com/aborazaniphone-cloud/salla-releases/releases/latest/download/";
     static final String[] PAY_ALL = {"البطاقة الائتمانية", "مدى", "أبل باي", "أس تي سي باي", "محفظة العميل محلي", "تحويل بنكي"};
     /** The same, as Salla names them in an unpaid order's payment box. */

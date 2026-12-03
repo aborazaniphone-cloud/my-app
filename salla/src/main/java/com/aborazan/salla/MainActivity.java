@@ -58,16 +58,19 @@ public class MainActivity extends Activity {
         } finally { k.disconnect(); }
     }
 
-    /** Is there a newer build? (small text files next to the APK in the public update repo) */
+    /** Is there a newer build? Only shows the «تحديث» button — never updates by itself. */
     private void checkUpdate() {
         new Thread(() -> {
-            try {
-                int v = Integer.parseInt(fetch(Store.UPDATE_BASE + "salla-version.txt"));
-                String n = "";
-                try { n = fetch(Store.UPDATE_BASE + "salla-name.txt"); } catch (Exception ignored) {}
-                final String name = n;
-                if (v > myVersion()) runOnUiThread(() -> { latest = v; latestName = name; render(); });
-            } catch (Exception ignored) {}
+            for (String base : new String[]{Store.PAGES_BASE, Store.UPDATE_BASE}) {
+                try {
+                    int v = Integer.parseInt(fetch(base + "salla-version.txt?t=" + System.currentTimeMillis()));
+                    String n = "";
+                    try { n = fetch(base + "salla-name.txt?t=" + System.currentTimeMillis()); } catch (Exception ignored) {}
+                    final String name = n.length() < 20 ? n : "";
+                    if (v > myVersion()) runOnUiThread(() -> { latest = v; latestName = name; render(); });
+                    return;
+                } catch (Exception ignored) {}
+            }
         }).start();
     }
 
@@ -75,12 +78,8 @@ public class MainActivity extends Activity {
         try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return "?"; }
     }
 
-    /** The new APK opens in the browser (its download installs it): no install permission in the app. */
-    private void update() {
-        toast("⬇️ ينزّل التحديث من المتصفح — افتحه بعد ما يخلص");
-        try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Store.UPDATE_BASE + "Salla.apk")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
-        catch (Exception e) { toast("ما قدرت أفتح المتصفح"); }
-    }
+    /** Downloads and installs inside the app (no browser). */
+    private void update() { Updater.start(this); }
 
     private int myVersion() {
         try { return (int) getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode(); } catch (Exception e) { return 0; }
