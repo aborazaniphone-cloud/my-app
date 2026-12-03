@@ -71,6 +71,7 @@ public class ShopBubble extends AccessibilityService {
         if (wa) {
             waPkg = p;
             if (shouldShow()) { showBubble(); paintBubble(); } else hideAll();
+            if (collecting) { h.removeCallbacks(collect); h.postDelayed(collect, 600); }
             return;
         }
         if (p.equals(getPackageName()) || p.equals("com.android.systemui") || p.contains("inputmethod")
@@ -92,6 +93,46 @@ public class ShopBubble extends AccessibilityService {
 
     @Override
     public boolean onUnbind(Intent i) { hideAll(); instance = null; return super.onUnbind(i); }
+
+    // ------------------------------------------------------------------ collecting groups one tap at a time
+
+    /** While on, every chat the user opens in WhatsApp is added to the groups list. */
+    private boolean collecting;
+    private int collected;
+    private String lastCollected = "";
+
+    private void startCollecting() {
+        collecting = true; collected = 0; lastCollected = "";
+        paintBubble();
+        toast("👆 افتح الجروبات وحدة وحدة، وكل جروب تفتحه ينضاف لقائمتك.\nإذا خلصت اضغط الفقاعة ← وقّف");
+    }
+
+    private void stopCollecting() {
+        collecting = false;
+        h.removeCallbacks(collect);
+        paintBubble();
+        toast(collected == 0 ? "ما انضاف شي" : "✅ انضاف " + collected + " جروب لقائمتك");
+    }
+
+    private final Runnable collect = new Runnable() {
+        @Override public void run() {
+            if (!collecting) return;
+            String name = chatTitle().replaceAll("[\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]", "").trim();
+            if (name.isEmpty() || name.equals(lastCollected)) return;
+            lastCollected = name;
+            if (name.matches("^[+0-9 ()\\-]+$")) { toast("هذا رقم مو جروب — ما أضفته"); return; }
+            if (addGroup(name)) { collected++; paintBubble(); toast("➕ " + name); }
+            else toast("✓ موجود من قبل: " + name);
+        }
+    };
+
+    /** Adds one name to the groups list; false when it's already there. */
+    private boolean addGroup(String name) {
+        for (String g : Data.groups(this)) if (norm(g).equals(norm(name))) return false;
+        String cur = Data.prefs(this).getString("groups", "").trim();
+        Data.prefs(this).edit().putString("groups", cur.isEmpty() ? name : cur + "\n" + name).apply();
+        return true;
+    }
 
     // ------------------------------------------------------------------ reading group names from the chat list
 
@@ -712,7 +753,13 @@ public class ShopBubble extends AccessibilityService {
         g.setColor(pub ? OK : GOLD);
         g.setStroke(px(3), GREEN);
         bubble.setBackground(g);
-        if (pub) {
+        if (collecting && !pub) {
+            g.setColor(0xFF3B82F6);
+            bubble.setBackground(g);
+            bubble.setText("👆\n" + collected);
+            bubble.setTextSize(13);
+            bubble.setTextColor(WHITE);
+        } else if (pub) {
             int left = Publish.remaining(this, Publish.post(this)).size();
             bubble.setText((Publish.auto(this) ? "🤖\n" : "📣\n") + left);
             bubble.setTextSize(13);
@@ -808,6 +855,7 @@ public class ShopBubble extends AccessibilityService {
     }
 
     private void showPanel() {
+        if (collecting) { stopCollecting(); return; }
         ArrayList<Data.Entry> items = Data.load(this, Data.ITEMS), posts = Data.load(this, Data.POSTS);
         DisplayMetrics dm = getResources().getDisplayMetrics();
 
@@ -861,6 +909,19 @@ public class ShopBubble extends AccessibilityService {
         cp.setMarginStart(px(6));
         row2.addView(button(this, "إغلاق", GREEN2, 0xFFF3E9D2, v -> hidePanel()), cp);
         box.addView(row2);
+        LinearLayout rowC = new LinearLayout(this);
+        rowC.setPadding(0, px(6), 0, 0);
+        rowC.addView(button(this, "👆 جمّع الجروبات بالضغط", PALE, INK, v -> { hidePanel(); startCollecting(); }),
+                new LinearLayout.LayoutParams(0, px(42), 1.4f));
+        if (!chat.isEmpty()) {
+            LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(0, px(42), 1);
+            ap.setMarginStart(px(6));
+            rowC.addView(button(this, "➕ أضف هذا", PALE, INK, v -> {
+                hidePanel();
+                toast(addGroup(chat) ? "➕ انضاف: " + chat : "✓ موجود من قبل: " + chat);
+            }), ap);
+        }
+        box.addView(rowC);
         LinearLayout row3 = new LinearLayout(this);
         row3.setPadding(0, px(6), 0, 0);
         row3.addView(button(this, "🙈 إخفاء لين أطلع", PALE, INK, v -> {
