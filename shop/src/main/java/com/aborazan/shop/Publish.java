@@ -19,6 +19,22 @@ final class Publish {
     /** How many rounds a group failed to get ticked — after 2 it's left alone. */
     static final java.util.HashMap<String, Integer> misses = new java.util.HashMap<>();
     static volatile boolean selecting, sending;
+
+    // ---------------------------------------------------------------- forwarding from your own chat
+    /** Your own number (digits); set in the app's settings. Empty = the old way (share straight to the groups). */
+    static String myNum(Context c) { return p(c).getString("myNum", ""); }
+    /** Groups get the offer by forwarding it from your own chat (uploaded once), not by sharing it to them. */
+    static boolean forward(Context c) { return !people(c) && !myNum(c).isEmpty() && ShopBubble.on(); }
+    /** The offer id that's already in your own chat and fully uploaded (✓) — forwarding can start. */
+    static volatile String readyFor = "";
+
+    /** How many chat messages the offer makes: one per photo/video, or one for words only. */
+    static int rows(Context c, Data.Entry e) {
+        int n = 0;
+        for (String im : e.images) if (Data.img(c, im).exists()) n++;
+        for (String v : e.videos) if (Data.videoOk(c, v)) n++;
+        return Math.max(1, n);
+    }
     static long deadline, lastNext;
 
     // ---------------------------------------------------------------- automatic sending
@@ -116,6 +132,7 @@ final class Publish {
         p(c).edit().putString("pubPost", id).putInt("pubMode", people ? 1 : mode).putBoolean("pubAuto", auto)
                 .putString("pubTarget", people ? "people" : "groups").apply();
         lastNext = 0;
+        readyFor = "";
     }
 
     /** How long until the next round may start. */
@@ -127,6 +144,8 @@ final class Publish {
         batch.clear();
         round.clear();
         misses.clear();
+        readyFor = "";
+        ShopBubble.fwdStop();
         selecting = false;
         sending = false;
     }
@@ -142,6 +161,18 @@ final class Publish {
         if (e == null || rest.isEmpty()) { stop(c); return null; }
         // Ignore a second call while a round is still running (the app and the bubble can both ask).
         if (selecting || sending || System.currentTimeMillis() - lastNext < gap(c)) return new ArrayList<>();
+        if (ShopBubble.fwdBusy()) return new ArrayList<>();
+        if (forward(c) && !e.id.equals(readyFor)) {
+            // Step 1: the offer goes to your own number first; the bubble waits for ✓, then the forwarding rounds start.
+            Journal.w(c, "━━ «" + e.title + "» 📩 أرسله لرقمك أول (+" + myNum(c) + ")");
+            batch.clear();
+            round.clear();
+            c.startActivity(Data.share(c, java.util.Collections.singletonList(e), false, myNum(c) + "@s.whatsapp.net"));
+            ShopBubble.fwdSelf(rows(c, e));
+            ArrayList<String> self = new ArrayList<>();
+            self.add("📩 رقمك");
+            return self;
+        }
         int n = Math.min(mode(c), rest.size());
         if (auto(c)) {
             int left = cap(c) - sentToday(c);
@@ -175,6 +206,13 @@ final class Publish {
         batch.addAll(now);
         round.clear();
         round.addAll(now);
+        if (forward(c)) {
+            // Step 2: open your own chat, select the offer, ↪️ forward, and the bubble ticks these groups.
+            selecting = false;
+            Journal.w(c, "↪️ أحوّل من محادثتك");
+            ShopBubble.fwdRound(rows(c, e));
+            return now;
+        }
         selecting = ShopBubble.on();
         if (!selecting) Journal.w(c, "⚠️ الفقاعة مو شغالة — اختار الجروبات بنفسك");
         deadline = System.currentTimeMillis() + 40_000;

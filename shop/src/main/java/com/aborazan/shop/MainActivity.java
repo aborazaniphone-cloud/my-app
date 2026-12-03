@@ -423,6 +423,10 @@ public class MainActivity extends Activity {
             ArrayList<String> now = Publish.next(this);
             if (now == null) { Toast.makeText(this, "✅ خلصت كل الجروبات", Toast.LENGTH_LONG).show(); render(); return; }
             if (now.isEmpty()) return; // a round is already running
+            if (now.size() == 1 && now.get(0).startsWith("📩")) {
+                Toast.makeText(this, "📩 أرسل العرض لرقمك أول، وأول ما يرتفع كامل أحوّله للجروبات", Toast.LENGTH_LONG).show();
+                return;
+            }
             Toast.makeText(this, (ShopBubble.on() ? "الفقاعة بتختار: " : "اختر: ") + String.join("، ", now)
                     + " — وبعدها اضغط إرسال", Toast.LENGTH_LONG).show();
         } catch (IllegalStateException ex) {
@@ -558,6 +562,26 @@ public class MainActivity extends Activity {
         b3.addView(button(this, "💾 احفظ", GOLD, INK, v -> {
             Data.prefs(this).edit().putString("groups", groups.getText().toString()).apply();
             Toast.makeText(this, "انحفظت ✅", Toast.LENGTH_SHORT).show();
+        }), full(this, 44, 8));
+        b3.addView(tv(this, "\n📱 رقمك (للتحويل)", 15, INK, true));
+        b3.addView(tv(this, "إذا كتبت رقمك: الفقاعة ترسل العرض لك أول، وتنتظر لين يرتفع كامل (✓)، "
+                + "وبعدين تحوّله للجروبات 5 بعد 5 — بدون ما ترفع الصور والمقطع من جديد لكل دفعة.\n"
+                + "للمقاطع بجودة HD: في الواتساب ← الإعدادات ← التخزين والبيانات ← جودة رفع الوسائط ← HD.\n"
+                + "خلّه فاضي إذا تبي الطريقة القديمة.", 13, MUTED, false));
+        EditText myNum = input(this, Data.prefs(this).getString("myNum", ""), "0551234567", false);
+        myNum.setInputType(android.text.InputType.TYPE_CLASS_PHONE);
+        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, -2);
+        mp.topMargin = dp(this, 8);
+        b3.addView(myNum, mp);
+        b3.addView(button(this, "💾 احفظ رقمي", PALE, INK, v -> {
+            String raw = myNum.getText().toString().trim();
+            String num = raw.isEmpty() ? "" : Num.canon(raw);
+            if (!raw.isEmpty() && num.replace("+", "").length() < 9) {
+                Toast.makeText(this, "الرقم مو صحيح", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            Data.prefs(this).edit().putString("myNum", num.replace("+", "")).apply();
+            Toast.makeText(this, num.isEmpty() ? "انشال الرقم — رجعت الطريقة القديمة" : "انحفظ ✅ — النشر صار بالتحويل", Toast.LENGTH_SHORT).show();
         }), full(this, 44, 8));
         LinearLayout pb = card(this);
         pb.addView(tv(this, "👤 الأفراد (التجار اللي ينتظرون عروضك)", 17, INK, true));

@@ -94,6 +94,269 @@ public class ShopBubble extends AccessibilityService {
     @Override
     public boolean onUnbind(Intent i) { hideAll(); instance = null; return super.onUnbind(i); }
 
+    // ------------------------------------------------------------------ forwarding from your own chat
+    //
+    // 1) the offer is shared to your own number and Send is pressed;
+    // 2) the bubble waits in your chat until those messages are fully uploaded (no ⏱, no progress circle);
+    // 3) each round: open your chat, long-press the offer, tick the rest of it, ↪️ forward, then tick the groups.
+
+    private static final int F_OFF = 0, F_SEND = 1, F_UPLOAD = 2, F_SELECT = 3;
+    private int fStage, fSub, fRows, fTries, fPresses, fStable, fPicked;
+    private long fUntil;
+    private boolean fLoggedWait;
+
+    static boolean fwdBusy() { ShopBubble b = instance; return b != null && b.fStage != F_OFF; }
+
+    static void fwdStop() {
+        ShopBubble b = instance;
+        if (b == null) return;
+        b.h.post(() -> { b.fStage = F_OFF; b.h.removeCallbacks(b.fwd); });
+    }
+
+    /** Step 1: the share to your own number is opening now. */
+    static void fwdSelf(int rows) {
+        ShopBubble b = instance;
+        if (b == null) return;
+        b.h.post(() -> {
+            b.fStage = F_SEND; b.fRows = rows; b.fTries = 0; b.fPresses = 0; b.fStable = 0; b.fLoggedWait = false;
+            b.fUntil = System.currentTimeMillis() + 5 * 60_000;
+            b.h.removeCallbacks(b.fwd);
+            b.h.postDelayed(b.fwd, 2500);
+        });
+    }
+
+    /** Step 3: forward the offer from your chat to this round's groups (Publish.batch). */
+    static void fwdRound(int rows) {
+        ShopBubble b = instance;
+        if (b == null) return;
+        b.h.post(() -> {
+            b.fStage = F_SELECT; b.fSub = 0; b.fRows = rows; b.fTries = 0; b.fStable = 0;
+            b.fUntil = System.currentTimeMillis() + 90_000;
+            b.openOwnChat();
+            b.h.removeCallbacks(b.fwd);
+            b.h.postDelayed(b.fwd, 2000);
+        });
+    }
+
+    private void openOwnChat() {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://api.whatsapp.com/send?phone=" + Publish.myNum(this)))
+                    .setPackage(Data.waPkg(this)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Exception ex) { Journal.w(this, "❌ ما انفتحت محادثتك: " + ex); }
+    }
+
+    /** Stops forwarding; when the groups of this round were already marked, they go back to the list. */
+    private void fwdFail(String why, boolean unmark) {
+        fStage = F_OFF;
+        h.removeCallbacks(fwd);
+        if (unmark) {
+            Data.Entry e = Publish.post(this);
+            if (e != null) { e.doneGroups.removeAll(Publish.round); Data.put(this, Data.POSTS, e); }
+        }
+        Journal.w(this, "❌ " + why + " — وقفت");
+        Publish.stop(this);
+        paintBubble();
+        toast(why + " — وقفت");
+    }
+
+    private boolean inChat(AccessibilityNodeInfo r) {
+        List<AccessibilityNodeInfo> l = r.findAccessibilityNodeInfosByViewId(waPkg + ":id/entry");
+        return l != null && !l.isEmpty();
+    }
+
+    private static AccessibilityNodeInfo byIdSuffix(AccessibilityNodeInfo n, String suffix) {
+        ArrayList<AccessibilityNodeInfo> stack = new ArrayList<>();
+        stack.add(n);
+        int guard = 0;
+        while (!stack.isEmpty() && guard++ < 400) {
+            AccessibilityNodeInfo c = stack.remove(stack.size() - 1);
+            if (c == null) continue;
+            String id = c.getViewIdResourceName();
+            if (id != null && id.endsWith(suffix)) return c;
+            for (int i = 0; i < c.getChildCount(); i++) stack.add(c.getChild(i));
+        }
+        return null;
+    }
+
+    /** The chat's message list (WhatsApp's own list, else the biggest scrolling view). */
+    private AccessibilityNodeInfo messageList(AccessibilityNodeInfo r) {
+        List<AccessibilityNodeInfo> l = r.findAccessibilityNodeInfosByViewId("android:id/list");
+        if (l != null) for (AccessibilityNodeInfo n : l) if (n.isVisibleToUser()) return n;
+        return biggestScrollable(r);
+    }
+
+    /**
+     * The offer at the bottom of your chat: the last sent messages that carry the same time as the very last one,
+     * at most rows+1 (photos/videos, and maybe the words on their own). Bottom first.
+     */
+    private ArrayList<AccessibilityNodeInfo> offerRows(AccessibilityNodeInfo r, int rows) {
+        ArrayList<AccessibilityNodeInfo> out = new ArrayList<>();
+        AccessibilityNodeInfo list = messageList(r);
+        if (list == null) return out;
+        String time = null;
+        for (int i = list.getChildCount() - 1; i >= 0 && out.size() < rows + 1; i--) {
+            AccessibilityNodeInfo row = list.getChild(i);
+            if (row == null) continue;
+            AccessibilityNodeInfo st = byIdSuffix(row, ":id/status"), dt = byIdSuffix(row, ":id/date");
+            if (st == null || dt == null || dt.getText() == null) { if (out.isEmpty()) continue; else break; }
+            String t = dt.getText().toString().trim();
+            if (time == null) time = t;
+            if (!t.equals(time)) break;
+            out.add(row);
+        }
+        return out;
+    }
+
+    /** Still uploading: a progress circle, a ⏱ (pending) tick, or a retry button in the row. */
+    private static boolean uploading(AccessibilityNodeInfo row) {
+        ArrayList<AccessibilityNodeInfo> stack = new ArrayList<>();
+        stack.add(row);
+        int guard = 0;
+        while (!stack.isEmpty() && guard++ < 400) {
+            AccessibilityNodeInfo c = stack.remove(stack.size() - 1);
+            if (c == null) continue;
+            CharSequence cls = c.getClassName();
+            if (cls != null && cls.toString().contains("ProgressBar") && c.isVisibleToUser()) return true;
+            String id = c.getViewIdResourceName() == null ? "" : c.getViewIdResourceName();
+            String d = (c.getContentDescription() == null ? "" : c.getContentDescription().toString()) + " "
+                    + (c.getText() == null ? "" : c.getText().toString());
+            d = d.toLowerCase();
+            if (id.endsWith(":id/status") && (d.contains("pending") || d.contains("انتظار") || d.contains("قيد"))) return true;
+            if (d.contains("retry") || d.contains("إعادة المحاولة") || d.contains("cancel") || d.contains("إلغاء")) return true;
+            for (int i = 0; i < c.getChildCount(); i++) stack.add(c.getChild(i));
+        }
+        return false;
+    }
+
+    private AccessibilityNodeInfo forwardButton(AccessibilityNodeInfo r) {
+        List<AccessibilityNodeInfo> l = r.findAccessibilityNodeInfosByViewId(waPkg + ":id/menuitem_forward");
+        if (l != null) for (AccessibilityNodeInfo n : l) if (n.isVisibleToUser()) return n;
+        for (String w : new String[]{"Forward", "إعادة توجيه", "إعادة التوجيه", "تحويل", "توجيه"}) {
+            List<AccessibilityNodeInfo> f = r.findAccessibilityNodeInfosByText(w);
+            if (f == null) continue;
+            for (AccessibilityNodeInfo n : f) {
+                CharSequence d = n.getContentDescription();
+                if (d != null && d.toString().trim().equalsIgnoreCase(w) && n.isVisibleToUser() && !n.isEditable()) return n;
+            }
+        }
+        return null;
+    }
+
+    private void longPress(AccessibilityNodeInfo n) {
+        AccessibilityNodeInfo c = n;
+        while (c != null && !c.isLongClickable()) c = c.getParent();
+        if (c != null && c.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)) return;
+        android.graphics.Rect b = new android.graphics.Rect();
+        n.getBoundsInScreen(b);
+        if (b.isEmpty()) return;
+        android.graphics.Path p = new android.graphics.Path();
+        p.moveTo(b.exactCenterX(), b.exactCenterY());
+        dispatchGesture(new android.accessibilityservice.GestureDescription.Builder()
+                .addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(p, 0, 900)).build(), null, null);
+    }
+
+    private final Runnable fwd = new Runnable() {
+        @Override public void run() {
+            if (fStage == F_OFF) return;
+            if (System.currentTimeMillis() > fUntil) {
+                if (fStage == F_SELECT) fwdFail("ما قدرت أحوّل العرض من محادثتك", true);
+                else fwdFail("ما اكتمل رفع العرض لرقمك (النت ضعيف؟)", false);
+                return;
+            }
+            AccessibilityNodeInfo r = waRoot();
+            if (r == null) { h.postDelayed(this, 1000); return; }
+
+            if (fStage == F_SEND) {
+                AccessibilityNodeInfo btn = sendButton(r);
+                // A second press only if we're still on the preview (the first didn't take) — never a second copy in the chat.
+                if (btn != null && (fPresses == 0 || (fPresses < 2 && !inChat(r)))) {
+                    Journal.w(ShopBubble.this, "📤 ضغطت إرسال لرقمي (" + (fPresses + 1) + ")");
+                    if (!clickable(btn).performAction(AccessibilityNodeInfo.ACTION_CLICK)) tapOn(btn);
+                    fPresses++;
+                    h.postDelayed(this, 1800);
+                    return;
+                }
+                if (fPresses > 0 || ++fTries > 12) {
+                    if (fPresses == 0) { fwdFail("ما لقيت زر الإرسال لرقمك", false); return; }
+                    fStage = F_UPLOAD; fTries = 0; fStable = 0;
+                }
+                h.postDelayed(this, 1200);
+                return;
+            }
+
+            if (!inChat(r)) {
+                if (fTries++ % 6 == 0) { Journal.w(ShopBubble.this, "أفتح محادثتك"); openOwnChat(); }
+                h.postDelayed(this, 1500);
+                return;
+            }
+            ArrayList<AccessibilityNodeInfo> rows = offerRows(r, fRows);
+            if (rows.isEmpty()) { h.postDelayed(this, 1500); return; }
+            boolean busy = false;
+            for (AccessibilityNodeInfo row : rows) if (uploading(row)) { busy = true; break; }
+
+            if (fStage == F_UPLOAD) {
+                if (busy) {
+                    fStable = 0;
+                    if (!fLoggedWait) { Journal.w(ShopBubble.this, "⏳ أنتظر يرتفع العرض كامل…"); fLoggedWait = true; }
+                    if (bubble != null) { bubble.setText("⏳"); bubble.setTextSize(22); }
+                    h.postDelayed(this, 1500);
+                    return;
+                }
+                if (++fStable < 3) { h.postDelayed(this, 1000); return; }
+                Data.Entry e = Publish.post(ShopBubble.this);
+                Publish.readyFor = e == null ? "" : e.id;
+                fStage = F_OFF;
+                paintBubble();
+                Journal.w(ShopBubble.this, "✅ وصل العرض لرقمك كامل (" + rows.size() + " رسالة) — أبدأ التحويل");
+                toast("✅ وصل لرقمك كامل — أبدأ التحويل للجروبات");
+                h.postDelayed(() -> {
+                    try {
+                        ArrayList<String> now = Publish.next(ShopBubble.this);
+                        if (now != null && !now.isEmpty()) toast("↪️ " + String.join("، ", now));
+                    } catch (IllegalStateException ex) { toast(ex.getMessage()); paintBubble(); }
+                    catch (Exception ex) { Journal.w(ShopBubble.this, "❌ خطأ: " + ex); }
+                }, 1500);
+                return;
+            }
+
+            // F_SELECT
+            if (fSub == 0) {
+                if (busy) { h.postDelayed(this, 1500); return; }
+                fPicked = rows.size();
+                Journal.w(ShopBubble.this, "☝️ أحدد العرض في محادثتك (" + fPicked + " رسالة)");
+                longPress(rows.get(0));
+                fSub = 1;
+                h.postDelayed(this, 1200);
+                return;
+            }
+            if (fSub == 1) {
+                for (int i = 1; i < rows.size(); i++) {
+                    AccessibilityNodeInfo row = rows.get(i);
+                    if (!row.performAction(AccessibilityNodeInfo.ACTION_CLICK)) tapOn(row);
+                }
+                fSub = 2; fTries = 0;
+                h.postDelayed(this, 1000);
+                return;
+            }
+            if (fSub == 2) {
+                AccessibilityNodeInfo fb = forwardButton(r);
+                if (fb == null) {
+                    if (++fTries > 6) { fwdFail("ما لقيت زر إعادة التوجيه ↪️", true); return; }
+                    h.postDelayed(this, 800);
+                    return;
+                }
+                Journal.w(ShopBubble.this, "↪️ ضغطت إعادة توجيه");
+                if (!clickable(fb).performAction(AccessibilityNodeInfo.ACTION_CLICK)) tapOn(fb);
+                fStage = F_OFF;
+                query = 0; tries = 0; scrolls = 0; typed = -1; settleSig = "";
+                Publish.deadline = System.currentTimeMillis() + 40_000;
+                Publish.selecting = true;
+                h.removeCallbacks(pick);
+                h.postDelayed(pick, 1500);
+            }
+        }
+    };
+
     // ------------------------------------------------------------------ collecting groups one tap at a time
 
     /** While on, every chat the user opens in WhatsApp is added to the groups list. */
