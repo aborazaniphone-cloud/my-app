@@ -2485,6 +2485,62 @@
     Pilot.trackList(JSON.stringify(list), '');
   }
 
+  // «بيانات طلبات» + numbers: each order read (nothing changed) and written back as a ready «طلب دولي جديد» message
+  var CC = { '974': 'قطر', '971': 'الإمارات', '965': 'الكويت', '973': 'البحرين', '968': 'عُمان', '966': 'السعودية' };
+  async function readBatch(nos, courier) {
+    keepT0 = true; T0 = Date.now();
+    window.__abort = 0;
+    var out = [];
+    try {
+      var net = await netCheck();
+      if (net < 0) { Pilot.readEnd('[]', 'النت مقطوع'); return; }
+      SLOW = net < 500 ? 1 : net < 2000 ? 1.5 : 2.5;
+      for (var i = 0; i < nos.length; i++) {
+        var no = nos[i];
+        try { Pilot.progress(Math.round(i * 100 / nos.length), 'يقرأ #' + no); } catch (e) {}
+        L('📖 ' + (i + 1) + ' من ' + nos.length + ': #' + no);
+        var opened = await openOrder(no);
+        if (!opened) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(1500); opened = await openOrder(no); }
+        if (!opened) { out.push({ no: no, why: 'ما لقيته في سلة' }); continue; }
+        await sleep(1200);
+        var v = orderView(no) || document.body;
+        function panel(h0) { return [].slice.call(v.querySelectorAll('s-panel')).filter(function (p) { var h = p.querySelector('s-panel-head'); return h && clean(h.innerText).indexOf(h0) == 0; })[0]; }
+        var cp = panel('العميل');
+        var name = cp && cp.querySelector('a') ? clean(cp.querySelector('a').innerText) : '';
+        var phone = cp ? clean(([].slice.call(cp.querySelectorAll('s-button')).filter(function (e) { return /^\+\d{8,}$/.test(clean(e.innerText)); })[0] || {}).innerText || '') : '';
+        var ap = panel('عنوان التوصيل');
+        var addr = ap ? clean(ap.innerText).replace('عنوان التوصيل', '').replace(/تعديل عنوان التوصيل/g, '').trim() : '';
+        var items = returnedRows(no);
+        if (!items.length) {
+          // nothing returned before: the products as they are
+          var pp = panel('المنتجات');
+          if (pp) [].slice.call(pp.querySelectorAll('s-panel-body')).forEach(function (b) {
+            var t = digits(clean(b.innerText)); var m = t.match(/^\d*\s*(.*?)\s*الكمية:?\s*(\d+)/);
+            if (m) items.push({ name: clean(m[1]), qty: parseInt(m[2]), opts: '' });
+          });
+        }
+        var cc = (phone.replace(/\D/g, '').match(/^(974|971|965|973|968|966)/) || [])[1] || '';
+        var country = CC[cc] || '';
+        // «Qatar، DOHA, SHAHANIYA Main Street, Qatar, …» → the city, then the street
+        var after = addr.split('،').slice(1).join('،') || addr;
+        var parts = after.split(',').map(function (x) { return clean(x); }).filter(Boolean);
+        var city = parts[0] || '', street = parts[1] || '';
+        L('#' + no + ': ' + name + ' ' + phone + ' — ' + (country || '؟') + ' / ' + city + ' / ' + street + ' — ' + items.map(function (x) { return x.name + ' ×' + x.qty; }).join(' + '));
+        if (!name || !phone || !items.length) { out.push({ no: no, why: 'ناقص: ' + [!name ? 'الاسم' : '', !phone ? 'الجوال' : '', !items.length ? 'المنتجات' : ''].filter(Boolean).join('، ') }); }
+        else {
+          var msg = ['الاسم: ' + name, 'الجوال: ' + phone, 'المدينة: ' + city, 'العنوان: ' + (street || city)]
+            .concat(items.map(function (x, k) { return (k ? '' : 'الطلب: ') + x.name + (x.opts ? ' (' + x.opts + ')' : '') + ' ×' + x.qty; }))
+            .concat(['تم التحويل', courier || 'ارامكس']).join('\n');
+          out.push({ no: no, msg: msg });
+        }
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await sleep(1000);
+      }
+    } catch (e) { out.push({ no: '', why: String(e) }); }
+    finally { keepT0 = false; SLOW = 1; }
+    Pilot.readEnd(JSON.stringify(out), '');
+  }
+
   // one small request to Salla: ms it took, -1 = no answer in 8 s
   async function netCheck() {
     var t = Date.now();
@@ -2834,5 +2890,5 @@
       try { await f.apply(null, arguments); } finally { window.__spBusy = false; }
     };
   }
-  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), labelsBatch: once(labelsBatch), cancelBatch: once(cancelBatch), trackBatch: once(trackBatch), reprint: reprint, followList: once(followList), followBatch: once(followBatch), carts: once(carts), cartPhone: once(cartPhone) };
+  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), labelsBatch: once(labelsBatch), cancelBatch: once(cancelBatch), trackBatch: once(trackBatch), readBatch: once(readBatch), reprint: reprint, followList: once(followList), followBatch: once(followBatch), carts: once(carts), cartPhone: once(cartPhone) };
 })();

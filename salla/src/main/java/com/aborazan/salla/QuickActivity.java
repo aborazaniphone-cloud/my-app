@@ -50,6 +50,7 @@ public class QuickActivity extends Activity {
             finish();
             return;
         }
+        if (startRead(this, t)) { finish(); return; }
         if (startTrack(this, t)) { finish(); return; }
         if (askCancel(t)) return;
         if (startLabels(this, t)) { finish(); return; }
@@ -77,6 +78,7 @@ public class QuickActivity extends Activity {
     private void auto(String t) {
         boolean tap = getIntent().getBooleanExtra("tap", false);
         if (t.trim().isEmpty()) { if (tap) Toast.makeText(this, "انسخ رسالة الطلب أول (اضغط عليها مطوّل ← نسخ)", Toast.LENGTH_LONG).show(); finish(); return; }
+        if (startRead(this, t)) { finish(); return; }
         if (startTrack(this, t)) { finish(); return; }
         if (askCancel(t)) return;
         if (startLabels(this, t)) { finish(); return; }
@@ -288,6 +290,18 @@ public class QuickActivity extends Activity {
             if (!has) b.append(line).append('\n');
         }
         return b.toString();
+    }
+
+    /** «بيانات طلبات» + numbers: each order read and sent to his number as a ready message. */
+    static boolean startRead(Activity a, String t) {
+        if (!Order.isRead(t)) return false;
+        java.util.List<String> nos = Order.readNos(t);
+        if (nos.isEmpty()) { Toast.makeText(a, "⛔ «بيانات طلبات» بدون أرقام", Toast.LENGTH_LONG).show(); return true; }
+        String c = Order.courierName(Order.courierIn(QuickActivity.linesWithout(t, nos)));
+        a.startActivity(new Intent(a, SallaWebActivity.class).putExtra("readNos", new org.json.JSONArray(nos).toString()).putExtra("readCourier", c.isEmpty() ? "ارامكس" : c)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+        Toast.makeText(a, "📖 يقرأ " + nos.size() + " طلب — التقدم فوق الفقاعة", Toast.LENGTH_LONG).show();
+        return true;
     }
 
     /** «تتبع بوليصات» + numbers: their state read on the couriers' pages. */

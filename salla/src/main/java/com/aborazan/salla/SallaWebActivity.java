@@ -192,6 +192,19 @@ public class SallaWebActivity extends Activity {
     private void takeOrder(Intent i) {
         String fk = i == null ? null : i.getStringExtra("follow");
         if (fk != null && !fk.isEmpty()) { startFollow(i, fk); return; }
+        String rnos = i == null ? null : i.getStringExtra("readNos");
+        if (rnos != null && !rnos.isEmpty()) {
+            i.removeExtra("readNos");
+            String rc = i.getStringExtra("readCourier"); i.removeExtra("readCourier");
+            orderId = 0;
+            pending = "SP.readBatch(" + rnos + "," + org.json.JSONObject.quote(rc == null ? "ارامكس" : rc) + ")";
+            startRun();
+            lines.setLength(0);
+            note("📖 بيانات طلبات: " + rnos);
+            aborted = false; pageRetried = false;
+            freshOrders();
+            return;
+        }
         String tnos = i == null ? null : i.getStringExtra("trackNos");
         if (tnos != null && !tnos.isEmpty()) {
             i.removeExtra("trackNos");
@@ -418,6 +431,7 @@ public class SallaWebActivity extends Activity {
         }); }
         /** One international order couldn't be done (its reason): told on WhatsApp, and the batch goes on. */
         @JavascriptInterface public void intlSkip(String no, String why) { runOnUiThread(() -> { note("⛔ #" + no + ": " + why); Report.stopped(SallaWebActivity.this, "دولي #" + no, why); }); }
+        @JavascriptInterface public void readEnd(String json, String err) { runOnUiThread(() -> readDone(json, err)); }
         @JavascriptInterface public void trackList(String json, String err) { runOnUiThread(() -> trackListed(json, err)); }
         @JavascriptInterface public void cancelEnd(String json) { runOnUiThread(() -> cancelDone(json)); }
         @JavascriptInterface public void labelsEnd(String ok, String none, String bad) { runOnUiThread(() -> labelsDone(ok, none, bad)); }
@@ -1081,6 +1095,42 @@ public class SallaWebActivity extends Activity {
         String staff = Store.staffPhone(this);
         boolean sent = !staff.isEmpty() && Bubble.sendToStaff(staff, sum, null, null);
         NoticeActivity.show(this, "🔎 تتبع البوليصات", sum + (sent ? "" : "\n\n(ما انرسل الملخص على الواتساب)"));
+    }
+
+    /** The orders read: one WhatsApp message each to his number (ready to copy), then a short summary. */
+    private void readDone(String json, String err) {
+        endRun();
+        Bubble.progress(100, "البيانات");
+        final java.util.List<String> msgs = new java.util.ArrayList<>();
+        StringBuilder bad = new StringBuilder();
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(json);
+            for (int k = 0; k < a.length(); k++) {
+                org.json.JSONObject o = a.optJSONObject(k);
+                if (!o.optString("msg").isEmpty()) msgs.add(o.optString("msg"));
+                else bad.append("\n⛔ #").append(o.optString("no")).append(": ").append(o.optString("why"));
+            }
+        } catch (Exception e) { bad.append("\n").append(e.getMessage()); }
+        final String sum = "📖 بيانات الطلبات: ✅ " + msgs.size() + " رسالة جاهزة" + bad + (err.isEmpty() ? "" : "\n⛔ " + err)
+                + (msgs.isEmpty() ? "" : "\n\nانسخ كل رسالة واضغط الفقاعة ← 📦");
+        String staff = Store.staffPhone(this);
+        if (staff.isEmpty() || msgs.isEmpty()) {
+            StringBuilder all = new StringBuilder(sum);
+            for (String m : msgs) all.append("\n\n———\n").append(m);
+            NoticeActivity.show(this, "📖 بيانات الطلبات", all.toString() + (staff.isEmpty() && !msgs.isEmpty() ? "\n\n(ما فيه رقم للأوراق في الإعدادات)" : ""));
+            return;
+        }
+        sendChain(staff, msgs, 0, sum);
+    }
+    private void sendChain(String staff, java.util.List<String> msgs, int k, String sum) {
+        if (k >= msgs.size()) { Bubble.sendToStaff(staff, sum, null, null); return; }
+        note("📤 رسالة " + (k + 1) + " من " + msgs.size());
+        boolean ok = Bubble.sendToStaff(staff, msgs.get(k), null, () -> runOnUiThread(() -> root.postDelayed(() -> sendChain(staff, msgs, k + 1, sum), 1500)));
+        if (!ok) {
+            StringBuilder all = new StringBuilder(sum);
+            for (int j = k; j < msgs.size(); j++) all.append("\n\n———\n").append(msgs.get(j));
+            NoticeActivity.show(this, "📖 بيانات الطلبات", all + "\n\n(خدمة الفقاعة مطفية — ما انرسلت)");
+        }
     }
 
     private void cancelDone(String json) {
