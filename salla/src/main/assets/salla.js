@@ -421,7 +421,7 @@
       await press(h.closest('button') || h, 'اختار «' + name + '»');
       if (!(await chooseOptions(name))) return;
       var d = await until(function () { return hasText('تفاصيل الطلب') && hasText('مسح المسودة') ? 1 : null; }, 15000, 'المسودة');
-      if (d) { memPut(orig, name, window.__opt[name] || ''); L('✅ المسودة مفتوحة — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية'); return true; }
+      if (d) { window.__draftNo = ''; window.__reopens = 0; await noteDraft(); memPut(orig, name, window.__opt[name] || ''); L('✅ المسودة مفتوحة — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية'); return true; }
     } catch (e) { L('⛔ ' + e); }
   }
 
@@ -549,6 +549,7 @@
       var pb = await until(function () { var b = buttons('تعديل المنتجات'); return b.length ? b[0] : null; }, 3000, null);
       if (!pb) pb = await bringPen('تعديل المنتجات');
       if (!pb) pb = await until(function () { var b = buttons('تعديل المنتجات'); return b.length ? b[0] : null; }, 5000, null);
+      if (!pb && tries < 3 && await backToDraft()) { if (panel() && !dialogClosing()) return true; continue; }
       if (!pb) { L('⛔ ما لقيت «تعديل المنتجات» — ' + penWhy('تعديل المنتجات')); return false; }
       await press(pb, 'فتح تعديل المنتجات' + (tries > 1 ? ' (مرة ' + tries + ')' : ''));
       if (await until(panel, 6000, null)) {
@@ -708,6 +709,7 @@
       var got = await until(look, 3000, null);
       if (!got) { var bp = await bringPen(pencil); if (bp) { L('لقيت «' + pencil + '» تحت — نزلت له'); got = { pen: bp }; } }
       if (!got) got = await until(look, 5000, null);
+      if (!got && tries < 3 && await backToDraft()) continue;
       if (!got) { L('⛔ ما لقيت «' + pencil + '» — ' + penWhy(pencil)); return false; }
       if (got.tab) await press(got.tab, 'تبويب ' + which + (tries > 1 ? ' (مرة ' + tries + ')' : ''));
       else await press(got.pen, pencil + (tries > 1 ? ' (مرة ' + tries + ')' : ''));
@@ -1806,6 +1808,27 @@
     return m ? parseFloat(m[1].replace(/,/g, '')) : 0;
   }
   function remainingOV(no) { var m = payTextOV(no).match(/متبقي على العميل[^0-9]{0,6}([0-9][0-9.,]*)/); return m ? parseFloat(m[1].replace(/,/g, '')) : 0; }
+  // the draft's number (its header «#303…» / «رقم الطلب #…»), kept to reopen it if Salla closes it midway
+  function draftNoNow() {
+    var od = orderDialog(), t = od ? clean(od.innerText) : '';
+    var m = t.match(/رقم الطلب\s*#?\s*(\d{6,})/) || t.match(/#(\d{8,})/);
+    if (!m) { var h = document.querySelector('#page-header-slot'); m = h && clean(h.innerText).match(/#(\d{8,})/); }
+    return m ? m[1] : '';
+  }
+  async function noteDraft() {
+    var n = await until(function () { return draftNoNow() || null; }, 3000, null);
+    if (n) { window.__draftNo = n; L('رقم المسودة #' + n); }
+  }
+  // Salla closed the order midway (back to the list): open the same draft again and go on
+  async function backToDraft() {
+    var no = window.__draftNo;
+    if (!no || (window.__reopens || 0) >= 2) return false;
+    var od = orderDialog();
+    if (od && clean(od.innerText).indexOf('#' + no) >= 0) return false;
+    window.__reopens = (window.__reopens || 0) + 1;
+    L('↩️ سلة سكّرت الطلب — أفتح المسودة #' + no + ' وأكمل');
+    return await openOrder(no);
+  }
   function orderDialog() { return all().filter(function (e) { return e.getAttribute && e.getAttribute('role') == 'dialog' && vis(e) && clean(e.innerText).indexOf('تفاصيل الطلب') >= 0; }).pop() || null; }
   async function openOrder(no) {
     var od = orderDialog();
