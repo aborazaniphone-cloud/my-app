@@ -152,6 +152,7 @@ public class ListenService extends Service {
                 conn = (HttpURLConnection) url.openConnection();
                 conn.setConnectTimeout(10000);
                 conn.setReadTimeout(70000); // server sends keepalive every ~45s
+                conn.setRequestProperty("Accept-Encoding", "identity"); // no gzip buffering on the stream
                 int rc = conn.getResponseCode();
                 if (rc != 200) throw new Exception("HTTP " + rc);
                 setState("🟢 متصل وبانتظار الرموز");
