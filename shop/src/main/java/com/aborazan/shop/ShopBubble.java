@@ -344,7 +344,84 @@ public class ShopBubble extends AccessibilityService {
     /** How many letters of the name are in the search box now (−1 = not started). */
     private int typed = -1;
 
+    /** Where the row we're about to tap was last time; a tap only goes when it hasn't moved (the list is done filtering). */
+    private String settleSig = "";
+
+    /** True when this row sat in the same place on the last look too; otherwise remember it and look again shortly. */
+    private boolean settled(AccessibilityNodeInfo row) {
+        android.graphics.Rect b = new android.graphics.Rect();
+        clickable(row).getBoundsInScreen(b);
+        String sig = b.toShortString() + "|" + rowTitle(row);
+        if (sig.equals(settleSig)) { settleSig = ""; return true; }
+        settleSig = sig;
+        return false;
+    }
+
+    /** Names (loose) of every group in your list that WhatsApp shows as chosen — outside the chat list (the bar / chips). */
+    private java.util.HashSet<String> chosenOnScreen(AccessibilityNodeInfo r, boolean[] cut) {
+        java.util.HashSet<String> out = new java.util.HashSet<>();
+        AccessibilityNodeInfo list = chatList(r);
+        if (list == null) return out;
+        java.util.HashMap<String, String> known = new java.util.HashMap<>();
+        for (String g : Publish.targets(this)) known.put(loose(g), g);
+        ArrayList<AccessibilityNodeInfo> stack = new ArrayList<>();
+        stack.add(r);
+        int guard = 0;
+        while (!stack.isEmpty() && guard++ < 3000) {
+            AccessibilityNodeInfo n = stack.remove(stack.size() - 1);
+            if (n == null || n.equals(list)) continue; // skip the chat list itself and all its rows
+            for (int i = 0; i < n.getChildCount(); i++) stack.add(n.getChild(i));
+            if (n.isEditable()) continue;
+            for (CharSequence t : new CharSequence[]{n.getText(), n.getContentDescription()}) {
+                if (t == null || t.length() == 0) continue;
+                boolean hit = false;
+                for (String piece : t.toString().split("[,،\\n]")) {
+                    String k = loose(piece);
+                    if (known.containsKey(k)) { out.add(k); hit = true; }
+                }
+                if (hit && (t.toString().contains("…") || t.toString().matches(".*\\+\\s*[0-9٠-٩]+.*"))) cut[0] = true;
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Before sending: compare what WhatsApp really has ticked with what this round meant to send.
+     * A group that didn't get ticked goes back to the list (so it isn't skipped);
+     * a group that got ticked by mistake is marked sent (so it doesn't get the offer twice).
+     */
+    private void reconcile(AccessibilityNodeInfo r) {
+        Data.Entry e = Publish.post(this);
+        if (e == null || r == null || Publish.round.isEmpty()) return;
+        boolean[] cut = {false};
+        java.util.HashSet<String> on = chosenOnScreen(r, cut);
+        boolean anyOfRound = false;
+        for (String g : Publish.round) if (on.contains(loose(g))) anyOfRound = true;
+        if (on.isEmpty() || !anyOfRound) { Journal.w(this, "ℹ️ ما قدرت أتأكد من المختار على الشاشة"); return; }
+        boolean changed = false;
+        ArrayList<String> roundLoose = new ArrayList<>();
+        for (String g : Publish.round) roundLoose.add(loose(g));
+        for (String g : Publish.targets(this)) {
+            String k = loose(g);
+            if (on.contains(k) && !roundLoose.contains(k) && !e.doneGroups.contains(g)) {
+                e.doneGroups.add(g); changed = true;
+                Journal.w(this, "⚠️ «" + g + "» انختار بالغلط — بيوصله الحين، وعلّمته عشان ما يتكرر");
+            }
+        }
+        if (!cut[0]) for (String g : Publish.round) {
+            if (on.contains(loose(g))) continue;
+            int n = Publish.misses.merge(g, 1, Integer::sum);
+            if (n <= 2) {
+                e.doneGroups.remove(g); changed = true;
+                Journal.w(this, "⚠️ «" + g + "» ما انختار — بيرجع للدفعة الجاية");
+            } else Journal.w(this, "❌ «" + g + "» ما انختار " + n + " مرات — تركته");
+        }
+        if (changed) Data.put(this, Data.POSTS, e);
+        Journal.w(this, "☑️ المختار على الشاشة: " + on.size());
+    }
+
     private void nextName(AccessibilityNodeInfo r) {
+        settleSig = "";
         Publish.batch.remove(0);
         query = 0; tries = 0; scrolls = 0; typed = -1;
         Publish.deadline = System.currentTimeMillis() + 40_000; // each group gets its own time
@@ -373,6 +450,7 @@ public class ShopBubble extends AccessibilityService {
             if (Publish.batch.isEmpty()) {
                 Publish.selecting = false;
                 clearSearch(r);
+                reconcile(r);
                 Journal.w(ShopBubble.this, "✔ خلصت اختيار الدفعة");
                 if (Publish.auto(ShopBubble.this)) {
                     Publish.sending = true;
@@ -391,6 +469,7 @@ public class ShopBubble extends AccessibilityService {
             // 1) Already on screen?
             AccessibilityNodeInfo row = findRow(r, name);
             if (row != null) {
+                if (!settled(row)) { h.postDelayed(this, 450); return; }
                 picked(r, row, name, query > 0 ? "بالبحث بكلمة أو بالتنزيل" : typed == 0 ? "كان ظاهر" : "بعد " + typed + " حرف");
                 h.postDelayed(this, 750);
                 return;
@@ -405,6 +484,7 @@ public class ShopBubble extends AccessibilityService {
                     for (String t : titleTexts(rw)) if (loose(t).startsWith(pre)) { only = rw; count++; break; }
                 }
                 if (count == 1) {
+                    if (!settled(only)) { h.postDelayed(this, 450); return; }
                     picked(r, only, name, "الوحيد اللي يبدأ بـ«" + letters.substring(0, typed) + "»");
                     h.postDelayed(this, 750);
                     return;
@@ -436,6 +516,7 @@ public class ShopBubble extends AccessibilityService {
                 // The whole name is typed: if WhatsApp shows exactly one chat, that's the group.
                 ArrayList<AccessibilityNodeInfo> rows = resultRows(r);
                 if (rows.size() == 1) {
+                    if (!settled(rows.get(0))) { h.postDelayed(this, 450); return; }
                     picked(r, rows.get(0), name, "النتيجة الوحيدة بعد كتابة الاسم كامل");
                     h.postDelayed(this, 750);
                     return;

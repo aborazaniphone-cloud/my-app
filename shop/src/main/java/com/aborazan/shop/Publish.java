@@ -14,6 +14,10 @@ final class Publish {
 
     /** Groups the bubble still has to tick in the WhatsApp picker right now. */
     static final ArrayList<String> batch = new ArrayList<>();
+    /** Everyone this round meant to reach (batch empties as the bubble ticks them). */
+    static final ArrayList<String> round = new ArrayList<>();
+    /** How many rounds a group failed to get ticked — after 2 it's left alone. */
+    static final java.util.HashMap<String, Integer> misses = new java.util.HashMap<>();
     static volatile boolean selecting, sending;
     static long deadline, lastNext;
 
@@ -121,6 +125,8 @@ final class Publish {
         if (!postId(c).isEmpty()) Journal.w(c, "⏹ وقف النشر");
         p(c).edit().remove("pubPost").putBoolean("pubAuto", false).apply();
         batch.clear();
+        round.clear();
+        misses.clear();
         selecting = false;
         sending = false;
     }
@@ -167,6 +173,8 @@ final class Publish {
         }
         batch.clear();
         batch.addAll(now);
+        round.clear();
+        round.addAll(now);
         selecting = ShopBubble.on();
         if (!selecting) Journal.w(c, "⚠️ الفقاعة مو شغالة — اختار الجروبات بنفسك");
         deadline = System.currentTimeMillis() + 40_000;
