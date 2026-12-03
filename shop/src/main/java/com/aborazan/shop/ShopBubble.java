@@ -375,9 +375,15 @@ public class ShopBubble extends AccessibilityService {
             for (CharSequence t : new CharSequence[]{n.getText(), n.getContentDescription()}) {
                 if (t == null || t.length() == 0) continue;
                 boolean hit = false;
-                for (String piece : t.toString().split("[,،\\n]")) {
-                    String k = loose(piece);
-                    if (known.containsKey(k)) { out.add(k); hit = true; }
+                // A name can have its own comma ("السيد للعود ، بيع وشراء"), so try each run of 1–4 pieces joined back together.
+                String[] pieces = t.toString().split("[,،\\n]");
+                for (int i = 0; i < pieces.length; i++) {
+                    StringBuilder run = new StringBuilder();
+                    for (int j = i; j < pieces.length && j < i + 4; j++) {
+                        run.append(pieces[j]);
+                        String k = loose(run.toString());
+                        if (known.containsKey(k)) { out.add(k); hit = true; }
+                    }
                 }
                 if (hit && (t.toString().contains("…") || t.toString().matches(".*\\+\\s*[0-9٠-٩]+.*"))) cut[0] = true;
             }
