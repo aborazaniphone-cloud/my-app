@@ -1683,13 +1683,8 @@
       await sleep(700);
       if (!(await pickBoxes(dlg))) return fail('ما قدر يختار عدد الكراتين');
       await sleep(600);
-      // Salla says the product isn't ready to ship abroad: said at once (it would never issue)
-      function notReady() { var d = dialogWith('عدد الكراتين'); return d && /جاهزية المنتج للشحن الدولي غير مكتملة/.test(clean(d.innerText)); }
-      if (notReady()) {
-        var cn0 = inside(dialogWith('عدد الكراتين'), 'إلغاء'); if (cn0) cn0.click(); else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-        await sleep(800);
-        return fail('بيانات المنتج للشحن الدولي ناقصة في سلة («جاهزية المنتج للشحن الدولي غير مكتملة») — افتح المنتج واضغط «إكمال بيانات المنتج»');
-      }
+      // «جاهزية المنتج للشحن الدولي غير مكتملة» is only a notice: the label still issues — go on
+      if (/جاهزية المنتج للشحن الدولي غير مكتملة/.test(clean((dialogWith('عدد الكراتين') || dlg).innerText))) L('ℹ️ تنبيه سلة: جاهزية المنتج للشحن الدولي غير مكتملة — أكمل الإصدار');
       // international (DHL): «نوع المنتجات» must be filled
       var ty = all(dlg).filter(function (e) { return e.id == 'types' && String(e.tagName).toLowerCase() == 's-input'; })[0];
       if (ty && inner(ty) && !clean(inner(ty).value)) {
@@ -1724,7 +1719,7 @@
         var lg0 = dialogWith('سجل العمليات');
         var lt = lg0 ? clean(lg0.innerText) : '';
         if (lt.indexOf('فشل') >= 0) { await closeLog(); return fail('شركة الشحن رفضت: ' + lt.replace(/^سجل العمليات\s*/, '').slice(0, 220)); }
-        if (hasText('جاهزية المنتج للشحن الدولي غير مكتملة')) return fail('بيانات المنتج للشحن الدولي ناقصة في سلة — افتح المنتج واضغط «إكمال بيانات المنتج»');
+        if (hasText('جاهزية المنتج للشحن الدولي غير مكتملة')) return fail('ما انصدرت — وسلة منبّهة إن بيانات المنتج للشحن الدولي ناقصة. جرّب «إكمال بيانات المنتج» أو أصدرها بيدك');
         var why = all().filter(function (e) { return vis(e) && e.children && e.children.length == 0 && /خطأ|فشل|تعذر|غير|error/i.test(clean(e.textContent)); }).map(function (e) { return clean(e.textContent); }).slice(0, 2).join(' | ');
         return fail('سلة ما أصدرت البوليصة' + (why ? ': ' + why : ''));
       }
