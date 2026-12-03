@@ -281,6 +281,24 @@ public class QuickActivity extends Activity {
         return m;
     }
 
+    /** «طلب دولي» with a city written beside a number («303837541 دبي»): {number: city}. */
+    static org.json.JSONObject citiesPerNo(String text, java.util.List<String> nos) {
+        org.json.JSONObject m = new org.json.JSONObject();
+        if (text == null) return m;
+        for (String line : text.split("\n")) {
+            String l = Order.latinDigits(line);
+            for (String no : nos) if (l.contains(no)) {
+                String c = l.replace(no, " ").replaceAll("[0-9#]", " ");
+                c = Order.COURIER_DHL.matcher(c).replaceAll(" ");
+                c = Order.COURIER_SMSA.matcher(c).replaceAll(" ");
+                c = Order.COURIER_ARAMEX.matcher(c).replaceAll(" ");
+                c = c.replaceAll("[\\s\\p{P}\\p{S}]+", " ").trim();
+                if (!c.isEmpty()) try { m.put(no, c); } catch (Exception ignored) {}
+            }
+        }
+        return m;
+    }
+
     /** The message's lines that have none of the numbers (a courier there is for all of them). */
     static String linesWithout(String text, java.util.List<String> nos) {
         StringBuilder b = new StringBuilder();
@@ -394,6 +412,7 @@ public class QuickActivity extends Activity {
     static boolean startIntl(Activity a, java.util.List<String> nos, boolean print, String courier, org.json.JSONObject per) {
         a.startActivity(new Intent(a, SallaWebActivity.class).putExtra("intlNos", new org.json.JSONArray(nos).toString()).putExtra("intlPrint", print)
                 .putExtra("intlCourier", courier == null ? "" : courier).putExtra("intlCouriers", per == null ? "" : per.toString())
+                .putExtra("intlCities", a instanceof QuickActivity ? citiesPerNo(((QuickActivity) a).intlText, nos).toString() : "")
                 .putExtra("bg", Order.prefs(a).getBoolean("floatOn", true) && Bubble.on())
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
         Toast.makeText(a, "🌍 بدأ " + nos.size() + " طلب دولي — التقدم فوق الفقاعة", Toast.LENGTH_LONG).show();

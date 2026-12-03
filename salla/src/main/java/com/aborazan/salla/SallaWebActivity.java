@@ -196,7 +196,7 @@ public class SallaWebActivity extends Activity {
         if (mids != null && !mids.isEmpty()) {
             i.removeExtra("multiIds");
             multiLabel = i.getBooleanExtra("multiLabel", false); i.removeExtra("multiLabel");
-            multi = true; mQueue.clear(); mAll.clear(); mRes.clear(); mCur = 0;
+            multi = true; mQueue.clear(); mAll.clear(); mRes.clear(); mCur = 0; mRetried = false; mChecked.clear();
             try { org.json.JSONArray a = new org.json.JSONArray(mids); for (int k = 0; k < a.length(); k++) { mQueue.add(a.getLong(k)); mAll.add(a.getLong(k)); } } catch (Exception ignored) {}
             note("🧾 عدة طلبات: " + mQueue.size());
             nextMulti();
@@ -262,11 +262,13 @@ public class SallaWebActivity extends Activity {
             boolean print = i.getBooleanExtra("intlPrint", false); i.removeExtra("intlPrint");
             String courier = i.getStringExtra("intlCourier"); i.removeExtra("intlCourier");
             String perNo = i.getStringExtra("intlCouriers"); i.removeExtra("intlCouriers");
+            String cities = i.getStringExtra("intlCities"); i.removeExtra("intlCities");
             resetLabel(true);
             orderId = 0;
             String cfg;
             try { cfg = new org.json.JSONObject().put("product", Store.intlProduct(this)).put("types", Store.intlTypes(this)).put("postal", Store.intlPostal(this)).put("maxFee", Store.intlMaxFee(this)).put("print", print).put("courier", courier == null ? "" : courier)
-                    .put("couriers", perNo == null || perNo.isEmpty() ? new org.json.JSONObject() : new org.json.JSONObject(perNo)).toString(); }
+                    .put("couriers", perNo == null || perNo.isEmpty() ? new org.json.JSONObject() : new org.json.JSONObject(perNo))
+                    .put("cities", cities == null || cities.isEmpty() ? new org.json.JSONObject() : new org.json.JSONObject(cities)).toString(); }
             catch (Exception e) { cfg = "{}"; }
             pending = "SP.intlBatch(" + inos + "," + cfg + ")";
             i.removeExtra("bg"); startRun(); // he watches it: Salla's screen stays in front
@@ -441,6 +443,7 @@ public class SallaWebActivity extends Activity {
         }); }
         /** One international order couldn't be done (its reason): told on WhatsApp, and the batch goes on. */
         @JavascriptInterface public void intlSkip(String no, String why) { runOnUiThread(() -> { note("⛔ #" + no + ": " + why); Report.stopped(SallaWebActivity.this, "دولي #" + no, why); }); }
+        @JavascriptInterface public void recentFound(String no) { runOnUiThread(() -> recentChecked(no)); }
         @JavascriptInterface public void readEnd(String json, String err) { runOnUiThread(() -> readDone(json, err)); }
         @JavascriptInterface public void trackList(String json, String err) { runOnUiThread(() -> trackListed(json, err)); }
         @JavascriptInterface public void cancelEnd(String json) { runOnUiThread(() -> cancelDone(json)); }
@@ -1162,7 +1165,21 @@ public class SallaWebActivity extends Activity {
         if (aborted) { mQueue.clear(); }
         if (mCur != 0 && !mRes.containsKey(mCur)) mRes.put(mCur, "⛔ ما كمل");
         if (mQueue.isEmpty()) { finishMulti(); return; }
+        // the second round (the ones that stumbled): first make sure it wasn't made after all
+        if (mRetried && !mChecked.contains(mQueue.get(0))) {
+            final long cid = mQueue.get(0);
+            mChecked.add(cid);
+            mCur = 0;
+            Order co = Order.get(this, cid);
+            final int ctok = ++mTok;
+            note("🔁 أعيد «" + (co == null ? "؟" : co.title()) + "» — أشيك أول إنه ما انشأ");
+            try { pending = "SP.findRecent(" + org.json.JSONObject.quote(co == null ? "" : co.phone) + "," + org.json.JSONObject.quote(co == null ? "" : co.name) + ")"; } catch (Exception e) { pending = null; }
+            freshOrders();
+            root.postDelayed(() -> { if (multi && ctok == mTok) { mTok++; mRes.put(cid, "⛔ ما قدرت أتأكد إنه ما انشأ — شيّك عليه"); mQueue.remove(Long.valueOf(cid)); nextMulti(); } }, 90_000L);
+            return;
+        }
         final long id = mQueue.remove(0);
+        mRes.remove(id);
         mCur = id;
         final int tok = ++mTok;
         Order o = Order.get(this, id);
@@ -1174,7 +1191,25 @@ public class SallaWebActivity extends Activity {
         root.postDelayed(() -> { if (multi && tok == mTok) { note("⏱️ الطلب طوّل — للطلب اللي بعده"); if (!mRes.containsKey(id)) mRes.put(id, "⛔ طوّل ووقفته"); mTok++; endRun(); nextMulti(); } }, 6 * 60_000L);
     }
 
+    private boolean mRetried;
+    private final java.util.Set<Long> mChecked = new java.util.HashSet<>();
+
+    /** findRecent's answer: made already (its number kept) or not (made now). */
+    private void recentChecked(String no) {
+        if (!multi || mQueue.isEmpty()) return;
+        endRun();
+        long cid = mQueue.get(0);
+        mTok++;
+        if (no != null && !no.isEmpty()) { mQueue.remove(0); mRes.put(cid, "#" + no + " (كان منشأ)"); }
+        root.postDelayed(this::nextMulti, 1500);
+    }
+
     private void finishMulti() {
+        // one more round for the ones that stumbled (each checked first, so nothing is made twice)
+        if (!mRetried) {
+            for (Long id : mAll) { String r = mRes.get(id); if (r == null || !r.startsWith("#")) mQueue.add(id); }
+            if (!mQueue.isEmpty()) { mRetried = true; note("🔁 أعيد المتعثرة: " + mQueue.size()); mCur = 0; nextMulti(); return; }
+        }
         multi = false; mTok++;
         endRun();
         Bubble.progress(100, "عدة طلبات");
@@ -1189,7 +1224,7 @@ public class SallaWebActivity extends Activity {
             if (r.startsWith("#")) okN++;
             lst.append("\n• ").append(o == null ? "؟" : o.title()).append(" ← ").append(r);
             if (o != null && r.startsWith("#") && o.intl() && o.paid()) {
-                String no = r.substring(1), c = o.courierFor(this);
+                String no = r.replaceAll("^#(\\d+).*$", "$1"), c = o.courierFor(this);
                 intl.add(no);
                 try { if (!c.isEmpty()) per.put(no, c); } catch (Exception ignored) {}
                 intlMsg.append("\n").append(no).append(c.isEmpty() ? "" : " " + c);

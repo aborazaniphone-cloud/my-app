@@ -1683,12 +1683,22 @@
       await sleep(700);
       if (!(await pickBoxes(dlg))) return fail('ما قدر يختار عدد الكراتين');
       await sleep(600);
+      // Salla says the product isn't ready to ship abroad: said at once (it would never issue)
+      function notReady() { var d = dialogWith('عدد الكراتين'); return d && /جاهزية المنتج للشحن الدولي غير مكتملة/.test(clean(d.innerText)); }
+      if (notReady()) {
+        var cn0 = inside(dialogWith('عدد الكراتين'), 'إلغاء'); if (cn0) cn0.click(); else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await sleep(800);
+        return fail('بيانات المنتج للشحن الدولي ناقصة في سلة («جاهزية المنتج للشحن الدولي غير مكتملة») — افتح المنتج واضغط «إكمال بيانات المنتج»');
+      }
       // international (DHL): «نوع المنتجات» must be filled
       var ty = all(dlg).filter(function (e) { return e.id == 'types' && String(e.tagName).toLowerCase() == 's-input'; })[0];
       if (ty && inner(ty) && !clean(inner(ty).value)) {
         var tv = window.__intlTypes || 'Oud sample';
         setVal(inner(ty), tv); inner(ty).blur && inner(ty).blur(); L('نوع المنتجات: ' + tv); await sleep(400);
       }
+      // the price summary loads a moment after the window: wait for the fee (up to 12 s)
+      await until(function () { var d = dialogWith('عدد الكراتين'); return d && /رسوم إصدار البوليصة[^0-9]{0,8}[0-9]/.test(digits(clean(d.innerText))) ? 1 : null; }, 12000, null);
+      dlg = dialogWith('عدد الكراتين') || dlg;
       var dt = digits(clean(dlg.innerText));
       if (dt.indexOf('متبقي لإصدار البوليصة') >= 0) {
         var m = dt.match(/متبقي لإصدار البوليصة[^0-9]{0,8}([0-9][0-9.,]*)/);
@@ -1714,6 +1724,7 @@
         var lg0 = dialogWith('سجل العمليات');
         var lt = lg0 ? clean(lg0.innerText) : '';
         if (lt.indexOf('فشل') >= 0) { await closeLog(); return fail('شركة الشحن رفضت: ' + lt.replace(/^سجل العمليات\s*/, '').slice(0, 220)); }
+        if (hasText('جاهزية المنتج للشحن الدولي غير مكتملة')) return fail('بيانات المنتج للشحن الدولي ناقصة في سلة — افتح المنتج واضغط «إكمال بيانات المنتج»');
         var why = all().filter(function (e) { return vis(e) && e.children && e.children.length == 0 && /خطأ|فشل|تعذر|غير|error/i.test(clean(e.textContent)); }).map(function (e) { return clean(e.textContent); }).slice(0, 2).join(' | ');
         return fail('سلة ما أصدرت البوليصة' + (why ? ': ' + why : ''));
       }
@@ -1946,7 +1957,8 @@
       }
       var ksa = /السعودية|saudi/i.test(w.country) && !/السعودية|saudi/i.test(w0.country);
       var lost = !!w0.country && !w.country; // the country emptied by the map's pick (a place in another country)
-      var bad = ksa || lost || (ksa && w.short && !w0.short) || !same(w.country, w0.country) || !same(w.city, w0.city);
+      var cityBad = opts.city ? (!!w.city && !cityIn(w.city, opts.city)) : !same(w.city, w0.city);
+      var bad = ksa || lost || (ksa && w.short && !w0.short) || !same(w.country, w0.country) || cityBad;
       L('الخريطة: قبل «' + w0.country + ' / ' + w0.city + '» ← بعد «' + w.country + ' / ' + w.city + '»' + (w.short && !w0.short ? ' (ظهرت خانة العنوان المختصر)' : ''));
       if (bad) {
         L('⛔ الخريطة غيّرت ' + (lost || ksa ? 'الدولة' : 'العنوان') + ' — ألغيت تعديلات العنوان وما حفظت');
@@ -1959,7 +1971,9 @@
       return false;
     }
     var needSt = !!field('الشارع') && !clean(field('الشارع').value), needPo = !clean(pin.value);
-    if (!fresh && !needSt && !needPo) {
+    if (!fresh && !needSt && !needPo && opts.city && cityIn(where().city, opts.city)) L('المدينة «' + where().city + '» = «' + opts.city + '» — ما يحتاج تغيير');
+    else if (!fresh && opts.city) L('المدينة «' + (where().city || '—') + '» ← أبيها «' + opts.city + '» — من الخريطة');
+    if (!fresh && !needSt && !needPo && (!opts.city || cityIn(where().city, opts.city))) {
       L('العنوان كامل (الشارع والرمز البريدي)');
       var cx = buttons('إلغاء تعديلات العنوان')[0]; if (cx) cx.click();
       await until(function () { return addrPanel() ? null : 1; }, 4000, null);
@@ -1972,7 +1986,7 @@
     // the city alone («Dubai»): the city dropdown, else the district, else the first part of «وصف العنوان»
     var dist0 = field('اختر الحي'), desc0 = field('وصف العنوان');
     var desc0v = desc0 ? clean(desc0.value) : '';
-    var city = fresh ? (w0.city || savedCity) : w0.city || (dist0 && clean(dist0.value)) || (desc0 ? clean(desc0.value).split(/[,،]/)[0] : '') || savedCity;
+    var city = !fresh && opts.city ? opts.city : fresh ? (w0.city || savedCity) : w0.city || (dist0 && clean(dist0.value)) || (desc0 ? clean(desc0.value).split(/[,،]/)[0] : '') || savedCity;
     if (/^اختر/.test(city)) city = '';
     // an Arabic city from the message: its English name (Google and the English fields both want it)
     var AR2EN = { 'الدوحة': 'Doha', 'الدوحه': 'Doha', 'الوكرة': 'Al Wakrah', 'الوكره': 'Al Wakrah', 'الريان': 'Al Rayyan', 'الخور': 'Al Khor', 'مسقط': 'Muscat', 'صلالة': 'Salalah', 'صحار': 'Sohar', 'نزوى': 'Nizwa', 'صور': 'Sur',
@@ -2237,6 +2251,8 @@
       await sleep(2000);
       if (!(await openOrder(no))) { window.__why = 'ما لقيت الطلب #' + no + ' في سلة'; return false; }
     }
+    // a city written beside the number: never on a label already out (cancel it first)
+    if (!cfg.print && cfg.cities && cfg.cities[no] && labelIssued(no)) { window.__why = 'بوليصته صادرة — ألغها أول بـ«إلغاء بوليصات» عشان أغيّر المدينة لـ«' + cfg.cities[no] + '»'; return false; }
     // «طباعة بوليصة»: only an order whose label is out — nothing in it is touched
     if (cfg.print) {
       if (!labelIssued(no)) { window.__why = 'ما لها بوليصة — ما لمسته'; return false; }
@@ -2300,7 +2316,7 @@
       }
       // 2) postal code
       try { Pilot.progress(window.__pBase + 9, '#' + no + ' — العنوان'); } catch (e) {}
-      window.__why = ''; if (!(await fixPostal(no, cfg.postal || '00000', { courier: (cfg.couriers && cfg.couriers[no]) || cfg.courier || '' }))) { window.__why = window.__why || 'ما قدر يضبط العنوان'; return false; }
+      window.__why = ''; if (!(await fixPostal(no, cfg.postal || '00000', { courier: (cfg.couriers && cfg.couriers[no]) || cfg.courier || '', city: (cfg.cities && cfg.cities[no]) || '' }))) { window.__why = window.__why || 'ما قدر يضبط العنوان'; return false; }
       window.__touched = 1;
       await sleep(2000);
     } else L('البوليصة صادرة من قبل — أطبعها وأرسل');
@@ -2575,6 +2591,30 @@
     } catch (e) { out.push({ no: '', why: String(e) }); }
     finally { keepT0 = false; SLOW = 1; }
     Pilot.readEnd(JSON.stringify(out), '');
+  }
+
+  async function findRecent(phone, name) {
+    var found = '';
+    try {
+      var sb = await until(function () { var s0 = document.querySelector('#resource-search'); var i = inner(s0); return i && vis(i) ? i : null; }, 10000, 'خانة البحث في الطلبات');
+      if (sb) {
+        var keys = [String(phone || '').replace(/\D/g, '').slice(-8), clean(name || '')].filter(function (x) { return x && x.length >= 4; });
+        for (var k = 0; k < keys.length && !found; k++) {
+          sb.focus(); typeInto(sb, keys[k]);
+          sb.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true, composed: true }));
+          sb.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', keyCode: 13, bubbles: true, composed: true }));
+          L('يدوّر هل انشأ من قبل: «' + keys[k] + '»');
+          await sleep(4000);
+          var rows = [].slice.call(document.querySelectorAll('li')).map(function (e) { return clean(e.innerText); })
+            .filter(function (t) { return /#\d{6,}/.test(t) && /منذ\s*(\d+\s*)?(ثوان|ثانية|دقيق|دقائق|ساعة واحدة|ساعتين)/.test(t) && !/مسودة/.test(t); });
+          if (k == 1) rows = rows.filter(function (t) { return t.indexOf(clean(name)) >= 0; });
+          if (rows.length) found = rows[0].match(/#(\d{6,})/)[1];
+        }
+        typeInto(sb, '');
+      }
+    } catch (e) { L('⚠️ ' + e); }
+    L(found ? '✅ لقيته منشأ: #' + found : '— ما لقيته، أنشئه');
+    Pilot.recentFound(found);
   }
 
   // one small request to Salla: ms it took, -1 = no answer in 8 s
@@ -2926,5 +2966,5 @@
       try { await f.apply(null, arguments); } finally { window.__spBusy = false; }
     };
   }
-  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), labelsBatch: once(labelsBatch), cancelBatch: once(cancelBatch), trackBatch: once(trackBatch), readBatch: once(readBatch), reprint: reprint, followList: once(followList), followBatch: once(followBatch), carts: once(carts), cartPhone: once(cartPhone) };
+  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), labelsBatch: once(labelsBatch), cancelBatch: once(cancelBatch), trackBatch: once(trackBatch), readBatch: once(readBatch), findRecent: findRecent, reprint: reprint, followList: once(followList), followBatch: once(followBatch), carts: once(carts), cartPhone: once(cartPhone) };
 })();
