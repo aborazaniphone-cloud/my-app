@@ -192,6 +192,16 @@ public class SallaWebActivity extends Activity {
     private void takeOrder(Intent i) {
         String fk = i == null ? null : i.getStringExtra("follow");
         if (fk != null && !fk.isEmpty()) { startFollow(i, fk); return; }
+        String mids = i == null ? null : i.getStringExtra("multiIds");
+        if (mids != null && !mids.isEmpty()) {
+            i.removeExtra("multiIds");
+            multiLabel = i.getBooleanExtra("multiLabel", false); i.removeExtra("multiLabel");
+            multi = true; mQueue.clear(); mAll.clear(); mRes.clear(); mCur = 0;
+            try { org.json.JSONArray a = new org.json.JSONArray(mids); for (int k = 0; k < a.length(); k++) { mQueue.add(a.getLong(k)); mAll.add(a.getLong(k)); } } catch (Exception ignored) {}
+            note("🧾 عدة طلبات: " + mQueue.size());
+            nextMulti();
+            return;
+        }
         String rnos = i == null ? null : i.getStringExtra("readNos");
         if (rnos != null && !rnos.isEmpty()) {
             i.removeExtra("readNos");
@@ -458,6 +468,7 @@ public class SallaWebActivity extends Activity {
                 runOnUiThread(() -> { pageRetried = true; pending = lastCall; note("🔄 صفحة الطلبات ما كانت جاهزة — أفتحها وأعيد"); web.loadUrl(HOME); });
                 return;
             }
+            if (multi) { runOnUiThread(() -> { endRun(); if (mCur != 0) mRes.put(mCur, "⛔ " + where); orderId = 0; mTok++; note("⛔ وقف: " + where + " — للطلب اللي بعده"); root.postDelayed(SallaWebActivity.this::nextMulti, 2500); }); return; }
             Bubble.progress(-1, where);
             runOnUiThread(() -> { endRun(); if (orderId != 0) {
                 Order so = Order.get(SallaWebActivity.this, orderId); Report.stopped(SallaWebActivity.this, so == null ? "" : so.title(), where); String hint = where != null && where.contains("ما لقيته في سلة") && Stores.count(SallaWebActivity.this) > 1
@@ -731,6 +742,7 @@ public class SallaWebActivity extends Activity {
 
     /** The copied order now has its Salla number (so the same message isn't added twice). */
     private void markDone(String no) {
+        if (multi && orderId != 0 && orderId == mCur) mRes.put(mCur, "#" + no);
         if (orderId == 0) return;
         Order o = Order.get(this, orderId);
         orderId = 0;
@@ -1133,6 +1145,73 @@ public class SallaWebActivity extends Activity {
         }
     }
 
+    // ---- «عدة طلبات»: one order after another
+    private boolean multi, multiLabel;
+    private final java.util.List<Long> mQueue = new java.util.ArrayList<>(), mAll = new java.util.ArrayList<>();
+    private final java.util.Map<Long, String> mRes = new java.util.HashMap<>();
+    private long mCur;
+    private int mTok;
+
+    private Runnable multiNext() {
+        final int tok = mTok;
+        return () -> runOnUiThread(() -> { if (multi && tok == mTok) { mTok++; root.postDelayed(this::nextMulti, 2000); } });
+    }
+
+    private void nextMulti() {
+        if (!multi) return;
+        if (aborted) { mQueue.clear(); }
+        if (mCur != 0 && !mRes.containsKey(mCur)) mRes.put(mCur, "⛔ ما كمل");
+        if (mQueue.isEmpty()) { finishMulti(); return; }
+        final long id = mQueue.remove(0);
+        mCur = id;
+        final int tok = ++mTok;
+        Order o = Order.get(this, id);
+        int done = mAll.size() - mQueue.size();
+        Bubble.progress(Math.round((done - 1) * 100f / mAll.size()), "طلب " + done + " من " + mAll.size());
+        Intent in = new Intent().putExtra("orderId", id).putExtra("label", multiLabel && o != null && !o.intl() && (o.paid() || o.cod()));
+        root.postDelayed(() -> { if (multi && tok == mTok) takeOrder(in); }, 1500);
+        // a run that never ends (the invoice stuck…): on to the next after 6 minutes
+        root.postDelayed(() -> { if (multi && tok == mTok) { note("⏱️ الطلب طوّل — للطلب اللي بعده"); if (!mRes.containsKey(id)) mRes.put(id, "⛔ طوّل ووقفته"); mTok++; endRun(); nextMulti(); } }, 6 * 60_000L);
+    }
+
+    private void finishMulti() {
+        multi = false; mTok++;
+        endRun();
+        Bubble.progress(100, "عدة طلبات");
+        int okN = 0;
+        StringBuilder t = new StringBuilder(), lst = new StringBuilder();
+        java.util.List<String> intl = new java.util.ArrayList<>();
+        org.json.JSONObject per = new org.json.JSONObject();
+        StringBuilder intlMsg = new StringBuilder();
+        for (Long id : mAll) {
+            Order o = Order.get(this, id);
+            String r = mRes.containsKey(id) ? mRes.get(id) : "⛔ ما بدأ";
+            if (r.startsWith("#")) okN++;
+            lst.append("\n• ").append(o == null ? "؟" : o.title()).append(" ← ").append(r);
+            if (o != null && r.startsWith("#") && o.intl() && o.paid()) {
+                String no = r.substring(1), c = o.courierFor(this);
+                intl.add(no);
+                try { if (!c.isEmpty()) per.put(no, c); } catch (Exception ignored) {}
+                intlMsg.append("\n").append(no).append(c.isEmpty() ? "" : " " + c);
+            }
+        }
+        t.append("🧾 عدة طلبات — 🏪 ").append(Stores.activeName(this)).append("\n✅ ").append(okN).append(" من ").append(mAll.size()).append(lst);
+        String sum = t.toString();
+        String staff = Store.staffPhone(this);
+        note(sum);
+        boolean sent = !staff.isEmpty() && Bubble.sendToStaff(staff, sum, null, null);
+        String intlText = intl.isEmpty() ? "" : "طلب دولي" + intlMsg;
+        if (!intl.isEmpty() && !multiLabel && !staff.isEmpty()) {
+            final String it = intlText;
+            root.postDelayed(() -> Bubble.sendToStaff(staff, it, null, null), 8000); // ready for when the labels can be issued
+        }
+        NoticeActivity.show(this, "🧾 عدة طلبات", sum + (intlText.isEmpty() || multiLabel ? "" : "\n\nلما تبي البوليصات انسخ:\n" + intlText) + (sent ? "" : "\n\n(ما انرسل الملخص على الواتساب)"));
+        if (multiLabel && !intl.isEmpty()) {
+            Intent in = new Intent().putExtra("intlNos", new org.json.JSONArray(intl).toString()).putExtra("intlCourier", "").putExtra("intlCouriers", per.toString());
+            root.postDelayed(() -> takeOrder(in), 12000);
+        }
+    }
+
     private void cancelDone(String json) {
         endRun();
         Bubble.progress(100, "إلغاء البوليصات");
@@ -1384,6 +1463,13 @@ public class SallaWebActivity extends Activity {
         Report.total(this, no, total);
         if (label != null) Report.label(this, no);
         Runnable chain = intlChain(no);
+        if (multi) {
+            // one of «عدة طلبات»: the customer's messages as set, then the next order
+            final Runnable next = multiNext();
+            if (!Bubble.sendsAnything(this) && label == null) { note("📨 الإرسال للعميل مطفي — للطلب اللي بعده"); next.run(); return; }
+            if (phone.length() < 8 || total.isEmpty() || !Bubble.sendOrderToCustomer(name, phone, no, total, paid, f, label, link, cod, next)) { note("⚠️ ما انرسل للعميل — للطلب اللي بعده"); next.run(); }
+            return;
+        }
         if (!Bubble.sendsAnything(this) && label == null) { note("📨 الإرسال للعميل كله مطفي — الطلب انشأ والفاتورة محفوظة في الجوال"); if (chain != null) chain.run(); return; }
         if (phone.length() < 8) { note("⛔ ما لقيت رقم العميل في الطلب — أفتح الفاتورة بس"); viewPdf(f); return; }
         if (total.isEmpty()) { note("⛔ ما انقرأ المبلغ — ما أرسلت شي للعميل (أفتح الفاتورة بس)"); viewPdf(f); return; }

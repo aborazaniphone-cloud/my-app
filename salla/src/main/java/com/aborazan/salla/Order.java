@@ -365,6 +365,20 @@ final class Order {
     static boolean isTrack(String text) {
         return text != null && java.util.regex.Pattern.compile("تتبع(?:ال)?بوليص").matcher(norm(text).replaceAll("\\s+", "")).find();
     }
+    /** «عدة طلبات» then several order messages, a blank line between them. */
+    static boolean isMulti(String text) {
+        if (text == null) return false;
+        String first = text.trim().split("\n", 2)[0];
+        return norm(first).replaceAll("\\s+", "").contains("عدهطلبات");
+    }
+    static java.util.List<String> multiBlocks(String text) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        String[] parts = text.trim().split("\n", 2);
+        if (parts.length < 2) return out;
+        for (String b : parts[1].split("\n\\s*\n")) if (!b.trim().isEmpty()) out.add(b.trim());
+        return out;
+    }
+
     /** «بيانات طلبات» + numbers: the orders read and sent back as ready «طلب دولي جديد» messages (nothing changed). */
     static boolean isRead(String text) {
         return text != null && java.util.regex.Pattern.compile("بيانات(?:ال)?طلب").matcher(norm(text).replaceAll("\\s+", "")).find();

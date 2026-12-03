@@ -50,6 +50,7 @@ public class QuickActivity extends Activity {
             finish();
             return;
         }
+        if (showMulti(t)) return;
         if (startRead(this, t)) { finish(); return; }
         if (startTrack(this, t)) { finish(); return; }
         if (askCancel(t)) return;
@@ -78,6 +79,7 @@ public class QuickActivity extends Activity {
     private void auto(String t) {
         boolean tap = getIntent().getBooleanExtra("tap", false);
         if (t.trim().isEmpty()) { if (tap) Toast.makeText(this, "انسخ رسالة الطلب أول (اضغط عليها مطوّل ← نسخ)", Toast.LENGTH_LONG).show(); finish(); return; }
+        if (showMulti(t)) return;
         if (startRead(this, t)) { finish(); return; }
         if (startTrack(this, t)) { finish(); return; }
         if (askCancel(t)) return;
@@ -290,6 +292,49 @@ public class QuickActivity extends Activity {
             if (!has) b.append(line).append('\n');
         }
         return b.toString();
+    }
+
+    /** «عدة طلبات»: each message an order, all made one after another (with or without labels). */
+    private boolean showMulti(String t) {
+        if (!Order.isMulti(t)) return false;
+        if (!Store.ready(this)) { Toast.makeText(this, "⚙️ كمّل «إعدادات متجري» أول", Toast.LENGTH_LONG).show(); finish(); return true; }
+        java.util.List<String> blocks = Order.multiBlocks(t);
+        final java.util.List<Long> ok = new java.util.ArrayList<>();
+        StringBuilder list = new StringBuilder();
+        long base = System.currentTimeMillis();
+        int k = 0, bad = 0;
+        for (String b : blocks) {
+            k++;
+            Order o = Order.parse(b);
+            o.id = base + k; o.at = o.id;
+            java.util.List<String> miss = o.missing();
+            String why = !miss.isEmpty() ? "ناقص " + String.join("، ", miss)
+                    : SallaWebActivity.unsupported(o) != null ? "ما عرفت مدفوع ولا لا"
+                    : (o.intl() || o.needsShipping()) && o.courierFor(this).isEmpty() ? "بدون شركة شحن" : null;
+            list.append(k).append(". ").append(o.title());
+            if (o.intl()) list.append(" 🌍 ").append(o.country);
+            if (!o.amount.isEmpty()) list.append(" • ").append(o.amount);
+            if (why != null) { list.append(" — ⛔ ").append(why).append(" (يتخطاه)"); bad++; }
+            else { list.append(o.paid() ? " ✅ مدفوع" : o.cod() ? " 🚚 عند الاستلام" : " ⚠️ غير مدفوع"); o.save(this); ok.add(o.id); }
+            list.append("\n");
+        }
+        if (ok.isEmpty()) { NoticeActivity.show(this, "🧾 عدة طلبات", (blocks.isEmpty() ? "ما لقيت طلبات — بين كل طلب والثاني سطر فاضي" : list.toString()) ); finish(); return true; }
+        android.app.AlertDialog.Builder d = new android.app.AlertDialog.Builder(this)
+                .setTitle("🧾 " + ok.size() + " طلب" + (bad > 0 ? " (" + bad + " يتخطاها)" : "") + " — 🏪 " + Stores.activeName(this))
+                .setMessage(list.toString().trim())
+                .setPositiveButton("🤖 أنشئها كلها", (x, w) -> { startMulti(ok, false); finish(); })
+                .setNeutralButton("📦 مع البوليصات", (x, w) -> { startMulti(ok, true); finish(); })
+                .setNegativeButton("إلغاء", (x, w) -> finish())
+                .setOnCancelListener(x -> finish());
+        d.show();
+        return true;
+    }
+    private void startMulti(java.util.List<Long> ids, boolean label) {
+        org.json.JSONArray a = new org.json.JSONArray();
+        for (Long id : ids) a.put(id);
+        startActivity(new Intent(this, SallaWebActivity.class).putExtra("multiIds", a.toString()).putExtra("multiLabel", label)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+        Toast.makeText(this, "🧾 بدأ " + ids.size() + " طلب ورا بعض — التقدم فوق الفقاعة", Toast.LENGTH_LONG).show();
     }
 
     /** «بيانات طلبات» + numbers: each order read and sent to his number as a ready message. */
