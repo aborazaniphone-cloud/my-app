@@ -1,0 +1,205 @@
+package com.otprelay;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
+/** Tablet side: keeps one open connection to the relay and shows each code as a notification. */
+public class ListenService extends Service {
+
+    public interface Listener { void onCode(String otp, String from, String body); void onState(String state); }
+
+    private static final String CH_CODES = "codes";
+    private static final String CH_SERVICE = "service";
+    private static final int ID_SERVICE = 1;
+
+    private static volatile Listener listener;
+    private static volatile String state = "";
+
+    private volatile boolean running;
+    private volatile HttpURLConnection conn;
+    private Thread worker;
+    private final Handler main = new Handler(Looper.getMainLooper());
+
+    public static void setListener(Listener l) { listener = l; }
+    public static String state() { return state; }
+
+    public static void start(Context c) {
+        Intent i = new Intent(c, ListenService.class);
+        if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
+    }
+
+    public static void stop(Context c) {
+        c.stopService(new Intent(c, ListenService.class));
+    }
+
+    @Override public IBinder onBind(Intent intent) { return null; }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        createChannels(this);
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        Notification n = new Notification.Builder(this, CH_SERVICE)
+                .setSmallIcon(R.drawable.ic_app)
+                .setContentTitle("ناقل الرموز")
+                .setContentText("بانتظار الرموز من الجوال")
+                .setContentIntent(openApp(this))
+                .setOngoing(true)
+                .build();
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(ID_SERVICE, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        } else {
+            startForeground(ID_SERVICE, n);
+        }
+        if (worker == null || !worker.isAlive()) {
+            running = true;
+            worker = new Thread(this::loop, "relay-listener");
+            worker.start();
+        }
+        return START_STICKY;
+    }
+
+    @Override
+    public void onDestroy() {
+        running = false;
+        HttpURLConnection c = conn;
+        if (c != null) c.disconnect();
+        if (worker != null) worker.interrupt();
+        setState("متوقف");
+        super.onDestroy();
+    }
+
+    private void setState(String s) {
+        state = s;
+        Listener l = listener;
+        if (l != null) main.post(() -> l.onState(s));
+    }
+
+    private void loop() {
+        long backoff = 2000;
+        while (running) {
+            String code = Relay.code(this);
+            try {
+                String since = Relay.prefs(this).getString("last_id", "");
+                if (since.isEmpty()) since = "2m";
+                URL url = new URL(Relay.SERVER + "/" + Relay.topic(code) + "/json?since="
+                        + URLEncoder.encode(since, "UTF-8"));
+                conn = (HttpURLConnection) url.openConnection();
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(90000); // server sends keepalive every ~45s
+                int rc = conn.getResponseCode();
+                if (rc != 200) throw new Exception("HTTP " + rc);
+                setState("🟢 متصل وبانتظار الرموز");
+                backoff = 2000;
+                try (BufferedReader r = new BufferedReader(
+                        new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                    String line;
+                    while (running && (line = r.readLine()) != null) handleLine(code, line);
+                }
+            } catch (Exception e) {
+                if (!running) break;
+                setState("🟠 يحاول الاتصال… (" + e.getClass().getSimpleName() + ")");
+            } finally {
+                HttpURLConnection c = conn;
+                if (c != null) c.disconnect();
+            }
+            try { Thread.sleep(backoff); } catch (InterruptedException e) { break; }
+            backoff = Math.min(backoff * 2, 60000);
+        }
+    }
+
+    private void handleLine(String code, String line) {
+        try {
+            JSONObject ev = new JSONObject(line);
+            if (!"message".equals(ev.optString("event"))) return;
+            Relay.prefs(this).edit().putString("last_id", ev.optString("id")).apply();
+            JSONObject m = new JSONObject(Relay.decrypt(code, ev.optString("message")));
+            // Ignore anything older than 10 minutes (e.g. replay after a long offline period).
+            if (System.currentTimeMillis() - m.optLong("t") > 10 * 60 * 1000) return;
+            String otp = m.optString("otp");
+            String from = m.optString("from");
+            String body = m.optString("body");
+            saveHistory(otp, from, body);
+            notifyCode(otp, from, body);
+            Listener l = listener;
+            if (l != null) main.post(() -> l.onCode(otp, from, body));
+        } catch (Exception ignored) {
+            // Not ours / wrong key / malformed: skip.
+        }
+    }
+
+    private void saveHistory(String otp, String from, String body) {
+        try {
+            JSONArray old = new JSONArray(Relay.prefs(this).getString("history", "[]"));
+            JSONArray neu = new JSONArray();
+            JSONObject item = new JSONObject();
+            item.put("otp", otp); item.put("from", from); item.put("body", body);
+            item.put("t", System.currentTimeMillis());
+            neu.put(item);
+            for (int i = 0; i < old.length() && i < 9; i++) neu.put(old.get(i));
+            Relay.prefs(this).edit().putString("history", neu.toString()).apply();
+        } catch (Exception ignored) {}
+    }
+
+    private void notifyCode(String otp, String from, String body) {
+        int id = (int) (System.currentTimeMillis() & 0x7fffffff);
+        String copyText = otp.isEmpty() ? body : otp;
+        Intent copy = new Intent(this, CopyReceiver.class)
+                .putExtra("text", copyText).putExtra("id", id);
+        PendingIntent copyPi = PendingIntent.getBroadcast(this, id, copy,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+        Notification n = new Notification.Builder(this, CH_CODES)
+                .setSmallIcon(R.drawable.ic_app)
+                .setContentTitle(otp.isEmpty() ? "رسالة من " + from : "الرمز: " + otp)
+                .setContentText(body)
+                .setStyle(new Notification.BigTextStyle().bigText(from + "\n" + body))
+                .setContentIntent(openApp(this))
+                .addAction(new Notification.Action.Builder(null, "نسخ", copyPi).build())
+                .setAutoCancel(true)
+                .setTimeoutAfter(10 * 60 * 1000)
+                .setCategory(Notification.CATEGORY_MESSAGE)
+                .build();
+        ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(id, n);
+    }
+
+    static PendingIntent openApp(Context c) {
+        Intent i = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        return PendingIntent.getActivity(c, 0, i,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    static void createChannels(Context c) {
+        if (Build.VERSION.SDK_INT < 26) return;
+        NotificationManager nm = (NotificationManager) c.getSystemService(NOTIFICATION_SERVICE);
+        NotificationChannel codes = new NotificationChannel(CH_CODES, "الرموز الواصلة",
+                NotificationManager.IMPORTANCE_HIGH);
+        codes.enableVibration(true);
+        nm.createNotificationChannel(codes);
+        nm.createNotificationChannel(new NotificationChannel(CH_SERVICE, "حالة الاستقبال",
+                NotificationManager.IMPORTANCE_MIN));
+    }
+}
