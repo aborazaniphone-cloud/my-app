@@ -12,6 +12,10 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.wifi.WifiManager;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -29,7 +33,7 @@ public class ListenService extends Service {
     public interface Listener { void onCode(String otp, String from, String body); void onState(String state); }
 
     private static final String CH_CODES = "codes";
-    private static final String CH_SERVICE = "service";
+    private static final String CH_SERVICE = "service_v2";
     private static final int ID_SERVICE = 1;
 
     private static volatile Listener listener;
@@ -39,6 +43,9 @@ public class ListenService extends Service {
     private volatile HttpURLConnection conn;
     private Thread worker;
     private final Handler main = new Handler(Looper.getMainLooper());
+    private PowerManager.WakeLock wakeLock;
+    private WifiManager.WifiLock wifiLock;
+    private ConnectivityManager.NetworkCallback netCallback;
 
     public static void setListener(Listener l) { listener = l; }
     public static String state() { return state; }
@@ -58,6 +65,35 @@ public class ListenService extends Service {
     public void onCreate() {
         super.onCreate();
         createChannels(this);
+        // Keep CPU and Wi-Fi awake so the open connection survives screen-off.
+        try {
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "OtpRelay:listen");
+            wakeLock.setReferenceCounted(false);
+            wakeLock.acquire();
+        } catch (Exception ignored) {}
+        try {
+            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+            wifiLock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "OtpRelay:wifi");
+            wifiLock.setReferenceCounted(false);
+            wifiLock.acquire();
+        } catch (Exception ignored) {}
+        // When the network comes back, reconnect immediately instead of waiting for backoff.
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            netCallback = new ConnectivityManager.NetworkCallback() {
+                @Override public void onAvailable(Network n) { kick(); }
+            };
+            cm.registerDefaultNetworkCallback(netCallback);
+        } catch (Exception ignored) {}
+    }
+
+    /** Drop the current connection and wake the worker so it reconnects now. */
+    private void kick() {
+        HttpURLConnection c = conn;
+        if (c != null) c.disconnect();
+        Thread w = worker;
+        if (w != null) w.interrupt();
     }
 
     @Override
@@ -88,6 +124,12 @@ public class ListenService extends Service {
         HttpURLConnection c = conn;
         if (c != null) c.disconnect();
         if (worker != null) worker.interrupt();
+        try { if (wakeLock != null) wakeLock.release(); } catch (Exception ignored) {}
+        try { if (wifiLock != null) wifiLock.release(); } catch (Exception ignored) {}
+        try {
+            if (netCallback != null)
+                ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(netCallback);
+        } catch (Exception ignored) {}
         setState("متوقف");
         super.onDestroy();
     }
@@ -109,7 +151,7 @@ public class ListenService extends Service {
                         + URLEncoder.encode(since, "UTF-8"));
                 conn = (HttpURLConnection) url.openConnection();
                 conn.setConnectTimeout(10000);
-                conn.setReadTimeout(90000); // server sends keepalive every ~45s
+                conn.setReadTimeout(70000); // server sends keepalive every ~45s
                 int rc = conn.getResponseCode();
                 if (rc != 200) throw new Exception("HTTP " + rc);
                 setState("🟢 متصل وبانتظار الرموز");
@@ -126,8 +168,9 @@ public class ListenService extends Service {
                 HttpURLConnection c = conn;
                 if (c != null) c.disconnect();
             }
-            try { Thread.sleep(backoff); } catch (InterruptedException e) { break; }
-            backoff = Math.min(backoff * 2, 60000);
+            if (!running) break;
+            try { Thread.sleep(backoff); backoff = Math.min(backoff * 2, 30000); }
+            catch (InterruptedException e) { backoff = 2000; }
         }
     }
 
@@ -199,7 +242,8 @@ public class ListenService extends Service {
                 NotificationManager.IMPORTANCE_HIGH);
         codes.enableVibration(true);
         nm.createNotificationChannel(codes);
+        nm.deleteNotificationChannel("service");
         nm.createNotificationChannel(new NotificationChannel(CH_SERVICE, "حالة الاستقبال",
-                NotificationManager.IMPORTANCE_MIN));
+                NotificationManager.IMPORTANCE_LOW));
     }
 }
