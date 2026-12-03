@@ -1,0 +1,31 @@
+name: Salla devices
+
+# salla/devices.txt changed → put it next to the APK on the fixed link (no APK build)
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'salla/devices.txt' ]
+  workflow_dispatch:
+
+concurrency:
+  group: salla-devices
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Copy the list to GitHub Pages
+        env:
+          T: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          git clone -q --depth 1 -b gh-pages "https://x-access-token:${T}@github.com/aborazaniphone-cloud/salla-releases.git" pages
+          git fetch -q --depth 1 origin main && git show origin/main:salla/devices.txt > pages/devices.txt
+          cd pages
+          git add devices.txt
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q --amend -m "$(git log -1 --pretty=%s)"
+          git push -qf "https://x-access-token:${T}@github.com/aborazaniphone-cloud/salla-releases.git" gh-pages
+          echo "devices.txt is on the fixed link"

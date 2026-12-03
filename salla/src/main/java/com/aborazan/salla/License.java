@@ -24,17 +24,16 @@ import org.json.JSONObject;
 
 /**
  * التفعيل: each phone has a fixed code; the app opens only when that code is in devices.txt
- * (in the public repo salla-releases), with a date (trial till that day), «دائم» or «مالك».
+ * (salla/devices.txt in my-app, copied to the fixed link), with a date (trial till that day), «دائم» or «مالك».
  * Owners see «إدارة الأجهزة» and save the file with their own GitHub key, kept on their phone only.
  * Offline: the last answer holds for one day.
  */
 final class License {
     private License() {}
 
-    static final String REPO = "aborazaniphone-cloud/salla-releases";
-    static final String FILE = "devices.txt";
-    static final String API = "https://api.github.com/repos/" + REPO + "/contents/" + FILE;
-    static final String RAW = "https://raw.githubusercontent.com/" + REPO + "/HEAD/" + FILE;
+    // the list lives in my-app (salla/devices.txt); a build copies it next to the APK on the fixed link
+    static final String READ = Store.PAGES_BASE + "devices.txt";
+    static final String API = "https://api.github.com/repos/aborazaniphone-cloud/my-app/contents/salla/devices.txt";
     static final String OWNER = "مالك", FOREVER = "دائم";
     static final long DAY = 24L * 3600 * 1000;
     static final TimeZone KSA = TimeZone.getTimeZone("Asia/Riyadh");
@@ -172,15 +171,8 @@ final class License {
 
     /** The list as GitHub has it now; null = could not reach it. now[0] gets the server's time. */
     static List<Entry> fetch(Context c, long[] now) {
-        String tok = token(c);
-        try {
-            Resp r = http("GET", API, tok, "application/vnd.github.raw", null);
-            if (r.date > 0) now[0] = r.date;
-            if (r.code == 200) return parse(r.body);
-            if (r.code == 404) return new ArrayList<>();
-        } catch (Exception ignored) {}
-        try {
-            Resp r = http("GET", RAW, null, null, null);
+        for (int i = 0; i < 2; i++) try {
+            Resp r = http("GET", READ, null, null, null);
             if (r.date > 0) now[0] = r.date;
             if (r.code == 200) return parse(r.body);
             if (r.code == 404) return new ArrayList<>();
@@ -255,11 +247,17 @@ final class License {
 
     // ---------- owner: saving the file
     /** reads the file with its sha (for saving), with the owner's key; throws a message he can read */
-    static final class Doc { List<Entry> list = new ArrayList<>(); String sha; long now; }
+    static final class Doc { List<Entry> list = new ArrayList<>(); String sha; long now; boolean readOnly; }
 
     static Doc load(Context c) throws Exception {
         String tok = token(c);
-        if (tok.isEmpty()) throw new Exception("ما فيه مفتاح GitHub على هذا الجهاز");
+        if (tok.isEmpty()) { // no key: show the list as the app sees it, no saving
+            long[] now = {System.currentTimeMillis()};
+            List<Entry> l = fetch(c, now);
+            if (l == null) throw new Exception("ما قدرت أجيب القائمة، تأكد من النت");
+            Doc d = new Doc(); d.list = l; d.now = now[0]; d.readOnly = true;
+            return d;
+        }
         Resp r = http("GET", API, tok, "application/vnd.github+json", null);
         Doc d = new Doc();
         d.now = r.date > 0 ? r.date : System.currentTimeMillis();
@@ -278,6 +276,7 @@ final class License {
     static Doc edit(Context c, String message, Change ch) throws Exception {
         for (int round = 0; ; round++) {
             Doc d = load(c);
+            if (d.readOnly) throw new Exception("للحفظ من الجوال تحتاج مفتاح GitHub");
             ch.on(d);
             JSONObject b = new JSONObject();
             b.put("message", message);
@@ -296,7 +295,7 @@ final class License {
 
     static String why(int code) {
         if (code == 401) return "المفتاح غلط أو منتهي";
-        if (code == 403 || code == 404) return "المفتاح ما له صلاحية كتابة على salla-releases";
+        if (code == 403 || code == 404) return "المفتاح ما له صلاحية كتابة على my-app";
         if (code == 409 || code == 422) return "أحد حفظ بنفس الوقت، جرّب مرة ثانية";
         return "GitHub رد بخطأ " + code;
     }

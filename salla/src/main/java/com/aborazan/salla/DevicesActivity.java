@@ -88,8 +88,7 @@ public class DevicesActivity extends Activity {
         col.addView(button(this, "🔑 غيّر مفتاح GitHub", PALE, INK, v -> LicenseActivity.ownerLogin(this, this::load)), full(this, 44, 8));
 
         setContentView(sv);
-        if (License.token(this).isEmpty()) LicenseActivity.ownerLogin(this, this::load);
-        else load();
+        load();
     }
 
     private void load() {
@@ -113,7 +112,9 @@ public class DevicesActivity extends Activity {
 
     private void render() {
         rows.removeAllViews();
-        note.setText(list.isEmpty() ? "ما فيه أجهزة بعد" : "الأجهزة (" + list.size() + ") — اضغط على الجهاز لتغييره");
+        String head = list.isEmpty() ? "ما فيه أجهزة بعد" : "الأجهزة (" + list.size() + ") — اضغط على الجهاز لتغييره";
+        if (License.token(this).isEmpty()) head += "\n🔒 عرض بس: الحفظ من الجوال يحتاج مفتاح GitHub (أو أرسل الكود لـ Claude)";
+        note.setText(head);
         for (License.Entry e : list) {
             LinearLayout c = card(this);
             boolean me = License.norm(e.code).equals(License.norm(License.code(this)));
@@ -164,6 +165,7 @@ public class DevicesActivity extends Activity {
 
     private void save(String msg, License.Change ch, Runnable after) {
         if (busy) { Toast.makeText(this, "انتظر، فيه حفظ شغّال", Toast.LENGTH_SHORT).show(); return; }
+        if (License.token(this).isEmpty()) { LicenseActivity.ownerLogin(this, this::load); return; }
         busy = true;
         note.setText("⏳ يحفظ…");
         new Thread(() -> {
@@ -177,7 +179,7 @@ public class DevicesActivity extends Activity {
                 if (fe != null) { note.setText("⛔ " + fe); Toast.makeText(this, "⛔ " + fe, Toast.LENGTH_LONG).show(); return; }
                 list = fd.list; now = fd.now;
                 render();
-                Toast.makeText(this, "✅ انحفظ، يوصل للجهاز من فتحته الجاية", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, "✅ انحفظ، يوصل للجهاز خلال ٣ دقايق تقريبًا", Toast.LENGTH_LONG).show();
                 if (after != null) after.run();
                 if (!License.allowed(this)) { License.lock(this); finish(); }
             });

@@ -57,10 +57,6 @@ public class LicenseActivity extends Activity {
         col.addView(status);
         col.addView(button(this, "🔄 تحقق", TEAL, WHITE, v -> check()), full(this, 48, 6));
 
-        TextView own = tv(this, "🔑 أنا المالك", 13, MUTED, false);
-        own.setPadding(dp(this, 6), dp(this, 28), dp(this, 6), dp(this, 6));
-        own.setOnClickListener(v -> ownerLogin(this, () -> open()));
-        col.addView(own);
 
         setContentView(sv);
         check();

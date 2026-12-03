@@ -6,6 +6,7 @@ on:
     paths-ignore:
       - 'oud-bot/**'
       - 'render.yaml'
+      - 'salla/devices.txt'
   workflow_dispatch:
 
 permissions:
@@ -133,6 +134,8 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
           mkdir -p pages && cp Salla.apk salla-version.txt salla-name.txt pages/ && touch pages/.nojekyll
+          # the device list: the newest on main (it may have changed while this built)
+          git fetch -q --depth 1 origin main && git show origin/main:salla/devices.txt > pages/devices.txt || cp salla/devices.txt pages/devices.txt
           printf '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="font-family:sans-serif;text-align:center;padding:40px" dir="rtl"><h2>مساعد الطلبات %s</h2><p><a href="Salla.apk" style="font-size:22px">⬇️ تنزيل التطبيق</a></p></body>' "$(cat salla-name.txt)" > pages/index.html
           cd pages
           git init -q -b gh-pages
