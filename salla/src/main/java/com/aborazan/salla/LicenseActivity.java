@@ -57,6 +57,11 @@ public class LicenseActivity extends Activity {
         col.addView(status);
         col.addView(button(this, "🔄 تحقق", TEAL, WHITE, v -> check()), full(this, 48, 6));
 
+        TextView own = tv(this, "🔑 أنا المالك", 14, MUTED, true);
+        own.setPadding(dp(this, 6), dp(this, 28), dp(this, 6), dp(this, 6));
+        own.setOnClickListener(v -> ownerLogin(this, this::open));
+        col.addView(own);
+
 
         setContentView(sv);
         check();
@@ -116,8 +121,17 @@ public class LicenseActivity extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);
         int p = dp(a, 18);
         box.setPadding(p, dp(a, 6), p, 0);
-        box.addView(tv(a, "المفتاح يتحفظ على هذا الجهاز بس، وبه تحفظ ملف الأجهزة.", 13, MUTED, false));
+        box.addView(tv(a, "مرة وحدة بس:\n١. اضغط «سوّ المفتاح» (لازم تكون داخل حسابك في GitHub)\n٢. تحت Repository access اختر Only select repositories ← my-app\n٣. اضغط Generate token وانسخ المفتاح\n٤. ارجع هنا والصقه واضغط دخول", 13, INK, false));
+        box.addView(button(a, "🌐 سوّ المفتاح في GitHub", TEAL, WHITE, v -> {
+            try {
+                a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(
+                        "https://github.com/settings/personal-access-tokens/new?name=Salla+devices"
+                                + "&description=" + Uri.encode("مساعد الطلبات: ملف الأجهزة")
+                                + "&target_name=aborazaniphone-cloud&contents=write")));
+            } catch (Exception e) { Toast.makeText(a, "افتح github.com من المتصفح", Toast.LENGTH_LONG).show(); }
+        }), full(a, 46, 10));
         box.addView(key, full(a, 50, 10));
+        box.addView(tv(a, "المفتاح يتحفظ على هذا الجهاز بس.", 12, MUTED, false));
         new AlertDialog.Builder(a)
                 .setTitle("🔑 دخول المالك")
                 .setView(box)
