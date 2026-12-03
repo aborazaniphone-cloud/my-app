@@ -796,12 +796,32 @@ public class ShopBubble extends AccessibilityService {
         return best;
     }
 
+    /**
+     * WhatsApp's search box in the "Send to" screen — never the caption / message box at the bottom.
+     * A box counts as search when its id or hint says search, or when it sits in the top part of the screen.
+     */
     private AccessibilityNodeInfo searchField(AccessibilityNodeInfo r) {
-        AccessibilityNodeInfo e = findEditable(r, 0);
-        if (e == null) return null;
-        String id = e.getViewIdResourceName() == null ? "" : e.getViewIdResourceName();
-        if (id.endsWith(":id/entry")) return null; // that's the chat's message box, not the search
-        return e;
+        ArrayList<AccessibilityNodeInfo> all = new ArrayList<>();
+        allEditable(r, 0, all);
+        int top = (int) (getResources().getDisplayMetrics().heightPixels * 0.4);
+        AccessibilityNodeInfo byPlace = null;
+        for (AccessibilityNodeInfo e : all) {
+            String id = e.getViewIdResourceName() == null ? "" : e.getViewIdResourceName().toLowerCase();
+            if (id.endsWith(":id/entry") || id.contains("caption") || id.contains("message")) continue; // the message box
+            CharSequence h = e.getHintText();
+            String hint = h == null ? "" : h.toString().toLowerCase();
+            if (id.contains("search") || hint.contains("search") || hint.contains("بحث")) return e;
+            android.graphics.Rect b = new android.graphics.Rect();
+            e.getBoundsInScreen(b);
+            if (byPlace == null && b.bottom > 0 && b.top < top) byPlace = e;
+        }
+        return byPlace;
+    }
+
+    private void allEditable(AccessibilityNodeInfo n, int depth, ArrayList<AccessibilityNodeInfo> out) {
+        if (n == null || depth > 40) return;
+        if (n.isEditable()) out.add(n);
+        for (int i = 0; i < n.getChildCount(); i++) allEditable(n.getChild(i), depth + 1, out);
     }
 
     private AccessibilityNodeInfo searchIcon(AccessibilityNodeInfo r) {
