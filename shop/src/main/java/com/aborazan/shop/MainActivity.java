@@ -465,6 +465,21 @@ public class MainActivity extends Activity {
 
     // =================================================================== setup
 
+    /**
+     * Android 13+ blocks Accessibility for apps installed from a file until "Allow restricted settings" is ticked.
+     * Android lets no app tick it for itself, so this goes straight to متجري's own App info page and says which two taps are left.
+     */
+    private void removeRestriction() {
+        try {
+            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Exception ex) {
+            startActivity(new Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS));
+        }
+        Toast.makeText(this, "اضغط ⋮ فوق ← «السماح بالإعدادات المقيدة» (Allow restricted settings)\n"
+                + "وبعدها ارجع واضغط «فعّل الفقاعة»", Toast.LENGTH_LONG).show();
+    }
+
     private boolean bubbleOn() {
         String s = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
         return s != null && s.contains(getPackageName() + "/");
@@ -486,13 +501,17 @@ public class MainActivity extends Activity {
         b1.addView(tv(this, "تطلع بس وأنت داخل الواتساب. تضغطها، تختار أصنافك، وتنكتب في المحادثة أو تنرسل مع الصور.",
                 14, MUTED, false));
         if (!bubbleOn()) {
-            b1.addView(button(this, "فعّل الفقاعة", GOLD, INK, v -> new AlertDialog.Builder(this).setTitle("تفعيل الفقاعة")
+            LinearLayout row = new LinearLayout(this);
+            row.setPadding(0, dp(this, 10), 0, 0);
+            row.addView(button(this, "فعّل الفقاعة", GOLD, INK, v -> new AlertDialog.Builder(this).setTitle("تفعيل الفقاعة")
                     .setMessage("بتنفتح إعدادات إمكانية الوصول ← التطبيقات المثبتة ← متجري ← شغّله.\n\n"
-                            + "إذا طلع \"إعداد مقيّد\": معلومات تطبيق متجري ← ⋮ فوق ← \"السماح بالإعدادات المقيدة\".")
+                            + "إذا طلع \"إعداد مقيّد\": اضغط زر Restrict remove اللي جنب زر التفعيل.")
                     .setPositiveButton("افتح", (x, y) -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
-                    .setNeutralButton("معلومات التطبيق", (x, y) -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                            Uri.fromParts("package", getPackageName(), null))))
-                    .setNegativeButton("إلغاء", null).show()), full(this, 48, 10));
+                    .setNegativeButton("إلغاء", null).show()), new LinearLayout.LayoutParams(0, dp(this, 48), 1));
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, dp(this, 48), 1);
+            rp.setMarginStart(dp(this, 6));
+            row.addView(button(this, "Restrict remove", PALE, INK, v -> removeRestriction()), rp);
+            b1.addView(row);
         }
         if (bubbleOn()) {
             CheckBox show = new CheckBox(this);
