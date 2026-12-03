@@ -354,23 +354,34 @@ final class Order {
     static boolean isCancel(String text) {
         return text != null && java.util.regex.Pattern.compile("الغا[ءئ]?(?:ال)?بوليص").matcher(norm(text).replaceAll("\\s+", "")).find();
     }
+    /** «تتبع بوليصات» + numbers (orders, or DHL tracking numbers themselves): each one's state on its courier's page. */
+    static boolean isTrack(String text) {
+        return text != null && java.util.regex.Pattern.compile("تتبع(?:ال)?بوليص").matcher(norm(text).replaceAll("\\s+", "")).find();
+    }
+    static java.util.List<String> trackNos(String text) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (!isTrack(text)) return out;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?<!\\d)(\\d{6,12})(?!\\d)").matcher(latinDigits(text));
+        while (m.find()) if (!out.contains(m.group(1))) out.add(m.group(1));
+        return out;
+    }
     static java.util.List<String> cancelNos(String text) {
         java.util.List<String> out = new java.util.ArrayList<>();
-        if (!isCancel(text)) return out;
+        if (!isCancel(text) || isTrack(text)) return out;
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?<!\\d)(\\d{6,12})(?!\\d)").matcher(latinDigits(text));
         while (m.find()) if (!out.contains(m.group(1))) out.add(m.group(1));
         return out;
     }
     static java.util.List<String> labelsNos(String text) {
         java.util.List<String> out = new java.util.ArrayList<>();
-        if (text == null || isCancel(text) || !norm(text).contains("بوليصات")) return out;
+        if (text == null || isCancel(text) || isTrack(text) || !norm(text).contains("بوليصات")) return out;
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?<!\\d)(\\d{6,12})(?!\\d)").matcher(latinDigits(text));
         while (m.find()) if (!out.contains(m.group(1))) out.add(m.group(1));
         return out;
     }
     static java.util.List<String> intlNos(String text) {
         java.util.List<String> out = new java.util.ArrayList<>();
-        if (text == null || isCancel(text) || !(text.replace("ـ", "").contains("طلب دولي") || intlPrint(text))) return out;
+        if (text == null || isCancel(text) || isTrack(text) || !(text.replace("ـ", "").contains("طلب دولي") || intlPrint(text))) return out;
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?<!\\d)(\\d{6,12})(?!\\d)").matcher(latinDigits(text));
         while (m.find()) if (!out.contains(m.group(1))) out.add(m.group(1));
         return out;

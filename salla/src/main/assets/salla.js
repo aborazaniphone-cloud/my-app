@@ -2449,6 +2449,42 @@
     Pilot.cancelEnd(JSON.stringify(out));
   }
 
+  // «تتبع بوليصات» + numbers: each order's courier and tracking number (the app reads the courier's page after)
+  async function trackBatch(nos) {
+    keepT0 = true; T0 = Date.now();
+    window.__abort = 0;
+    var list = [];
+    try {
+      var net = await netCheck();
+      if (net < 0) { Pilot.trackList('[]', 'النت مقطوع'); return; }
+      SLOW = net < 500 ? 1 : net < 2000 ? 1.5 : 2.5;
+      for (var i = 0; i < nos.length; i++) {
+        var no = nos[i];
+        try { Pilot.progress(Math.round(i * 60 / nos.length), 'تتبع #' + no); } catch (e) {}
+        L('🔎 ' + (i + 1) + ' من ' + nos.length + ': #' + no);
+        var opened = await openOrder(no);
+        if (!opened) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(1500); opened = await openOrder(no); }
+        if (!opened) {
+          // not an order: a 10-digit number is taken as a DHL tracking number itself
+          if (/^\d{10}$/.test(no)) list.push({ no: no, courier: 'DHL', trk: no });
+          else list.push({ no: no, why: 'ما لقيته في سلة' });
+          continue;
+        }
+        await until(function () { return labelIssued(no) || inside(shipPanel(no), 'إصدار البوليصة') ? 1 : null; }, 8000, null);
+        var sp = shipPanel(no), tx = sp ? clean(sp.innerText) : '';
+        var trk = (tx.match(/\b(\d{8,})\b/) || [])[1] || '';
+        var cr = /DHL/i.test(tx) ? 'DHL' : /أرامكس|ارامكس|aramex/i.test(tx) ? 'أرامكس' : /سمسا|smsa/i.test(tx) ? 'سمسا' : '';
+        if (!labelIssued(no) || !trk) list.push({ no: no, courier: cr, why: 'ما لها بوليصة/رقم تتبع في سلة' });
+        else list.push({ no: no, courier: cr, trk: trk });
+        L('#' + no + ' — ' + (cr || '؟') + ' ' + (trk || 'بدون رقم تتبع'));
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await sleep(1000);
+      }
+    } catch (e) { list.push({ no: '', why: String(e) }); }
+    finally { keepT0 = false; SLOW = 1; }
+    Pilot.trackList(JSON.stringify(list), '');
+  }
+
   // one small request to Salla: ms it took, -1 = no answer in 8 s
   async function netCheck() {
     var t = Date.now();
@@ -2798,5 +2834,5 @@
       try { await f.apply(null, arguments); } finally { window.__spBusy = false; }
     };
   }
-  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), labelsBatch: once(labelsBatch), cancelBatch: once(cancelBatch), reprint: reprint, followList: once(followList), followBatch: once(followBatch), carts: once(carts), cartPhone: once(cartPhone) };
+  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), labelsBatch: once(labelsBatch), cancelBatch: once(cancelBatch), trackBatch: once(trackBatch), reprint: reprint, followList: once(followList), followBatch: once(followBatch), carts: once(carts), cartPhone: once(cartPhone) };
 })();

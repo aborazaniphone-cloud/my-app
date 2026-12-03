@@ -192,6 +192,18 @@ public class SallaWebActivity extends Activity {
     private void takeOrder(Intent i) {
         String fk = i == null ? null : i.getStringExtra("follow");
         if (fk != null && !fk.isEmpty()) { startFollow(i, fk); return; }
+        String tnos = i == null ? null : i.getStringExtra("trackNos");
+        if (tnos != null && !tnos.isEmpty()) {
+            i.removeExtra("trackNos");
+            orderId = 0;
+            pending = "SP.trackBatch(" + tnos + ")";
+            startRun();
+            lines.setLength(0);
+            note("🔎 تتبع بوليصات: " + tnos);
+            aborted = false; pageRetried = false;
+            freshOrders();
+            return;
+        }
         String cnos = i == null ? null : i.getStringExtra("cancelNos");
         if (cnos != null && !cnos.isEmpty()) {
             i.removeExtra("cancelNos");
@@ -406,6 +418,7 @@ public class SallaWebActivity extends Activity {
         }); }
         /** One international order couldn't be done (its reason): told on WhatsApp, and the batch goes on. */
         @JavascriptInterface public void intlSkip(String no, String why) { runOnUiThread(() -> { note("⛔ #" + no + ": " + why); Report.stopped(SallaWebActivity.this, "دولي #" + no, why); }); }
+        @JavascriptInterface public void trackList(String json, String err) { runOnUiThread(() -> trackListed(json, err)); }
         @JavascriptInterface public void cancelEnd(String json) { runOnUiThread(() -> cancelDone(json)); }
         @JavascriptInterface public void labelsEnd(String ok, String none, String bad) { runOnUiThread(() -> labelsDone(ok, none, bad)); }
         @JavascriptInterface public void intlEnd(String summary) {
@@ -953,6 +966,122 @@ public class SallaWebActivity extends Activity {
         catch (Exception e) { return ""; }
     }
     private static int count(String json) { try { return new org.json.JSONArray(json).length(); } catch (Exception e) { return 0; } }
+
+    // ---- «تتبع بوليصات»: each tracking number read on its courier's own page (in a hidden browser)
+    private WebView trackWeb;
+    private org.json.JSONArray trackItems;
+    private int trackIdx, trackToken;
+    private final java.util.List<String[]> trackRes = new java.util.ArrayList<>(); // {no, cat, line, courier, trk}
+
+    static String trackReadUrl(String courier, String no) {
+        String c = courier == null ? "" : courier;
+        if (c.contains("DHL")) return "https://www.dhl.com/sa-en/home/tracking/tracking-express.html?submit=1&tracking-id=" + no;
+        if (c.contains("رامكس")) return "https://www.aramex.com/sa/en/track/results?ShipmentNumber=" + no;
+        if (c.contains("سمسا")) return "https://www.smsaexpress.com/en/gb/track-shipment?track=" + no;
+        return "";
+    }
+
+    private static final java.util.regex.Pattern
+            T_RET = java.util.regex.Pattern.compile("(?i)return(ed)?\\s+to\\s+(shipper|origin|sender)|being returned|returned|return to origin|\\bRTO\\b|مرتجع|إرجاع|ارجاع|إعادة للمرسل"),
+            T_DEL = java.util.regex.Pattern.compile("(?i)\\bdelivered\\b|تم التسليم|تم توصيل|تم التوصيل"),
+            T_CUS = java.util.regex.Pattern.compile("(?i)customs|clearance|on hold|\\bheld\\b|جمارك|الجمرك|تخليص"),
+            T_TRN = java.util.regex.Pattern.compile("(?i)in transit|with delivery courier|departed|arrived|processed|picked up|shipment information received|في الطريق|قيد الشحن|تم الاستلام"),
+            T_NF = java.util.regex.Pattern.compile("(?i)no result|not found|could not be found|cannot be found|invalid|لم يتم العثور|لا توجد نتائج"),
+            T_BLOCK = java.util.regex.Pattern.compile("(?i)access denied|captcha|are you a robot|request blocked|forbidden");
+
+    /** {category, the line it came from} — "" while the page isn't there yet. */
+    static String[] classify(String text) {
+        if (text == null) text = "";
+        java.util.regex.Pattern[] ps = {T_RET, T_DEL, T_CUS, T_TRN, T_NF, T_BLOCK};
+        String[] cats = {"ret", "del", "cus", "trn", "nf", "block"};
+        for (int k = 0; k < ps.length; k++) {
+            for (String line : text.split("\n")) {
+                String l = line.trim();
+                if (l.length() > 3 && l.length() < 200 && ps[k].matcher(l).find()) return new String[]{cats[k], l.length() > 120 ? l.substring(0, 120) + "…" : l};
+            }
+        }
+        return new String[]{"", ""};
+    }
+
+    private void trackListed(String json, String err) {
+        endRun();
+        trackRes.clear(); trackIdx = 0;
+        try { trackItems = new org.json.JSONArray(json); } catch (Exception e) { trackItems = new org.json.JSONArray(); }
+        if (!err.isEmpty() || trackItems.length() == 0) { NoticeActivity.show(this, "🔎 تتبع البوليصات", err.isEmpty() ? "ما فيه أرقام" : "⛔ " + err); return; }
+        note("🔎 يقرأ صفحات التتبع: " + trackItems.length());
+        nextTrack();
+    }
+
+    private void nextTrack() {
+        if (trackIdx >= trackItems.length()) { trackSummary(); return; }
+        org.json.JSONObject it = trackItems.optJSONObject(trackIdx++);
+        final String no = it.optString("no"), cr = it.optString("courier"), trk = it.optString("trk");
+        Bubble.progress(60 + 40 * trackIdx / trackItems.length(), "تتبع #" + no);
+        if (!it.optString("why").isEmpty()) { trackRes.add(new String[]{no, "x", it.optString("why"), cr, trk}); nextTrack(); return; }
+        String url = trackReadUrl(cr, trk);
+        if (url.isEmpty()) { trackRes.add(new String[]{no, "x", "ما عرفت شركة الشحن", cr, trk}); nextTrack(); return; }
+        note("🔎 #" + no + " — " + cr + " " + trk);
+        if (trackWeb == null) {
+            trackWeb = new WebView(this);
+            trackWeb.getSettings().setJavaScriptEnabled(true);
+            trackWeb.getSettings().setDomStorageEnabled(true);
+            trackWeb.getSettings().setUseWideViewPort(true);
+            trackWeb.getSettings().setLoadWithOverviewMode(true);
+            root.addView(trackWeb, new LinearLayout.LayoutParams(1, 1));
+        }
+        final int tok = ++trackToken;
+        final long t0 = System.currentTimeMillis();
+        final String[] last = {""};
+        trackWeb.setWebViewClient(new WebViewClient());
+        trackWeb.loadUrl(url);
+        final Runnable[] poll = new Runnable[1];
+        poll[0] = () -> {
+            if (tok != trackToken) return;
+            trackWeb.evaluateJavascript("(function(){return document.body?document.body.innerText.slice(0,30000):''})()", v -> {
+                if (tok != trackToken) return;
+                String text = "";
+                try { text = new org.json.JSONArray("[" + v + "]").getString(0); } catch (Exception ignored) {}
+                last[0] = text;
+                // only what comes after the tracking number (the page's own help text below can say «returned» too)
+                int at = text.indexOf(trk);
+                String[] c = at >= 0 ? classify(text.substring(at, Math.min(text.length(), at + 4000))) : new String[]{"", ""};
+                if (c[0].isEmpty() && System.currentTimeMillis() - t0 > 15000) {
+                    if (T_BLOCK.matcher(text).find()) c = new String[]{"block", "صفحة " + cr + " حجبت القراءة الآلية"};
+                    else if (T_NF.matcher(text).find()) c = new String[]{"nf", "صفحة " + cr + " تقول ما لقت الرقم"};
+                }
+                boolean done = !c[0].isEmpty() && (!c[0].equals("trn") || System.currentTimeMillis() - t0 > 8000); // a later event can still come in
+                if (done || System.currentTimeMillis() - t0 > 35000) {
+                    trackToken++;
+                    trackRes.add(new String[]{no, c[0].isEmpty() ? "x" : c[0], c[0].isEmpty() ? "ما قدر يقرأ صفحة " + cr : c[1], cr, trk});
+                    note("#" + no + " → " + (c[0].isEmpty() ? "؟" : c[0]) + " " + c[1]);
+                    root.postDelayed(this::nextTrack, 800);
+                } else root.postDelayed(poll[0], 2500);
+            });
+        };
+        root.postDelayed(poll[0], 4000);
+    }
+
+    private void trackSummary() {
+        if (trackWeb != null) { root.removeView(trackWeb); trackWeb.destroy(); trackWeb = null; }
+        Bubble.progress(100, "التتبع");
+        String[][] groups = {{"ret", "🔙 راجعة للمرسل"}, {"cus", "🛃 في الجمارك / موقوفة"}, {"trn", "✅ انقبلت وماشية"}, {"del", "📦 وصلت"}, {"nf", "❓ الرقم ما طلع في صفحة الشركة"}, {"block", "❓ الشركة حجبت القراءة"}, {"x", "❓ ما قدر يقرأ"}};
+        StringBuilder t = new StringBuilder("🔎 تتبع البوليصات — 🏪 ").append(Stores.activeName(this));
+        for (String[] g : groups) {
+            StringBuilder b = new StringBuilder(); int n = 0;
+            for (String[] r : trackRes) if (r[1].equals(g[0])) {
+                n++;
+                b.append("\n• #").append(r[0]);
+                if (!r[4].isEmpty() && !r[4].equals(r[0])) b.append(" (").append(r[3]).append(" ").append(r[4]).append(")");
+                if (!r[2].isEmpty()) b.append("\n   ").append(r[2]);
+            }
+            if (n > 0) t.append("\n\n").append(g[1]).append(" — ").append(n).append(b);
+        }
+        String sum = t.toString();
+        note(sum);
+        String staff = Store.staffPhone(this);
+        boolean sent = !staff.isEmpty() && Bubble.sendToStaff(staff, sum, null, null);
+        NoticeActivity.show(this, "🔎 تتبع البوليصات", sum + (sent ? "" : "\n\n(ما انرسل الملخص على الواتساب)"));
+    }
 
     private void cancelDone(String json) {
         endRun();

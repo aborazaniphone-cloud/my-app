@@ -50,6 +50,7 @@ public class QuickActivity extends Activity {
             finish();
             return;
         }
+        if (startTrack(this, t)) { finish(); return; }
         if (askCancel(t)) return;
         if (startLabels(this, t)) { finish(); return; }
         java.util.List<String> inos = Order.intlNos(t);
@@ -76,6 +77,7 @@ public class QuickActivity extends Activity {
     private void auto(String t) {
         boolean tap = getIntent().getBooleanExtra("tap", false);
         if (t.trim().isEmpty()) { if (tap) Toast.makeText(this, "انسخ رسالة الطلب أول (اضغط عليها مطوّل ← نسخ)", Toast.LENGTH_LONG).show(); finish(); return; }
+        if (startTrack(this, t)) { finish(); return; }
         if (askCancel(t)) return;
         if (startLabels(this, t)) { finish(); return; }
         java.util.List<String> inos = Order.intlNos(t);
@@ -286,6 +288,17 @@ public class QuickActivity extends Activity {
             if (!has) b.append(line).append('\n');
         }
         return b.toString();
+    }
+
+    /** «تتبع بوليصات» + numbers: their state read on the couriers' pages. */
+    static boolean startTrack(Activity a, String t) {
+        java.util.List<String> nos = Order.trackNos(t);
+        if (!Order.isTrack(t)) return false;
+        if (nos.isEmpty()) { Toast.makeText(a, "⛔ «تتبع بوليصات» بدون أرقام", Toast.LENGTH_LONG).show(); return true; }
+        a.startActivity(new Intent(a, SallaWebActivity.class).putExtra("trackNos", new org.json.JSONArray(nos).toString())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+        Toast.makeText(a, "🔎 يتتبع " + nos.size() + " — التقدم فوق الفقاعة", Toast.LENGTH_LONG).show();
+        return true;
     }
 
     /** «إلغاء بوليصات» + numbers: asked once (it can't be undone), then each label cancelled and checked. */
