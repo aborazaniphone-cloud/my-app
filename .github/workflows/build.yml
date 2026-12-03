@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: [main]
+    branches: [otp-relay]
   workflow_dispatch:
 
 permissions:
@@ -38,7 +38,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete latest --yes --cleanup-tag || true
-          gh release create latest OtpRelay.apk \
+          gh release delete otp-relay-latest --yes --cleanup-tag || true
+          gh release create otp-relay-latest OtpRelay.apk \
+            --target "${{ github.sha }}" \
             --title "ناقل الرموز" \
             --notes "نزّل OtpRelay.apk وثبّته على الجوال والتاب."
