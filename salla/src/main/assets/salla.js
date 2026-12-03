@@ -202,6 +202,8 @@
       var hit = null;
       toks.forEach(function (tk) { if (!hit) its.forEach(function (it) { if (!hit && norm(it.text).indexOf(norm(tk)) >= 0) hit = it; }); });
       if (!hit && its.length == 1) hit = its[0];
+      // the message named no option: the first one (the product's default)
+      if (!hit && !toks.length) { hit = its[0]; L('«' + name + '» — ' + gname + ': الرسالة ما حددت خيار، أخذت الأول'); }
       if (!hit) { bad = bad || gname; continue; }
       hit.pick(); chose++; L('«' + name + '» — ' + gname + ': ' + hit.text);
       await sleep(500);
@@ -239,6 +241,7 @@
         var h2 = null;
         toks.forEach(function (tk) { if (!h2) cs2.forEach(function (c) { if (!h2 && norm(c.text).indexOf(norm(tk)) >= 0) h2 = c; }); });
         if (!h2 && cs2.length == 1) h2 = cs2[0];
+        if (!h2 && !toks.length) { h2 = cs2[0]; L('«' + name + '» — الرسالة ما حددت خيار، أخذت الأول'); }
         if (h2) { h2.pick(); chose++; L('«' + name + '» — اخترت: ' + h2.text); await sleep(800); }
         else { seen.push(cs2.map(function (c) { return c.text; }).slice(0, 8).join(' / ')); bad = 'الخيار'; }
       } else {

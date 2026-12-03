@@ -130,6 +130,7 @@ final class Order {
     };
     static String countryOf(String code) { for (String[] c : COUNTRIES) if (c[1].equals(code)) return c[0]; return ""; }
     private static final Pattern SHORT = Pattern.compile("(?<![A-Za-z])([A-Za-z]{4})\\s?(\\d{4})(?!\\d)");
+    private static final Pattern PAID_AMT = Pattern.compile("(?:الطلب\\s*)?(?:مدفوع|تم\\s*الدفع|تم\\s*التحويل|محول)\\s*[:：\\-]?\\s*([0-9][0-9,٬]*(?:[.٫][0-9]{1,2})?)\\s*(?:ريال|ر\\.?\\s*س)?\\.?");
     private static final Pattern AMOUNT_LABEL = Pattern.compile("(?:المبلغ|الإجمالي|الاجمالي|إجمالي|اجمالي|المجموع|القيمة|السعر|الحساب|total|amount)\\s*[:：\\-=]?\\s*([0-9][0-9,٬]*(?:[.٫][0-9]{1,2})?)", Pattern.CASE_INSENSITIVE);
     private static final Pattern AMOUNT_RIYAL = Pattern.compile("([0-9][0-9,٬]*(?:[.٫][0-9]{1,2})?)\\s*(?:ريال|ر\\.?\\s?س|sar|﷼)", Pattern.CASE_INSENSITIVE);
     private static final Pattern WA_PREFIX = Pattern.compile("^\\[[^\\]]{4,40}\\]\\s*(?:[^:：]{1,40}[:：]\\s*)?");
@@ -248,6 +249,12 @@ final class Order {
             if (key == null && pending != null) key = pending;
             pending = null;
 
+            // «مدفوع 700» / «تم التحويل 700 ريال»: paid, and the amount
+            Matcher pa = PAID_AMT.matcher(latinDigits(line).trim());
+            if (pa.matches()) {
+                if (o.amount.isEmpty()) o.amount = pa.group(1).replaceAll("[,٬]", "").replace('٫', '.');
+                line = "مدفوع";
+            }
             // the total: "المبلغ 3000" / "الإجمالي: 3,000" / "3000 ريال"
             Matcher am = AMOUNT_LABEL.matcher(line);
             if (!am.find()) { am = AMOUNT_RIYAL.matcher(line); if (!am.find()) am = null; }
