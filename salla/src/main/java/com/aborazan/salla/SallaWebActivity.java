@@ -59,6 +59,8 @@ public class SallaWebActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setPadding(dp(this, 8), 0, dp(this, 8), dp(this, 4));
+        row.addView(small("📱 التطبيق", v -> startActivity(new android.content.Intent(this, MainActivity.class)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | android.content.Intent.FLAG_ACTIVITY_NEW_TASK))));
         row.addView(small("🚀 طلب كامل", v -> fullOrder()));
         row.addView(small("🔄 تحديث", v -> refresh()));
         row.addView(small("🏠 الرئيسية", v -> { note("🏠 الرئيسية"); web.loadUrl("https://s.salla.sa/"); }));
