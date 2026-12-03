@@ -1378,6 +1378,25 @@
     return false;
   }
   // the city from the message's address («قطر - الدوحة - الوكرة» → الدوحة): the country's own names taken out
+  // a city's names (Arabic / English spellings), to check the map and Salla kept the city he wrote
+  var CITY_AL = [
+    ['دبي', 'dubai'], ['أبو ظبي', 'ابو ظبي', 'أبوظبي', 'ابوظبي', 'abu dhabi', 'abudhabi'], ['الشارقة', 'sharjah'], ['عجمان', 'ajman'], ['العين', 'al ain', 'al-ain', 'alain'],
+    ['رأس الخيمة', 'راس الخيمة', 'ras al khaimah', 'ras al-khaimah'], ['الفجيرة', 'fujairah'], ['أم القيوين', 'ام القيوين', 'umm al quwain'],
+    ['الدوحة', 'doha'], ['الريان', 'al rayyan', 'ar rayyan', 'ar-rayyan', 'rayyan'], ['الوكرة', 'al wakrah', 'wakrah', 'al wakra'], ['الخور', 'al khor', 'khor'],
+    ['الشيحانية', 'al shahaniya', 'al-shahaniya', 'shahaniya', 'ash shahaniyah', 'al shahaniyah'], ['أم صلال', 'ام صلال', 'umm salal'], ['الظعاين', 'al daayen', 'al daayen'],
+    ['مسقط', 'muscat'], ['صلالة', 'salalah'], ['صحار', 'sohar'], ['نزوى', 'nizwa'], ['السيب', 'seeb', 'as seeb'], ['بوشر', 'bawshar', 'bausher'],
+    ['الكويت', 'مدينة الكويت', 'kuwait city', 'kuwait'], ['حولي', 'hawalli'], ['الجهراء', 'jahra', 'al jahra'], ['الفروانية', 'farwaniya', 'al farwaniyah'], ['الأحمدي', 'الاحمدي', 'ahmadi', 'al ahmadi'], ['مبارك الكبير', 'mubarak al-kabeer', 'mubarak al kabeer'],
+    ['المنامة', 'manama'], ['المحرق', 'muharraq'], ['الرفاع', 'riffa'], ['مدينة عيسى', 'isa town'], ['مدينة حمد', 'hamad town']
+  ];
+  function cityNames(c) {
+    var n = norm(c || ''); if (!n) return [];
+    for (var i = 0; i < CITY_AL.length; i++) if (CITY_AL[i].some(function (x) { return norm(x) == n; })) return CITY_AL[i];
+    return [c];
+  }
+  function cityIn(text, c) {
+    var t = norm(text || ''), al = cityNames(c);
+    return al.some(function (x) { var nx = norm(x); return nx && t.indexOf(nx) >= 0; });
+  }
   function cityFrom(addr, names) {
     var parts = clean(addr).split(/\s*[-–،,\/]\s*|\n/).map(clean).filter(function (x) { return x && !isCountry(x, names) && !/^\d+$/.test(x); });
     return parts[0] || '';
@@ -1399,7 +1418,7 @@
       if (!isCountry(cd.val, names) && !(await pickCountry(names))) { window.__why = 'ما قدرت أختار الدولة «' + o.country + '»'; L('⛔ ' + window.__why); return; }
       L('✅ الدولة: ' + countryDrop().val);
       await sleep(1500);
-      var city = cityFrom(o.addr || '', names);
+      var city = clean(o.city || '') || cityFrom(o.addr || '', names);
       L('المدينة من الرسالة: «' + (city || '—') + '» — الشحن ' + (o.courier || '؟'));
       window.__why = '';
       if (!(await fixPostal(null, o.postal || '00000', { fresh: true, city: city, courier: o.courier || '' }))) { window.__why = window.__why || 'ما قدر يضبط العنوان الدولي'; return; }
@@ -2031,8 +2050,10 @@
           return !cre || cre.test(tx);
         });
         if (!good.length) { L('الخريطة: ولا اقتراح في ' + (w0.country || cName) + ' — ' + opts.slice(0, 3).map(function (e) { return clean(e.textContent); }).join(' | ')); continue; }
-        var cl = (cityOnly || city || '').toLowerCase();
-        var op = good.filter(function (e) { return cl && clean(e.textContent).toLowerCase().indexOf(cl) >= 0; })[0] || good[0];
+        var cw = opts.city || '';
+        var inCity = cw ? good.filter(function (e) { return cityIn(clean(e.textContent), cw); }) : good;
+        if (cw && !inCity.length) { L('الخريطة: ولا اقتراح في «' + cw + '» — ' + good.slice(0, 3).map(function (e) { return clean(e.textContent); }).join(' | ')); continue; }
+        var op = inCity[0];
         var ot = clean(op.textContent); pickedText = ot;
         L('الخريطة: اخترت «' + ot + '»');
         tapEvents(op);
@@ -2179,6 +2200,18 @@
     if (fresh) { var sc = pi ? parseFloat(digits(pi.value)) : NaN; window.__ship = isNaN(sc) ? 0 : sc; L('سعر الشحن من سلة ' + window.__ship); }
     await sleep(800);
     if (await moved()) return false;
+    if (opts.city) {
+      var wc = where().city;
+      if (!cityIn(wc, opts.city)) {
+        L('⛔ المدينة في سلة «' + (wc || 'فاضية') + '» — في الرسالة «' + opts.city + '» — ما حفظت');
+        window.__why = 'المدينة طلعت «' + (wc || '؟') + '» بدل «' + opts.city + '» — اكتب الحي أو اسم المنطقة أوضح، أو اختر العنوان بيدك';
+        var cx3 = buttons('إلغاء تعديلات العنوان')[0]; if (cx3) cx3.click();
+        await until(function () { return addrPanel() ? null : 1; }, 4000, null);
+        var lv3 = buttons('مغادرة')[0]; if (lv3 && vis(lv3)) lv3.click();
+        return false;
+      }
+      L('✅ المدينة «' + wc + '» = «' + opts.city + '»');
+    }
     var ok = await saveTab('حفظ تعديلات العنوان', '#mobile-edit-panel-address');
     if (!ok) {
       // what Salla says under its fields («الشارع مطلوب» …)

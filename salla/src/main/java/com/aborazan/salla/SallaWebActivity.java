@@ -366,7 +366,7 @@ public class SallaWebActivity extends Activity {
         j.put("methods", Store.payValues(c));
         j.put("courier", o.courierFor(c)); // as Salla names it: the message's, else the store's default (never a guess)
         if (o.intl()) {
-            j.put("intl", true).put("country", o.country).put("dial", o.dial).put("addr", o.district == null ? "" : o.district)
+            j.put("intl", true).put("country", o.country).put("dial", o.dial).put("addr", o.district == null ? "" : o.district).put("city", o.city == null ? "" : o.city)
                     .put("postal", Store.intlPostal(c));
             j.put("phone", o.phone);
         }
