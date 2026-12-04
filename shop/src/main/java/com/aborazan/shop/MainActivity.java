@@ -51,6 +51,11 @@ public class MainActivity extends Activity {
         header.setPadding(dp(this, 18), dp(this, 14), dp(this, 18), dp(this, 8));
         header.addView(tv(this, "🛍️ متجري", 26, 0xFFF3E9D2, true));
         header.addView(tv(this, "أصنافك وعروضك جاهزة للواتساب بضغطة", 13, 0xFFCFC5AE, false));
+        updateBar = button(this, "", GOLD, INK, v -> askUpdate());
+        updateBar.setVisibility(View.GONE);
+        LinearLayout.LayoutParams up = new LinearLayout.LayoutParams(-1, dp(this, 42));
+        up.topMargin = dp(this, 8);
+        header.addView(updateBar, up);
         root.addView(header);
         LinearLayout bar = new LinearLayout(this);
         bar.setBackgroundColor(GREEN);
@@ -68,6 +73,30 @@ public class MainActivity extends Activity {
         root.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
         ReminderReceiver.schedule(this);
+        Updater.check(this, (code, name) -> {
+            if (code > Updater.myCode(this)) {
+                updateBar.setText("🆕 فيه تحديث " + name + " — اضغط هنا وحدّث");
+                updateBar.setVisibility(View.VISIBLE);
+            }
+        });
+    }
+
+    private Button updateBar;
+
+    /** «⬆️ تحديث»: is there a newer version on the update repo? then download it and open Android's installer. */
+    private void askUpdate() {
+        Toast.makeText(this, "أشيك على التحديث…", Toast.LENGTH_SHORT).show();
+        Updater.check(this, (code, name) -> {
+            if (code == 0) { Toast.makeText(this, "ما قدرت أشيك — تأكد من النت", Toast.LENGTH_LONG).show(); return; }
+            if (code <= Updater.myCode(this)) {
+                Toast.makeText(this, "✅ عندك آخر نسخة (" + Updater.myName(this) + ")", Toast.LENGTH_LONG).show();
+                return;
+            }
+            new AlertDialog.Builder(this).setTitle("🆕 تحديث " + name)
+                    .setMessage("نسختك " + Updater.myName(this) + ". أنزّل الجديدة وأفتح لك التثبيت؟\n\nأصنافك وعروضك وإعداداتك تبقى زي ما هي.")
+                    .setPositiveButton("حدّث", (d, w) -> Updater.install(this))
+                    .setNegativeButton("بعدين", null).show();
+        });
     }
 
     @Override
@@ -499,6 +528,9 @@ public class MainActivity extends Activity {
         ScrollView sv = new ScrollView(this);
         LinearLayout col = column(this);
         sv.addView(col);
+
+        col.addView(button(this, "⬆️ تحديث التطبيق (نسختك " + Updater.myName(this) + ")", PALE, INK, v -> askUpdate()),
+                full(this, 44, 0));
 
         LinearLayout b1 = card(this);
         b1.addView(tv(this, (bubbleOn() ? "✅ " : "") + "🛍️ فقاعة متجري", 17, INK, true));

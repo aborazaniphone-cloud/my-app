@@ -36,6 +36,8 @@ jobs:
           cp asmaai/build/outputs/apk/debug/asmaai-debug.apk Asmaai.apk
           cp radar/build/outputs/apk/debug/radar-debug.apk Radar.apk
           cp shop/build/outputs/apk/debug/shop-debug.apk Shop.apk
+          grep -oE "versionCode [0-9]+" shop/build.gradle | grep -oE "[0-9]+" > shop-version.txt
+          grep -oE "versionName '[^']+'" shop/build.gradle | cut -d"'" -f2 > shop-name.txt
           cp salla/build/outputs/apk/debug/salla-debug.apk Salla.apk
           grep -oE "versionCode [0-9]+" salla/build.gradle | grep -oE "[0-9]+" > salla-version.txt
           grep -oE "versionName '[^']+'" salla/build.gradle | cut -d"'" -f2 > salla-name.txt
@@ -123,6 +125,9 @@ jobs:
             Nasher.apk
             nasher-version.txt
             nasher-name.txt
+            Shop.apk
+            shop-version.txt
+            shop-name.txt
           make_latest: true
 
       # A fixed link on another server (GitHub Pages): https://aborazaniphone-cloud.github.io/salla-releases/Salla.apk
