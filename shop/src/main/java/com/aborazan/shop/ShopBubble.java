@@ -228,6 +228,83 @@ public class ShopBubble extends AccessibilityService {
         return false;
     }
 
+    /** Every WhatsApp window on screen (the chat, and pop-ups like the emoji bar over it). */
+    private ArrayList<AccessibilityNodeInfo> waRoots() {
+        ArrayList<AccessibilityNodeInfo> out = new ArrayList<>();
+        try {
+            for (AccessibilityWindowInfo w : getWindows()) {
+                AccessibilityNodeInfo r = w.getRoot();
+                if (r != null && r.getPackageName() != null && r.getPackageName().toString().startsWith("com.whatsapp")) out.add(r);
+            }
+        } catch (Exception ignored) {}
+        if (out.isEmpty()) { AccessibilityNodeInfo r = getRootInActiveWindow(); if (r != null) out.add(r); }
+        return out;
+    }
+
+    private static final String[] FWD_WORDS = {"forward", "إعادة توجيه", "إعادة التوجيه", "توجيه", "تحويل"};
+
+    private static boolean saysForward(AccessibilityNodeInfo n) {
+        String id = n.getViewIdResourceName() == null ? "" : n.getViewIdResourceName().toLowerCase();
+        if (id.contains("forward")) return true;
+        CharSequence d = n.getContentDescription();
+        if (d == null) d = n.getText();
+        if (d == null || n.isEditable()) return false;
+        String t = d.toString().trim().toLowerCase();
+        for (String w : FWD_WORDS) if (t.equals(w) || t.startsWith(w + " ")) return true;
+        return false;
+    }
+
+    /** The round ↪️ WhatsApp puts beside a photo/video: one tap opens "Forward to…" for that message. */
+    private AccessibilityNodeInfo quickForward(AccessibilityNodeInfo row) {
+        ArrayList<AccessibilityNodeInfo> stack = new ArrayList<>();
+        stack.add(row);
+        int guard = 0;
+        while (!stack.isEmpty() && guard++ < 400) {
+            AccessibilityNodeInfo c = stack.remove(stack.size() - 1);
+            if (c == null) continue;
+            if (c.isVisibleToUser() && saysForward(c)) return c;
+            for (int i = 0; i < c.getChildCount(); i++) stack.add(c.getChild(i));
+        }
+        return null;
+    }
+
+    /** ↪️ in the selection bar, looked for in every WhatsApp window; else under ⋮. */
+    private AccessibilityNodeInfo forwardAnywhere() {
+        for (AccessibilityNodeInfo r : waRoots()) {
+            AccessibilityNodeInfo f = forwardButton(r);
+            if (f != null) return f;
+        }
+        return null;
+    }
+
+    private AccessibilityNodeInfo moreButton() {
+        for (AccessibilityNodeInfo r : waRoots()) {
+            for (String w : new String[]{"More options", "خيارات إضافية", "المزيد من الخيارات", "المزيد"}) {
+                List<AccessibilityNodeInfo> f = r.findAccessibilityNodeInfosByText(w);
+                if (f == null) continue;
+                for (AccessibilityNodeInfo n : f) {
+                    CharSequence d = n.getContentDescription();
+                    if (d != null && d.toString().trim().equalsIgnoreCase(w) && n.isVisibleToUser()) return n;
+                }
+            }
+        }
+        return null;
+    }
+
+    private void tap(AccessibilityNodeInfo n) {
+        if (!clickable(n).performAction(AccessibilityNodeInfo.ACTION_CLICK)) tapOn(n);
+    }
+
+    /** "Forward to…" is opening: hand over to the group picker. */
+    private void toPicker() {
+        fStage = F_OFF;
+        query = 0; tries = 0; scrolls = 0; typed = -1; settleSig = "";
+        Publish.deadline = System.currentTimeMillis() + 40_000;
+        Publish.selecting = true;
+        h.removeCallbacks(pick);
+        h.postDelayed(pick, 1500);
+    }
+
     private AccessibilityNodeInfo forwardButton(AccessibilityNodeInfo r) {
         List<AccessibilityNodeInfo> l = r.findAccessibilityNodeInfosByViewId(waPkg + ":id/menuitem_forward");
         if (l != null) for (AccessibilityNodeInfo n : l) if (n.isVisibleToUser()) return n;
@@ -284,6 +361,38 @@ public class ShopBubble extends AccessibilityService {
                 return;
             }
 
+            if (fStage == F_SELECT && fSub == 2) {
+                AccessibilityNodeInfo fb = forwardAnywhere();
+                if (fb != null) {
+                    Journal.w(ShopBubble.this, "↪️ ضغطت إعادة توجيه");
+                    tap(fb);
+                    toPicker();
+                    return;
+                }
+                if (++fTries == 4) {
+                    AccessibilityNodeInfo more = moreButton();
+                    if (more != null) { Journal.w(ShopBubble.this, "أفتح ⋮ أدوّر على إعادة التوجيه"); tap(more); }
+                }
+                if (fTries > 8) { fwdFail("ما لقيت زر إعادة التوجيه ↪️", true); return; }
+                h.postDelayed(this, 800);
+                return;
+            }
+            if (fStage == F_SELECT && fSub == 1) {
+                // ticking the rest of the offer (more than one message); rows are read from whichever window holds the chat
+                for (AccessibilityNodeInfo w : waRoots()) {
+                    if (!inChat(w)) continue;
+                    ArrayList<AccessibilityNodeInfo> more = offerRows(w, fRows);
+                    for (int i = 1; i < more.size(); i++) tap(more.get(i));
+                    break;
+                }
+                fSub = 2; fTries = 0;
+                h.postDelayed(this, 1000);
+                return;
+            }
+
+            if (!inChat(r)) {
+                for (AccessibilityNodeInfo w : waRoots()) if (inChat(w)) { r = w; break; }
+            }
             if (!inChat(r)) {
                 if (fTries++ % 6 == 0) { Journal.w(ShopBubble.this, "أفتح محادثتك"); openOwnChat(); }
                 h.postDelayed(this, 1500);
@@ -319,41 +428,24 @@ public class ShopBubble extends AccessibilityService {
                 return;
             }
 
-            // F_SELECT
-            if (fSub == 0) {
-                if (busy) { h.postDelayed(this, 1500); return; }
-                fPicked = rows.size();
-                Journal.w(ShopBubble.this, "☝️ أحدد العرض في محادثتك (" + fPicked + " رسالة)");
-                longPress(rows.get(0));
-                fSub = 1;
-                h.postDelayed(this, 1200);
-                return;
-            }
-            if (fSub == 1) {
-                for (int i = 1; i < rows.size(); i++) {
-                    AccessibilityNodeInfo row = rows.get(i);
-                    if (!row.performAction(AccessibilityNodeInfo.ACTION_CLICK)) tapOn(row);
-                }
-                fSub = 2; fTries = 0;
-                h.postDelayed(this, 1000);
-                return;
-            }
-            if (fSub == 2) {
-                AccessibilityNodeInfo fb = forwardButton(r);
-                if (fb == null) {
-                    if (++fTries > 6) { fwdFail("ما لقيت زر إعادة التوجيه ↪️", true); return; }
-                    h.postDelayed(this, 800);
+            // F_SELECT, step 0
+            if (busy) { h.postDelayed(this, 1500); return; }
+            fPicked = rows.size();
+            if (rows.size() == 1) {
+                AccessibilityNodeInfo q = quickForward(rows.get(0));
+                if (q != null) {
+                    Journal.w(ShopBubble.this, "↪️ ضغطت سهم التحويل اللي جنب العرض");
+                    tap(q);
+                    toPicker();
                     return;
                 }
-                Journal.w(ShopBubble.this, "↪️ ضغطت إعادة توجيه");
-                if (!clickable(fb).performAction(AccessibilityNodeInfo.ACTION_CLICK)) tapOn(fb);
-                fStage = F_OFF;
-                query = 0; tries = 0; scrolls = 0; typed = -1; settleSig = "";
-                Publish.deadline = System.currentTimeMillis() + 40_000;
-                Publish.selecting = true;
-                h.removeCallbacks(pick);
-                h.postDelayed(pick, 1500);
+                Journal.w(ShopBubble.this, "ما لقيت سهم التحويل جنب العرض — أحدده بضغطة طويلة");
             }
+            Journal.w(ShopBubble.this, "☝️ أحدد العرض في محادثتك (" + fPicked + " رسالة)");
+            longPress(rows.get(0));
+            fSub = rows.size() > 1 ? 1 : 2;
+            fTries = 0;
+            h.postDelayed(this, 1200);
         }
     };
 
