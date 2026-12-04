@@ -20,7 +20,7 @@ public class NoticeActivity extends Activity {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
     }
 
-    static final String CLAUDE_DEF = "https://claude.ai/code/session_0158fEKbR5mALCLf2Md1Cuqf";
+    static final String CLAUDE_DEF = "https://claude.ai/code/session_0158fEKbhUzy9YhvGA2ysZqD";
     static String claudeLink(Context c) {
         String s = c.getSharedPreferences("support", MODE_PRIVATE).getString("claude", "");
         return s == null || s.trim().isEmpty() ? CLAUDE_DEF : s.trim();

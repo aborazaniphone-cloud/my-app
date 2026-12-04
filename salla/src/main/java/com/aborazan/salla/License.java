@@ -199,6 +199,8 @@ final class License {
     /** checks GitHub and saves the answer; returns the state (OK / EXPIRED / NONE), or null when offline */
     static String check(Context c) {
         long[] now = {System.currentTimeMillis()};
+        // just saved from this phone: the link still has the old list for a few minutes, trust what was saved
+        if (System.currentTimeMillis() - p(c).getLong("savedAt", 0) < 10 * 60_000L) return p(c).getString("state", NONE);
         List<Entry> list = fetch(c, now);
         if (list == null) return null;
         save(c, find(list, code(c)), now[0]);
@@ -286,6 +288,7 @@ final class License {
             if (r.code == 200 || r.code == 201) {
                 Entry me = find(d.list, code(c));
                 save(c, me, d.now);
+                p(c).edit().putLong("savedAt", System.currentTimeMillis()).apply();
                 return d;
             }
             if ((r.code == 409 || r.code == 422) && round == 0) continue;

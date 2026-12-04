@@ -2680,7 +2680,32 @@
       SLOW = net < 500 ? 1 : net < 2000 ? 1.5 : 2.5;
       L('🌐 النت ' + (SLOW == 1 ? 'سريع' : SLOW == 1.5 ? 'متوسط' : 'بطيء') + ' (' + net + ' ms) — الانتظار ×' + SLOW);
       // the old dashboard has none of what this works with: stop before touching anything
-      if (!(await until(function () { return document.querySelector('#add-new') ? 1 : null; }, 6000, null))) {
+      var page = await until(function () {
+        if (document.querySelector('#add-new')) return 'new';
+        // the old dashboard: its own «طلب جديد» (#add-btn), and Salla's «انتقل إلى اللوحة الجديدة»
+        if (document.querySelector('#add-btn') && document.querySelector('#legacy_redirect_modal, #legacy_redirect_modal_cta')) return 'old';
+        return null;
+      }, 6000, null);
+      if (page == 'old') {
+        var tried = 0;
+        try { tried = +sessionStorage.getItem('__toNew') || 0; } catch (e) {}
+        if (Date.now() - tried < 120000) {
+          L('⛔ سلة فتحت اللوحة القديمة، وما قدرت أنقلها للجديدة — بدّلها من صفحة سلة');
+          return stop('اللوحة القديمة');
+        }
+        try { sessionStorage.setItem('__toNew', '' + Date.now()); } catch (e) {}
+        var cta = document.querySelector('#legacy_redirect_modal_cta');
+        var href = cta && cta.getAttribute('href');
+        L('🔀 سلة فتحت اللوحة القديمة — أنقلها للجديدة' + (href ? ' (' + href + ')' : ''));
+        if (href && href.charAt(0) != '#' && href.indexOf('javascript') != 0) {
+          try { await fetch(href, { credentials: 'include', redirect: 'follow' }); } catch (e) {}
+        } else if (cta) {
+          try { cta.click(); } catch (e) {}
+          await sleep(2500);
+        }
+        return stop('صفحة الطلبات'); // the app opens the orders page again and starts over
+      }
+      if (!page) {
         L('⛔ صفحة الطلبات ما حمّلت (ما فيه زر «طلب جديد») — ' + location.pathname);
         return stop('صفحة الطلبات');
       }
