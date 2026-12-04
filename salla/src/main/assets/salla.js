@@ -819,6 +819,7 @@
     // the form only takes it once the server path is written in: wait for it
     var path = await until(function () { return all().filter(function (e) { return e.tagName == 'INPUT' && e.type == 'hidden' && /^https?:\/\/.*salla/.test(e.value || ''); })[0]; }, 6000, null);
     if (!path) L('⚠️ مسار الإيصال ما انكتب في النموذج');
+    await sleep(700); // let the form take the path before «حفظ»
     return true;
   }
   // Salla said the receipt is missing (its path didn't register): take it off and upload it again
@@ -827,7 +828,15 @@
     if (rm) { rm.click(); await sleep(800); }
     return await uploadReceipt(b64);
   }
-  async function saveTab(label, panelSel) {
+  // an error Salla shows about the payment receipt (a toast or a field message)
+  function receiptError() {
+    return all().some(function (e) {
+      if (!e.children || e.children.length || !vis(e)) return false;
+      var t = clean(e.textContent);
+      return t.length < 120 && /(الإيصال|ايصال|إيصال|receipt|صورة التحويل)/i.test(t) && /(مطلوب|يجب|required|ارفاق|إرفاق|ناقص|خطأ|error)/i.test(t);
+    });
+  }
+  async function saveTab(label, panelSel, failFast) {
     var s = await until(function () { var b = buttons(label)[0]; return b && !b.disabled && !b.hasAttribute('disabled') ? b : null; }, 6000, 'زر ' + label);
     if (!s) return false;
     function okToast() { return hasText('تم الحفظ بنجاح') || hasText('تم حفظ الطلب بنجاح'); }
@@ -867,8 +876,11 @@
       if (why) L('سلة تقول: ' + why);
       return false;
     }
+    var ff = failFast && !failFast() ? failFast : null; // only a message that shows up after this press counts
     await press(ok, 'حفظ التعديلات');
-    return !!(await until(function () { return saved() ? 1 : null; }, 20000, 'انحفظ'));
+    var r = await until(function () { return saved() ? 1 : ff && ff() ? 'fail' : null; }, 20000, 'انحفظ');
+    if (r == 'fail') { L('سلة رفضت الحفظ على طول'); return false; }
+    return !!r;
   }
   // test 3: paid in full, bank transfer, the first bank account, a receipt, save
   // cash on delivery: «مدفوع كاملًا» → «دفع عند الاستلام» (open once the address and SMSA are in)
@@ -1008,7 +1020,7 @@
       L('الإيصال انرفع');
       var bs = payPanel() && payPanel().querySelector('s-select');
       if (bs && bankLabel(bs).indexOf('الراجحي') < 0) { L('⛔ البنك راح قبل الحفظ (' + bankLabel(bs) + ')'); return; }
-      if (!(await saveTab('حفظ تعديلات الدفع', '#mobile-edit-panel-payment')) && !(await paidOnDraft())) {
+      if (!(await saveTab('حفظ تعديلات الدفع', '#mobile-edit-panel-payment', receiptError)) && !(await paidOnDraft())) {
         if (!(deepText('receipt') || deepText('الإيصال') || deepText('صورة التحويل'))) return;
         L('سلة تقول الإيصال ناقص — أرفعه مرة ثانية');
         await sleep(1000);
@@ -1532,7 +1544,15 @@
   }
 
   // the order's products: rows, quantities, prices; the line without a price takes what's left of the amount
+  // the cart amount from which this store makes shipping free (learnt from earlier orders)
+  function freeShipGet() { try { var v = parseFloat(localStorage.getItem('__freeShipFrom')); return isNaN(v) ? 0 : v; } catch (e) { return 0; } }
+  function freeShipSet(v) { try { if (v > 0) localStorage.setItem('__freeShipFrom', '' + v); else localStorage.removeItem('__freeShipFrom'); } catch (e) {} }
   async function setLines(lines, amt, ship) {
+    var quoted = ship, fsFrom = freeShipGet();
+    if (ship > 0 && amt >= 0 && fsFrom > 0 && amt >= fsFrom) {
+      L('الشحن مجاني فوق ' + fsFrom + ' في هذا المتجر (من طلب سابق) — ما أنقص الشحن من السعر');
+      ship = 0;
+    }
     if (!(await openProducts())) return false;
     var rdy = await readyRow(clean(lines[0].name));
     for (var rt = 2; !rdy && rt <= 3; rt++) {
@@ -1604,7 +1624,11 @@
         var sps = [].slice.call(document.querySelectorAll('s-panel')).filter(function (p) { var h = p.querySelector('s-panel-head'); return h && clean(h.textContent).indexOf('ملخص سعر الطلب') >= 0; });
         var st = sumText(), si = st.indexOf('إجمالي السلة');
         L('⚠️ ما قدر يقرأ ملخص سعر الطلب (لوحات: ' + sps.length + ' — ' + (si >= 0 ? '«' + st.slice(si, si + 45) + '»' : 'ما فيه «إجمالي السلة»') + ') — أكمل');
-      } else L('الملخص: السلة ' + sum.cart + ' + الشحن ' + sum.ship + ' = ' + sum.total);
+      } else {
+        L('الملخص: السلة ' + sum.cart + ' + الشحن ' + sum.ship + ' = ' + sum.total);
+        if (quoted > 0 && sum.ship == 0 && (!fsFrom || sum.cart < fsFrom)) { freeShipSet(sum.cart); L('📝 أتذكر: الشحن مجاني من ' + sum.cart); }
+        if (sum.ship > 0 && fsFrom && sum.cart >= fsFrom) { freeShipSet(0); L('📝 الشحن ما صار مجاني عند ' + sum.cart + ' — نسيت الحد'); }
+      }
       if (sum && Math.abs(sum.total - amt) > 0.5) {
         var fq2 = Math.max(1, parseInt(lines[flex].qty) || 1);
         var rr = row(clean(lines[flex].name));
