@@ -1,0 +1,16 @@
+== /v1/user/subscription
+{"detail":{"type":"authentication_error","code":"unauthorized","message":"The API key you used is missing the permission user_read to execute this operation.","status":"missing_permissions","request_id":"69394985f3e4930f578155ae9ef865e2"}}
+HTTP 401
+
+== /v1/user
+{"detail":{"type":"authentication_error","code":"unauthorized","message":"The API key you used is missing the permission user_read to execute this operation.","status":"missing_permissions","request_id":"32c9df9e44261c18d766a8b3bcc901ce"}}
+HTTP 401
+
+== /v1/voices
+{"detail":{"type":"authentication_error","code":"unauthorized","message":"The API key you used is missing the permission voices_read to execute this operation.","status":"missing_permissions","request_id":"0e1230ddd2ae3707bdf28830028dff81"}}
+HTTP 401
+
+== /v1/models
+{"detail":{"type":"authentication_error","code":"unauthorized","message":"The API key you used is missing the permission models_read to execute this operation.","status":"missing_permissions","request_id":"b68dbac75055c40c39f5a0803cdc945d"}}
+HTTP 401
+
