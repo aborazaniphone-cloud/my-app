@@ -5,7 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.core.content.FileProvider
-import androidx.documentfile.provider.DocumentFile
 import com.sawti.studio.data.ApiException
 import com.sawti.studio.data.AudioInput
 import com.sawti.studio.data.ElevenApi
@@ -80,7 +79,7 @@ object WaInbox {
         set(v) { prefs.edit().putString("wa_style", v).apply() }
     var folderUri: String?
         get() = prefs.getString("wa_folder_${watchPackage}", null)
-        set(v) { prefs.edit().putString("wa_folder_${watchPackage}", v).apply() }
+        set(v) { prefs.edit().putString("wa_folder_${watchPackage}", v).apply(); cachedVoiceDir = null }
     /** "voice", "text" or "both". */
     var replyMode: String
         get() = prefs.getString("wa_mode", "voice")!!
@@ -208,43 +207,84 @@ object WaInbox {
         listOf("WhatsApp Voice Notes"),
     )
 
-    private fun voiceDir(): DocumentFile? {
-        val uri = folderUri ?: return null
-        val root = DocumentFile.fromTreeUri(app, Uri.parse(uri)) ?: return null
-        if (root.name?.contains("Voice Notes") == true) return root
+    /** One row of a SAF directory listing (a single query returns all of these at once). */
+    private data class Doc(val id: String, val name: String, val isDir: Boolean, val modified: Long, val size: Long)
+
+    private val PROJ = arrayOf(
+        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+        DocumentsContract.Document.COLUMN_MIME_TYPE,
+        DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+        DocumentsContract.Document.COLUMN_SIZE,
+    )
+
+    private fun children(tree: Uri, docId: String): List<Doc> {
+        val uri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId)
+        val out = ArrayList<Doc>()
+        app.contentResolver.query(uri, PROJ, null, null, null)?.use { c ->
+            while (c.moveToNext()) {
+                out.add(
+                    Doc(
+                        c.getString(0),
+                        c.getString(1) ?: "",
+                        c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR,
+                        if (c.isNull(3)) 0L else c.getLong(3),
+                        if (c.isNull(4)) 0L else c.getLong(4),
+                    )
+                )
+            }
+        }
+        return out
+    }
+
+    /** Cached document id of the voice-notes directory, per tree. */
+    private var cachedVoiceDir: Pair<String, String>? = null
+
+    private fun voiceDirId(tree: Uri): String? {
+        cachedVoiceDir?.let { (t, id) -> if (t == tree.toString()) return id }
+        val rootId = DocumentsContract.getTreeDocumentId(tree)
+        if (rootId.substringAfterLast('/').contains("Voice Notes")) return rootId.also { cachedVoiceDir = tree.toString() to it }
         for (path in VOICE_DIRS) {
-            var d: DocumentFile? = root
-            for (part in path) d = d?.findFile(part)
-            if (d != null && d.isDirectory) return d
+            var id: String? = rootId
+            for (part in path) {
+                id = id?.let { cur -> children(tree, cur).firstOrNull { it.isDir && it.name == part }?.id }
+                if (id == null) break
+            }
+            if (id != null) { cachedVoiceDir = tree.toString() to id; return id }
         }
         return null
     }
 
     /** Polls for up to ~45 s for a voice note newer than the notification. */
     private suspend fun findVoiceFile(notifTime: Long): File? = withContext(Dispatchers.IO) {
-        if (folderUri == null) throw ApiException("حدد مجلد واتساب من إعدادات الفقاعة أولاً")
+        val treeStr = folderUri ?: throw ApiException("حدد مجلد واتساب من إعدادات الفقاعة أولاً")
+        val tree = Uri.parse(treeStr)
+        val dirId = voiceDirId(tree)
+            ?: throw ApiException("المجلد المختار لا يحتوي فويسات واتساب. اختر مجلد Android/media/$watchPackage")
         val deadline = System.currentTimeMillis() + 45_000
         var result: File? = null
         var keepGoing = true
         while (keepGoing) {
-            val dir = voiceDir() ?: throw ApiException("المجلد المختار لا يحتوي فويسات واتساب. اختر مجلد Android/media/$watchPackage")
-            val weeks = dir.listFiles().filter { it.isDirectory }.sortedByDescending { it.name ?: "" }.take(2)
-            val candidates = (weeks.flatMap { it.listFiles().toList() } + dir.listFiles().filter { it.isFile })
-                .filter { f ->
-                    val n = f.name ?: ""
-                    f.isFile && (n.endsWith(".opus") || n.endsWith(".ogg") || n.endsWith(".m4a")) && f.length() > 0
-                }
-                .sortedByDescending { it.lastModified() }
-            val pick = if (notifTime == 0L) candidates.firstOrNull()
-            else candidates.firstOrNull { it.lastModified() >= notifTime - 120_000 }
+            val top = children(tree, dirId)
+            // Week folders are named like 202549; newest first.
+            val weeks = top.filter { it.isDir && it.name.firstOrNull()?.isDigit() == true }
+                .sortedByDescending { it.name }.take(2)
+            val files = weeks.flatMap { children(tree, it.id) } + top.filter { !it.isDir }
+            val audio = files.filter { d ->
+                !d.isDir && d.size > 0 &&
+                    (d.name.endsWith(".opus") || d.name.endsWith(".ogg") || d.name.endsWith(".m4a"))
+            }.sortedByDescending { it.modified }
+            val pick = if (notifTime == 0L) audio.firstOrNull()
+            else audio.firstOrNull { it.modified >= notifTime - 120_000 }
             if (pick != null) {
+                val docUri = DocumentsContract.buildDocumentUriUsingTree(tree, pick.id)
                 val out = File(File(app.cacheDir, "wa").apply { mkdirs() }, "in_${System.currentTimeMillis()}.ogg")
-                app.contentResolver.openInputStream(pick.uri)?.use { i -> out.outputStream().use { i.copyTo(it) } }
+                app.contentResolver.openInputStream(docUri)?.use { i -> out.outputStream().use { i.copyTo(it) } }
                 if (out.length() > 0) { result = out; keepGoing = false }
             }
             if (keepGoing) {
                 if (notifTime == 0L || System.currentTimeMillis() > deadline) keepGoing = false
-                else delay(4000)
+                else delay(3000)
             }
         }
         result

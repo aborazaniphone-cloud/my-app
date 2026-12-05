@@ -226,6 +226,8 @@ private fun ItemCard(item: WaItem, playing: String?, audio: AudioController, onS
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             when {
+                item.status == "waiting_file" ->
+                    SmallOutlineButton("أعد المحاولة", color = Gold) { WaInbox.process(item.id, "file") }
                 item.status == "no_file" || (item.status == "error" && item.voiceFile == null) ->
                     SmallOutlineButton("أعد المحاولة", color = Gold) { WaInbox.process(item.id, "file") }
                 item.status == "error" && item.transcript.isBlank() ->
