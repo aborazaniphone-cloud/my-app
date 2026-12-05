@@ -3,6 +3,7 @@ name: Build Sawti APK
 on:
   push:
     branches: [sawti]
+    paths-ignore: ['.github/workflows/diag.yml']
   workflow_dispatch:
 
 permissions:

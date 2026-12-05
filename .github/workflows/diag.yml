@@ -1,0 +1,22 @@
+name: Sawti API diag
+on:
+  push:
+    branches: [sawti]
+    paths: ['.github/workflows/diag.yml']
+permissions:
+  contents: write
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          K=$(grep '^ELEVEN_API_KEY=' gradle.properties | cut -d= -f2)
+          mkdir -p /tmp/o; cd /tmp/o
+          for p in user/subscription user voices models; do
+            echo "== /v1/$p" >> diag.txt
+            curl -s -w "\nHTTP %{http_code}\n" -H "xi-api-key: $K" "https://api.elevenlabs.io/v1/$p" | head -c 1500 >> diag.txt
+            echo >> diag.txt
+          done
+          git init -q -b sawti-diag && git -c user.name=ci -c user.email=ci@x add -A && git -c user.name=ci -c user.email=ci@x commit -qm diag
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" sawti-diag
