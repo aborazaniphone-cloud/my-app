@@ -550,27 +550,73 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private suspend fun importAudio(uri: Uri): AudioInput = withContext(Dispatchers.IO) {
+        val cr = ctx.contentResolver
+        var name = "ملف صوتي"
+        try {
+            cr.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) name = c.getString(0) ?: name
+            }
+        } catch (_: Exception) { }
+        val mime = (cr.getType(uri) ?: "").substringBefore(';').trim().ifBlank {
+            MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase())
+                ?: "audio/mpeg"
+        }
+        val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
+            ?: name.substringAfterLast('.', "mp3")
+        val f = File(ctx.cacheDir, "upload_${System.currentTimeMillis()}.$ext")
+        cr.openInputStream(uri)?.use { input -> f.outputStream().use { input.copyTo(it) } }
+            ?: throw IllegalStateException()
+        if (f.length() == 0L) throw IllegalStateException()
+        AudioInput(f, name, mime)
+    }
+
     fun useUpload(forTab: Int, uri: Uri) {
         viewModelScope.launch {
             try {
-                val input = withContext(Dispatchers.IO) {
-                    val cr = ctx.contentResolver
-                    val mime = cr.getType(uri) ?: "audio/mpeg"
-                    var name = "ملف صوتي"
-                    cr.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                        if (c.moveToFirst()) name = c.getString(0) ?: name
-                    }
-                    val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
-                        ?: name.substringAfterLast('.', "mp3")
-                    val f = File(ctx.cacheDir, "upload_${System.currentTimeMillis()}.$ext")
-                    cr.openInputStream(uri)?.use { input -> f.outputStream().use { input.copyTo(it) } }
-                        ?: throw IllegalStateException()
-                    AudioInput(f, name, mime)
-                }
-                inputs[forTab] = input
+                inputs[forTab] = importAudio(uri)
             } catch (e: Exception) {
                 toast("تعذّر قراءة الملف")
             }
+        }
+    }
+
+    // ---------- "Share to Sawti" ----------
+
+    /** Audio received from another app, waiting for the user to choose what to do with it. */
+    var sharedAudio by mutableStateOf<AudioInput?>(null)
+        private set
+
+    fun receiveShared(uri: Uri) {
+        viewModelScope.launch {
+            try {
+                sharedAudio = importAudio(uri)
+            } catch (e: Exception) {
+                toast("تعذّر قراءة المقطع المُشارك")
+            }
+        }
+    }
+
+    fun dismissShared() {
+        sharedAudio?.file?.delete()
+        sharedAudio = null
+    }
+
+    /** target: Tool.CLONE / STT / ISO / STS */
+    fun applyShared(target: Tool) {
+        val input = sharedAudio ?: return
+        sharedAudio = null
+        if (recordingTab != null) stopRecording()
+        when (target) {
+            Tool.CLONE -> {
+                inputs[CLONE_TAB] = input
+                ttsMode = "single"
+                cloneOpen = true
+                tab = 0
+            }
+            Tool.STT -> { inputs[Tool.STT.tab] = input; sttText = ""; tab = Tool.STT.tab }
+            Tool.ISO -> { inputs[Tool.ISO.tab] = input; tab = Tool.ISO.tab }
+            else -> { inputs[Tool.STS.tab] = input; tab = Tool.STS.tab }
         }
     }
 

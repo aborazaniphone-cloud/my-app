@@ -46,6 +46,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import com.sawti.studio.data.Tool
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -272,6 +286,90 @@ fun MainScreen(vm: MainViewModel) {
     }
 
     if (showSettings) SettingsDialog(vm) { showSettings = false }
+
+    vm.sharedAudio?.let { shared ->
+        SharedAudioDialog(
+            fileName = shared.label,
+            playing = playingKey == "shared",
+            onPlay = { vm.audio.toggle("shared", shared.file.absolutePath) },
+            onPick = { tool ->
+                if (playingKey == "shared") vm.audio.stop()
+                vm.applyShared(tool)
+                scope.launch { listState.animateScrollToItem(2) }
+            },
+            onDismiss = {
+                if (playingKey == "shared") vm.audio.stop()
+                vm.dismissShared()
+            },
+        )
+    }
+}
+
+@Composable
+private fun SharedAudioDialog(
+    fileName: String,
+    playing: Boolean,
+    onPlay: () -> Unit,
+    onPick: (Tool) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = CardBg,
+        title = { Text("وش تبغى تسوي بالمقطع؟", fontFamily = AppFonts.heading, color = TextMain) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Bg)
+                        .border(1.dp, Border, RoundedCornerShape(12.dp))
+                        .clickable(onClick = onPlay)
+                        .padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        if (playing) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                        contentDescription = null, tint = Gold,
+                    )
+                    Text(
+                        fileName, color = TextMain, fontSize = 13.sp, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+                ShareOption(Icons.Rounded.RecordVoiceOver, "استنسخ الصوت", "اصنع صوتاً جديداً من هذا المقطع", Gold) { onPick(Tool.CLONE) }
+                ShareOption(Icons.Rounded.Subtitles, "فرّغه إلى نص", "حوّل الكلام إلى نص مكتوب", Success) { onPick(Tool.STT) }
+                ShareOption(Icons.Rounded.AutoFixHigh, "نقِّه من الضوضاء", "أزل الضجيج والموسيقى الخلفية", Color(0xFFFF8A65)) { onPick(Tool.ISO) }
+                ShareOption(Icons.Rounded.SettingsVoice, "حوّله لصوت آخر", "نفس الكلام بصوت مختلف", Color(0xFF4FC3F7)) { onPick(Tool.STS) }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء", color = TextDim) } },
+    )
+}
+
+@Composable
+private fun ShareOption(icon: ImageVector, title: String, subtitle: String, color: Color, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(color.copy(alpha = 0.08f))
+            .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(color.copy(alpha = 0.2f)),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, contentDescription = null, tint = color) }
+        Column(Modifier.padding(start = 12.dp)) {
+            Text(title, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Text(subtitle, color = TextDim, fontSize = 12.sp)
+        }
+    }
 }
 
 @Composable

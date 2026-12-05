@@ -6,6 +6,7 @@
     <color name="gold">#FFCF3F</color>
 
     <string name="app_name">صوتي</string>
+    <string name="share_label">صوتي</string>
 
     <style name="Theme.Sawti" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
