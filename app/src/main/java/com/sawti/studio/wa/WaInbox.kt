@@ -34,6 +34,7 @@ data class WaItem(
     val reply: String = "",
     val replyFile: File? = null,
     val sent: Boolean = false,
+    val log: List<String> = emptyList(),
 )
 
 /**
@@ -57,6 +58,7 @@ object WaInbox {
         app = context.applicationContext
         val keys = KeyStore(app)
         api = ElevenApi { keys.get() }
+        installCrashLogger()
     }
 
     private val prefs get() = app.getSharedPreferences("sawti", Context.MODE_PRIVATE)
@@ -107,7 +109,13 @@ object WaInbox {
         if (pkg != watchPackage) return
         val dedupe = "$key|$postTime"
         if (!seen.add(dedupe)) return
-        val item = WaItem(System.nanoTime(), pkg, sender, jid, postTime, "waiting_file")
+        val item = WaItem(
+            System.nanoTime(), pkg, sender, jid, postTime, "waiting_file",
+            log = listOf(
+                "${clock.format(java.util.Date())}  وصل إشعار فويس من «$sender»",
+                "رقم المحادثة: ${jid ?: "غير موجود في الإشعار"} · زر الرد في الإشعار: ${if (replyAction != null) "موجود" else "غير موجود"}",
+            ),
+        )
         if (replyAction != null) replyActions[item.id] = replyAction
         _items.value = listOf(item) + _items.value.take(29)
         process(item.id)
@@ -125,6 +133,33 @@ object WaInbox {
     }
 
     private fun get(id: Long) = _items.value.firstOrNull { it.id == id }
+
+    private val clock = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
+
+    /** Step-by-step trace shown in the panel ("التفاصيل"). */
+    fun log(id: Long, msg: String) = update(id) { it.copy(log = it.log + "${clock.format(java.util.Date())}  $msg") }
+
+    // ---------------- crash capture ----------------
+    private fun installCrashLogger() {
+        val prev = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            try {
+                val sw = java.io.StringWriter()
+                e.printStackTrace(java.io.PrintWriter(sw))
+                File(app.filesDir, "last_crash.txt").writeText(
+                    java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date()) +
+                        "\n" + sw.toString().take(4000)
+                )
+            } catch (_: Throwable) { }
+            prev?.uncaughtException(t, e)
+        }
+    }
+
+    fun lastCrash(): String? = try {
+        File(app.filesDir, "last_crash.txt").takeIf { it.exists() }?.readText()
+    } catch (_: Exception) { null }
+
+    fun clearCrash() { File(app.filesDir, "last_crash.txt").delete() }
 
     fun dismiss(id: Long) {
         replyActions.remove(id)
@@ -149,6 +184,7 @@ object WaInbox {
                         return@launch
                     }
                     update(id) { it.copy(voiceFile = f) }
+                    log(id, "وجدت ملف الفويس (${f.length() / 1024} KB)")
                     item = get(id) ?: return@launch
                 }
                 if (fromStep == "file" || fromStep == "stt") {
@@ -156,6 +192,7 @@ object WaInbox {
                     val vf = item.voiceFile ?: return@launch
                     val text = api.speechToText(AudioInput(vf, vf.name, "audio/ogg")).first
                     update(id) { it.copy(transcript = text) }
+                    log(id, "التفريغ: $text")
                     if (!autoPrepare && fromStep == "file") {
                         update(id) { it.copy(status = "transcribed") }
                         return@launch
@@ -167,9 +204,11 @@ object WaInbox {
                     if (t.isBlank()) throw ApiException("الفويس فاضي أو غير واضح")
                     val reply = TextAgent.ask(app, api, agentPrompt(), t)
                     update(id) { it.copy(reply = reply) }
+                    log(id, "الرد المكتوب جاهز")
                 }
                 if (replyMode == "text") {
                     update(id) { it.copy(status = "ready", error = null) }
+                    log(id, "نوع الرد: نص · الإرسال التلقائي: ${if (autoSend) "مفعّل" else "مطفأ (اضغط أرسل)"}")
                     if (autoSend) autoSendItem(id)
                     return@launch
                 }
@@ -178,11 +217,14 @@ object WaInbox {
                 val out = File(File(app.cacheDir, "wa").apply { mkdirs() }, "reply_${System.currentTimeMillis()}.mp3")
                 api.textToSpeech(vId, get(id)?.reply.orEmpty(), "eleven_v4_turbo", 0.5f, 0.75f, 0f, 1f, out)
                 update(id) { it.copy(replyFile = out, status = "ready") }
+                log(id, "الرد الصوتي جاهز · نوع الرد: $replyMode · الإرسال التلقائي: ${if (autoSend) "مفعّل" else "مطفأ (اضغط أرسل)"}")
                 if (autoSend) autoSendItem(id)
             } catch (e: ApiException) {
                 update(id) { it.copy(status = "error", error = e.message) }
+                log(id, "خطأ: ${e.message}")
             } catch (e: Exception) {
                 update(id) { it.copy(status = "error", error = e.message ?: "خطأ غير متوقع") }
+                log(id, "خطأ: ${e.javaClass.simpleName} ${e.message ?: ""}")
             }
         }
     }
@@ -340,8 +382,10 @@ object WaInbox {
                 if (item.sent || item.status != "ready") return@launch
                 val mode = replyMode
                 var textOk = mode == "voice"
+                log(id, "بدء الإرسال التلقائي ($mode)")
                 if (mode == "text" || mode == "both") {
                     textOk = sendTextViaNotification(id, item.reply)
+                    log(id, if (textOk) "أُرسل النص عبر زر الرد في الإشعار" else "تعذّر إرسال النص عبر الإشعار")
                     if (!textOk && mode == "text") {
                         update(id) { it.copy(error = "تعذّر الإرسال التلقائي للنص، أرسله يدوياً") }
                         return@launch
@@ -350,22 +394,27 @@ object WaInbox {
                 if (mode == "text") { update(id) { it.copy(sent = true, status = "sent_auto", error = null) }; return@launch }
 
                 // Voice part needs the screen unlocked and the accessibility helper.
+                log(id, "خدمة الإرسال التلقائي: ${if (WaAutoSendService.isEnabled(app)) "مفعّلة" else "غير مفعّلة"} · متصلة: ${WaAutoSendService.instance != null}")
                 if (!WaAutoSendService.isEnabled(app)) {
                     update(id) { it.copy(error = "فعّل «الإرسال التلقائي» من إمكانية الوصول ليُرسل الصوت تلقائياً") }
                     return@launch
                 }
                 if (!screenUsable()) {
+                    log(id, "الجوال مقفول — بانتظار فتحه")
                     update(id) { it.copy(status = "queued") }
                     return@launch
                 }
                 val intent = sendIntent(get(id) ?: return@launch) ?: return@launch
                 val done = WaAutoSendService.arm()
+                log(id, "فتح واتساب على ${if (get(id)?.jid != null) "المحادثة مباشرة" else "قائمة المحادثات (لا يوجد رقم)"}…")
                 try { app.startActivity(intent) } catch (e: Exception) {
+                    log(id, "فشل فتح واتساب: ${e.message}")
                     WaAutoSendService.disarm()
                     update(id) { it.copy(error = "تعذّر فتح واتساب: ${e.message}") }
                     return@launch
                 }
                 val ok = kotlinx.coroutines.withTimeoutOrNull(13_000) { done.await() } ?: false
+                log(id, if (ok) "تم الضغط على زر الإرسال ✓" else "لم يُعثر على زر الإرسال خلال 13 ثانية (${WaAutoSendService.lastSeen})")
                 if (ok) update(id) { it.copy(sent = true, status = "sent_auto", error = null) }
                 else {
                     WaAutoSendService.disarm()

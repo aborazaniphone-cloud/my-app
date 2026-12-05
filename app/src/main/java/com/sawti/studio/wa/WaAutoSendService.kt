@@ -29,15 +29,22 @@ class WaAutoSendService : AccessibilityService() {
 
     override fun onInterrupt() {}
 
+    private var event_window_title: String? = null
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (System.currentTimeMillis() > armedUntil) return
         val pkg = event?.packageName?.toString() ?: return
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            event_window_title = event.className?.toString()?.substringAfterLast('.')
+        }
         if (pkg != WaInbox.PKG_BUSINESS && pkg != WaInbox.PKG_WHATSAPP) return
         tryClick(pkg)
     }
 
     private fun tryClick(pkg: String) {
         val root = rootInActiveWindow ?: return
+        lastSeen = (root.className?.toString()?.substringAfterLast('.') ?: "?") + " / " +
+            (event_window_title ?: "")
         val node = findSend(root, pkg) ?: return
         var target: AccessibilityNodeInfo? = node
         var hops = 0
@@ -77,6 +84,8 @@ class WaAutoSendService : AccessibilityService() {
         private val SEND_LABELS = listOf("إرسال", "ارسال", "أرسل", "Send", "SEND")
 
         @Volatile var instance: WaAutoSendService? = null
+        /** Last WhatsApp screen seen while armed (for the diagnostics log). */
+        @Volatile var lastSeen: String = "لم تظهر شاشة واتساب"
         @Volatile private var armedUntil = 0L
         @Volatile private var pending: CompletableDeferred<Boolean>? = null
 

@@ -37,6 +37,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -132,6 +134,17 @@ private fun Panel(onClose: () -> Unit) {
                 IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, null, tint = TextDim) }
             }
             Spacer(Modifier.height(10.dp))
+            var crash by remember { mutableStateOf(WaInbox.lastCrash()) }
+            crash?.let { c ->
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Danger.copy(alpha = 0.12f)).padding(10.dp),
+                ) {
+                    Text("آخر إغلاق مفاجئ للتطبيق (صوّرها وأرسلها):", color = Danger, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(c.take(700), color = TextDim, fontSize = 10.sp, lineHeight = 14.sp)
+                    SmallOutlineButton("مسح", color = TextDim) { WaInbox.clearCrash(); crash = null }
+                }
+                Spacer(Modifier.height(10.dp))
+            }
             if (items.isEmpty()) {
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     Text(
@@ -207,6 +220,19 @@ private fun ItemCard(item: WaItem, playing: String?, audio: AudioController, onS
             )
         }
         item.error?.let { Text(it, color = Danger, fontSize = 13.sp) }
+        var showLog by remember(item.id) { mutableStateOf(false) }
+        Text(
+            if (showLog) "▾ إخفاء التفاصيل" else "▸ التفاصيل (${item.log.size})",
+            color = TextDim, fontSize = 12.sp,
+            modifier = Modifier.clickable { showLog = !showLog },
+        )
+        if (showLog) {
+            Text(
+                item.log.joinToString("\n"),
+                color = TextDim, fontSize = 11.sp, lineHeight = 16.sp,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Bg).padding(8.dp),
+            )
+        }
 
         if (item.reply.isNotBlank() || item.status == "edited") {
             Text("الرد:", color = TextDim, fontSize = 12.sp)

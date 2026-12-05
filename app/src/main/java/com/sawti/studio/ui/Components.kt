@@ -249,6 +249,9 @@ fun fieldColors() = OutlinedTextFieldDefaults.colors(
     cursorColor = Gold,
     focusedContainerColor = Bg,
     unfocusedContainerColor = Bg,
+    disabledTextColor = TextMain.copy(alpha = 0.75f),
+    disabledContainerColor = Bg,
+    disabledBorderColor = Border,
 )
 
 @Composable
