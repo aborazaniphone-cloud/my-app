@@ -875,7 +875,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return id to ver
     }
 
-    fun setDictEnabled(on: Boolean) {
+    fun changeDictEnabled(on: Boolean) {
         dictEnabled = on
         prefs.edit().putBoolean("dict_enabled", on).apply()
     }

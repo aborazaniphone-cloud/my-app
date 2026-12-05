@@ -385,7 +385,7 @@ private fun MediaTool(vm: MainViewModel) {
 @Composable
 private fun DictTool(vm: MainViewModel) {
     SectionCard {
-        SwitchRow("تفعيل القاموس في تحويل النص", vm.dictEnabled) { vm.setDictEnabled(it) }
+        SwitchRow("تفعيل القاموس في تحويل النص", vm.dictEnabled) { vm.changeDictEnabled(it) }
         Text("اكتب الكلمة كما تكتبها عادةً، ثم اكتب طريقة نطقها كما تُسمع (مثلاً بالتشكيل أو بحروف مختلفة).", color = TextDim, fontSize = 12.sp, lineHeight = 17.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
