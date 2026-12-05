@@ -1,0 +1,65 @@
+package com.sawti.studio.data
+
+import java.io.File
+
+data class Voice(
+    val id: String,
+    val name: String,
+    val gender: String?,      // "male" / "female" / "neutral" / null
+    val description: String,
+    val previewUrl: String?,
+)
+
+enum class Tool(val label: String, val tab: Int) {
+    TTS("نص ← صوت", 0),
+    SFX("مؤثرات صوتية", 1),
+    MUSIC("موسيقى", 2),
+    STS("مغيّر الصوت", 3),
+    STT("صوت ← نص", 4),
+    ISO("عزل الضوضاء", 5),
+}
+
+data class ResultItem(
+    val id: Long,
+    val tool: Tool,
+    val voiceName: String?,
+    val time: Long,
+    val text: String,
+    val file: File?,
+    val reusable: Boolean,
+)
+
+data class AudioInput(val file: File, val label: String, val mime: String)
+
+class ApiException(message: String) : Exception(message)
+
+val TTS_MODELS = listOf(
+    "eleven_multilingual_v2" to "Multilingual v2 — أفضل للعربي",
+    "eleven_v3" to "Eleven v3 — الأكثر تعبيراً",
+    "eleven_turbo_v2_5" to "Turbo v2.5 — سريع",
+    "eleven_flash_v2_5" to "Flash v2.5 — الأسرع",
+)
+
+/** Built-in ElevenLabs premade voices, used when GET /voices fails. */
+val FALLBACK_VOICES = listOf(
+    Voice("EXAVITQu4vr4xnSDxMaL", "Sarah", "female", "ناعم وواثق", null),
+    Voice("JBFqnCBsd6RMkjVDRZzb", "George", "male", "دافئ للسرد", null),
+    Voice("9BWtsMINqrJLrRacOk9x", "Aria", "female", "معبّر وحيوي", null),
+    Voice("CwhRBWXzGAHq8TQ4Fs17", "Roger", "male", "واثق وعفوي", null),
+    Voice("FGY2WhTYpPnrIDTdsKH5", "Laura", "female", "شبابي ومرح", null),
+    Voice("IKne3meq5aSn9XLyUdCD", "Charlie", "male", "طبيعي وودود", null),
+    Voice("N2lVS1w4EtoT3dr4eOWO", "Callum", "male", "خشن وجذاب", null),
+    Voice("SAz9YHcvj6GT2YYXdXww", "River", "neutral", "هادئ ومحايد", null),
+    Voice("TX3LPaxmHKxFdv7VOQHJ", "Liam", "male", "شبابي واضح", null),
+    Voice("XB0fDUnXU5powFXDhCwa", "Charlotte", "female", "راقٍ وهادئ", null),
+    Voice("Xb7hH8MSUJpSbSDYk0k2", "Alice", "female", "واضح ومهني", null),
+    Voice("XrExE9yKIg1WjnnlVkGX", "Matilda", "female", "ودود ودافئ", null),
+    Voice("bIHbv24MWmeRgasZH58o", "Will", "male", "مرح ومتفائل", null),
+    Voice("cgSgspJ2msm6clMCkdW9", "Jessica", "female", "حيوي ومعبّر", null),
+    Voice("cjVigY5qzO86Huf0OWal", "Eric", "male", "سلس وموثوق", null),
+    Voice("iP95p4xoKVk53GoZ742B", "Chris", "male", "عفوي وطبيعي", null),
+    Voice("nPczCjzI2devNBz1zQrb", "Brian", "male", "عميق للسرد", null),
+    Voice("onwK4e9ZLuTAKqWW03F9", "Daniel", "male", "رسمي إخباري", null),
+    Voice("pFZP5JQG7iQjIQuC4Bku", "Lily", "female", "دافئ وناعم", null),
+    Voice("pqHfZKP75CMOhOOXzYGt", "Bill", "male", "رزين وناضج", null),
+)

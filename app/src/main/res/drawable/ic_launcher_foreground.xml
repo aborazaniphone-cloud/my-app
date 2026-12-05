@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Golden sound wave: 9 rounded bars inside the 66dp adaptive-icon safe zone -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:strokeColor="#FFCF3F" android:strokeWidth="5" android:strokeLineCap="round"
+        android:pathData="M30,50 L30,58" />
+    <path android:strokeColor="#FFCF3F" android:strokeWidth="5" android:strokeLineCap="round"
+        android:pathData="M36,44 L36,64" />
+    <path android:strokeColor="#FFCF3F" android:strokeWidth="5" android:strokeLineCap="round"
+        android:pathData="M42,38 L42,70" />
+    <path android:strokeColor="#FFCF3F" android:strokeWidth="5" android:strokeLineCap="round"
+        android:pathData="M48,46 L48,62" />
+    <path android:strokeColor="#FFE08A" android:strokeWidth="5" android:strokeLineCap="round"
+        android:pathData="M54,32 L54,76" />
+    <path android:strokeColor="#FFCF3F" android:strokeWidth="5" android:strokeLineCap="round"
+        android:pathData="M60,42 L60,66" />
+    <path android:strokeColor="#FFCF3F" android:strokeWidth="5" android:strokeLineCap="round"
+        android:pathData="M66,36 L66,72" />
+    <path android:strokeColor="#FFCF3F" android:strokeWidth="5" android:strokeLineCap="round"
+        android:pathData="M72,45 L72,63" />
+    <path android:strokeColor="#FFCF3F" android:strokeWidth="5" android:strokeLineCap="round"
+        android:pathData="M78,50 L78,58" />
+</vector>
