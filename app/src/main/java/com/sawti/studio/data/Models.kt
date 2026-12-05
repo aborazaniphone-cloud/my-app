@@ -8,6 +8,7 @@ data class Voice(
     val gender: String?,      // "male" / "female" / "neutral" / null
     val description: String,
     val previewUrl: String?,
+    val cloned: Boolean = false,
 )
 
 enum class Tool(val label: String, val tab: Int) {
@@ -17,7 +18,25 @@ enum class Tool(val label: String, val tab: Int) {
     STS("مغيّر الصوت", 3),
     STT("صوت ← نص", 4),
     ISO("عزل الضوضاء", 5),
+    DIALOGUE("حوار", 0),
+    CLONE("استنساخ صوت", 0),
 }
+
+/** One line of a two-speaker dialogue; speaker is 0 (أ) or 1 (ب). */
+data class DialogueLine(val id: Long, val speaker: Int, val text: String)
+
+/** Eleven v3 audio tags: Arabic label to the English tag the model understands. */
+val V3_TAGS = listOf(
+    "😄 يضحك" to "[laughs]",
+    "🤫 يهمس" to "[whispers]",
+    "🤩 متحمس" to "[excited]",
+    "😮‍💨 يتنهد" to "[sighs]",
+    "😢 حزين" to "[sad]",
+    "😠 غاضب" to "[angry]",
+    "😏 ساخر" to "[sarcastic]",
+    "🤔 فضولي" to "[curious]",
+    "📢 يصرخ" to "[shouting]",
+)
 
 data class ResultItem(
     val id: Long,

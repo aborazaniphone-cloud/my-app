@@ -60,6 +60,7 @@ class ElevenApi(private val keyProvider: () -> String) {
                 gender = labels?.optString("gender")?.takeIf { it.isNotBlank() },
                 description = desc.replace('_', ' '),
                 previewUrl = v.optString("preview_url").takeIf { it.startsWith("http") },
+                cloned = v.optString("category") in setOf("cloned", "professional", "generated"),
             )
         }
     }
@@ -146,6 +147,35 @@ class ElevenApi(private val keyProvider: () -> String) {
             .addFormDataPart("audio", input.file.name, input.file.asBody(input.mime))
             .build()
         execToFile(request("/audio-isolation").post(body).build(), out)
+    }
+
+    /** Two-voice dialogue with eleven_v3. lines = (voiceId, text). */
+    suspend fun dialogue(lines: List<Pair<String, String>>, stability: Float, out: File) {
+        val inputs = JSONArray()
+        lines.forEach { (voiceId, text) -> inputs.put(JSONObject().put("text", text).put("voice_id", voiceId)) }
+        val stab = listOf(0f, 0.5f, 1f).minByOrNull { abs(it - stability) }!!
+        val body = JSONObject()
+            .put("inputs", inputs)
+            .put("model_id", "eleven_v3")
+            .put("settings", JSONObject().put("stability", stab.toDouble()))
+        execToFile(
+            request("/text-to-dialogue?output_format=mp3_44100_128")
+                .header("Accept", "audio/mpeg")
+                .post(body.toString().toRequestBody(json)).build(),
+            out,
+        )
+    }
+
+    /** Instant voice cloning. Returns the new voice_id. */
+    suspend fun addVoice(name: String, sample: AudioInput, removeNoise: Boolean): String {
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("name", name)
+            .addFormDataPart("files", sample.file.name, sample.file.asBody(sample.mime))
+            .addFormDataPart("remove_background_noise", removeNoise.toString())
+            .addFormDataPart("description", "صوت مستنسخ من تطبيق صوتي")
+            .build()
+        val o = execJson(request("/voices/add").post(body).build())
+        return o.optString("voice_id").ifBlank { throw ApiException("لم يرجع الخادم معرّف الصوت") }
     }
 
     // ---------- plumbing ----------

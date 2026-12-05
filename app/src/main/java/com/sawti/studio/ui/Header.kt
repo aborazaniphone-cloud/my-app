@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -62,7 +63,26 @@ fun Header(
         Modifier.fillMaxWidth().padding(top = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
+        Box(
+            Modifier
+                .size(46.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF2A2366), Color(0xFF17134A))))
+                .border(1.dp, Gold.copy(alpha = 0.5f), RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(Modifier.size(26.dp)) {
+                val hs = listOf(0.35f, 0.7f, 1f, 0.6f, 0.85f, 0.4f)
+                val gap = size.width / hs.size
+                hs.forEachIndexed { i, h ->
+                    val x = gap * i + gap / 2f
+                    val len = size.height * h
+                    drawLine(Gold, Offset(x, (size.height - len) / 2f), Offset(x, (size.height + len) / 2f),
+                        strokeWidth = gap * 0.55f, cap = StrokeCap.Round)
+                }
+            }
+        }
+        Column(Modifier.weight(1f).padding(start = 10.dp)) {
             Text(
                 buildAnnotatedString {
                     append("صوت")
@@ -70,7 +90,7 @@ fun Header(
                 },
                 fontFamily = AppFonts.heading,
                 fontWeight = FontWeight.Bold,
-                fontSize = 34.sp,
+                fontSize = 30.sp,
                 color = TextMain,
             )
             Text(

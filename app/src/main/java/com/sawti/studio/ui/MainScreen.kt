@@ -46,6 +46,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
@@ -155,7 +165,7 @@ fun MainScreen(vm: MainViewModel) {
                             scope.launch { listState.animateScrollToItem(0) }
                         },
                         icon = { Icon(t.icon, contentDescription = t.label) },
-                        label = { Text(t.label, fontSize = 10.sp, maxLines = 1, textAlign = TextAlign.Center) },
+                        label = { Text(t.label, fontSize = 10.sp, maxLines = 1, textAlign = TextAlign.Center, fontWeight = if (vm.tab == i) FontWeight.Bold else FontWeight.Normal) },
                         alwaysShowLabel = true,
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = OnGold,
@@ -171,7 +181,26 @@ fun MainScreen(vm: MainViewModel) {
     ) { padding ->
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize().padding(padding),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .drawBehind {
+                    val r = size.width * 0.95f
+                    drawCircle(
+                        Brush.radialGradient(
+                            listOf(Purple.copy(alpha = 0.22f), Color.Transparent),
+                            center = Offset(size.width * 0.9f, 0f), radius = r,
+                        ),
+                        radius = r, center = Offset(size.width * 0.9f, 0f),
+                    )
+                    drawCircle(
+                        Brush.radialGradient(
+                            listOf(Gold.copy(alpha = 0.07f), Color.Transparent),
+                            center = Offset(0f, size.height * 0.35f), radius = r * 0.8f,
+                        ),
+                        radius = r * 0.8f, center = Offset(0f, size.height * 0.35f),
+                    )
+                },
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         ) {
             item(key = "header") {
@@ -190,16 +219,22 @@ fun MainScreen(vm: MainViewModel) {
                 Spacer(Modifier.height(14.dp))
             }
             item(key = "tab") {
-                Column(Modifier.fillMaxWidth()) {
-                    when (vm.tab) {
-                        0 -> TtsTab(vm, playingKey)
-                        1 -> SfxTab(vm)
-                        2 -> MusicTab(vm)
-                        3 -> StsTab(vm, playingKey, onRecord, onUpload)
-                        4 -> SttTab(vm, playingKey, onRecord, onUpload)
-                        else -> IsoTab(vm, playingKey, onRecord, onUpload)
+                AnimatedContent(
+                    targetState = vm.tab,
+                    transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(120)) },
+                    label = "tab",
+                ) { tab ->
+                    Column(Modifier.fillMaxWidth()) {
+                        when (tab) {
+                            0 -> TtsTab(vm, playingKey, onRecord, onUpload)
+                            1 -> SfxTab(vm)
+                            2 -> MusicTab(vm)
+                            3 -> StsTab(vm, playingKey, onRecord, onUpload)
+                            4 -> SttTab(vm, playingKey, onRecord, onUpload)
+                            else -> IsoTab(vm, playingKey, onRecord, onUpload)
+                        }
+                        Spacer(Modifier.height(18.dp))
                     }
-                    Spacer(Modifier.height(18.dp))
                 }
             }
             item(key = "results_header") {
@@ -224,6 +259,11 @@ fun MainScreen(vm: MainViewModel) {
                             vm.reuse(item)
                             scope.launch { listState.animateScrollToItem(2) }
                         },
+                        onShare = {
+                            try { context.startActivity(vm.shareIntent(item)) }
+                            catch (_: Exception) { vm.toast("تعذّرت المشاركة") }
+                        },
+                        onDelete = { vm.deleteResult(item) },
                     )
                     Spacer(Modifier.height(10.dp))
                 }

@@ -20,8 +20,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,6 +36,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,9 +51,9 @@ fun SectionCard(
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(CardBg)
-            .border(1.dp, Border, RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(22.dp))
+            .background(Brush.verticalGradient(listOf(CardTop, CardBg)))
+            .border(1.dp, Brush.verticalGradient(listOf(Border, Border.copy(alpha = 0.4f))), RoundedCornerShape(22.dp))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         content = content,
@@ -70,25 +73,103 @@ fun GoldButton(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    Button(
-        onClick = onClick,
-        enabled = enabled && !busy,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Gold,
-            contentColor = OnGold,
-            disabledContainerColor = Gold.copy(alpha = 0.35f),
-            disabledContentColor = OnGold.copy(alpha = 0.8f),
-        ),
+    val active = enabled && !busy
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(
+                if (active) Brush.horizontalGradient(listOf(GoldLight, Gold, GoldDeep))
+                else SolidColor(Gold.copy(alpha = if (busy) 0.55f else 0.28f))
+            )
+            .clickable(enabled = active, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        if (busy) {
-            CircularProgressIndicator(Modifier.size(18.dp), color = OnGold, strokeWidth = 2.dp)
-            Spacer(Modifier.width(10.dp))
-            Text(busyText, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-        } else {
-            Text(text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (busy) {
+                CircularProgressIndicator(Modifier.size(18.dp), color = OnGold, strokeWidth = 2.dp)
+                Spacer(Modifier.width(10.dp))
+            }
+            Text(
+                if (busy) busyText else text,
+                color = OnGold.copy(alpha = if (active || busy) 1f else 0.6f),
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp,
+                fontFamily = AppFonts.heading,
+            )
         }
+    }
+}
+
+/** Icon badge + title + one-line description at the top of each tab. */
+@Composable
+fun TabIntro(icon: ImageVector, title: String, subtitle: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Brush.linearGradient(listOf(Purple.copy(alpha = 0.45f), Gold.copy(alpha = 0.25f)))),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, contentDescription = null, tint = Gold) }
+        Column(Modifier.padding(start = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleLarge, color = TextMain)
+            Text(subtitle, color = TextDim, fontSize = 12.sp)
+        }
+    }
+}
+
+/** Two-option segmented control. */
+@Composable
+fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Bg)
+            .border(1.dp, Border, RoundedCornerShape(16.dp))
+            .padding(4.dp),
+    ) {
+        options.forEachIndexed { i, label ->
+            val on = i == selected
+            Box(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (on) Brush.horizontalGradient(listOf(Purple, Purple.copy(alpha = 0.7f))) else SolidColor(Color.Transparent))
+                    .clickable { onSelect(i) }
+                    .padding(vertical = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, color = if (on) Color.White else TextDim, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            }
+        }
+    }
+}
+
+@Composable
+fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = TextMain, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = OnGold,
+                checkedTrackColor = Gold,
+                uncheckedThumbColor = TextDim,
+                uncheckedTrackColor = Bg,
+                uncheckedBorderColor = Border,
+            ),
+        )
     }
 }
 

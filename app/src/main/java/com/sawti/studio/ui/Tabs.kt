@@ -24,6 +24,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.SettingsVoice
+import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.ui.focus.onFocusChanged
+import com.sawti.studio.data.V3_TAGS
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Mic
@@ -48,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -98,12 +115,61 @@ private fun fmt2(v: Float) = "%.2f".format(java.util.Locale.US, v)
 // ======================= Tab 1: TTS =======================
 
 @Composable
-fun TtsTab(vm: MainViewModel, playingKey: String?) {
+fun TtsTab(
+    vm: MainViewModel,
+    playingKey: String?,
+    onRecord: (Int) -> Unit,
+    onUpload: (Int) -> Unit,
+) {
+    TabIntro(Icons.Rounded.RecordVoiceOver, "نص ← صوت", "حوّل أي نص أو حوار إلى صوت طبيعي")
+    Segmented(listOf("نص واحد", "حوار بين صوتين"), if (vm.ttsMode == "dialogue") 1 else 0) {
+        vm.ttsMode = if (it == 1) "dialogue" else "single"
+    }
+    Spacer(Modifier.height(12.dp))
+
+    if (vm.ttsMode == "single") {
+        VoicePickerCard(vm, playingKey, onRecord, onUpload)
+        Spacer(Modifier.height(12.dp))
+        SectionCard {
+            SectionTitle("النص")
+            PresetRow(TTS_PRESETS) { vm.ttsText = it }
+            PromptBox(vm.ttsText, { vm.ttsText = it }, "اكتب الرسالة التي تريد تحويلها إلى صوت…")
+            EmotionTags(vm)
+            ModelPicker(vm.ttsModel, onPick = vm::selectModel)
+
+            LabeledSlider("الثبات (stability)", vm.stability, 0f..1f, fmt2(vm.stability),
+                hint = if (vm.ttsModel == "eleven_v3") "في v3 تُقرّب القيمة إلى 0 أو 0.5 أو 1" else null) { vm.stability = it }
+            LabeledSlider("التشابه (similarity)", vm.similarity, 0f..1f, fmt2(vm.similarity)) { vm.similarity = it }
+            LabeledSlider("التعبير (style)", vm.style, 0f..1f, fmt2(vm.style)) { vm.style = it }
+            LabeledSlider("السرعة (speed)", vm.speed, 0.7f..1.2f, "×" + fmt2(vm.speed)) { vm.speed = it }
+
+            GoldButton("أرسل واسمع", "جاري التحويل…", busy = vm.busyTool == Tool.TTS,
+                enabled = vm.busyTool == null, onClick = vm::generateTts)
+        }
+    } else {
+        DialogueCard(vm)
+    }
+}
+
+@Composable
+private fun VoicePickerCard(
+    vm: MainViewModel,
+    playingKey: String?,
+    onRecord: (Int) -> Unit,
+    onUpload: (Int) -> Unit,
+) {
     SectionCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SectionTitle("اختر الصوت", Modifier.weight(1f))
             if (vm.voicesLoading) CircularProgressIndicator(Modifier.size(18.dp), color = Purple, strokeWidth = 2.dp)
+            SmallOutlineButton(
+                if (vm.cloneOpen) "إغلاق" else "استنسخ صوتك",
+                icon = { Icon(if (vm.cloneOpen) Icons.Rounded.Close else Icons.Rounded.Add, null, tint = Gold, modifier = Modifier.size(16.dp)) },
+                color = Gold,
+            ) { vm.cloneOpen = !vm.cloneOpen }
         }
+        if (vm.cloneOpen) CloneSection(vm, playingKey, onRecord, onUpload)
+
         if (vm.voicesFallback) {
             Text(
                 (vm.voicesNote ?: "تعذّر جلب أصواتك.") + "\nنعرض الآن أصوات ElevenLabs الأساسية بدون معاينة.",
@@ -114,14 +180,19 @@ fun TtsTab(vm: MainViewModel, playingKey: String?) {
             when (vm.genderFilter) {
                 "male" -> it.gender.equals("male", true)
                 "female" -> it.gender.equals("female", true)
+                "mine" -> it.cloned
                 else -> true
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Pill("الكل", vm.genderFilter == "all", Gold) { vm.genderFilter = "all" }
             Pill("رجالي", vm.genderFilter == "male", Gold) { vm.genderFilter = "male" }
             Pill("نسائي", vm.genderFilter == "female", Gold) { vm.genderFilter = "female" }
-            Spacer(Modifier.weight(1f))
+            if (vm.voices.any { it.cloned }) Pill("⭐ أصواتي", vm.genderFilter == "mine", Gold) { vm.genderFilter = "mine" }
             Text("${filtered.size} صوت ⇠⇢", color = TextDim, fontSize = 11.sp)
         }
         val selectedId = vm.selectedVoice?.id
@@ -151,24 +222,176 @@ fun TtsTab(vm: MainViewModel, playingKey: String?) {
             Text("المختار: ${it.name}", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
     }
+}
 
-    Spacer(Modifier.height(12.dp))
+@Composable
+private fun CloneSection(
+    vm: MainViewModel,
+    playingKey: String?,
+    onRecord: (Int) -> Unit,
+    onUpload: (Int) -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Gold.copy(alpha = 0.06f))
+            .border(1.dp, Gold.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text("استنسخ صوتك", color = Gold, fontWeight = FontWeight.Bold, fontFamily = AppFonts.heading, fontSize = 16.sp)
+        Text(
+            "سجّل دقيقة إلى دقيقتين بصوتك الطبيعي في مكان هادئ (اقرأ أي نص بنبرة عادية)، أو ارفع تسجيلاً نظيفاً.",
+            color = TextDim, fontSize = 12.sp, lineHeight = 17.sp,
+        )
+        OutlinedTextField(
+            value = vm.cloneName,
+            onValueChange = { if (it.length <= 40) vm.cloneName = it },
+            label = { Text("اسم الصوت") },
+            singleLine = true,
+            colors = fieldColors(),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        AudioInputCard(vm, MainViewModel.CLONE_TAB, playingKey, onRecord, onUpload, title = "عينة الصوت", framed = false)
+        SwitchRow("إزالة ضوضاء الخلفية", vm.cloneRemoveNoise) { vm.cloneRemoveNoise = it }
+        Row(
+            Modifier.fillMaxWidth().clickable { vm.cloneConsent = !vm.cloneConsent },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(
+                checked = vm.cloneConsent,
+                onCheckedChange = { vm.cloneConsent = it },
+                colors = CheckboxDefaults.colors(checkedColor = Gold, checkmarkColor = OnGold, uncheckedColor = TextDim),
+            )
+            Text("أؤكد أن هذا صوتي أو لدي إذن صاحبه", color = TextMain, fontSize = 13.sp)
+        }
+        GoldButton("أنشئ الصوت", "جاري الاستنساخ…", busy = vm.busyTool == Tool.CLONE,
+            enabled = vm.busyTool == null && vm.inputs[MainViewModel.CLONE_TAB] != null &&
+                vm.cloneName.isNotBlank() && vm.cloneConsent,
+            onClick = vm::cloneVoice)
+    }
+}
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EmotionTags(vm: MainViewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("وسوم المشاعر (نموذج v3) — اضغط لإضافتها للنص", color = TextDim, fontSize = 12.sp)
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            V3_TAGS.forEach { (label, tag) -> Pill(label, false, Gold) { vm.insertTag(tag) } }
+        }
+    }
+}
+
+private val SpeakerA = Color(0xFF8B7BFF)
+private val SpeakerB = Color(0xFFFFCF3F)
+
+@Composable
+private fun DialogueCard(vm: MainViewModel) {
     SectionCard {
-        SectionTitle("النص")
-        PresetRow(TTS_PRESETS) { vm.ttsText = it }
-        PromptBox(vm.ttsText, { vm.ttsText = it }, "اكتب الرسالة التي تريد تحويلها إلى صوت…")
+        SectionTitle("المتحدثون")
+        SpeakerPicker(vm, 0)
+        SpeakerPicker(vm, 1)
+    }
+    Spacer(Modifier.height(12.dp))
+    SectionCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SectionTitle("نص الحوار", Modifier.weight(1f))
+            Text("${vm.dialogueLines.size} سطر", color = TextDim, fontSize = 12.sp)
+        }
+        vm.dialogueLines.forEach { line ->
+            val c = if (line.speaker == 0) SpeakerA else SpeakerB
+            val name = vm.speakerVoice(line.speaker)?.name ?: if (line.speaker == 0) "أ" else "ب"
+            Row(verticalAlignment = Alignment.Top) {
+                Box(
+                    Modifier
+                        .padding(top = 8.dp)
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(c.copy(alpha = 0.2f))
+                        .border(1.5.dp, c, CircleShape)
+                        .clickable { vm.toggleSpeaker(line.id) },
+                    contentAlignment = Alignment.Center,
+                ) { Text(name.take(1).uppercase(), color = c, fontWeight = FontWeight.Bold) }
+                OutlinedTextField(
+                    value = line.text,
+                    onValueChange = { vm.updateLine(line.id, it) },
+                    placeholder = { Text("ماذا يقول $name؟", color = TextDim.copy(alpha = 0.6f)) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 8.dp)
+                        .onFocusChanged { if (it.isFocused) vm.focusedLine = line.id },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors(),
+                    maxLines = 6,
+                )
+                IconButton(onClick = { vm.removeLine(line.id) }, enabled = vm.dialogueLines.size > 1) {
+                    Icon(Icons.Rounded.Close, contentDescription = "حذف السطر", tint = TextDim)
+                }
+            }
+        }
+        Text("اضغط على دائرة المتحدث لتبديله.", color = TextDim, fontSize = 11.sp)
+        SmallOutlineButton(
+            "إضافة سطر",
+            icon = { Icon(Icons.Rounded.Add, null, tint = Purple, modifier = Modifier.size(16.dp)) },
+        ) { vm.addDialogueLine() }
+        EmotionTags(vm)
+        LabeledSlider("الثبات", vm.stability, 0f..1f, fmt2(vm.stability), hint = "إبداعي (0) · طبيعي (0.5) · ثابت (1)") { vm.stability = it }
+        Text("الحوار يستخدم نموذج Eleven v3 تلقائياً.", color = TextDim, fontSize = 12.sp)
+        GoldButton("أنشئ الحوار", "جاري إنشاء الحوار…", busy = vm.busyTool == Tool.DIALOGUE,
+            enabled = vm.busyTool == null, onClick = vm::generateDialogue)
+    }
+}
 
-        ModelPicker(vm.ttsModel, onPick = vm::selectModel)
-
-        LabeledSlider("الثبات (stability)", vm.stability, 0f..1f, fmt2(vm.stability),
-            hint = if (vm.ttsModel == "eleven_v3") "في v3 تُقرّب القيمة إلى 0 أو 0.5 أو 1" else null) { vm.stability = it }
-        LabeledSlider("التشابه (similarity)", vm.similarity, 0f..1f, fmt2(vm.similarity)) { vm.similarity = it }
-        LabeledSlider("التعبير (style)", vm.style, 0f..1f, fmt2(vm.style)) { vm.style = it }
-        LabeledSlider("السرعة (speed)", vm.speed, 0.7f..1.2f, "×" + fmt2(vm.speed)) { vm.speed = it }
-
-        GoldButton("أرسل واسمع", "جاري التحويل…", busy = vm.busyTool == Tool.TTS,
-            enabled = vm.busyTool == null, onClick = vm::generateTts)
+@Composable
+private fun SpeakerPicker(vm: MainViewModel, which: Int) {
+    var open by remember { mutableStateOf(false) }
+    val c = if (which == 0) SpeakerA else SpeakerB
+    val v = vm.speakerVoice(which)
+    Box {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(Bg)
+                .border(1.dp, c.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                .clickable { open = true }
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(32.dp).clip(CircleShape).background(c.copy(alpha = 0.2f)),
+                contentAlignment = Alignment.Center,
+            ) { Text(if (which == 0) "أ" else "ب", color = c, fontWeight = FontWeight.Bold) }
+            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                Text(if (which == 0) "المتحدث أ" else "المتحدث ب", color = TextDim, fontSize = 11.sp)
+                Text(v?.name ?: "اختر صوتاً", color = TextMain, fontWeight = FontWeight.Bold)
+            }
+            Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = TextDim)
+        }
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            containerColor = CardBg2,
+            modifier = Modifier.heightIn(max = 360.dp),
+        ) {
+            vm.voices.forEach { voice ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            (if (voice.cloned) "⭐ " else "") + voice.name + "  ·  " + genderLabel(voice.gender),
+                            color = if (voice.id == v?.id) Gold else TextMain,
+                        )
+                    },
+                    onClick = { vm.setSpeaker(which, voice.id); open = false },
+                )
+            }
+        }
     }
 }
 
@@ -193,7 +416,8 @@ private fun VoiceCard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(36.dp).clip(CircleShape).background(color.copy(alpha = 0.25f))
+                Modifier.size(36.dp).clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(color.copy(alpha = 0.45f), color.copy(alpha = 0.12f))))
                     .border(1.dp, color, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
@@ -202,7 +426,10 @@ private fun VoiceCard(
             Column(Modifier.padding(start = 8.dp).weight(1f)) {
                 Text(voice.name, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(genderLabel(voice.gender), color = TextDim, fontSize = 11.sp)
+                Text(
+                    if (voice.cloned) "⭐ صوتك" else genderLabel(voice.gender),
+                    color = if (voice.cloned) Gold else TextDim, fontSize = 11.sp,
+                )
             }
         }
         Text(
@@ -276,6 +503,7 @@ private fun ModelPicker(current: String, onPick: (String) -> Unit) {
 
 @Composable
 fun SfxTab(vm: MainViewModel) {
+    TabIntro(Icons.Rounded.GraphicEq, "مؤثرات صوتية", "صف أي صوت ويصنعه لك الذكاء الاصطناعي")
     SectionCard {
         SectionTitle("صف المؤثر الصوتي")
         PresetRow(SFX_PRESETS) { vm.sfxText = it }
@@ -294,6 +522,7 @@ fun SfxTab(vm: MainViewModel) {
 
 @Composable
 fun MusicTab(vm: MainViewModel) {
+    TabIntro(Icons.Rounded.MusicNote, "موسيقى", "ألّف مقطوعة كاملة من وصف بسيط")
     SectionCard {
         SectionTitle("صف الموسيقى")
         PresetRow(MUSIC_PRESETS) { vm.musicText = it }
@@ -310,17 +539,25 @@ fun MusicTab(vm: MainViewModel) {
 // ======================= Shared audio input =======================
 
 @Composable
+private fun MaybeCard(framed: Boolean, content: @Composable ColumnScope.() -> Unit) {
+    if (framed) SectionCard(content = content)
+    else Column(verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+}
+
+@Composable
 fun AudioInputCard(
     vm: MainViewModel,
     tab: Int,
     playingKey: String?,
     onRecord: (Int) -> Unit,
     onUpload: (Int) -> Unit,
+    title: String = "الملف الصوتي",
+    framed: Boolean = true,
 ) {
     val recordingHere = vm.recordingTab == tab
     val input = vm.inputs[tab]
-    SectionCard {
-        SectionTitle("الملف الصوتي")
+    MaybeCard(framed) {
+        SectionTitle(title)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(
                 onClick = { if (recordingHere) vm.stopRecording() else onRecord(tab) },
@@ -383,6 +620,7 @@ fun AudioInputCard(
 
 @Composable
 fun StsTab(vm: MainViewModel, playingKey: String?, onRecord: (Int) -> Unit, onUpload: (Int) -> Unit) {
+    TabIntro(Icons.Rounded.SettingsVoice, "مغيّر الصوت", "سجّل بصوتك واسمعه بصوت آخر بنفس الأداء")
     AudioInputCard(vm, Tool.STS.tab, playingKey, onRecord, onUpload)
     Spacer(Modifier.height(12.dp))
     SectionCard {
@@ -404,6 +642,7 @@ fun StsTab(vm: MainViewModel, playingKey: String?, onRecord: (Int) -> Unit, onUp
 @Composable
 fun SttTab(vm: MainViewModel, playingKey: String?, onRecord: (Int) -> Unit, onUpload: (Int) -> Unit) {
     val clipboard = LocalClipboardManager.current
+    TabIntro(Icons.Rounded.Subtitles, "صوت ← نص", "فرّغ أي تسجيل إلى نص مكتوب")
     AudioInputCard(vm, Tool.STT.tab, playingKey, onRecord, onUpload)
     Spacer(Modifier.height(12.dp))
     SectionCard {
@@ -445,6 +684,7 @@ fun SttTab(vm: MainViewModel, playingKey: String?, onRecord: (Int) -> Unit, onUp
 
 @Composable
 fun IsoTab(vm: MainViewModel, playingKey: String?, onRecord: (Int) -> Unit, onUpload: (Int) -> Unit) {
+    TabIntro(Icons.Rounded.AutoFixHigh, "عزل الضوضاء", "نقِّ صوتك من الضجيج والموسيقى الخلفية")
     AudioInputCard(vm, Tool.ISO.tab, playingKey, onRecord, onUpload)
     Spacer(Modifier.height(12.dp))
     SectionCard {

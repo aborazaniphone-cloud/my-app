@@ -3,6 +3,11 @@ package com.sawti.studio
 import android.app.Application
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
+import androidx.core.content.FileProvider
+import org.json.JSONArray
+import org.json.JSONObject
+import com.sawti.studio.data.DialogueLine
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -89,6 +94,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var style by mutableFloatStateOf(0f)
     var speed by mutableFloatStateOf(1f)
 
+    var ttsMode by mutableStateOf("single")   // "single" or "dialogue"
+    val dialogueLines = mutableStateListOf(
+        DialogueLine(1, 0, "السلام عليكم! وش رايك نجرب ميزة الحوار في صوتي؟"),
+        DialogueLine(2, 1, "[excited] وعليكم السلام! يلا، خلنا نسوي مقطع يضحك."),
+    )
+    var speakerA by mutableStateOf<String?>(prefs.getString("speaker_a", null))
+        private set
+    var speakerB by mutableStateOf<String?>(prefs.getString("speaker_b", null))
+        private set
+    var focusedLine by mutableStateOf<Long?>(null)
+
+    // ---------- clone ----------
+    var cloneOpen by mutableStateOf(false)
+    var cloneName by mutableStateOf("")
+    var cloneRemoveNoise by mutableStateOf(true)
+    var cloneConsent by mutableStateOf(false)
+
     // ---------- SFX ----------
     var sfxText by mutableStateOf("")
     var sfxSeconds by mutableFloatStateOf(5f)
@@ -112,7 +134,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var sttLanguage by mutableStateOf("")
         private set
 
+    private val resultsFile = File(app.filesDir, "results.json")
+
     init {
+        loadResults()
         audio.onError = { toast(it) }
         loadVoices()
         refreshCredits()
@@ -157,14 +182,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val list = api.voices()
                 voicesNote = null
-                voices = list.ifEmpty { FALLBACK_VOICES }
+                val mine = myVoices().filter { m -> list.none { it.id == m.id } }
+                voices = (mine + list).sortedByDescending { it.cloned }.ifEmpty { FALLBACK_VOICES }
                 voicesFallback = list.isEmpty()
             } catch (e: ApiException) {
-                voices = FALLBACK_VOICES
+                voices = myVoices() + FALLBACK_VOICES
                 voicesFallback = true
                 voicesNote = e.message
             } catch (e: Exception) {
-                voices = FALLBACK_VOICES
+                voices = myVoices() + FALLBACK_VOICES
                 voicesFallback = true
             } finally {
                 voicesLoading = false
@@ -229,7 +255,176 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun addResult(tool: Tool, voice: String?, text: String, file: File?, reusable: Boolean) {
         val item = ResultItem(System.currentTimeMillis(), tool, voice, System.currentTimeMillis(), text, file, reusable)
         results.add(0, item)
+        saveResults()
         if (file != null) audio.play(resultKey(item), file.absolutePath)
+    }
+
+    // ---------- persistence ----------
+
+    private fun loadResults() {
+        try {
+            if (!resultsFile.exists()) return
+            val arr = JSONArray(resultsFile.readText())
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val tool = try { Tool.valueOf(o.getString("tool")) } catch (_: Exception) { continue }
+                val path = o.optString("file")
+                val file = if (path.isNotBlank()) File(path).takeIf { it.exists() } else null
+                if (path.isNotBlank() && file == null) continue
+                results.add(
+                    ResultItem(
+                        o.getLong("id"), tool,
+                        o.optString("voice").ifBlank { null },
+                        o.getLong("time"), o.optString("text"), file, o.optBoolean("reusable"),
+                    )
+                )
+            }
+        } catch (_: Exception) { }
+    }
+
+    private fun saveResults() {
+        val snapshot = results.toList()
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val arr = JSONArray()
+                snapshot.forEach {
+                    arr.put(
+                        JSONObject()
+                            .put("id", it.id).put("tool", it.tool.name)
+                            .put("voice", it.voiceName ?: "").put("time", it.time)
+                            .put("text", it.text).put("file", it.file?.absolutePath ?: "")
+                            .put("reusable", it.reusable)
+                    )
+                }
+                resultsFile.writeText(arr.toString())
+            } catch (_: Exception) { }
+        }
+    }
+
+    fun deleteResult(item: ResultItem) {
+        if (audio.playing.value == resultKey(item)) audio.stop()
+        results.remove(item)
+        item.file?.delete()
+        saveResults()
+    }
+
+    // ---------- share ----------
+
+    fun shareIntent(item: ResultItem): Intent {
+        val f = item.file
+        val send = Intent(Intent.ACTION_SEND)
+        if (f != null) {
+            val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
+            send.type = "audio/mpeg"
+            send.putExtra(Intent.EXTRA_STREAM, uri)
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } else {
+            send.type = "text/plain"
+            send.putExtra(Intent.EXTRA_TEXT, item.text)
+        }
+        return Intent.createChooser(send, "مشاركة عبر")
+    }
+
+    // ---------- cloned voices kept on device ----------
+
+    private fun myVoices(): List<Voice> = try {
+        val arr = JSONArray(prefs.getString("my_voices", "[]"))
+        (0 until arr.length()).map {
+            val o = arr.getJSONObject(it)
+            Voice(o.getString("id"), o.getString("name"), null, "صوتك المستنسخ", null, cloned = true)
+        }
+    } catch (_: Exception) { emptyList() }
+
+    private fun rememberMyVoice(id: String, name: String) {
+        val arr = try { JSONArray(prefs.getString("my_voices", "[]")) } catch (_: Exception) { JSONArray() }
+        arr.put(JSONObject().put("id", id).put("name", name))
+        prefs.edit().putString("my_voices", arr.toString()).apply()
+    }
+
+    // ---------- emotion tags / dialogue ----------
+
+    fun insertTag(tag: String) {
+        if (ttsMode == "dialogue") {
+            val idx = dialogueLines.indexOfFirst { it.id == focusedLine }.takeIf { it >= 0 }
+                ?: dialogueLines.lastIndex
+            if (idx < 0) return
+            val l = dialogueLines[idx]
+            dialogueLines[idx] = l.copy(text = (l.text.trimEnd() + " " + tag + " ").trimStart())
+        } else {
+            ttsText = (ttsText.trimEnd() + " " + tag + " ").trimStart()
+            if (ttsModel != "eleven_v3") {
+                selectModel("eleven_v3")
+                toast("بدّلنا النموذج إلى v3 لأن وسوم المشاعر تعمل معه")
+            }
+        }
+    }
+
+    fun setSpeaker(which: Int, voiceId: String) {
+        if (which == 0) { speakerA = voiceId; prefs.edit().putString("speaker_a", voiceId).apply() }
+        else { speakerB = voiceId; prefs.edit().putString("speaker_b", voiceId).apply() }
+    }
+
+    fun speakerVoice(which: Int): Voice? {
+        val id = if (which == 0) speakerA else speakerB
+        return voices.firstOrNull { it.id == id }
+            ?: voices.getOrNull(if (which == 0) 0 else 1)
+    }
+
+    fun addDialogueLine() {
+        if (dialogueLines.size >= 30) return toast("الحد 30 سطراً")
+        val next = 1 - (dialogueLines.lastOrNull()?.speaker ?: 1)
+        dialogueLines.add(DialogueLine(System.nanoTime(), next, ""))
+    }
+
+    fun updateLine(id: Long, text: String) {
+        val i = dialogueLines.indexOfFirst { it.id == id }
+        if (i >= 0) dialogueLines[i] = dialogueLines[i].copy(text = text)
+    }
+
+    fun toggleSpeaker(id: Long) {
+        val i = dialogueLines.indexOfFirst { it.id == id }
+        if (i >= 0) dialogueLines[i] = dialogueLines[i].copy(speaker = 1 - dialogueLines[i].speaker)
+    }
+
+    fun removeLine(id: Long) {
+        if (dialogueLines.size <= 1) return
+        dialogueLines.removeAll { it.id == id }
+    }
+
+    fun generateDialogue() {
+        val a = speakerVoice(0) ?: return toast("اختر صوت المتحدث أ")
+        val b = speakerVoice(1) ?: return toast("اختر صوت المتحدث ب")
+        val lines = dialogueLines.filter { it.text.isNotBlank() }
+        if (lines.isEmpty()) return toast("اكتب سطراً واحداً على الأقل")
+        runTask(Tool.DIALOGUE) {
+            val out = newOutFile(Tool.DIALOGUE)
+            api.dialogue(lines.map { (if (it.speaker == 0) a.id else b.id) to it.text.trim() }, stability, out)
+            val script = lines.joinToString("\n") { (if (it.speaker == 0) a.name else b.name) + ": " + it.text.trim() }
+            addResult(Tool.DIALOGUE, "${a.name} و ${b.name}", script, out, false)
+            refreshCredits()
+        }
+    }
+
+    // ---------- cloning ----------
+
+    fun cloneVoice() {
+        val name = cloneName.trim()
+        val sample = inputs[CLONE_TAB] ?: return toast("سجّل أو ارفع عينة من صوتك أولاً")
+        if (name.isEmpty()) return toast("اكتب اسماً للصوت")
+        if (!cloneConsent) return toast("أكّد أن الصوت صوتك أو لديك إذن صاحبه")
+        runTask(Tool.CLONE) {
+            val id = api.addVoice(name, sample, cloneRemoveNoise)
+            rememberMyVoice(id, name)
+            val v = Voice(id, name, null, "صوتك المستنسخ", null, cloned = true)
+            voices = listOf(v) + voices.filter { it.id != id }
+            selectVoice(id)
+            genderFilter = "all"
+            cloneOpen = false
+            cloneName = ""
+            clearInput(CLONE_TAB)
+            toast("تم إنشاء صوت «$name» واختياره ✓")
+            loadVoices()
+        }
     }
 
     fun resultKey(item: ResultItem) = "res_${item.id}"
@@ -319,6 +514,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         audio.stop()
         results.forEach { it.file?.delete() }
         results.clear()
+        saveResults()
     }
 
     // ---------- recording / upload ----------
@@ -420,6 +616,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
+        const val CLONE_TAB = 6
+
         fun formatSeconds(s: Int) = "%d:%02d".format(s / 60, s % 60)
 
         fun languageName(code: String): String = when (code.lowercase()) {

@@ -14,6 +14,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.SettingsVoice
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay
@@ -69,6 +82,18 @@ private fun toolColor(t: Tool) = when (t) {
     Tool.STS -> androidx.compose.ui.graphics.Color(0xFF4FC3F7)
     Tool.STT -> Success
     Tool.ISO -> androidx.compose.ui.graphics.Color(0xFFFF8A65)
+    Tool.DIALOGUE -> androidx.compose.ui.graphics.Color(0xFFBA68C8)
+    Tool.CLONE -> Gold
+}
+
+private fun toolIcon(t: Tool): ImageVector = when (t) {
+    Tool.TTS, Tool.CLONE -> Icons.Rounded.RecordVoiceOver
+    Tool.SFX -> Icons.Rounded.GraphicEq
+    Tool.MUSIC -> Icons.Rounded.MusicNote
+    Tool.STS -> Icons.Rounded.SettingsVoice
+    Tool.STT -> Icons.Rounded.Subtitles
+    Tool.ISO -> Icons.Rounded.AutoFixHigh
+    Tool.DIALOGUE -> Icons.Rounded.Forum
 }
 
 private fun fmtMs(ms: Int): String {
@@ -86,25 +111,32 @@ fun ResultCard(
     onSeek: (Float) -> Unit,
     onDownload: () -> Unit,
     onReuse: () -> Unit,
+    onShare: () -> Unit,
+    onDelete: () -> Unit,
 ) {
     val c = toolColor(item.tool)
     val time = SimpleDateFormat("hh:mm a", Locale("ar")).format(Date(item.time))
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(CardBg)
+            .clip(RoundedCornerShape(20.dp))
+            .background(Brush.verticalGradient(listOf(CardTop, CardBg)))
             .border(1.dp, if (isPlaying) Gold.copy(alpha = 0.7f) else Border, RoundedCornerShape(18.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(
-                Modifier.clip(RoundedCornerShape(50)).background(c.copy(alpha = 0.18f))
-                    .padding(horizontal = 10.dp, vertical = 3.dp)
-            ) { Text(item.tool.label, color = c, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(c.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center,
+            ) { Icon(toolIcon(item.tool), contentDescription = null, tint = c, modifier = Modifier.size(18.dp)) }
+            Text(item.tool.label, color = c, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             if (item.voiceName != null) Text(item.voiceName, color = TextMain, fontSize = 13.sp)
             Text(time, color = TextDim, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Box(
+                Modifier.size(30.dp).clip(CircleShape).clickable(onClick = onDelete),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Rounded.Close, contentDescription = "حذف", tint = TextDim, modifier = Modifier.size(18.dp)) }
         }
         Text(item.text, color = TextMain.copy(alpha = 0.9f), fontSize = 14.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
 
@@ -142,7 +174,16 @@ fun ResultCard(
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            SmallOutlineButton(
+                "مشاركة",
+                icon = { Icon(Icons.Rounded.Share, null, tint = Success, modifier = Modifier.size(16.dp)) },
+                color = Success,
+                onClick = onShare,
+            )
             if (item.file != null) {
                 SmallOutlineButton(
                     "تنزيل",
@@ -153,7 +194,7 @@ fun ResultCard(
             }
             if (item.reusable) {
                 SmallOutlineButton(
-                    "استخدم النص مرة ثانية",
+                    "استخدم النص",
                     icon = { Icon(Icons.Rounded.Replay, null, tint = Purple, modifier = Modifier.size(16.dp)) },
                     onClick = onReuse,
                 )
