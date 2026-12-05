@@ -374,6 +374,24 @@ class ElevenApi(private val keyProvider: () -> String) {
         return o.optString("agent_id").ifBlank { throw ApiException("لم يرجع الخادم رقم المساعد") }
     }
 
+    /** Text-only agent used as the "brain" for WhatsApp replies. */
+    suspend fun createTextAgent(name: String, prompt: String): String {
+        val body = JSONObject()
+            .put("name", name)
+            .put(
+                "conversation_config", JSONObject()
+                    .put(
+                        "agent", JSONObject()
+                            .put("prompt", JSONObject().put("prompt", prompt))
+                            .put("first_message", "")
+                            .put("language", "ar")
+                    )
+                    .put("conversation", JSONObject().put("text_only", true))
+            )
+        val o = execJson(request("/convai/agents/create").post(body.toString().toRequestBody(json)).build())
+        return o.optString("agent_id").ifBlank { throw ApiException("لم يرجع الخادم رقم المساعد") }
+    }
+
     suspend fun agentSignedUrl(agentId: String): String {
         val o = execJson(request("/convai/conversation/get-signed-url?agent_id=$agentId").get().build())
         return o.optString("signed_url").ifBlank { throw ApiException("تعذّر الحصول على رابط المحادثة") }

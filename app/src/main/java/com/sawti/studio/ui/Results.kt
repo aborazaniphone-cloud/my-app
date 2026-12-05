@@ -102,7 +102,7 @@ private fun toolColor(t: Tool) = when (t) {
     Tool.SRT -> Success
     Tool.DICT -> Purple
     Tool.IMAGE, Tool.VIDEO -> androidx.compose.ui.graphics.Color(0xFFF06292)
-    Tool.AGENT -> Success
+    Tool.AGENT, Tool.WA -> Success
 }
 
 private fun toolIcon(t: Tool): ImageVector = when (t) {
@@ -119,7 +119,7 @@ private fun toolIcon(t: Tool): ImageVector = when (t) {
     Tool.DICT -> Icons.Rounded.Spellcheck
     Tool.IMAGE -> Icons.Rounded.Image
     Tool.VIDEO -> Icons.Rounded.Movie
-    Tool.AGENT -> Icons.Rounded.SupportAgent
+    Tool.AGENT, Tool.WA -> Icons.Rounded.SupportAgent
 }
 
 private fun decodeThumb(f: java.io.File): androidx.compose.ui.graphics.ImageBitmap? = try {

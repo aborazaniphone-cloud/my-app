@@ -22,6 +22,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         AppFonts.init(applicationContext)
         if (savedInstanceState == null) handleShare(intent)
+        com.sawti.studio.wa.WaInbox.init(applicationContext)
+        if (com.sawti.studio.wa.WaInbox.enabled && android.provider.Settings.canDrawOverlays(this)) {
+            try { com.sawti.studio.wa.BubbleService.start(this) } catch (_: Exception) { }
+        }
         setContent {
             SawtiTheme {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {

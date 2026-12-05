@@ -1,0 +1,241 @@
+package com.sawti.studio.ui
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.sawti.studio.MainViewModel
+import com.sawti.studio.wa.BubbleActivity
+import com.sawti.studio.wa.BubbleService
+import com.sawti.studio.wa.WaInbox
+
+@Composable
+fun WaSetupTool(vm: MainViewModel) {
+    val context = LocalContext.current
+    WaInbox.init(context)
+
+    // Re-check permissions whenever we come back from Settings.
+    var tick by remember { mutableIntStateOf(0) }
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) tick++ }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+
+    var pkg by remember { mutableStateOf(WaInbox.watchPackage) }
+    var enabled by remember { mutableStateOf(WaInbox.enabled) }
+    val hasListener = remember(tick) { NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName) }
+    val hasOverlay = remember(tick) { Settings.canDrawOverlays(context) }
+    var folder by remember(tick, pkg) { mutableStateOf(WaInbox.folderUri) }
+    val hasNotifPerm = remember(tick) {
+        Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    }
+
+    val treePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: Exception) { }
+            WaInbox.folderUri = uri.toString()
+            folder = uri.toString()
+            val name = uri.lastPathSegment.orEmpty()
+            if (!name.contains("com.whatsapp")) vm.toast("تأكد أنك اخترت مجلد Android/media/$pkg")
+        }
+    }
+    val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
+
+    SectionCard {
+        Text(
+            "عندما يصلك فويس على واتساب: يسمعه التطبيق، ويفهمه، ويكتب رداً بالذكاء الاصطناعي، ويحوّله لصوت. تضغط الفقاعة، تراجع الرد، ثم «أرسل» فيفتح واتساب على نفس المحادثة.",
+            color = TextDim, fontSize = 13.sp, lineHeight = 20.sp,
+        )
+        Segmented(listOf("واتساب الأعمال", "واتساب"), if (pkg == WaInbox.PKG_BUSINESS) 0 else 1) {
+            pkg = if (it == 0) WaInbox.PKG_BUSINESS else WaInbox.PKG_WHATSAPP
+            WaInbox.watchPackage = pkg
+            folder = WaInbox.folderUri
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    SectionCard {
+        SectionTitle("خطوات التفعيل")
+        Step(
+            1, "إذن قراءة الإشعارات", hasListener,
+            "إذا ظهر لك «إعداد مقيّد»: افتح معلومات التطبيق ← ⋮ ← «السماح بالإعدادات المقيّدة» ثم ارجع.",
+        ) {
+            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
+        if (!hasListener) {
+            SmallOutlineButton("فتح معلومات التطبيق", color = TextDim) {
+                context.startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
+                )
+            }
+        }
+        Step(2, "إذن الظهور فوق التطبيقات (للفقاعة)", hasOverlay, null) {
+            context.startActivity(
+                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName))
+            )
+        }
+        Step(
+            3, "مجلد فويسات واتساب", folder != null,
+            "اختر مجلد Android ← media ← $pkg ثم «استخدام هذا المجلد».",
+        ) {
+            treePicker.launch(WaInbox.initialFolderUri(pkg))
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            Step(4, "إذن الإشعارات (لإظهار حالة الفقاعة)", hasNotifPerm, null) {
+                notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    SectionCard {
+        SectionTitle("كيف يرد؟")
+        var info by remember { mutableStateOf(WaInbox.businessInfo) }
+        var style by remember { mutableStateOf(WaInbox.replyStyle) }
+        OutlinedTextField(
+            value = info, onValueChange = { info = it; WaInbox.businessInfo = it },
+            label = { Text("معلومات نشاطك (الأسعار، الدوام، الشحن، الموقع…)") },
+            minLines = 4, maxLines = 10, colors = fieldColors(), shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = style, onValueChange = { style = it; WaInbox.replyStyle = it },
+            label = { Text("أسلوب الرد") }, singleLine = true,
+            colors = fieldColors(), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(),
+        )
+        WaVoicePicker(vm)
+        var auto by remember { mutableStateOf(WaInbox.autoPrepare) }
+        SwitchRow("جهّز الرد تلقائياً عند وصول الفويس", auto) { auto = it; WaInbox.autoPrepare = it }
+        Text("كل رد يستهلك رصيداً بسيطاً: تفريغ + كتابة الرد + تحويله لصوت.", color = TextDim, fontSize = 11.sp)
+    }
+    Spacer(Modifier.height(12.dp))
+    SectionCard {
+        val ready = hasListener && hasOverlay && folder != null
+        if (!enabled) {
+            GoldButton("شغّل الفقاعة", "…", busy = false, enabled = ready) {
+                WaInbox.enabled = true
+                enabled = true
+                BubbleService.start(context)
+                vm.toast("الفقاعة شغّالة ✓ — ستظهر فوق التطبيقات")
+            }
+            if (!ready) Text("أكمل الخطوات أعلاه أولاً.", color = TextDim, fontSize = 12.sp)
+        } else {
+            GoldButton("افتح لوحة الردود", "…", busy = false) {
+                context.startActivity(Intent(context, BubbleActivity::class.java))
+            }
+            SmallOutlineButton("إيقاف الفقاعة", color = Danger) {
+                WaInbox.enabled = false
+                enabled = false
+                BubbleService.stop(context)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Step(n: Int, title: String, done: Boolean, hint: String?, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (done) Success.copy(alpha = 0.08f) else Bg)
+            .border(1.dp, if (done) Success.copy(alpha = 0.5f) else Border, RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(28.dp).clip(CircleShape).background(if (done) Success else Purple.copy(alpha = 0.3f)),
+                contentAlignment = Alignment.Center,
+            ) { Text(if (done) "✓" else n.toString(), color = if (done) OnGold else TextMain, fontWeight = FontWeight.Bold) }
+            Text(title, color = TextMain, fontSize = 14.sp, modifier = Modifier.padding(start = 10.dp).weight(1f))
+            Text(if (done) "تم" else "اضغط", color = if (done) Success else Gold, fontSize = 13.sp)
+        }
+        if (!done && hint != null) Text(hint, color = TextDim, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+@Composable
+private fun WaVoicePicker(vm: MainViewModel) {
+    var open by remember { mutableStateOf(false) }
+    var current by remember { mutableStateOf(WaInbox.voiceId) }
+    val v = vm.voices.firstOrNull { it.id == current }
+    Column {
+        Text("صوت الرد", color = TextDim, fontSize = 12.sp)
+        Spacer(Modifier.height(4.dp))
+        Box {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Bg)
+                    .border(1.dp, Border, RoundedCornerShape(12.dp)).clickable { open = true }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    v?.let { (if (it.cloned) "⭐ " else "") + it.name } ?: "اختر صوتاً (ننصح بصوتك المستنسخ)",
+                    color = TextMain, modifier = Modifier.weight(1f),
+                )
+                Icon(Icons.Rounded.KeyboardArrowDown, null, tint = TextDim)
+            }
+            DropdownMenu(open, { open = false }, containerColor = CardBg2, modifier = Modifier.heightIn(max = 360.dp)) {
+                vm.voices.forEach { voice ->
+                    DropdownMenuItem(
+                        text = { Text((if (voice.cloned) "⭐ " else "") + voice.name, color = if (voice.id == current) Gold else TextMain) },
+                        onClick = { WaInbox.setVoice(voice.id); current = voice.id; open = false },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Suppress("unused")
+private val waGreen = Color(0xFF25D366)

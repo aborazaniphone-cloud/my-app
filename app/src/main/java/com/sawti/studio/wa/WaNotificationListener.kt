@@ -1,0 +1,48 @@
+package com.sawti.studio.wa
+
+import android.app.Notification
+import android.os.Build
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+
+/** Watches WhatsApp notifications for incoming voice notes. */
+class WaNotificationListener : NotificationListenerService() {
+
+    override fun onListenerConnected() {
+        WaInbox.init(applicationContext)
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        val pkg = sbn.packageName
+        if (pkg != WaInbox.PKG_BUSINESS && pkg != WaInbox.PKG_WHATSAPP) return
+        WaInbox.init(applicationContext)
+        val n = sbn.notification ?: return
+        if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+        val ex = n.extras ?: return
+
+        var text = ex.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+        var sender = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+
+        // MessagingStyle: take the newest message.
+        val msgs = if (Build.VERSION.SDK_INT >= 33)
+            ex.getParcelableArray(Notification.EXTRA_MESSAGES, android.os.Parcelable::class.java)
+        else @Suppress("DEPRECATION") ex.getParcelableArray(Notification.EXTRA_MESSAGES)
+        val last = msgs?.lastOrNull() as? android.os.Bundle
+        if (last != null) {
+            last.getCharSequence("text")?.toString()?.let { text = it }
+            val conv = ex.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()
+            val who = last.getCharSequence("sender")?.toString()
+            if (!who.isNullOrBlank()) sender = if (conv.isNullOrBlank()) who else "$conv: $who"
+        }
+
+        if (!isVoice(text)) return
+        val jid = n.shortcutId?.takeIf { it.contains("@") }
+        WaInbox.onVoiceNotification(pkg, sbn.key, sender.ifBlank { "رسالة صوتية" }, jid, sbn.postTime)
+        BubbleService.refresh(applicationContext)
+    }
+
+    private fun isVoice(text: String): Boolean {
+        val t = text.lowercase()
+        return "🎤" in text || "رسالة صوتية" in text || "مقطع صوتي" in text || "voice message" in t || "ptt" in t
+    }
+}

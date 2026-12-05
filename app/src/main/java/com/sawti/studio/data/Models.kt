@@ -27,6 +27,7 @@ enum class Tool(val label: String, val tab: Int) {
     IMAGE("صورة", 6),
     VIDEO("فيديو", 6),
     AGENT("المساعد الصوتي", 6),
+    WA("ردود واتساب", 6),
 }
 
 fun fileKind(f: java.io.File?): String = when (f?.extension?.lowercase()) {

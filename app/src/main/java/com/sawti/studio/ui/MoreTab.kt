@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CallEnd
+import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -67,6 +68,7 @@ import com.sawti.studio.data.Tool
 private data class MoreItem(val tool: Tool, val icon: ImageVector, val title: String, val subtitle: String, val color: Color)
 
 private val MORE_ITEMS = listOf(
+    MoreItem(Tool.WA, Icons.Rounded.Chat, "ردود واتساب الصوتية", "فقاعة تسمع الفويس وترد بصوت", Color(0xFF25D366)),
     MoreItem(Tool.AGENT, Icons.Rounded.SupportAgent, "المساعد الصوتي", "كلّمه ويرد عليك بالصوت مباشرة", Color(0xFF4ADE9A)),
     MoreItem(Tool.DESIGN, Icons.Rounded.AutoAwesome, "تصميم صوت", "اصنع صوتاً جديداً من وصف", Color(0xFFFFCF3F)),
     MoreItem(Tool.DUB, Icons.Rounded.Translate, "الدبلجة", "ترجم فيديو أو صوت بنفس صوت المتكلم", Color(0xFF4FC3F7)),
@@ -124,6 +126,7 @@ fun MoreTab(vm: MainViewModel, playingKey: String?, onRecord: (Int) -> Unit, onP
         Tool.DUB -> DubTool(vm, playingKey, onPickMedia)
         Tool.IMAGE, Tool.VIDEO -> MediaTool(vm)
         Tool.DICT -> DictTool(vm)
+        Tool.WA -> WaSetupTool(vm)
         else -> {}
     }
 }
