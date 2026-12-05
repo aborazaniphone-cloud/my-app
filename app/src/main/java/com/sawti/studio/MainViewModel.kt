@@ -60,6 +60,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var creditsKnown by mutableStateOf(false)
         private set
+    var creditsError by mutableStateOf<String?>(null)
+        private set
 
     var voices by mutableStateOf<List<Voice>>(emptyList())
         private set
@@ -67,6 +69,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var voicesFallback by mutableStateOf(false)
         private set
+    var voicesNote by mutableStateOf<String?>(null)
+        private set
+    var genderFilter by mutableStateOf("all")
     var selectedVoiceId by mutableStateOf(prefs.getString("voice_id", null))
         private set
 
@@ -151,12 +156,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val list = api.voices()
+                voicesNote = null
                 voices = list.ifEmpty { FALLBACK_VOICES }
                 voicesFallback = list.isEmpty()
             } catch (e: ApiException) {
                 voices = FALLBACK_VOICES
                 voicesFallback = true
-                toast("تعذّر جلب الأصوات: ${e.message} — عرضنا الأصوات الأساسية.")
+                voicesNote = e.message
             } catch (e: Exception) {
                 voices = FALLBACK_VOICES
                 voicesFallback = true
@@ -174,8 +180,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 creditLimit = limit
                 creditUsed = used
                 creditsKnown = true
+                creditsError = null
+            } catch (e: ApiException) {
+                creditsKnown = false
+                creditsError = if ("user_read" in (e.message ?: "")) "يحتاج صلاحية user_read"
+                else if ("الإنترنت" in (e.message ?: "")) "لا يوجد إنترنت" else "تعذّر الجلب"
             } catch (_: Exception) {
                 creditsKnown = false
+                creditsError = "تعذّر الجلب"
             }
         }
     }

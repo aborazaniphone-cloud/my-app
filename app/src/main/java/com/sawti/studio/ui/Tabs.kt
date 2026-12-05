@@ -13,6 +13,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -99,23 +105,50 @@ fun TtsTab(vm: MainViewModel, playingKey: String?) {
             if (vm.voicesLoading) CircularProgressIndicator(Modifier.size(18.dp), color = Purple, strokeWidth = 2.dp)
         }
         if (vm.voicesFallback) {
-            Text("تعذّر جلب أصواتك، نعرض أصوات ElevenLabs الأساسية.", color = TextDim, fontSize = 12.sp)
+            Text(
+                (vm.voicesNote ?: "تعذّر جلب أصواتك.") + "\nنعرض الآن أصوات ElevenLabs الأساسية بدون معاينة.",
+                color = Danger.copy(alpha = 0.9f), fontSize = 12.sp, lineHeight = 17.sp,
+            )
+        }
+        val filtered = vm.voices.filter {
+            when (vm.genderFilter) {
+                "male" -> it.gender.equals("male", true)
+                "female" -> it.gender.equals("female", true)
+                else -> true
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Pill("الكل", vm.genderFilter == "all", Gold) { vm.genderFilter = "all" }
+            Pill("رجالي", vm.genderFilter == "male", Gold) { vm.genderFilter = "male" }
+            Pill("نسائي", vm.genderFilter == "female", Gold) { vm.genderFilter = "female" }
+            Spacer(Modifier.weight(1f))
+            Text("${filtered.size} صوت ⇠⇢", color = TextDim, fontSize = 11.sp)
         }
         val selectedId = vm.selectedVoice?.id
-        vm.voices.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { v ->
-                    VoiceCard(
-                        voice = v,
-                        selected = v.id == selectedId,
-                        previewPlaying = playingKey == "prev_${v.id}",
-                        modifier = Modifier.weight(1f),
-                        onSelect = { vm.selectVoice(v.id) },
-                        onPreview = { v.previewUrl?.let { vm.audio.toggle("prev_${v.id}", it) } },
-                    )
-                }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
+        val rowState = rememberLazyListState()
+        LaunchedEffect(vm.voices, vm.genderFilter) {
+            val idx = filtered.indexOfFirst { it.id == selectedId }
+            if (idx > 0) rowState.scrollToItem(idx)
+        }
+        LazyRow(
+            state = rowState,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(horizontal = 2.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            items(filtered, key = { it.id }) { v ->
+                VoiceCard(
+                    voice = v,
+                    selected = v.id == selectedId,
+                    previewPlaying = playingKey == "prev_${v.id}",
+                    modifier = Modifier.width(150.dp),
+                    onSelect = { vm.selectVoice(v.id) },
+                    onPreview = { v.previewUrl?.let { vm.audio.toggle("prev_${v.id}", it) } },
+                )
             }
+        }
+        vm.selectedVoice?.let {
+            Text("المختار: ${it.name}", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
     }
 

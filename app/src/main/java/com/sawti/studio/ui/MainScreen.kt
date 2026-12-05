@@ -175,7 +175,14 @@ fun MainScreen(vm: MainViewModel) {
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         ) {
             item(key = "header") {
-                Header(vm.creditsKnown, vm.creditLimit, vm.creditUsed) { showSettings = true }
+                Header(
+                    vm.creditsKnown, vm.creditLimit, vm.creditUsed, vm.creditsError,
+                    onCreditsInfo = {
+                        if (vm.creditsError != null) vm.toast(
+                            "لإظهار الرصيد: ElevenLabs ← API Keys ← عدّل المفتاح وفعّل User: Read (وVoices: Read للأصوات)"
+                        ) else vm.refreshCredits()
+                    },
+                ) { showSettings = true }
                 Spacer(Modifier.height(14.dp))
             }
             item(key = "wave") {

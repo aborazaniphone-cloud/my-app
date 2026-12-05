@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +54,8 @@ fun Header(
     creditsKnown: Boolean,
     limit: Long,
     used: Long,
+    error: String?,
+    onCreditsInfo: () -> Unit,
     onSettings: () -> Unit,
 ) {
     Row(
@@ -83,6 +86,7 @@ fun Header(
                 .clip(RoundedCornerShape(14.dp))
                 .background(CardBg)
                 .border(1.dp, Border, RoundedCornerShape(14.dp))
+                .clickable(onClick = onCreditsInfo)
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -104,7 +108,7 @@ fun Header(
                     drawStopIndicator = {},
                 )
             } else {
-                Text("—", color = TextDim, fontSize = 14.sp)
+                Text(error ?: "…", color = if (error != null) Danger else TextDim, fontSize = 11.sp, lineHeight = 14.sp)
             }
         }
         IconButton(onClick = onSettings) {

@@ -209,8 +209,11 @@ class ElevenApi(private val keyProvider: () -> String) {
         } catch (_: Exception) { }
         val s = status.lowercase()
         return when {
-            "missing_permission" in s ->
-                "الصلاحية ناقصة لهذه الميزة. فعّل صلاحيتها للمفتاح من لوحة ElevenLabs."
+            "missing_permission" in s -> {
+                val perm = Regex("permission ([a-z_]+)").find(detailMsg)?.groupValues?.get(1)
+                if (perm != null) "المفتاح ينقصه صلاحية «$perm». فعّلها من ElevenLabs ← API Keys ← تعديل المفتاح."
+                else "الصلاحية ناقصة لهذه الميزة. فعّلها للمفتاح من لوحة ElevenLabs."
+            }
             "quota" in s || "credit" in s || "insufficient" in s ->
                 "الرصيد أو الخطة لا تكفي لهذا الطلب."
             "paid_plan" in s || "subscription" in s || "plan" in s ->
