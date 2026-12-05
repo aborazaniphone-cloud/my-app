@@ -31,7 +31,22 @@ class WaAutoSendService : AccessibilityService() {
 
     private var event_window_title: String? = null
 
+    private var lastScan = 0L
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val pkg0 = event?.packageName?.toString()
+        if (pkg0 == WaInbox.PKG_BUSINESS || pkg0 == WaInbox.PKG_WHATSAPP) {
+            lastWaEventAt = System.currentTimeMillis()
+            if (event.eventType == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED) {
+                val vid = event.source?.viewIdResourceName.orEmpty()
+                if ("voice" in vid || "mic" in vid || "ptt" in vid) recordingAt = System.currentTimeMillis()
+            }
+            val now = System.currentTimeMillis()
+            if (now - lastScan > 700) {
+                lastScan = now
+                trackChat(pkg0)
+            }
+        }
         if (System.currentTimeMillis() > armedUntil) return
         val pkg = event?.packageName?.toString() ?: return
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
@@ -39,6 +54,17 @@ class WaAutoSendService : AccessibilityService() {
         }
         if (pkg != WaInbox.PKG_BUSINESS && pkg != WaInbox.PKG_WHATSAPP) return
         tryClick(pkg)
+    }
+
+    /** Remembers which conversation is open and whether the user is recording a voice note. */
+    private fun trackChat(pkg: String) {
+        val root = rootInActiveWindow ?: return
+        val title = root.findAccessibilityNodeInfosByViewId("$pkg:id/conversation_contact_name").firstOrNull()?.text?.toString()
+        if (!title.isNullOrBlank()) { currentChat = title; currentChatAt = System.currentTimeMillis(); currentPkg = pkg }
+        else if (root.findAccessibilityNodeInfosByViewId("$pkg:id/entry").isEmpty()) currentChat = null
+        for (t in listOf("للإلغاء", "slide to cancel", "Slide to cancel", "اسحب للإلغاء")) {
+            if (root.findAccessibilityNodeInfosByText(t).isNotEmpty()) { recordingAt = System.currentTimeMillis(); break }
+        }
     }
 
     private fun tryClick(pkg: String) {
@@ -49,7 +75,26 @@ class WaAutoSendService : AccessibilityService() {
         var target: AccessibilityNodeInfo? = node
         var hops = 0
         while (target != null && !target.isClickable && hops < 4) { target = target.parent; hops++ }
+        val label = (node.text ?: node.contentDescription)?.toString()?.trim()?.lowercase().orEmpty()
+        val isConfirm = label in setOf("ok", "موافق", "حسناً", "حسنًا", "حسنا", "مشاركة", "share")
         if (target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) {
+            if (isConfirm) {
+                // A "Share with …?" dialog: keep armed for the send screen that follows.
+                armedUntil = System.currentTimeMillis() + 2500
+                lastConfirmAt = System.currentTimeMillis()
+                handler.postDelayed({ if (System.currentTimeMillis() < armedUntil) tryClick(pkg) }, 1000)
+                // WhatsApp usually sends right after OK; if no send screen appears, count it as sent.
+                handler.postDelayed({
+                    val d = pending
+                    if (d != null && !d.isCompleted) {
+                        armedUntil = 0L
+                        pending = null
+                        performGlobalAction(GLOBAL_ACTION_BACK)
+                        handler.postDelayed({ d.complete(true) }, 200)
+                    }
+                }, 2600)
+                return
+            }
             armedUntil = 0L
             val d = pending
             pending = null
@@ -81,11 +126,24 @@ class WaAutoSendService : AccessibilityService() {
     }
 
     companion object {
-        private val SEND_LABELS = listOf("إرسال", "ارسال", "أرسل", "Send", "SEND")
+        private val SEND_LABELS = listOf(
+            "إرسال", "ارسال", "أرسل", "Send", "SEND",
+            "OK", "Ok", "موافق", "حسناً", "حسنًا", "حسنا", "مشاركة", "Share", "SHARE",
+        )
 
         @Volatile var instance: WaAutoSendService? = null
         /** Last WhatsApp screen seen while armed (for the diagnostics log). */
         @Volatile var lastSeen: String = "لم تظهر شاشة واتساب"
+        @Volatile var lastWaEventAt = 0L
+        @Volatile var currentChat: String? = null
+        @Volatile var currentChatAt = 0L
+        @Volatile var currentPkg: String? = null
+        @Volatile var recordingAt = 0L
+        @Volatile private var lastConfirmAt = 0L
+
+        /** Name of the WhatsApp conversation that is open right now, if any. */
+        fun openChat(): String? =
+            if (System.currentTimeMillis() - lastWaEventAt < 20_000) currentChat else null
         @Volatile private var armedUntil = 0L
         @Volatile private var pending: CompletableDeferred<Boolean>? = null
 

@@ -35,11 +35,21 @@ class WaNotificationListener : NotificationListenerService() {
             if (!who.isNullOrBlank()) sender = if (conv.isNullOrBlank()) who else "$conv: $who"
         }
 
+        val jid0 = n.shortcutId?.takeIf { it.contains("@") }
+        val chatName = ex.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()
+            ?: ex.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+        if (chatName != null) WaInbox.rememberContact(chatName.substringBefore(" (").trim(), jid0)
+
         if (!isVoice(text)) return
         val jid = n.shortcutId?.takeIf { it.contains("@") }
         val reply = n.actions?.firstOrNull { a -> a.remoteInputs?.isNotEmpty() == true }
             ?: android.app.Notification.WearableExtender(n).actions.firstOrNull { a -> a.remoteInputs?.isNotEmpty() == true }
-        WaInbox.onVoiceNotification(pkg, sbn.key, sender.ifBlank { "رسالة صوتية" }, jid, sbn.postTime, reply)
+        val all = (n.actions?.toList() ?: emptyList()) + android.app.Notification.WearableExtender(n).actions
+        val read = all.firstOrNull { a ->
+            val t = a.title?.toString()?.lowercase().orEmpty()
+            "read" in t || "مقروء" in t || "قراءة" in t
+        }
+        WaInbox.onVoiceNotification(pkg, sbn.key, sender.ifBlank { "رسالة صوتية" }, jid, sbn.postTime, reply, read)
         BubbleService.refresh(applicationContext)
     }
 

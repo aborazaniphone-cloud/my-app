@@ -50,6 +50,12 @@ class BubbleService : Service() {
         scope.launch {
             WaInbox.items.collect { updateBadge() }
         }
+        scope.launch {
+            while (true) {
+                try { WaInbox.pollFolder() } catch (_: Exception) { }
+                kotlinx.coroutines.delay(3000)
+            }
+        }
         val f = android.content.IntentFilter(Intent.ACTION_USER_PRESENT)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(unlockReceiver, f, Context.RECEIVER_NOT_EXPORTED)
         else registerReceiver(unlockReceiver, f)

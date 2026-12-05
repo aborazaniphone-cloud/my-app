@@ -92,6 +92,20 @@ object WaInbox {
 
     /** WhatsApp's own "Reply" action from the notification, per item (used to send text). */
     private val replyActions = HashMap<Long, android.app.Notification.Action>()
+    private val readActions = HashMap<Long, android.app.Notification.Action>()
+
+    /** Voice-note files already taken by an item (document ids), so nothing is answered twice. */
+    private val claimed = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    // ---------------- contacts: name -> jid (learnt from notifications) ----------------
+    fun rememberContact(name: String, jid: String?) {
+        if (!::app.isInitialized || jid.isNullOrBlank() || name.isBlank()) return
+        val key = "wa_jid_" + name.trim()
+        if (prefs.getString(key, null) != jid) prefs.edit().putString(key, jid).apply()
+    }
+
+    private fun jidFor(name: String?): String? =
+        name?.let { prefs.getString("wa_jid_" + it.trim(), null) }
 
     val voiceId: String? get() = prefs.getString("wa_voice", null) ?: prefs.getString("voice_id", null)
     fun setVoice(id: String) { prefs.edit().putString("wa_voice", id).apply() }
@@ -104,6 +118,7 @@ object WaInbox {
     fun onVoiceNotification(
         pkg: String, key: String, sender: String, jid: String?, postTime: Long,
         replyAction: android.app.Notification.Action? = null,
+        readAction: android.app.Notification.Action? = null,
     ) {
         if (!::app.isInitialized || !enabled) return
         if (pkg != watchPackage) return
@@ -117,6 +132,7 @@ object WaInbox {
             ),
         )
         if (replyAction != null) replyActions[item.id] = replyAction
+        if (readAction != null) readActions[item.id] = readAction
         _items.value = listOf(item) + _items.value.take(29)
         process(item.id)
     }
@@ -163,6 +179,7 @@ object WaInbox {
 
     fun dismiss(id: Long) {
         replyActions.remove(id)
+        readActions.remove(id)
         _items.value.firstOrNull { it.id == id }?.let { it.voiceFile?.delete(); it.replyFile?.delete() }
         _items.value = _items.value.filterNot { it.id == id }
     }
@@ -316,13 +333,14 @@ object WaInbox {
                 !d.isDir && d.size > 0 &&
                     (d.name.endsWith(".opus") || d.name.endsWith(".ogg") || d.name.endsWith(".m4a"))
             }.sortedByDescending { it.modified }
-            val pick = if (notifTime == 0L) audio.firstOrNull()
-            else audio.firstOrNull { it.modified >= notifTime - 120_000 }
+            val fresh = audio.filter { it.id !in claimed }
+            val pick = if (notifTime == 0L) fresh.firstOrNull()
+            else fresh.firstOrNull { it.modified >= notifTime - 120_000 }
             if (pick != null) {
                 val docUri = DocumentsContract.buildDocumentUriUsingTree(tree, pick.id)
                 val out = File(File(app.cacheDir, "wa").apply { mkdirs() }, "in_${System.currentTimeMillis()}.ogg")
                 app.contentResolver.openInputStream(docUri)?.use { i -> out.outputStream().use { i.copyTo(it) } }
-                if (out.length() > 0) { result = out; keepGoing = false }
+                if (out.length() > 0) { result = out; keepGoing = false; claimed.add(pick.id) }
             }
             if (keepGoing) {
                 if (notifTime == 0L || System.currentTimeMillis() > deadline) keepGoing = false
@@ -330,6 +348,58 @@ object WaInbox {
             }
         }
         result
+    }
+
+    // ---------------- folder watcher (chat open = no notification) ----------------
+
+    private var watchSince = 0L
+
+    /** Called every few seconds by the bubble service. */
+    suspend fun pollFolder() = withContext(Dispatchers.IO) {
+        if (!::app.isInitialized || !enabled) return@withContext
+        val treeStr = folderUri ?: return@withContext
+        val now = System.currentTimeMillis()
+        if (watchSince == 0L) { watchSince = now; return@withContext }
+        val chat = WaAutoSendService.openChat()
+        if (chat == null || WaAutoSendService.currentPkg != watchPackage) {
+            // Not inside a WhatsApp conversation: notifications handle it.
+            watchSince = now - 10_000
+            return@withContext
+        }
+        val tree = Uri.parse(treeStr)
+        val dirId = try { voiceDirId(tree) } catch (_: Exception) { null } ?: return@withContext
+        val week = children(tree, dirId).filter { it.isDir && it.name.firstOrNull()?.isDigit() == true }
+            .maxByOrNull { it.name } ?: return@withContext
+        val newFiles = children(tree, week.id).filter { d ->
+            !d.isDir && d.size > 0 && d.id !in claimed && d.modified > watchSince &&
+                (d.name.endsWith(".opus") || d.name.endsWith(".ogg"))
+        }.sortedBy { it.modified }
+        for (d in newFiles) {
+            if (now - d.modified < 3000) continue // still being written; next round
+            claimed.add(d.id)
+            watchSince = maxOf(watchSince, d.modified)
+            // Your own voice note (you were recording) -> skip.
+            if (kotlin.math.abs(d.modified - WaAutoSendService.recordingAt) < 90_000 && WaAutoSendService.recordingAt > 0) continue
+            val out = File(File(app.cacheDir, "wa").apply { mkdirs() }, "in_${System.currentTimeMillis()}.ogg")
+            val ok = try {
+                app.contentResolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, d.id))
+                    ?.use { i -> out.outputStream().use { i.copyTo(it) } }
+                out.length() > 0
+            } catch (_: Exception) { false }
+            if (!ok) continue
+            withContext(Dispatchers.Main) {
+                val item = WaItem(
+                    System.nanoTime(), watchPackage, chat, jidFor(chat), d.modified, "transcribing",
+                    voiceFile = out,
+                    log = listOf(
+                        "${clock.format(java.util.Date())}  فويس جديد والمحادثة مفتوحة («$chat»)",
+                        "رقم المحادثة: ${jidFor(chat) ?: "غير معروف — سأحتاج إشعاراً سابقاً من هذا الشخص"}",
+                    ),
+                )
+                _items.value = listOf(item) + _items.value.take(29)
+                process(item.id, "stt")
+            }
+        }
     }
 
     fun initialFolderUri(pkg: String): Uri =
@@ -386,12 +456,24 @@ object WaInbox {
                 if (mode == "text" || mode == "both") {
                     textOk = sendTextViaNotification(id, item.reply)
                     log(id, if (textOk) "أُرسل النص عبر زر الرد في الإشعار" else "تعذّر إرسال النص عبر الإشعار")
+                    if (!textOk && WaAutoSendService.isEnabled(app) && screenUsable() && !item.jid.isNullOrBlank()) {
+                        log(id, "أرسل النص من داخل المحادثة…")
+                        val d = WaAutoSendService.arm()
+                        try { app.startActivity(textIntent(item)) } catch (_: Exception) { }
+                        textOk = kotlinx.coroutines.withTimeoutOrNull(13_000) { d.await() } ?: false
+                        log(id, if (textOk) "أُرسل النص ✓" else "لم يُعثر على زر الإرسال للنص")
+                        if (mode == "both") kotlinx.coroutines.delay(1500)
+                    }
                     if (!textOk && mode == "text") {
                         update(id) { it.copy(error = "تعذّر الإرسال التلقائي للنص، أرسله يدوياً") }
                         return@launch
                     }
                 }
-                if (mode == "text") { update(id) { it.copy(sent = true, status = "sent_auto", error = null) }; return@launch }
+                if (mode == "text") {
+                    update(id) { it.copy(sent = true, status = "sent_auto", error = null) }
+                    markRead(id)
+                    return@launch
+                }
 
                 // Voice part needs the screen unlocked and the accessibility helper.
                 log(id, "خدمة الإرسال التلقائي: ${if (WaAutoSendService.isEnabled(app)) "مفعّلة" else "غير مفعّلة"} · متصلة: ${WaAutoSendService.instance != null}")
@@ -421,7 +503,10 @@ object WaInbox {
                 }
                 val ok = kotlinx.coroutines.withTimeoutOrNull(13_000) { done.await() } ?: false
                 log(id, if (ok) "تم الضغط على زر الإرسال ✓" else "لم يُعثر على زر الإرسال خلال 13 ثانية (${WaAutoSendService.lastSeen})")
-                if (ok) update(id) { it.copy(sent = true, status = "sent_auto", error = null) }
+                if (ok) {
+                    update(id) { it.copy(sent = true, status = "sent_auto", error = null) }
+                    markRead(id)
+                }
                 else {
                     WaAutoSendService.disarm()
                     update(id) { it.copy(status = "ready", error = "لم أجد زر الإرسال في واتساب، اضغط «أرسل» يدوياً") }
@@ -431,6 +516,14 @@ object WaInbox {
                 sendLock.unlock()
             }
         }
+    }
+
+    private fun markRead(id: Long) {
+        val a = readActions[id] ?: return
+        try {
+            a.actionIntent.send()
+            log(id, "تم تمييز المحادثة كمقروءة")
+        } catch (_: Exception) { }
     }
 
     /** Called when the phone is unlocked: sends voice replies that were waiting. */
