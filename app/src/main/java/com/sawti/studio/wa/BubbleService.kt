@@ -50,6 +50,15 @@ class BubbleService : Service() {
         scope.launch {
             WaInbox.items.collect { updateBadge() }
         }
+        val f = android.content.IntentFilter(Intent.ACTION_USER_PRESENT)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(unlockReceiver, f, Context.RECEIVER_NOT_EXPORTED)
+        else registerReceiver(unlockReceiver, f)
+    }
+
+    private val unlockReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context?, i: Intent?) {
+            WaInbox.flushQueued()
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -62,6 +71,7 @@ class BubbleService : Service() {
     }
 
     override fun onDestroy() {
+        try { unregisterReceiver(unlockReceiver) } catch (_: Exception) { }
         scope.cancel()
         bubble?.let { try { wm?.removeView(it) } catch (_: Exception) { } }
         bubble = null

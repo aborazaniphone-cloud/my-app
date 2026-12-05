@@ -93,6 +93,8 @@ private fun statusLabel(s: String): Pair<String, Color> = when (s) {
     "ready" -> "الرد جاهز ✓" to Success
     "edited" -> "تم تعديل الرد" to Gold
     "no_file", "error" -> "يحتاج تدخل" to Danger
+    "queued" -> "بانتظار فتح الجوال للإرسال" to Purple
+    "sent_auto" -> "أُرسل تلقائياً ✓" to Success
     else -> s to TextDim
 }
 
@@ -152,6 +154,18 @@ private fun Panel(onClose: () -> Unit) {
                                     } catch (_: Exception) { }
                                 }
                             },
+                            onSendText = {
+                                if (WaInbox.sendTextViaNotification(item.id, item.reply)) {
+                                    if (WaInbox.replyMode == "text") WaInbox.markSent(item.id)
+                                    android.widget.Toast.makeText(context, "أُرسل النص ✓", android.widget.Toast.LENGTH_SHORT).show()
+                                } else {
+                                    try {
+                                        context.startActivity(WaInbox.textIntent(item))
+                                        if (WaInbox.replyMode == "text") WaInbox.markSent(item.id)
+                                        onClose()
+                                    } catch (_: Exception) { }
+                                }
+                            },
                         )
                     }
                 }
@@ -161,7 +175,7 @@ private fun Panel(onClose: () -> Unit) {
 }
 
 @Composable
-private fun ItemCard(item: WaItem, playing: String?, audio: AudioController, onSend: () -> Unit) {
+private fun ItemCard(item: WaItem, playing: String?, audio: AudioController, onSend: () -> Unit, onSendText: () -> Unit) {
     val (label, color) = statusLabel(item.status)
     val busy = item.status in setOf("waiting_file", "transcribing", "thinking", "speaking")
     Column(
@@ -219,15 +233,25 @@ private fun ItemCard(item: WaItem, playing: String?, audio: AudioController, onS
                 item.status == "error" || item.status == "transcribed" ->
                     SmallOutlineButton(if (item.status == "transcribed") "جهّز الرد" else "أعد المحاولة", color = Gold) { WaInbox.process(item.id, "ai") }
             }
-            if (item.status == "edited") SmallOutlineButton("حوّل التعديل لصوت", color = Gold) { WaInbox.process(item.id, "tts") }
+            if (item.status == "edited" && WaInbox.replyMode != "text") SmallOutlineButton("حوّل التعديل لصوت", color = Gold) { WaInbox.process(item.id, "tts") }
             if (!busy && item.transcript.isNotBlank() && item.status != "transcribed") {
                 SmallOutlineButton("رد مختلف", color = Purple) { WaInbox.process(item.id, "ai") }
             }
             Spacer(Modifier.weight(1f))
             SmallOutlineButton("تجاهل", color = TextDim) { WaInbox.dismiss(item.id) }
         }
-        if (item.replyFile != null && item.status == "ready") {
-            GoldButton(if (item.sent) "أرسل مرة ثانية" else "أرسل في واتساب", "…", busy = false, onClick = onSend)
+        val mode = WaInbox.replyMode
+        val canText = item.reply.isNotBlank() && item.status in setOf("ready", "edited", "queued", "sent_auto")
+        val canVoice = item.replyFile != null && item.status in setOf("ready", "queued", "sent_auto")
+        if ((mode == "text" || mode == "both") && canText) {
+            if (mode == "text") {
+                GoldButton(if (item.sent) "أرسل النص مرة ثانية" else "أرسل الرد نصاً", "…", busy = false, onClick = onSendText)
+            } else {
+                SmallOutlineButton("أرسل النص", color = Success, onClick = onSendText)
+            }
+        }
+        if (mode != "text" && canVoice) {
+            GoldButton(if (item.sent) "أرسل الصوت مرة ثانية" else "أرسل الصوت في واتساب", "…", busy = false, onClick = onSend)
         }
     }
 }

@@ -81,6 +81,17 @@ object WaInbox {
     var folderUri: String?
         get() = prefs.getString("wa_folder_${watchPackage}", null)
         set(v) { prefs.edit().putString("wa_folder_${watchPackage}", v).apply() }
+    /** "voice", "text" or "both". */
+    var replyMode: String
+        get() = prefs.getString("wa_mode", "voice")!!
+        set(v) { prefs.edit().putString("wa_mode", v).apply() }
+    var autoSend: Boolean
+        get() = prefs.getBoolean("wa_autosend", false)
+        set(v) { prefs.edit().putBoolean("wa_autosend", v).apply() }
+
+    /** WhatsApp's own "Reply" action from the notification, per item (used to send text). */
+    private val replyActions = HashMap<Long, android.app.Notification.Action>()
+
     val voiceId: String? get() = prefs.getString("wa_voice", null) ?: prefs.getString("voice_id", null)
     fun setVoice(id: String) { prefs.edit().putString("wa_voice", id).apply() }
 
@@ -89,12 +100,16 @@ object WaInbox {
     // ---------------- intake ----------------
 
     /** Called by the notification listener for each WhatsApp voice-note notification. */
-    fun onVoiceNotification(pkg: String, key: String, sender: String, jid: String?, postTime: Long) {
+    fun onVoiceNotification(
+        pkg: String, key: String, sender: String, jid: String?, postTime: Long,
+        replyAction: android.app.Notification.Action? = null,
+    ) {
         if (!::app.isInitialized || !enabled) return
         if (pkg != watchPackage) return
         val dedupe = "$key|$postTime"
         if (!seen.add(dedupe)) return
         val item = WaItem(System.nanoTime(), pkg, sender, jid, postTime, "waiting_file")
+        if (replyAction != null) replyActions[item.id] = replyAction
         _items.value = listOf(item) + _items.value.take(29)
         process(item.id)
     }
@@ -113,6 +128,7 @@ object WaInbox {
     private fun get(id: Long) = _items.value.firstOrNull { it.id == id }
 
     fun dismiss(id: Long) {
+        replyActions.remove(id)
         _items.value.firstOrNull { it.id == id }?.let { it.voiceFile?.delete(); it.replyFile?.delete() }
         _items.value = _items.value.filterNot { it.id == id }
     }
@@ -153,11 +169,17 @@ object WaInbox {
                     val reply = TextAgent.ask(app, api, agentPrompt(), t)
                     update(id) { it.copy(reply = reply) }
                 }
+                if (replyMode == "text") {
+                    update(id) { it.copy(status = "ready", error = null) }
+                    if (autoSend) autoSendItem(id)
+                    return@launch
+                }
                 update(id) { it.copy(status = "speaking", error = null) }
                 val vId = voiceId ?: throw ApiException("اختر صوت الرد من إعدادات الفقاعة")
                 val out = File(File(app.cacheDir, "wa").apply { mkdirs() }, "reply_${System.currentTimeMillis()}.mp3")
                 api.textToSpeech(vId, get(id)?.reply.orEmpty(), "eleven_v4_turbo", 0.5f, 0.75f, 0f, 1f, out)
                 update(id) { it.copy(replyFile = out, status = "ready") }
+                if (autoSend) autoSendItem(id)
             } catch (e: ApiException) {
                 update(id) { it.copy(status = "error", error = e.message) }
             } catch (e: Exception) {
@@ -232,6 +254,98 @@ object WaInbox {
         DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Android/media/$pkg")
 
     // ---------------- send ----------------
+
+    // ---------------- sending (manual + automatic) ----------------
+
+    fun canSendTextDirectly(id: Long) = replyActions.containsKey(id)
+
+    /** Sends [text] through WhatsApp's notification "Reply" action, without opening WhatsApp. */
+    fun sendTextViaNotification(id: Long, text: String): Boolean {
+        val action = replyActions[id] ?: return false
+        val inputs = action.remoteInputs ?: return false
+        return try {
+            val intent = Intent()
+            val results = android.os.Bundle()
+            inputs.forEach { results.putCharSequence(it.resultKey, text) }
+            android.app.RemoteInput.addResultsToIntent(inputs, intent, results)
+            action.actionIntent.send(app, 0, intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** Text reply that opens WhatsApp (fallback when there is no notification action). */
+    fun textIntent(item: WaItem): Intent {
+        val i = Intent(Intent.ACTION_SEND).setType("text/plain").setPackage(item.pkg)
+            .putExtra(Intent.EXTRA_TEXT, item.reply)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (!item.jid.isNullOrBlank()) i.putExtra("jid", item.jid)
+        return i
+    }
+
+    private val sendLock = kotlinx.coroutines.sync.Mutex()
+
+    private fun screenUsable(): Boolean {
+        val pm = app.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        val km = app.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+        return pm.isInteractive && !km.isKeyguardLocked
+    }
+
+    private fun autoSendItem(id: Long) {
+        scope.launch {
+            sendLock.lock()
+            try {
+                val item = get(id) ?: return@launch
+                if (item.sent || item.status != "ready") return@launch
+                val mode = replyMode
+                var textOk = mode == "voice"
+                if (mode == "text" || mode == "both") {
+                    textOk = sendTextViaNotification(id, item.reply)
+                    if (!textOk && mode == "text") {
+                        update(id) { it.copy(error = "تعذّر الإرسال التلقائي للنص، أرسله يدوياً") }
+                        return@launch
+                    }
+                }
+                if (mode == "text") { update(id) { it.copy(sent = true, status = "sent_auto", error = null) }; return@launch }
+
+                // Voice part needs the screen unlocked and the accessibility helper.
+                if (!WaAutoSendService.isEnabled(app)) {
+                    update(id) { it.copy(error = "فعّل «الإرسال التلقائي» من إمكانية الوصول ليُرسل الصوت تلقائياً") }
+                    return@launch
+                }
+                if (!screenUsable()) {
+                    update(id) { it.copy(status = "queued") }
+                    return@launch
+                }
+                val intent = sendIntent(get(id) ?: return@launch) ?: return@launch
+                val done = WaAutoSendService.arm()
+                try { app.startActivity(intent) } catch (e: Exception) {
+                    WaAutoSendService.disarm()
+                    update(id) { it.copy(error = "تعذّر فتح واتساب: ${e.message}") }
+                    return@launch
+                }
+                val ok = kotlinx.coroutines.withTimeoutOrNull(13_000) { done.await() } ?: false
+                if (ok) update(id) { it.copy(sent = true, status = "sent_auto", error = null) }
+                else {
+                    WaAutoSendService.disarm()
+                    update(id) { it.copy(status = "ready", error = "لم أجد زر الإرسال في واتساب، اضغط «أرسل» يدوياً") }
+                }
+                kotlinx.coroutines.delay(1500)
+            } finally {
+                sendLock.unlock()
+            }
+        }
+    }
+
+    /** Called when the phone is unlocked: sends voice replies that were waiting. */
+    fun flushQueued() {
+        if (!::app.isInitialized || !autoSend) return
+        _items.value.filter { it.status == "queued" && !it.sent }.reversed().forEach {
+            update(it.id) { x -> x.copy(status = "ready") }
+            autoSendItem(it.id)
+        }
+    }
 
     fun sendIntent(item: WaItem): Intent? {
         val f = item.replyFile ?: return null

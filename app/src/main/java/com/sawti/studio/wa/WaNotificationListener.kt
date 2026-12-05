@@ -37,7 +37,9 @@ class WaNotificationListener : NotificationListenerService() {
 
         if (!isVoice(text)) return
         val jid = n.shortcutId?.takeIf { it.contains("@") }
-        WaInbox.onVoiceNotification(pkg, sbn.key, sender.ifBlank { "رسالة صوتية" }, jid, sbn.postTime)
+        val reply = n.actions?.firstOrNull { a -> a.remoteInputs?.isNotEmpty() == true }
+            ?: android.app.Notification.WearableExtender(n).actions.firstOrNull { a -> a.remoteInputs?.isNotEmpty() == true }
+        WaInbox.onVoiceNotification(pkg, sbn.key, sender.ifBlank { "رسالة صوتية" }, jid, sbn.postTime, reply)
         BubbleService.refresh(applicationContext)
     }
 

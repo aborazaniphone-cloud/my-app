@@ -152,10 +152,37 @@ fun WaSetupTool(vm: MainViewModel) {
             label = { Text("أسلوب الرد") }, singleLine = true,
             colors = fieldColors(), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(),
         )
-        WaVoicePicker(vm)
+        Text("نوع الرد", color = TextDim, fontSize = 12.sp)
+        var mode by remember { mutableStateOf(WaInbox.replyMode) }
+        Segmented(listOf("🔊 صوت", "💬 نص", "🔊+💬 الاثنين"), when (mode) { "text" -> 1; "both" -> 2; else -> 0 }) {
+            mode = when (it) { 1 -> "text"; 2 -> "both"; else -> "voice" }
+            WaInbox.replyMode = mode
+        }
+        if (mode != "text") WaVoicePicker(vm)
         var auto by remember { mutableStateOf(WaInbox.autoPrepare) }
         SwitchRow("جهّز الرد تلقائياً عند وصول الفويس", auto) { auto = it; WaInbox.autoPrepare = it }
         Text("كل رد يستهلك رصيداً بسيطاً: تفريغ + كتابة الرد + تحويله لصوت.", color = TextDim, fontSize = 11.sp)
+    }
+    Spacer(Modifier.height(12.dp))
+    SectionCard {
+        SectionTitle("الرد التلقائي")
+        var autoSend by remember { mutableStateOf(WaInbox.autoSend) }
+        SwitchRow("يرسل الرد بنفسه بدون ما أضغط", autoSend) {
+            autoSend = it
+            WaInbox.autoSend = it
+            if (it) WaInbox.autoPrepare = true
+        }
+        if (autoSend) {
+            val a11y = remember(tick) { com.sawti.studio.wa.WaAutoSendService.isEnabled(context) }
+            Text(
+                "• الرد النصي يُرسل تلقائياً حتى والجوال مقفول.\n• الرد الصوتي يحتاج تفعيل «صوتي — الإرسال التلقائي» من إمكانية الوصول، ويُرسل والشاشة مفتوحة. لو كان الجوال مقفولاً يُرسل أول ما تفتحه.",
+                color = TextDim, fontSize = 12.sp, lineHeight = 18.sp,
+            )
+            Step(5, "تفعيل الإرسال التلقائي (إمكانية الوصول)", a11y,
+                "الإعدادات ← إمكانية الوصول ← التطبيقات المثبّتة ← صوتي — الإرسال التلقائي ← تشغيل. إذا كان مقفلاً: معلومات التطبيق ← ⋮ ← السماح بالإعدادات المقيّدة.") {
+                context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+        }
     }
     Spacer(Modifier.height(12.dp))
     SectionCard {
