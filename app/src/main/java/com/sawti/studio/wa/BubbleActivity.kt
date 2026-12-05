@@ -158,7 +158,7 @@ private fun Panel(onClose: () -> Unit) {
                         ItemCard(
                             item, playing, audio,
                             onSend = {
-                                WaInbox.sendIntent(item)?.let {
+                                (try { WaInbox.sendIntent(item) } catch (_: Exception) { null })?.let {
                                     audio.stop()
                                     try {
                                         context.startActivity(it)

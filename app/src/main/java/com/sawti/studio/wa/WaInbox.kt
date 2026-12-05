@@ -404,7 +404,13 @@ object WaInbox {
                     update(id) { it.copy(status = "queued") }
                     return@launch
                 }
-                val intent = sendIntent(get(id) ?: return@launch) ?: return@launch
+                val intent = try {
+                    sendIntent(get(id) ?: return@launch)
+                } catch (e: Exception) {
+                    log(id, "تعذّر تجهيز الملف للإرسال: ${e.message}")
+                    update(id) { it.copy(error = "تعذّر تجهيز الملف للإرسال") }
+                    null
+                } ?: return@launch
                 val done = WaAutoSendService.arm()
                 log(id, "فتح واتساب على ${if (get(id)?.jid != null) "المحادثة مباشرة" else "قائمة المحادثات (لا يوجد رقم)"}…")
                 try { app.startActivity(intent) } catch (e: Exception) {
