@@ -2202,6 +2202,7 @@
     }
     var WANT = [
       ['اختر الحي', function () { return cityEn; }, false],
+      ['المحافظة', function () { return cityEn; }, false], // Salla takes it in English only (the map fills it in Arabic)
       ['الشارع', streetEn, true],
       ['الرمز البريدي', function () { return postal; }, true],
       ['رقم المبنى', function () { return ''; }, false],
