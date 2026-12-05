@@ -52,10 +52,37 @@ jobs:
         run: |
           mkdir -p /tmp/out && cp -f build.log Sawti.apk /tmp/out/ 2>/dev/null || true
           echo "${{ job.status }} run ${{ github.run_number }} ${{ github.sha }}" > /tmp/out/status.txt
+          cp -f sawti-version.json /tmp/out/ 2>/dev/null || true
           cd /tmp/out && git init -q -b sawti-out
           git -c user.name=ci -c user.email=ci@users.noreply.github.com add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "build ${{ github.run_number }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" sawti-out
+
+      - name: Write update manifest
+        run: |
+          NOTES=$(head -n1 app/update-notes.txt 2>/dev/null || echo "")
+          printf '{"versionCode":%s,"versionName":"1.4.%s","notes":"%s"}' "${{ github.run_number }}" "${{ github.run_number }}" "$NOTES" > sawti-version.json
+          cat sawti-version.json
+
+      - name: Has the public update repo token?
+        id: rel
+        env:
+          T: ${{ secrets.RELEASES_TOKEN }}
+        run: if [ -n "$T" ]; then echo "has=1" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Publish in-app update (fixed links on salla-releases, tag "sawti")
+        if: steps.rel.outputs.has == '1'
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: aborazaniphone-cloud/salla-releases
+          token: ${{ secrets.RELEASES_TOKEN }}
+          tag_name: sawti
+          name: صوتي — آخر نسخة
+          files: |
+            Sawti.apk
+            sawti-version.json
+          make_latest: false
+          overwrite_files: true
 
       - uses: actions/upload-artifact@v4
         with:

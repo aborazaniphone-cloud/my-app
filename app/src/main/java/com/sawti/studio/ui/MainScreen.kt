@@ -18,6 +18,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.RecordVoiceOver
@@ -93,6 +95,7 @@ private val TABS = listOf(
     TabSpec("مغيّر", Icons.Rounded.SettingsVoice),
     TabSpec("صوت←نص", Icons.Rounded.Subtitles),
     TabSpec("عزل", Icons.Rounded.AutoFixHigh),
+    TabSpec("المزيد", Icons.Rounded.Apps),
 )
 
 @Composable
@@ -121,13 +124,14 @@ fun MainScreen(vm: MainViewModel) {
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val t = pendingRecordTab
         pendingRecordTab = null
-        if (granted && t != null) vm.startRecording(t)
+        if (granted && t == AGENT_KEY) vm.startAgent()
+        else if (granted && t != null) vm.startRecording(t)
         else if (!granted) vm.toast("يلزم السماح بالمايكروفون للتسجيل")
     }
     val onRecord: (Int) -> Unit = { t ->
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
-        ) vm.startRecording(t)
+        ) { if (t == AGENT_KEY) vm.startAgent() else vm.startRecording(t) }
         else {
             pendingRecordTab = t
             micPermission.launch(Manifest.permission.RECORD_AUDIO)
@@ -135,6 +139,36 @@ fun MainScreen(vm: MainViewModel) {
     }
 
     var pendingUploadTab by remember { mutableStateOf<Int?>(null) }
+    val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.useUpload(MainViewModel.DUB_TAB, uri)
+    }
+    val onPickMedia: () -> Unit = { mediaPicker.launch(arrayOf("video/*", "audio/*")) }
+
+    // ----- in-app update -----
+    var pendingApk by remember { mutableStateOf<java.io.File?>(null) }
+    val installPermission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val apk = pendingApk
+        if (apk != null && (Build.VERSION.SDK_INT < 26 || context.packageManager.canRequestPackageInstalls())) {
+            try { context.startActivity(vm.installIntent(apk)) } catch (_: Exception) { vm.toast("تعذّر فتح المثبّت") }
+        } else if (apk != null) vm.toast("اسمح لصوتي بتثبيت التطبيقات ثم اضغط تحديث مرة ثانية")
+    }
+    val startUpdate: () -> Unit = {
+        vm.downloadUpdate { apk ->
+            pendingApk = apk
+            if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
+                vm.toast("اسمح لصوتي بتثبيت التحديثات")
+                installPermission.launch(
+                    android.content.Intent(
+                        android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        android.net.Uri.parse("package:" + context.packageName),
+                    )
+                )
+            } else {
+                try { context.startActivity(vm.installIntent(apk)) } catch (_: Exception) { vm.toast("تعذّر فتح المثبّت") }
+            }
+        }
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         val t = pendingUploadTab
         pendingUploadTab = null
@@ -228,6 +262,12 @@ fun MainScreen(vm: MainViewModel) {
                 ) { showSettings = true }
                 Spacer(Modifier.height(14.dp))
             }
+            vm.updateInfo?.let { info ->
+                item(key = "update") {
+                    UpdateBanner(info.versionName, info.notes, vm.updateProgress, startUpdate)
+                    Spacer(Modifier.height(14.dp))
+                }
+            }
             item(key = "wave") {
                 WaveCard(isPlaying = playingKey != null, levels = levels)
                 Spacer(Modifier.height(14.dp))
@@ -245,7 +285,8 @@ fun MainScreen(vm: MainViewModel) {
                             2 -> MusicTab(vm)
                             3 -> StsTab(vm, playingKey, onRecord, onUpload)
                             4 -> SttTab(vm, playingKey, onRecord, onUpload)
-                            else -> IsoTab(vm, playingKey, onRecord, onUpload)
+                            5 -> IsoTab(vm, playingKey, onRecord, onUpload)
+                            else -> MoreTab(vm, playingKey, onRecord, onPickMedia)
                         }
                         Spacer(Modifier.height(18.dp))
                     }
@@ -278,6 +319,19 @@ fun MainScreen(vm: MainViewModel) {
                             catch (_: Exception) { vm.toast("تعذّرت المشاركة") }
                         },
                         onDelete = { vm.deleteResult(item) },
+                        onOpen = {
+                            item.file?.let { f ->
+                                try {
+                                    val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", f)
+                                    context.startActivity(
+                                        android.content.Intent(android.content.Intent.ACTION_VIEW)
+                                            .setDataAndType(uri, com.sawti.studio.data.mimeOf(f).let { m -> if (m == "application/x-subrip") "text/plain" else m })
+                                            .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    )
+                                } catch (_: Exception) { vm.toast("لا يوجد تطبيق لفتح هذا الملف") }
+                            }
+                        },
+                        onSrt = { vm.srtForResult(item) },
                     )
                     Spacer(Modifier.height(10.dp))
                 }
@@ -408,6 +462,13 @@ private fun SettingsDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                 )
                 Spacer(Modifier.height(6.dp))
                 Text("يُحفظ المفتاح مشفّراً على جهازك فقط.", color = TextDim, fontSize = 11.sp)
+                Spacer(Modifier.height(14.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("الإصدار ${com.sawti.studio.BuildConfig.VERSION_NAME}", color = TextDim, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { vm.checkUpdate(manual = true) }, enabled = !vm.updateChecking) {
+                        Text(if (vm.updateChecking) "جاري التحقق…" else "تحقق من التحديث", color = Gold)
+                    }
+                }
             }
         },
         confirmButton = {
@@ -426,4 +487,36 @@ private fun SettingsDialog(vm: MainViewModel, onDismiss: () -> Unit) {
             }
         },
     )
+}
+
+
+@Composable
+private fun UpdateBanner(version: String, notes: String, progress: Float?, onUpdate: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(Brush.horizontalGradient(listOf(Gold.copy(alpha = 0.22f), Purple.copy(alpha = 0.18f))))
+            .border(1.dp, Gold.copy(alpha = 0.6f), RoundedCornerShape(18.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = Gold)
+            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                Text("تحديث جديد متوفر", color = TextMain, fontWeight = FontWeight.Bold, fontFamily = AppFonts.heading)
+                Text("الإصدار $version" + if (notes.isNotBlank()) " — $notes" else "", color = TextDim, fontSize = 12.sp, maxLines = 2)
+            }
+        }
+        if (progress != null) {
+            androidx.compose.material3.LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)),
+                color = Gold, trackColor = Border, drawStopIndicator = {},
+            )
+            Text("جاري التنزيل… ${(progress * 100).toInt()}%", color = TextDim, fontSize = 12.sp)
+        } else {
+            GoldButton("حدّث الآن", "…", busy = false, onClick = onUpdate)
+        }
+    }
 }

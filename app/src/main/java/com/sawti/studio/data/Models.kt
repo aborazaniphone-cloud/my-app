@@ -20,7 +20,51 @@ enum class Tool(val label: String, val tab: Int) {
     ISO("عزل الضوضاء", 5),
     DIALOGUE("حوار", 0),
     CLONE("استنساخ صوت", 0),
+    DESIGN("تصميم صوت", 6),
+    DUB("دبلجة", 6),
+    SRT("ترجمة SRT", 6),
+    DICT("قاموس النطق", 6),
+    IMAGE("صورة", 6),
+    VIDEO("فيديو", 6),
+    AGENT("المساعد الصوتي", 6),
 }
+
+fun fileKind(f: java.io.File?): String = when (f?.extension?.lowercase()) {
+    null -> "none"
+    "png", "jpg", "jpeg", "webp" -> "image"
+    "mp4", "webm", "mov" -> "video"
+    "srt", "vtt", "txt" -> "text"
+    else -> "audio"
+}
+
+fun mimeOf(f: java.io.File): String = when (f.extension.lowercase()) {
+    "png" -> "image/png"
+    "jpg", "jpeg" -> "image/jpeg"
+    "webp" -> "image/webp"
+    "mp4" -> "video/mp4"
+    "webm" -> "video/webm"
+    "flac" -> "audio/flac"
+    "wav" -> "audio/wav"
+    "srt" -> "application/x-subrip"
+    "txt" -> "text/plain"
+    else -> "audio/mpeg"
+}
+
+val DUB_LANGUAGES = listOf(
+    "en" to "الإنجليزية", "ar" to "العربية", "fr" to "الفرنسية", "es" to "الإسبانية",
+    "de" to "الألمانية", "tr" to "التركية", "ur" to "الأردية", "hi" to "الهندية",
+    "id" to "الإندونيسية", "ms" to "الماليزية", "fil" to "الفلبينية", "ru" to "الروسية",
+    "zh" to "الصينية", "ja" to "اليابانية", "ko" to "الكورية", "it" to "الإيطالية", "pt" to "البرتغالية",
+)
+
+val DESIGN_PRESETS = listOf(
+    "راوي خليجي" to "A deep, warm, middle-aged Gulf Arabic male narrator with a calm and confident tone, perfect for documentaries.",
+    "مذيعة أخبار" to "A clear, professional young Arabic female news anchor, crisp articulation, neutral Modern Standard Arabic accent.",
+    "شيخ حكيم" to "An elderly wise Arabic man with a slightly raspy, gentle, slow and thoughtful voice.",
+    "شاب حماسي" to "An energetic young Saudi man, upbeat and excited, great for social media ads.",
+    "طفل" to "A cheerful curious child around 8 years old, high-pitched and playful, speaking Arabic.",
+    "صوت فخم للإعلانات" to "A luxurious deep male voice for premium car and perfume commercials, slow, smooth and rich.",
+)
 
 /** One line of a two-speaker dialogue; speaker is 0 (أ) or 1 (ب). */
 data class DialogueLine(val id: Long, val speaker: Int, val text: String)
@@ -53,9 +97,10 @@ data class AudioInput(val file: File, val label: String, val mime: String)
 class ApiException(message: String) : Exception(message)
 
 val TTS_MODELS = listOf(
-    "eleven_multilingual_v2" to "Multilingual v2 — أفضل للعربي",
-    "eleven_v3" to "Eleven v3 — الأكثر تعبيراً",
-    "eleven_turbo_v2_5" to "Turbo v2.5 — سريع",
+    "eleven_v4" to "Eleven v4 — الأحدث وأعلى جودة ⭐",
+    "eleven_v4_turbo" to "Eleven v4 Turbo — سريع وجديد",
+    "eleven_multilingual_v2" to "Multilingual v2 — ثابت للعربي",
+    "eleven_v3" to "Eleven v3 — تعبيري",
     "eleven_flash_v2_5" to "Flash v2.5 — الأسرع",
 )
 

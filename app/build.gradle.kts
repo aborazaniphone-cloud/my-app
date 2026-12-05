@@ -17,8 +17,10 @@ android {
         applicationId = "com.sawti.studio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3"
+        // CI build number drives the version so every build is a valid in-app update.
+        val run = (System.getenv("GITHUB_RUN_NUMBER") ?: "5").toInt()
+        versionCode = run
+        versionName = "1.4.$run"
         buildConfigField("String", "DEFAULT_API_KEY", "\"${prop("ELEVEN_API_KEY")}\"")
     }
 

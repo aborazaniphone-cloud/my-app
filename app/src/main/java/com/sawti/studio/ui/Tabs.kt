@@ -177,12 +177,13 @@ private fun VoicePickerCard(
             )
         }
         val filtered = vm.voices.filter {
-            when (vm.genderFilter) {
+            val byGender = when (vm.genderFilter) {
                 "male" -> it.gender.equals("male", true)
                 "female" -> it.gender.equals("female", true)
                 "mine" -> it.cloned
                 else -> true
             }
+            byGender && (vm.collectionFilter == null || it.id in vm.collectionVoiceIds)
         }
         Row(
             Modifier.horizontalScroll(rememberScrollState()),
@@ -194,6 +195,20 @@ private fun VoicePickerCard(
             Pill("نسائي", vm.genderFilter == "female", Gold) { vm.genderFilter = "female" }
             if (vm.voices.any { it.cloned }) Pill("⭐ أصواتي", vm.genderFilter == "mine", Gold) { vm.genderFilter = "mine" }
             Text("${filtered.size} صوت ⇠⇢", color = TextDim, fontSize = 11.sp)
+        }
+        if (vm.collections.isNotEmpty()) {
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("📁", fontSize = 14.sp)
+                vm.collections.forEach { (id, title) ->
+                    Pill(title, vm.collectionFilter == id, Purple) {
+                        vm.selectCollection(if (vm.collectionFilter == id) null else id)
+                    }
+                }
+            }
         }
         val selectedId = vm.selectedVoice?.id
         val rowState = rememberLazyListState()
@@ -646,6 +661,7 @@ fun SttTab(vm: MainViewModel, playingKey: String?, onRecord: (Int) -> Unit, onUp
     AudioInputCard(vm, Tool.STT.tab, playingKey, onRecord, onUpload)
     Spacer(Modifier.height(12.dp))
     SectionCard {
+        SwitchRow("فصل المتكلمين (للاجتماعات والمقابلات)", vm.sttDiarize) { vm.sttDiarize = it }
         GoldButton("حوّل إلى نص", "جاري التفريغ…", busy = vm.busyTool == Tool.STT,
             enabled = vm.busyTool == null && vm.inputs[Tool.STT.tab] != null, onClick = vm::transcribe)
         if (vm.sttText.isNotBlank()) {
@@ -662,13 +678,16 @@ fun SttTab(vm: MainViewModel, playingKey: String?, onRecord: (Int) -> Unit, onUp
                         .padding(12.dp),
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SmallOutlineButton(
                     "نسخ النص",
                     icon = { Icon(Icons.Rounded.ContentCopy, null, tint = Purple, modifier = Modifier.size(16.dp)) },
                 ) {
                     clipboard.setText(AnnotatedString(vm.sttText))
                     vm.toast("تم نسخ النص")
+                }
+                if (vm.sttWords.isNotEmpty()) {
+                    SmallOutlineButton("ملف ترجمة SRT", color = Success) { vm.srtFromStt() }
                 }
                 SmallOutlineButton(
                     "حوّله لصوت",

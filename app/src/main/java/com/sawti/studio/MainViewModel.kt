@@ -8,6 +8,9 @@ import androidx.core.content.FileProvider
 import org.json.JSONArray
 import org.json.JSONObject
 import com.sawti.studio.data.DialogueLine
+import com.sawti.studio.data.DUB_LANGUAGES
+import com.sawti.studio.data.fileKind
+import com.sawti.studio.data.mimeOf
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -87,7 +90,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- TTS ----------
     var ttsText by mutableStateOf("")
-    var ttsModel by mutableStateOf(prefs.getString("model", "eleven_multilingual_v2")!!)
+    var ttsModel by mutableStateOf(prefs.getString("model", "eleven_v4")!!.let { if (it == "eleven_turbo_v2_5") "eleven_v4_turbo" else it })
         private set
     var stability by mutableFloatStateOf(0.5f)
     var similarity by mutableFloatStateOf(0.75f)
@@ -144,6 +147,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        agentSession?.stop()
         audio.release()
         recorder.cancel()
     }
@@ -196,6 +200,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 voicesLoading = false
                 if (voices.none { it.id == selectedVoiceId }) selectedVoiceId = voices.firstOrNull()?.id
             }
+            try { collections = api.collections() } catch (_: Exception) { collections = emptyList() }
         }
     }
 
@@ -249,14 +254,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun newOutFile(tool: Tool) =
-        File(File(ctx.filesDir, "results").apply { mkdirs() }, "${tool.name.lowercase()}_${System.currentTimeMillis()}.mp3")
+    private fun newOutFile(tool: Tool, ext: String = "mp3") =
+        File(File(ctx.filesDir, "results").apply { mkdirs() }, "${tool.name.lowercase()}_${System.currentTimeMillis()}.$ext")
 
     private fun addResult(tool: Tool, voice: String?, text: String, file: File?, reusable: Boolean) {
         val item = ResultItem(System.currentTimeMillis(), tool, voice, System.currentTimeMillis(), text, file, reusable)
         results.add(0, item)
         saveResults()
-        if (file != null) audio.play(resultKey(item), file.absolutePath)
+        if (file != null && fileKind(file) == "audio") audio.play(resultKey(item), file.absolutePath)
     }
 
     // ---------- persistence ----------
@@ -315,7 +320,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val send = Intent(Intent.ACTION_SEND)
         if (f != null) {
             val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
-            send.type = "audio/mpeg"
+            send.type = mimeOf(f)
             send.putExtra(Intent.EXTRA_STREAM, uri)
             send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         } else {
@@ -352,9 +357,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             dialogueLines[idx] = l.copy(text = (l.text.trimEnd() + " " + tag + " ").trimStart())
         } else {
             ttsText = (ttsText.trimEnd() + " " + tag + " ").trimStart()
-            if (ttsModel != "eleven_v3") {
-                selectModel("eleven_v3")
-                toast("بدّلنا النموذج إلى v3 لأن وسوم المشاعر تعمل معه")
+            if (ttsModel !in setOf("eleven_v3", "eleven_v4", "eleven_v4_turbo")) {
+                selectModel("eleven_v4")
+                toast("بدّلنا النموذج إلى v4 لأن وسوم المشاعر تعمل معه")
             }
         }
     }
@@ -436,7 +441,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (voice == null) return toast("اختر صوتاً أولاً")
         runTask(Tool.TTS) {
             val out = newOutFile(Tool.TTS)
-            api.textToSpeech(voice.id, text, ttsModel, stability, similarity, style, speed, out)
+            api.textToSpeech(voice.id, text, ttsModel, stability, similarity, style, speed, out, activeDictionary())
             addResult(Tool.TTS, voice.name, text, out, true)
             refreshCredits()
         }
@@ -478,7 +483,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun transcribe() {
         val input = inputs[Tool.STT.tab] ?: return toast("سجّل أو ارفع ملفاً صوتياً أولاً")
         runTask(Tool.STT) {
-            val (text, lang) = api.speechToText(input)
+            val (raw, lang, words) = api.speechToTextDetailed(input, sttDiarize)
+            sttWords = words
+            val text = if (sttDiarize && words.any { it.speaker != null }) speakerTranscript(words) else raw
             sttText = text
             sttLanguage = languageName(lang)
             if (text.isBlank()) toast("لم يُتعرّف على كلام في الملف")
@@ -629,14 +636,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun saveToDownloads(item: ResultItem) {
         val src = item.file ?: return
         viewModelScope.launch {
-            val name = "Sawti_${item.tool.name.lowercase()}_${item.id}.mp3"
+            val name = "Sawti_${item.tool.name.lowercase()}_${item.id}.${src.extension}"
             val ok = withContext(Dispatchers.IO) {
                 try {
                     if (Build.VERSION.SDK_INT >= 29) {
                         val cr = ctx.contentResolver
                         val values = ContentValues().apply {
                             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-                            put(MediaStore.MediaColumns.MIME_TYPE, "audio/mpeg")
+                            put(MediaStore.MediaColumns.MIME_TYPE, mimeOf(src))
                             put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
                             put(MediaStore.MediaColumns.IS_PENDING, 1)
                         }
@@ -661,8 +668,454 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // =====================================================================
+    // v1.4: More tools
+    // =====================================================================
+
+    var moreTool by mutableStateOf<Tool?>(null)
+
+    // ---------- collections ----------
+    var collections by mutableStateOf<List<Pair<String, String>>>(emptyList())
+        private set
+    var collectionFilter by mutableStateOf<String?>(null)
+        private set
+    var collectionVoiceIds by mutableStateOf<Set<String>>(emptySet())
+        private set
+
+    fun selectCollection(id: String?) {
+        collectionFilter = id
+        collectionVoiceIds = emptySet()
+        if (id == null) return
+        genderFilter = "all"
+        viewModelScope.launch {
+            try { collectionVoiceIds = api.collectionVoiceIds(id) }
+            catch (e: ApiException) { toast(e.message ?: "تعذّر جلب المجموعة"); collectionFilter = null }
+        }
+    }
+
+    // ---------- STT extras / SRT ----------
+    var sttDiarize by mutableStateOf(false)
+    var sttWords by mutableStateOf<List<ElevenApi.SttWord>>(emptyList())
+        private set
+
+    private fun speakerTranscript(words: List<ElevenApi.SttWord>): String {
+        val sb = StringBuilder()
+        var current: String? = null
+        val names = mutableMapOf<String, Int>()
+        words.forEach { w ->
+            val sp = w.speaker ?: current
+            if (sp != null && sp != current) {
+                val n = names.getOrPut(sp) { names.size + 1 }
+                if (sb.isNotEmpty()) sb.append("\n\n")
+                sb.append("المتحدث ").append(n).append(": ")
+                current = sp
+            }
+            sb.append(w.text)
+        }
+        return sb.toString().replace(Regex(" {2,}"), " ").trim()
+    }
+
+    private fun srtTime(t: Double): String {
+        val ms = (t * 1000).toLong().coerceAtLeast(0)
+        return "%02d:%02d:%02d,%03d".format(java.util.Locale.US, ms / 3_600_000, (ms / 60_000) % 60, (ms / 1000) % 60, ms % 1000)
+    }
+
+    /** Groups words into subtitle cues of ~7 words / 3.5 s. */
+    private fun buildSrt(words: List<ElevenApi.SttWord>): String {
+        val real = words.filter { it.text.isNotBlank() }
+        val sb = StringBuilder()
+        var i = 0
+        var n = 1
+        while (i < real.size) {
+            val start = real[i].start
+            var j = i
+            while (j + 1 < real.size && j - i < 7 && real[j + 1].end - start < 3.5) j++
+            val line = real.subList(i, j + 1).joinToString(" ") { it.text.trim() }
+            sb.append(n++).append('\n').append(srtTime(start)).append(" --> ").append(srtTime(real[j].end))
+                .append('\n').append(line).append("\n\n")
+            i = j + 1
+        }
+        return sb.toString()
+    }
+
+    fun srtFromStt() {
+        if (sttWords.isEmpty()) return toast("فرّغ مقطعاً أولاً")
+        val out = newOutFile(Tool.SRT, "srt")
+        out.writeText(buildSrt(sttWords))
+        addResult(Tool.SRT, null, "ترجمة SRT من التفريغ (${sttWords.count { it.text.isNotBlank() }} كلمة)", out, false)
+        toast("تم إنشاء ملف الترجمة ✓ — تجده في النتائج")
+    }
+
+    /** Forced alignment for a generated voice result -> SRT. */
+    fun srtForResult(item: ResultItem) {
+        val f = item.file ?: return
+        if (fileKind(f) != "audio" || item.text.isBlank()) return toast("هذه النتيجة بدون نص")
+        runTask(Tool.SRT) {
+            val words = api.forcedAlignment(f, mimeOf(f), item.text.replace(Regex("\\[[^\\]]*\\]"), " "))
+            val out = newOutFile(Tool.SRT, "srt")
+            out.writeText(buildSrt(words))
+            addResult(Tool.SRT, item.voiceName, "ترجمة SRT: " + item.text.take(60), out, false)
+            toast("تم إنشاء ملف الترجمة ✓")
+        }
+    }
+
+    // ---------- voice design ----------
+    var designDescription by mutableStateOf("")
+    var designText by mutableStateOf("مرحباً بكم، هذا صوتي الجديد الذي صممته بالذكاء الاصطناعي. أتمنى أن يعجبكم، وأن يكون مناسباً لإعلاناتكم وقصصكم ومقاطعكم القادمة.")
+    var designModel by mutableStateOf("eleven_ttv_v3")
+    var designEnhance by mutableStateOf(true)
+    var designPreviews by mutableStateOf<List<Pair<String, File>>>(emptyList())
+        private set
+    var designPick by mutableStateOf<String?>(null)
+    var designName by mutableStateOf("")
+
+    fun designVoice() {
+        val d = designDescription.trim()
+        if (d.length < 20) return toast("اكتب وصفاً أطول للصوت (20 حرفاً على الأقل)")
+        val t = designText.trim()
+        if (t.isNotEmpty() && t.length < 100) return toast("نص التجربة يجب أن يكون 100 حرف على الأقل، أو اتركه فارغاً")
+        runTask(Tool.DESIGN) {
+            designPreviews.forEach { it.second.delete() }
+            designPreviews = emptyList()
+            designPick = null
+            val previews = api.designVoice(d, t.take(1000).ifBlank { null }, designModel, designEnhance)
+            val dir = File(ctx.cacheDir, "design").apply { mkdirs() }
+            designPreviews = previews.mapIndexed { i, p ->
+                val f = File(dir, "preview_${System.currentTimeMillis()}_$i.mp3")
+                f.writeBytes(p.audio)
+                p.generatedVoiceId to f
+            }
+            designPreviews.firstOrNull()?.let { (id, f) -> designPick = id; audio.play("design_$id", f.absolutePath) }
+            refreshCredits()
+        }
+    }
+
+    fun saveDesign() {
+        val id = designPick ?: return toast("اختر واحدة من العيّنات")
+        val name = designName.trim().ifBlank { return toast("اكتب اسماً للصوت") }
+        runTask(Tool.DESIGN) {
+            val voiceId = api.saveDesignedVoice(name, designDescription.trim(), id)
+            rememberMyVoice(voiceId, name)
+            val v = Voice(voiceId, name, null, "صوت مصمَّم بالوصف", null, cloned = true)
+            voices = listOf(v) + voices.filter { it.id != voiceId }
+            selectVoice(voiceId)
+            designPreviews.forEach { it.second.delete() }
+            designPreviews = emptyList()
+            designPick = null
+            designName = ""
+            toast("تم حفظ صوت «$name» واختياره ✓")
+            loadVoices()
+        }
+    }
+
+    // ---------- dubbing ----------
+    var dubTarget by mutableStateOf("en")
+    var dubSource by mutableStateOf("")
+    var dubStatus by mutableStateOf<String?>(null)
+        private set
+
+    fun dub() {
+        val input = inputs[DUB_TAB] ?: return toast("اختر ملف فيديو أو صوت أولاً")
+        runTask(Tool.DUB) {
+            dubStatus = "جاري رفع الملف…"
+            val project = api.createDubProject(input, dubTarget, dubSource.ifBlank { null })
+            val started = System.currentTimeMillis()
+            var url: String? = null
+            while (System.currentTimeMillis() - started < 30 * 60_000) {
+                delay(6000)
+                val st = api.dubStatus(project)
+                dubStatus = when {
+                    st.project == "queued" || st.project == "preparing" -> "جاري تحليل الملف…"
+                    st.target == "queued" -> "في الطابور…"
+                    st.target == "processing" -> "جاري الدبلجة… (قد تأخذ عدة دقائق)"
+                    else -> "جاري المعالجة…"
+                }
+                if (st.project == "failed" || st.target == "failed") throw ApiException("فشلت الدبلجة: ${st.error ?: "خطأ غير معروف"}")
+                if (st.target == "completed" && st.audioUrl != null) { url = st.audioUrl; break }
+            }
+            if (url == null) throw ApiException("الدبلجة أخذت وقتاً طويلاً، حاول لاحقاً")
+            dubStatus = "جاري تنزيل الصوت المدبلج…"
+            val out = newOutFile(Tool.DUB, "flac")
+            api.download(url, out)
+            val lang = DUB_LANGUAGES.firstOrNull { it.first == dubTarget }?.second ?: dubTarget
+            addResult(Tool.DUB, null, "دبلجة «${input.label}» إلى $lang", out, false)
+            refreshCredits()
+        }
+    }
+
+    fun clearDubStatus() { dubStatus = null }
+
+    // ---------- pronunciation dictionary ----------
+    val dictRules = mutableStateListOf<Pair<String, String>>()
+    var dictEnabled by mutableStateOf(prefs.getBoolean("dict_enabled", true))
+        private set
+    var dictWord by mutableStateOf("")
+    var dictAlias by mutableStateOf("")
+
+    private fun loadDictionary() {
+        try {
+            val arr = JSONArray(prefs.getString("dict_rules", "[]"))
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                dictRules.add(o.getString("w") to o.getString("a"))
+            }
+        } catch (_: Exception) { }
+    }
+
+    private fun saveDictionaryLocal() {
+        val arr = JSONArray()
+        dictRules.forEach { arr.put(JSONObject().put("w", it.first).put("a", it.second)) }
+        prefs.edit().putString("dict_rules", arr.toString()).apply()
+    }
+
+    private fun activeDictionary(): Pair<String, String>? {
+        if (!dictEnabled || dictRules.isEmpty()) return null
+        val id = prefs.getString("dict_id", null) ?: return null
+        val ver = prefs.getString("dict_version", null) ?: return null
+        return id to ver
+    }
+
+    fun setDictEnabled(on: Boolean) {
+        dictEnabled = on
+        prefs.edit().putBoolean("dict_enabled", on).apply()
+    }
+
+    fun addDictRule() {
+        val w = dictWord.trim()
+        val a = dictAlias.trim()
+        if (w.isEmpty() || a.isEmpty()) return toast("اكتب الكلمة وطريقة نطقها")
+        runTask(Tool.DICT) {
+            val id = prefs.getString("dict_id", null)
+            val version = if (id == null) {
+                val (newId, ver) = api.createDictionary(listOf(w to a))
+                prefs.edit().putString("dict_id", newId).apply()
+                ver
+            } else api.addDictionaryRules(id, listOf(w to a))
+            prefs.edit().putString("dict_version", version).apply()
+            dictRules.removeAll { it.first == w }
+            dictRules.add(0, w to a)
+            saveDictionaryLocal()
+            dictWord = ""; dictAlias = ""
+            toast("أُضيفت القاعدة ✓")
+        }
+    }
+
+    fun removeDictRule(word: String) {
+        val id = prefs.getString("dict_id", null)
+        runTask(Tool.DICT) {
+            if (id != null) {
+                val ver = api.removeDictionaryRules(id, listOf(word))
+                prefs.edit().putString("dict_version", ver).apply()
+            }
+            dictRules.removeAll { it.first == word }
+            saveDictionaryLocal()
+        }
+    }
+
+    // ---------- image & video ----------
+    var mediaKind by mutableStateOf("image")
+    var mediaPrompt by mutableStateOf("")
+    var mediaAspect by mutableStateOf("1:1")
+    var mediaImageModel by mutableStateOf("gemini-3.1-flash-image")
+    var mediaVideoModel by mutableStateOf("bytedance-seedance-v2-fast")
+    var mediaStatus by mutableStateOf<String?>(null)
+        private set
+
+    fun generateMedia() {
+        val prompt = mediaPrompt.trim()
+        if (prompt.isEmpty()) return toast("اكتب وصف ما تريد إنشاءه")
+        val video = mediaKind == "video"
+        val tool = if (video) Tool.VIDEO else Tool.IMAGE
+        runTask(tool) {
+            mediaStatus = "جاري الإرسال…"
+            val body = JSONObject().put("prompt", prompt)
+            if (video) {
+                body.put("model_id", mediaVideoModel)
+                val veo = mediaVideoModel.startsWith("veo")
+                body.put("aspect_ratio", if (veo && mediaAspect == "1:1") "16:9" else mediaAspect)
+                body.put("duration_secs", if (veo) 6 else 5)
+            } else {
+                body.put("model_id", mediaImageModel)
+                body.put("aspect_ratio", mediaAspect)
+            }
+            val kind = if (video) "video" else "image"
+            val id = api.flowsCreate(kind, body)
+            val started = System.currentTimeMillis()
+            var state: ElevenApi.FlowState? = null
+            while (System.currentTimeMillis() - started < 15 * 60_000) {
+                delay(if (video) 5000 else 2500)
+                val st = api.flowsGet(kind, id)
+                mediaStatus = if (st.status == "pending") "في الطابور…" else if (video) "جاري إنشاء الفيديو… (دقيقة أو أكثر)" else "جاري الرسم…"
+                if (st.status == "failed") throw ApiException("فشل الإنشاء: ${st.error ?: "خطأ غير معروف"}")
+                if (st.status == "completed" && st.url != null) { state = st; break }
+            }
+            val done = state ?: throw ApiException("أخذ وقتاً طويلاً، حاول لاحقاً")
+            mediaStatus = "جاري التنزيل…"
+            val ext = when {
+                done.mime.contains("png") -> "png"
+                done.mime.contains("webp") -> "webp"
+                done.mime.contains("jpeg") || done.mime.contains("jpg") -> "jpg"
+                done.mime.contains("mp4") || video -> "mp4"
+                else -> "png"
+            }
+            val out = newOutFile(tool, ext)
+            api.download(done.url!!, out)
+            addResult(tool, null, prompt, out, false)
+            refreshCredits()
+        }
+    }
+
+    fun clearMediaStatus() { mediaStatus = null }
+
+    // ---------- voice agent ----------
+    var agentPrompt by mutableStateOf(
+        prefs.getString(
+            "agent_prompt",
+            "أنت مساعد ودود وخفيف الدم تتكلم باللهجة السعودية البيضاء. تجاوب باختصار وبوضوح، وتساعد المستخدم في أي سؤال."
+        )!!
+    )
+    var agentFirst by mutableStateOf(prefs.getString("agent_first", "هلا والله! وش أقدر أخدمك فيه اليوم؟")!!)
+    var agentActive by mutableStateOf(false)
+        private set
+    var agentStatus by mutableStateOf("")
+        private set
+    var agentSpeaking by mutableStateOf(false)
+        private set
+    var agentMuted by mutableStateOf(false)
+        private set
+    val agentMessages = mutableStateListOf<Pair<String, String>>()
+    private var agentSession: com.sawti.studio.audio.AgentSession? = null
+
+    fun startAgent() {
+        if (agentActive) return
+        val voice = selectedVoice ?: return toast("اختر صوتاً من التبويب الأول")
+        audio.stop()
+        if (recordingTab != null) stopRecording()
+        agentActive = true
+        agentMuted = false
+        agentMessages.clear()
+        agentStatus = "جاري تجهيز المساعد…"
+        viewModelScope.launch {
+            try {
+                val sig = "${voice.id}|$agentPrompt|$agentFirst"
+                var agentId = prefs.getString("agent_id", null)
+                if (agentId == null || prefs.getString("agent_sig", null) != sig) {
+                    agentId = api.createAgent("Sawti — ${voice.name}", agentPrompt.trim(), agentFirst.trim(), voice.id, "ar")
+                    prefs.edit().putString("agent_id", agentId).putString("agent_sig", sig)
+                        .putString("agent_prompt", agentPrompt).putString("agent_first", agentFirst).apply()
+                }
+                val url = api.agentSignedUrl(agentId)
+                val main = android.os.Handler(android.os.Looper.getMainLooper())
+                val session = com.sawti.studio.audio.AgentSession(
+                    ctx, api.client,
+                    onStatus = { st -> main.post { agentStatus = st } },
+                    onMessage = { role, text -> main.post { agentMessages.add(role to text) } },
+                    onSpeaking = { sp -> main.post { agentSpeaking = sp } },
+                    onEnded = { err ->
+                        main.post {
+                            agentActive = false
+                            agentSpeaking = false
+                            agentSession = null
+                            agentStatus = err ?: "انتهت المحادثة"
+                            refreshCredits()
+                        }
+                    },
+                )
+                agentSession = session
+                session.start(url)
+            } catch (e: ApiException) {
+                agentActive = false
+                agentStatus = e.message ?: "تعذّر بدء المحادثة"
+                toast(agentStatus)
+            } catch (e: Exception) {
+                agentActive = false
+                agentStatus = "تعذّر بدء المحادثة"
+            }
+        }
+    }
+
+    fun stopAgent() {
+        agentSession?.stop()
+        agentSession = null
+        agentActive = false
+    }
+
+    fun toggleAgentMute() {
+        agentMuted = !agentMuted
+        agentSession?.setMuted(agentMuted)
+    }
+
+    // ---------- in-app update ----------
+    data class UpdateInfo(val versionCode: Int, val versionName: String, val notes: String)
+
+    var updateInfo by mutableStateOf<UpdateInfo?>(null)
+        private set
+    var updateProgress by mutableStateOf<Float?>(null)
+        private set
+    var updateChecking by mutableStateOf(false)
+        private set
+
+    fun checkUpdate(manual: Boolean) {
+        if (updateChecking) return
+        updateChecking = true
+        viewModelScope.launch {
+            try {
+                val txt = api.fetchText(UPDATE_BASE + "sawti-version.json?t=" + System.currentTimeMillis())
+                val o = JSONObject(txt)
+                val info = UpdateInfo(o.getInt("versionCode"), o.optString("versionName"), o.optString("notes"))
+                if (info.versionCode > BuildConfig.VERSION_CODE) {
+                    updateInfo = info
+                    if (manual) toast("يوجد تحديث جديد: ${info.versionName}")
+                } else {
+                    updateInfo = null
+                    if (manual) toast("أنت على آخر نسخة ✓ (${BuildConfig.VERSION_NAME})")
+                }
+            } catch (e: Exception) {
+                if (manual) toast("تعذّر التحقق من التحديث")
+            } finally {
+                updateChecking = false
+            }
+        }
+    }
+
+    /** Downloads the new APK; calls onReady with the file when done. */
+    fun downloadUpdate(onReady: (File) -> Unit) {
+        if (updateProgress != null) return
+        updateProgress = 0f
+        viewModelScope.launch {
+            try {
+                val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }
+                dir.listFiles()?.forEach { it.delete() }
+                val out = File(dir, "Sawti.apk")
+                api.download(UPDATE_BASE + "Sawti.apk?t=" + System.currentTimeMillis(), out) { p ->
+                    viewModelScope.launch { updateProgress = p }
+                }
+                updateProgress = null
+                onReady(out)
+            } catch (e: Exception) {
+                updateProgress = null
+                toast((e as? ApiException)?.message ?: "تعذّر تنزيل التحديث")
+            }
+        }
+    }
+
+    fun installIntent(apk: File): Intent {
+        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", apk)
+        return Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    // Runs after every property above is initialised.
+    init {
+        loadDictionary()
+        checkUpdate(manual = false)
+    }
+
     companion object {
         const val CLONE_TAB = 6
+        const val DUB_TAB = 7
+        const val UPDATE_BASE = "https://github.com/aborazaniphone-cloud/salla-releases/releases/download/sawti/"
 
         fun formatSeconds(s: Int) = "%d:%02d".format(s / 60, s % 60)
 
