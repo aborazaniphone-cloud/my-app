@@ -60,6 +60,28 @@ class WaAutoSendService : AccessibilityService() {
         tryClick(pkg)
     }
 
+    /**
+     * After the reply is sent WhatsApp is inside the customer's chat: tap Play on their voice notes
+     * there (no reopening by number), then go back. Without a play request, just go back.
+     */
+    private fun afterSend(pkg: String) {
+        if (playPending == null) {
+            handler.postDelayed({ performGlobalAction(GLOBAL_ACTION_BACK) }, 1200)
+            return
+        }
+        playArmedUntil = System.currentTimeMillis() + 7000
+        handler.postDelayed({ if (!playing && System.currentTimeMillis() < playArmedUntil) tryPlay(pkg) }, 1500)
+        handler.postDelayed({
+            val p = playPending
+            if (p != null && !p.isCompleted && !playing) {
+                playArmedUntil = 0L
+                playPending = null
+                p.complete(0)
+                performGlobalAction(GLOBAL_ACTION_BACK)
+            }
+        }, 7000)
+    }
+
     // ---------------- "listened" marking ----------------
 
     @Volatile private var playing = false
@@ -151,8 +173,8 @@ class WaAutoSendService : AccessibilityService() {
                     if (d != null && !d.isCompleted) {
                         armedUntil = 0L
                         pending = null
-                        performGlobalAction(GLOBAL_ACTION_BACK)
-                        handler.postDelayed({ d.complete(true) }, 200)
+                        d.complete(true)
+                        afterSend(pkg)
                     }
                 }, 2600)
                 return
@@ -160,9 +182,8 @@ class WaAutoSendService : AccessibilityService() {
             armedUntil = 0L
             val d = pending
             pending = null
-            // Leave WhatsApp and go back to what the user was doing.
-            handler.postDelayed({ performGlobalAction(GLOBAL_ACTION_BACK) }, 1200)
-            handler.postDelayed({ d?.complete(true) }, 1300)
+            d?.complete(true)
+            afterSend(pkg)
         }
     }
 
@@ -230,13 +251,19 @@ class WaAutoSendService : AccessibilityService() {
         }
 
         /** Arms the auto-tap for [ms]; the returned deferred completes true once Send was tapped. */
-        fun arm(ms: Long = 12_000): CompletableDeferred<Boolean> {
+        fun arm(ms: Long = 12_000, playAfter: Boolean = false): CompletableDeferred<Boolean> {
             val d = CompletableDeferred<Boolean>()
             pending?.complete(false)
             pending = d
+            playPending?.complete(0)
+            playPending = if (playAfter) CompletableDeferred() else null
+            playArmedUntil = 0L
             armedUntil = System.currentTimeMillis() + ms
             return d
         }
+
+        /** Result of the play pass that follows a send armed with playAfter (number of voice notes played). */
+        fun playResult(): CompletableDeferred<Int>? = playPending
 
         fun disarm() {
             playArmedUntil = 0L

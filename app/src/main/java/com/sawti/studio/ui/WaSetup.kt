@@ -193,7 +193,10 @@ fun WaSetupTool(vm: MainViewModel) {
                 ) {
                     Column(Modifier.weight(1f)) {
                         if (name.isNotBlank()) Text(name, color = TextMain, fontSize = 14.sp)
-                        if (n.firstOrNull()?.isDigit() == true) Text("+$n", color = TextDim, fontSize = 12.sp)
+                        when {
+                            n.startsWith("lid:") -> Text("معرّف واتساب (رقمه مخفي)", color = TextDim, fontSize = 12.sp)
+                            n.firstOrNull()?.isDigit() == true -> Text("+$n", color = TextDim, fontSize = 12.sp)
+                        }
                     }
                     androidx.compose.material3.IconButton(onClick = { WaInbox.removeFromScope(n); list = WaInbox.scopeList() }) {
                         Icon(androidx.compose.material.icons.Icons.Rounded.Close, contentDescription = "حذف", tint = TextDim)
@@ -209,7 +212,7 @@ fun WaSetupTool(vm: MainViewModel) {
                     if (known.isEmpty()) DropdownMenuItem(text = { Text("لا يوجد — تظهر هنا الأسماء بعد وصول رسائل منها", color = TextDim) }, onClick = { open = false })
                     known.forEach { (name, n) ->
                         DropdownMenuItem(
-                            text = { Text("$name  ·  +$n", color = TextMain) },
+                            text = { Text(if (n.startsWith("lid:")) name else "$name  ·  +$n", color = TextMain) },
                             onClick = { WaInbox.addToScope(n, name); list = WaInbox.scopeList(); open = false },
                         )
                     }

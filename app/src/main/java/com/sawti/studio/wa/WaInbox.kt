@@ -106,7 +106,14 @@ object WaInbox {
     /** Listed numbers for the scope, as digits ("9665…"), with a display name. */
     fun scopeList(): List<Pair<String, String>> = try {
         val a = org.json.JSONArray(prefs.getString("wa_scope_list", "[]"))
-        (0 until a.length()).map { a.getJSONObject(it).let { o -> o.getString("n") to o.optString("name") } }
+        val lids = knownChats().map { it.second }.filter { it.endsWith("@lid") }.map { it.substringBefore('@') }.toSet()
+        (0 until a.length()).map {
+            a.getJSONObject(it).let { o ->
+                val n = o.getString("n")
+                // Older entries saved a hidden id as if it were a phone number: fix the label.
+                (if (n in lids) "lid:$n" else n) to o.optString("name")
+            }
+        }
     } catch (_: Exception) { emptyList() }
 
     private fun saveScopeList(list: List<Pair<String, String>>) {
@@ -116,7 +123,7 @@ object WaInbox {
     }
 
     fun addToScope(number: String, name: String) {
-        val n = normalizeNumber(number) ?: return
+        val n = (if (number.startsWith("lid:")) number else normalizeNumber(number)) ?: return
         saveScopeList(scopeList().filterNot { it.first == n } + (n to name))
     }
 
@@ -149,7 +156,7 @@ object WaInbox {
 
     /** People who messaged before (learnt from notifications): name to number. */
     fun knownContacts(): List<Pair<String, String>> =
-        knownChats().map { (name, jid) -> name to (normalizeNumber(jid) ?: jid) }
+        knownChats().mapNotNull { (name, jid) -> idKey(jid)?.let { name to it } }
 
     /** Every person (not group) seen in notifications: name to raw jid. */
     fun knownChats(): List<Pair<String, String>> =
@@ -159,10 +166,17 @@ object WaInbox {
 
     fun isGroup(jid: String?) = jid?.endsWith("@g.us") == true
 
+    /** Phone digits for normal chats, "lid:<digits>" for WhatsApp's hidden ids (never treated as a phone). */
+    fun idKey(jid: String?): String? = when {
+        jid == null -> null
+        jid.endsWith("@lid") -> "lid:" + jid.substringBefore('@').filter { it.isDigit() }
+        else -> normalizeNumber(jid)
+    }
+
     /** Whether we should answer this chat at all (groups never). */
     private fun allowed(jid: String?, name: String?): Pair<Boolean, String> {
         if (isGroup(jid) || isGroup(jidFor(name))) return false to "قروب — يتم تجاهله"
-        val n = jid?.let { normalizeNumber(it) } ?: jidFor(name)?.let { normalizeNumber(it) }
+        val n = idKey(jid) ?: idKey(jidFor(name))
         val cleanName = name?.substringBefore(" (")?.trim()?.removePrefix("~")?.trim()
         val listed = scopeList().any { (num, nm) ->
             (n != null && num == n) || (!cleanName.isNullOrBlank() && nm.isNotBlank() && nm.trim() == cleanName)
@@ -199,7 +213,7 @@ object WaInbox {
     /** "Add to my list and answer": for an ignored card. */
     fun allowAndAnswer(id: Long) {
         val item = get(id) ?: return
-        val n = item.jid?.let { normalizeNumber(it) }
+        val n = idKey(item.jid)
         val name = item.sender.substringBefore(" (").trim()
         if (replyScope == "except") {
             scopeList().filter { (num, nm) -> num == n || nm == name }.forEach { removeFromScope(it.first) }
@@ -243,7 +257,7 @@ object WaInbox {
                 log = listOf(
                     "${clock.format(java.util.Date())}  وصل إشعار فويس من «$sender»",
                     "المعرّف في الإشعار: ${jid ?: "لا يوجد"}",
-                    "الرقم بعد التحويل: ${jid?.let { normalizeNumber(it) } ?: "—"}${if (jid?.endsWith("@lid") == true) " (معرّف داخلي من واتساب وليس رقم الجوال)" else ""}",
+                    "المعرّف: ${idKey(jid) ?: "—"}${if (jid?.endsWith("@lid") == true) " (معرّف داخلي من واتساب وليس رقم الجوال)" else ""}",
                     "قائمتك: ${scopeList().joinToString("، ") { (n, nm) -> if (nm.isBlank()) n else "$nm $n" }.ifBlank { "فارغة" }}",
                 ),
             )
@@ -634,7 +648,7 @@ object WaInbox {
                     log(id, if (textOk) "أُرسل النص عبر زر الرد في الإشعار" else "تعذّر إرسال النص عبر الإشعار")
                     if (!textOk && WaAutoSendService.isEnabled(app) && screenUsable() && !item.jid.isNullOrBlank()) {
                         log(id, "أرسل النص من داخل المحادثة…")
-                        val d = WaAutoSendService.arm()
+                        val d = WaAutoSendService.arm(playAfter = mode == "text")
                         try { app.startActivity(textIntent(item)) } catch (_: Exception) { }
                         textOk = kotlinx.coroutines.withTimeoutOrNull(13_000) { d.await() } ?: false
                         log(id, if (textOk) "أُرسل النص ✓" else "لم يُعثر على زر الإرسال للنص")
@@ -675,7 +689,7 @@ object WaInbox {
                     update(id) { it.copy(error = "تعذّر تجهيز الملف للإرسال") }
                     null
                 } ?: return@launch
-                val done = WaAutoSendService.arm()
+                val done = WaAutoSendService.arm(playAfter = true)
                 log(id, "فتح واتساب على ${if (get(id)?.jid != null) "المحادثة مباشرة" else "قائمة المحادثات (لا يوجد رقم)"}…")
                 try { app.startActivity(intent) } catch (e: Exception) {
                     log(id, "فشل فتح واتساب: ${e.message}")
@@ -701,24 +715,15 @@ object WaInbox {
         }
     }
 
-    /** Opens the chat and taps Play on the customer's voice notes so they show as listened (blue mic). */
+    /** Waits for the play pass that runs inside the same chat right after sending (no reopening by number). */
     private suspend fun markPlayed(id: Long) {
-        val item = get(id) ?: return
-        val n = item.jid?.let { normalizeNumber(it) } ?: return
-        if (isGroup(item.jid) || !WaAutoSendService.isEnabled(app) || !screenUsable()) return
-        kotlinx.coroutines.delay(1500)
-        val done = WaAutoSendService.armPlay()
-        try {
-            app.startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=$n"))
-                    .setPackage(item.pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        } catch (e: Exception) {
-            WaAutoSendService.disarm(); log(id, "تعذّر فتح المحادثة لتشغيل الفويس"); return
+        val pass = WaAutoSendService.playResult()
+        if (pass == null) {
+            log(id, "تشغيل الفويس يحتاج فتح المحادثة — يتم فقط مع الرد الصوتي أو النص المرسل من داخل المحادثة")
+            return
         }
-        val played = kotlinx.coroutines.withTimeoutOrNull(10_000) { done.await() } ?: 0
-        if (played == 0) WaAutoSendService.disarm()
-        log(id, if (played > 0) "تم تشغيل $played فويس داخل واتساب (المايك صار أزرق)" else "لم أجد فويسات غير مسموعة لتشغيلها")
+        val played = kotlinx.coroutines.withTimeoutOrNull(9_000) { pass.await() } ?: 0
+        log(id, if (played > 0) "تم تشغيل $played فويس داخل واتساب (المايك صار أزرق)" else "لم أجد فويسات للعميل لتشغيلها في المحادثة")
     }
 
     private fun markRead(id: Long) {
