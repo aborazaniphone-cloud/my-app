@@ -10,6 +10,19 @@ class WaNotificationListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         WaInbox.init(applicationContext)
+        WaInbox.listenerConnected = true
+    }
+
+    override fun onListenerDisconnected() {
+        WaInbox.listenerConnected = false
+        try {
+            requestRebind(android.content.ComponentName(this, WaNotificationListener::class.java))
+        } catch (_: Exception) { }
+    }
+
+    override fun onDestroy() {
+        WaInbox.listenerConnected = false
+        super.onDestroy()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {

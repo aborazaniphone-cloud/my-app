@@ -159,14 +159,10 @@ private fun Panel(onClose: () -> Unit) {
                         ItemCard(
                             item, playing, audio,
                             onSend = {
-                                (try { WaInbox.sendIntent(item) } catch (_: Exception) { null })?.let {
-                                    audio.stop()
-                                    try {
-                                        context.startActivity(it)
-                                        WaInbox.markSent(item.id)
-                                        onClose()
-                                    } catch (_: Exception) { }
-                                }
+                                audio.stop()
+                                val err = WaInbox.manualSend(item.id, context)
+                                if (err == null) onClose()
+                                else android.widget.Toast.makeText(context, err, android.widget.Toast.LENGTH_LONG).show()
                             },
                             onSendText = {
                                 if (WaInbox.sendTextViaNotification(item.id, item.reply)) {

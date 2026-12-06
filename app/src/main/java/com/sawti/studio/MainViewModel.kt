@@ -512,7 +512,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun reuse(item: ResultItem) {
         when (item.tool) {
             Tool.SFX -> { sfxText = item.text; tab = 1 }
-            Tool.MUSIC -> { musicText = item.text; tab = 2 }
             else -> { ttsText = item.text; tab = 0 }
         }
     }
@@ -621,9 +620,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 cloneOpen = true
                 tab = 0
             }
-            Tool.STT -> { inputs[Tool.STT.tab] = input; sttText = ""; tab = Tool.STT.tab }
-            Tool.ISO -> { inputs[Tool.ISO.tab] = input; tab = Tool.ISO.tab }
-            else -> { inputs[Tool.STS.tab] = input; tab = Tool.STS.tab }
+            else -> { inputs[Tool.ISO.tab] = input; tab = Tool.ISO.tab }
         }
     }
 

@@ -86,16 +86,14 @@ import com.sawti.studio.MainViewModel
 import com.sawti.studio.data.ResultItem
 import kotlinx.coroutines.launch
 
-private data class TabSpec(val label: String, val icon: ImageVector)
+private data class TabSpec(val index: Int, val label: String, val icon: ImageVector)
 
+// Music (2), voice changer (3) and speech-to-text (4) tabs were removed at the user's request.
 private val TABS = listOf(
-    TabSpec("نص←صوت", Icons.Rounded.RecordVoiceOver),
-    TabSpec("مؤثرات", Icons.Rounded.GraphicEq),
-    TabSpec("موسيقى", Icons.Rounded.MusicNote),
-    TabSpec("مغيّر", Icons.Rounded.SettingsVoice),
-    TabSpec("صوت←نص", Icons.Rounded.Subtitles),
-    TabSpec("عزل", Icons.Rounded.AutoFixHigh),
-    TabSpec("المزيد", Icons.Rounded.Apps),
+    TabSpec(0, "نص←صوت", Icons.Rounded.RecordVoiceOver),
+    TabSpec(1, "مؤثرات", Icons.Rounded.GraphicEq),
+    TabSpec(5, "عزل", Icons.Rounded.AutoFixHigh),
+    TabSpec(6, "المزيد", Icons.Rounded.Apps),
 )
 
 @Composable
@@ -205,7 +203,8 @@ fun MainScreen(vm: MainViewModel) {
         },
         bottomBar = {
             NavigationBar(containerColor = CardBg, tonalElevation = 0.dp) {
-                TABS.forEachIndexed { i, t ->
+                TABS.forEach { t ->
+                    val i = t.index
                     NavigationBarItem(
                         selected = vm.tab == i,
                         onClick = {
@@ -282,9 +281,6 @@ fun MainScreen(vm: MainViewModel) {
                         when (tab) {
                             0 -> TtsTab(vm, playingKey, onRecord, onUpload)
                             1 -> SfxTab(vm)
-                            2 -> MusicTab(vm)
-                            3 -> StsTab(vm, playingKey, onRecord, onUpload)
-                            4 -> SttTab(vm, playingKey, onRecord, onUpload)
                             5 -> IsoTab(vm, playingKey, onRecord, onUpload)
                             else -> MoreTab(vm, playingKey, onRecord, onPickMedia)
                         }
@@ -393,9 +389,7 @@ private fun SharedAudioDialog(
                     )
                 }
                 ShareOption(Icons.Rounded.RecordVoiceOver, "استنسخ الصوت", "اصنع صوتاً جديداً من هذا المقطع", Gold) { onPick(Tool.CLONE) }
-                ShareOption(Icons.Rounded.Subtitles, "فرّغه إلى نص", "حوّل الكلام إلى نص مكتوب", Success) { onPick(Tool.STT) }
                 ShareOption(Icons.Rounded.AutoFixHigh, "نقِّه من الضوضاء", "أزل الضجيج والموسيقى الخلفية", Color(0xFFFF8A65)) { onPick(Tool.ISO) }
-                ShareOption(Icons.Rounded.SettingsVoice, "حوّله لصوت آخر", "نفس الكلام بصوت مختلف", Color(0xFF4FC3F7)) { onPick(Tool.STS) }
             }
         },
         confirmButton = {},

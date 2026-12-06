@@ -63,6 +63,92 @@ object WaInbox {
         api = ElevenApi { keys.get() }
         installCrashLogger()
         loadKb()
+        loadItems()
+        scope.launch {
+            _items.collect { list ->
+                val snapshot = list
+                kotlinx.coroutines.delay(300)
+                if (_items.value === snapshot) withContext(Dispatchers.IO) { saveItems(snapshot) }
+            }
+        }
+    }
+
+    // ---------------- persistence (survives the phone killing the app) ----------------
+    private val itemsFile get() = File(app.filesDir, "wa_items.json")
+
+    private fun saveItems(list: List<WaItem>) {
+        try {
+            val arr = org.json.JSONArray()
+            list.take(30).forEach { it ->
+                arr.put(org.json.JSONObject().apply {
+                    put("id", it.id); put("pkg", it.pkg); put("sender", it.sender)
+                    put("jid", it.jid ?: ""); put("time", it.time); put("status", it.status)
+                    put("error", it.error ?: ""); put("voice", it.voiceFile?.absolutePath ?: "")
+                    put("transcript", it.transcript); put("reply", it.reply)
+                    put("replyFile", it.replyFile?.absolutePath ?: ""); put("sent", it.sent)
+                    put("log", org.json.JSONArray(it.log.takeLast(40)))
+                    put("secs", it.expectedSecs ?: -1)
+                })
+            }
+            val tmp = File(itemsFile.path + ".tmp")
+            tmp.writeText(arr.toString())
+            tmp.renameTo(itemsFile)
+        } catch (_: Exception) { }
+    }
+
+    private fun loadItems() {
+        try {
+            if (!itemsFile.exists()) return
+            val arr = org.json.JSONArray(itemsFile.readText())
+            val busy = setOf("waiting_file", "transcribing", "thinking", "speaking")
+            val out = ArrayList<WaItem>()
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                fun f(k: String) = o.optString(k).takeIf { it.isNotBlank() }?.let(::File)?.takeIf { it.exists() }
+                val logs = o.optJSONArray("log")
+                var item = WaItem(
+                    id = o.getLong("id"), pkg = o.optString("pkg", PKG_BUSINESS), sender = o.optString("sender"),
+                    jid = o.optString("jid").ifBlank { null }, time = o.optLong("time"),
+                    status = o.optString("status", "error"), error = o.optString("error").ifBlank { null },
+                    voiceFile = f("voice"), transcript = o.optString("transcript"), reply = o.optString("reply"),
+                    replyFile = f("replyFile"), sent = o.optBoolean("sent"),
+                    log = if (logs == null) emptyList() else List(logs.length()) { logs.optString(it) },
+                    expectedSecs = o.optInt("secs", -1).takeIf { it >= 0 },
+                )
+                if (item.status in busy) item = item.copy(status = "error", error = "انقطع التجهيز لأن الجوال أغلق التطبيق — اضغط «رد مختلف»")
+                if (item.status == "ready" && item.reply.isNotBlank() && item.replyFile == null && replyMode != "text")
+                    item = item.copy(error = "ملف الرد الصوتي انحذف — اضغط «رد مختلف»")
+                out += item
+            }
+            _items.value = out
+        } catch (_: Exception) { }
+    }
+
+    // ---------------- notification listener health ----------------
+    @Volatile var listenerConnected = false
+    private var lastRebindAt = 0L
+    private var rebindTries = 0
+
+    /** Called every few seconds by the bubble: if Android dropped the listener, ask it to bind again. */
+    fun ensureListener() {
+        if (!::app.isInitialized || listenerConnected) { rebindTries = 0; return }
+        val now = System.currentTimeMillis()
+        if (now - lastRebindAt < 20_000) return
+        lastRebindAt = now
+        val cn = android.content.ComponentName(app, WaNotificationListener::class.java)
+        val granted = (android.provider.Settings.Secure.getString(app.contentResolver, "enabled_notification_listeners") ?: "")
+            .split(':').any { it.equals(cn.flattenToString(), ignoreCase = true) }
+        if (!granted) return
+        rebindTries++
+        try {
+            if (rebindTries % 3 == 0) {
+                // Stronger nudge: toggle the component so the system rebinds it.
+                val pm = app.packageManager
+                pm.setComponentEnabledSetting(cn, android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED, android.content.pm.PackageManager.DONT_KILL_APP)
+                pm.setComponentEnabledSetting(cn, android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED, android.content.pm.PackageManager.DONT_KILL_APP)
+            }
+            android.service.notification.NotificationListenerService.requestRebind(cn)
+        } catch (_: Exception) { }
     }
 
     private val prefs get() = app.getSharedPreferences("sawti", Context.MODE_PRIVATE)
@@ -701,7 +787,7 @@ object WaInbox {
 
     private val sendLock = kotlinx.coroutines.sync.Mutex()
 
-    private fun screenUsable(): Boolean {
+    fun screenUsable(): Boolean {
         val pm = app.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
         val km = app.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
         return pm.isInteractive && !km.isKeyguardLocked
@@ -811,6 +897,49 @@ object WaInbox {
             a.actionIntent.send()
             log(id, "تم تمييز المحادثة كمقروءة")
         } catch (_: Exception) { }
+    }
+
+    fun hasQueued(): Boolean = ::app.isInitialized && _items.value.any { it.status == "queued" && !it.sent }
+
+    /**
+     * Manual "send voice" from the panel. Returns an error message to show, or null when WhatsApp was opened.
+     * When the accessibility helper is on and the chat is known, it also taps OK/Send by itself.
+     */
+    fun manualSend(id: Long, ctx: Context): String? {
+        val item = get(id) ?: return "الرسالة لم تعد موجودة"
+        val f = item.replyFile
+        if (f == null || !f.exists()) return "ملف الرد الصوتي غير موجود — اضغط «رد مختلف» ليُجهَّز من جديد"
+        val intent = try { sendIntent(item) } catch (e: Exception) { return "تعذّر تجهيز الملف للإرسال: ${e.message}" }
+            ?: return "تعذّر تجهيز الملف للإرسال"
+        val canTap = !item.jid.isNullOrBlank() && WaAutoSendService.isEnabled(app) && WaAutoSendService.instance != null
+        val done = if (canTap) WaAutoSendService.arm(playAfter = true) else null
+        try {
+            ctx.startActivity(intent)
+        } catch (e: android.content.ActivityNotFoundException) {
+            WaAutoSendService.disarm()
+            return "واتساب ${if (item.pkg == PKG_BUSINESS) "الأعمال" else ""} غير مثبّت على الجوال"
+        } catch (e: Exception) {
+            WaAutoSendService.disarm()
+            return "تعذّر فتح واتساب: ${e.message}"
+        }
+        log(id, "إرسال يدوي — فُتح واتساب${if (canTap) " وسأضغط إرسال تلقائياً" else ""}")
+        if (done == null) {
+            update(id) { it.copy(sent = true, status = if (it.status == "queued") "ready" else it.status, error = null) }
+            return null
+        }
+        scope.launch {
+            val ok = kotlinx.coroutines.withTimeoutOrNull(13_000) { done.await() } ?: false
+            log(id, if (ok) "تم الضغط على زر الإرسال ✓" else "لم يُعثر على زر الإرسال (${WaAutoSendService.lastSeen}) — اضغطه بنفسك")
+            if (ok) {
+                update(id) { it.copy(sent = true, status = "sent_auto", error = null) }
+                markRead(id)
+                markPlayed(id)
+            } else {
+                WaAutoSendService.disarm()
+                update(id) { it.copy(status = if (it.status == "queued") "ready" else it.status) }
+            }
+        }
+        return null
     }
 
     /** Called when the phone is unlocked: sends voice replies that were waiting. */

@@ -77,6 +77,10 @@ fun WaSetupTool(vm: MainViewModel) {
     var enabled by remember { mutableStateOf(WaInbox.enabled) }
     val hasListener = remember(tick) { NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName) }
     val hasOverlay = remember(tick) { Settings.canDrawOverlays(context) }
+    val noBatteryLimit = remember(tick) {
+        (context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager)
+            .isIgnoringBatteryOptimizations(context.packageName)
+    }
     var folder by remember(tick, pkg) { mutableStateOf(WaInbox.folderUri) }
     val hasNotifPerm = remember(tick) {
         Build.VERSION.SDK_INT < 33 ||
@@ -137,6 +141,20 @@ fun WaSetupTool(vm: MainViewModel) {
         if (Build.VERSION.SDK_INT >= 33) {
             Step(4, "إذن الإشعارات (لإظهار حالة الفقاعة)", hasNotifPerm, null) {
                 notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+        Step(
+            6, "البطارية «بدون قيود» (حتى لا يُغلق الجوال التطبيق)", noBatteryLimit,
+            "إذا ما ظهرت نافذة: معلومات التطبيق ← البطارية ← بدون قيود. وفي بعض الجوالات فعّل أيضاً «التشغيل التلقائي» لصوتي.",
+        ) {
+            try {
+                context.startActivity(
+                    Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + context.packageName))
+                )
+            } catch (_: Exception) {
+                context.startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
+                )
             }
         }
     }

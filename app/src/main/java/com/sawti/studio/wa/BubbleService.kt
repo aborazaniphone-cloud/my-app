@@ -53,6 +53,9 @@ class BubbleService : Service() {
         scope.launch {
             while (true) {
                 try { WaInbox.pollFolder() } catch (_: Exception) { }
+                try { WaInbox.ensureListener() } catch (_: Exception) { }
+                // Some phones never send "unlocked"; check ourselves and send what was waiting.
+                try { if (WaInbox.hasQueued() && WaInbox.screenUsable()) WaInbox.flushQueued() } catch (_: Exception) { }
                 kotlinx.coroutines.delay(3000)
             }
         }
