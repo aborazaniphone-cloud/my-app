@@ -40,6 +40,29 @@ object TextAgent {
         return withTimeout(60_000) { converse(api, url, userText) }
     }
 
+    /** A separate helper agent (no knowledge base) kept under [key]; updated in place when the prompt changes. */
+    suspend fun askWith(context: Context, api: ElevenApi, key: String, name: String, prompt: String, userText: String): String {
+        val prefs = context.getSharedPreferences("sawti", Context.MODE_PRIVATE)
+        val sig = prompt.hashCode().toString()
+        var agentId = prefs.getString(key + "_id", null)
+        if (agentId == null) {
+            agentId = api.createTextAgent(name, prompt)
+            prefs.edit().putString(key + "_id", agentId).putString(key + "_sig", sig).apply()
+        } else if (prefs.getString(key + "_sig", null) != sig) {
+            try {
+                api.updateTextAgent(agentId, prompt, emptyList())
+            } catch (e: ApiException) {
+                if (e.message?.contains("غير موجود") == true) {
+                    agentId = api.createTextAgent(name, prompt)
+                    prefs.edit().putString(key + "_id", agentId).apply()
+                } else throw e
+            }
+            prefs.edit().putString(key + "_sig", sig).apply()
+        }
+        val url = api.agentSignedUrl(agentId)
+        return withTimeout(90_000) { converse(api, url, userText) }
+    }
+
     private suspend fun converse(api: ElevenApi, url: String, userText: String): String =
         suspendCancellableCoroutine { cont ->
             var sent = false

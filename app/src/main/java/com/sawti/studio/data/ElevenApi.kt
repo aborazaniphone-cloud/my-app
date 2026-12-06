@@ -157,21 +157,41 @@ class ElevenApi(private val keyProvider: () -> String) {
         execToFile(request("/audio-isolation").post(body).build(), out)
     }
 
-    /** Two-voice dialogue with eleven_v3. lines = (voiceId, text). */
-    suspend fun dialogue(lines: List<Pair<String, String>>, stability: Float, out: File) {
+    /**
+     * Dialogue. lines = (voiceId, text). model = eleven_v4 (stability + similarity) or eleven_v3 (stability 0/0.5/1 only).
+     * Tries the highest quality first and steps down if the plan or model refuses an option.
+     */
+    suspend fun dialogue(
+        lines: List<Pair<String, String>>, model: String, stability: Float, similarity: Float, out: File,
+    ) {
         val inputs = JSONArray()
         lines.forEach { (voiceId, text) -> inputs.put(JSONObject().put("text", text).put("voice_id", voiceId)) }
-        val stab = listOf(0f, 0.5f, 1f).minByOrNull { abs(it - stability) }!!
-        val body = JSONObject()
-            .put("inputs", inputs)
-            .put("model_id", "eleven_v3")
-            .put("settings", JSONObject().put("stability", stab.toDouble()))
-        execToFile(
-            request("/text-to-dialogue?output_format=mp3_44100_128")
-                .header("Accept", "audio/mpeg")
-                .post(body.toString().toRequestBody(json)).build(),
-            out,
-        )
+        val v3 = model == "eleven_v3"
+        val stab = if (v3) listOf(0f, 0.5f, 1f).minByOrNull { abs(it - stability) }!! else stability
+        fun body(withSimilarity: Boolean): String {
+            val st = JSONObject().put("stability", stab.toDouble())
+            if (withSimilarity) st.put("similarity_boost", similarity.toDouble())
+            return JSONObject().put("inputs", inputs).put("model_id", model).put("settings", st).toString()
+        }
+        val attempts = buildList {
+            if (!v3) add(true to "mp3_44100_192")
+            add(false to "mp3_44100_192")
+            add(false to "mp3_44100_128")
+        }
+        var last: ApiException? = null
+        for ((sim, fmt) in attempts) {
+            try {
+                execToFile(
+                    request("/text-to-dialogue?output_format=$fmt")
+                        .post(body(sim).toRequestBody(json)).build(),
+                    out,
+                )
+                return
+            } catch (e: ApiException) {
+                last = e
+            }
+        }
+        throw last ?: ApiException("تعذّر إنشاء الحوار")
     }
 
     /** Instant voice cloning. Returns the new voice_id. */

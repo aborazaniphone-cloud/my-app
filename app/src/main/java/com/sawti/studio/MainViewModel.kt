@@ -94,6 +94,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var stability by mutableFloatStateOf(0.5f)
     var similarity by mutableFloatStateOf(0.75f)
+
+    // ---------- dialogue options ----------
+    var dialogueModel by mutableStateOf("eleven_v4")
+    var dlgStability by mutableFloatStateOf(0.5f)
+    var dlgSimilarity by mutableFloatStateOf(1f)
+    var dialect by mutableStateOf("natural")
+    /** Lines as they were before the last dialect rewrite (for undo). */
+    var dialectUndo by mutableStateOf<List<com.sawti.studio.data.DialogueLine>?>(null)
+    /** The dialect the current lines were rewritten into (null = not rewritten since the last edit). */
+    var dialectApplied by mutableStateOf<String?>(null)
     var style by mutableFloatStateOf(0f)
     var speed by mutableFloatStateOf(1f)
 
@@ -401,13 +411,58 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val b = speakerVoice(1) ?: return toast("اختر صوت المتحدث ب")
         val lines = dialogueLines.filter { it.text.isNotBlank() }
         if (lines.isEmpty()) return toast("اكتب سطراً واحداً على الأقل")
+        if (dialect != "natural" && dialectApplied != dialect) {
+            // Rewrite first so the user can review the dialect text before spending credits on audio.
+            rewriteDialect(thenNotify = true)
+            return
+        }
         runTask(Tool.DIALOGUE) {
             val out = newOutFile(Tool.DIALOGUE)
-            api.dialogue(lines.map { (if (it.speaker == 0) a.id else b.id) to it.text.trim() }, stability, out)
+            api.dialogue(
+                lines.map { (if (it.speaker == 0) a.id else b.id) to it.text.trim() },
+                dialogueModel, dlgStability, dlgSimilarity, out,
+            )
             val script = lines.joinToString("\n") { (if (it.speaker == 0) a.name else b.name) + ": " + it.text.trim() }
-            addResult(Tool.DIALOGUE, "${a.name} و ${b.name}", script, out, false)
+            val d = com.sawti.studio.data.DIALECTS.firstOrNull { it.key == dialect }?.label ?: ""
+            addResult(Tool.DIALOGUE, "${a.name} و ${b.name}" + if (dialect != "natural") " · $d" else "", script, out, false)
             refreshCredits()
         }
+    }
+
+    /** Rewrites every dialogue line into the chosen dialect with a helper AI agent. */
+    fun rewriteDialect(thenNotify: Boolean = false) {
+        val d = com.sawti.studio.data.DIALECTS.firstOrNull { it.key == dialect } ?: return
+        if (d.key == "natural") return
+        val lines = dialogueLines.toList()
+        if (lines.none { it.text.isNotBlank() }) return toast("اكتب الحوار أولاً")
+        runTask(Tool.DIALOGUE) {
+            val msg = buildString {
+                append("اللهجة المطلوبة: ").append(d.label).append("\n").append(d.guide).append("\n\nالحوار:\n")
+                lines.forEachIndexed { i, l -> append("[[").append(i + 1).append("]] ").append(l.text.trim()).append("\n") }
+            }
+            val reply = com.sawti.studio.wa.TextAgent.askWith(
+                ctx, api, "dlg_agent", "Sawti Dialects", com.sawti.studio.data.dialectPrompt(), msg,
+            )
+            val found = Regex("""\[\[(\d+)]]\s*(.*?)(?=\[\[\d+]]|$)""", RegexOption.DOT_MATCHES_ALL)
+                .findAll(reply).associate { it.groupValues[1].toInt() to it.groupValues[2].trim() }
+            if (found.isEmpty()) throw com.sawti.studio.data.ApiException("ما قدرت أحوّل النص، جرّب مرة ثانية")
+            dialectUndo = lines
+            lines.forEachIndexed { i, l ->
+                val t = found[i + 1]
+                if (!t.isNullOrBlank() && l.text.isNotBlank()) {
+                    val idx = dialogueLines.indexOfFirst { it.id == l.id }
+                    if (idx >= 0) dialogueLines[idx] = dialogueLines[idx].copy(text = t)
+                }
+            }
+            dialectApplied = d.key
+            toast(if (thenNotify) "حوّلت النص إلى ${d.label} — راجعه ثم اضغط «أنشئ الحوار»" else "تم التحويل إلى ${d.label}")
+        }
+    }
+
+    fun undoDialect() {
+        val prev = dialectUndo ?: return
+        dialogueLines.clear(); dialogueLines.addAll(prev)
+        dialectUndo = null; dialectApplied = null
     }
 
     // ---------- cloning ----------

@@ -356,10 +356,52 @@ private fun DialogueCard(vm: MainViewModel) {
             icon = { Icon(Icons.Rounded.Add, null, tint = Purple, modifier = Modifier.size(16.dp)) },
         ) { vm.addDialogueLine() }
         EmotionTags(vm)
-        LabeledSlider("الثبات", vm.stability, 0f..1f, fmt2(vm.stability), hint = "إبداعي (0) · طبيعي (0.5) · ثابت (1)") { vm.stability = it }
-        Text("الحوار يستخدم نموذج Eleven v3 تلقائياً.", color = TextDim, fontSize = 12.sp)
-        GoldButton("أنشئ الحوار", "جاري إنشاء الحوار…", busy = vm.busyTool == Tool.DIALOGUE,
-            enabled = vm.busyTool == null, onClick = vm::generateDialogue)
+    }
+    Spacer(Modifier.height(12.dp))
+    SectionCard {
+        SectionTitle("اللهجة")
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            com.sawti.studio.data.DIALECTS.forEach { d ->
+                Pill(d.label, vm.dialect == d.key, Gold) { vm.dialect = d.key }
+            }
+        }
+        val d = com.sawti.studio.data.DIALECTS.first { it.key == vm.dialect }
+        Text(d.hint, color = TextDim, fontSize = 12.sp)
+        if (d.key != "natural") {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                SmallOutlineButton(
+                    if (vm.dialectApplied == d.key) "✓ حُوِّل — حوّل مرة ثانية" else "حوّل النص إلى ${d.label}",
+                    color = Gold, enabled = vm.busyTool == null,
+                ) { vm.rewriteDialect() }
+                if (vm.dialectUndo != null) SmallOutlineButton("تراجع", color = TextDim, enabled = vm.busyTool == null) { vm.undoDialect() }
+            }
+            Text("يُعاد صياغة الحوار بالذكاء الاصطناعي وتراجعه قبل التوليد. النطق يتأثر أيضاً بالصوت نفسه: صوت مستنسخ من صاحب اللهجة يعطي أفضل نتيجة.",
+                color = TextDim, fontSize = 11.sp, lineHeight = 16.sp)
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    SectionCard {
+        SectionTitle("النموذج والجودة")
+        Segmented(listOf("Eleven v4 ⭐", "Eleven v3"), if (vm.dialogueModel == "eleven_v3") 1 else 0) {
+            vm.dialogueModel = if (it == 1) "eleven_v3" else "eleven_v4"
+        }
+        if (vm.dialogueModel == "eleven_v3") {
+            Text("الثبات", color = TextMain, fontSize = 13.sp)
+            Segmented(listOf("إبداعي", "طبيعي", "ثابت"), when { vm.dlgStability < 0.25f -> 0; vm.dlgStability > 0.75f -> 2; else -> 1 }) {
+                vm.dlgStability = it * 0.5f
+            }
+            Text("v3: انفعال ومشاعر أكثر، بدون شريط تشابه.", color = TextDim, fontSize = 12.sp)
+        } else {
+            LabeledSlider("الثبات", vm.dlgStability, 0f..1f, fmt2(vm.dlgStability), hint = "أقل = تعبير أكثر · أعلى = أداء أثبت") { vm.dlgStability = it }
+            LabeledSlider("التشابه مع الصوت الأصلي", vm.dlgSimilarity, 0f..1f, fmt2(vm.dlgSimilarity), hint = "1.0 = أقرب ما يكون لصوت الشخصين") { vm.dlgSimilarity = it }
+            Text("v4: أعلى جودة وأدق في تقليد الأصوات.", color = TextDim, fontSize = 12.sp)
+        }
+        Text("الصوت يُطلب بأعلى جودة يسمح بها اشتراكك (192kbps).", color = TextDim, fontSize = 11.sp)
+        GoldButton(
+            if (vm.dialect != "natural" && vm.dialectApplied != vm.dialect) "حوّل للهجة ثم راجع" else "أنشئ الحوار",
+            "جاري العمل…", busy = vm.busyTool == Tool.DIALOGUE,
+            enabled = vm.busyTool == null, onClick = vm::generateDialogue,
+        )
     }
 }
 
