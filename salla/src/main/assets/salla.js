@@ -1958,6 +1958,7 @@
     var savedCity = apS ? clean(clean(apS.innerText).replace('عنوان التوصيل', '').split(/[،,]/)[0]) : '';
     if (/^اختر|^ابحث/.test(savedCity)) savedCity = '';
     if (fresh) savedCity = opts.city || '';
+    var refCity = opts.city || savedCity || ''; // the map may not move the order out of this city
     if (!fresh && !(await openTab('address', 'تعديل عنوان التوصيل'))) return false;
     var p = await until(addrPanel, 5000, null); if (!p) return false;
     // a required field by its label (the input right after it, inside the shadow root)
@@ -2005,8 +2006,9 @@
       }
       var ksa = /السعودية|saudi/i.test(w.country) && !/السعودية|saudi/i.test(w0.country);
       var lost = !!w0.country && !w.country; // the country emptied by the map's pick (a place in another country)
-      var cityBad = opts.city ? (!!w.city && !cityIn(w.city, opts.city)) : !same(w.city, w0.city);
-      var bad = ksa || lost || (ksa && w.short && !w0.short) || !same(w.country, w0.country) || cityBad;
+      var cityBad = refCity ? (!!w.city && !cityIn(w.city, refCity) && !same(w.city, refCity)) : !same(w.city, w0.city);
+      // the Saudi short-address box showing up = the pin fell in the wrong place
+      var bad = ksa || lost || (w.short && !w0.short) || !same(w.country, w0.country) || cityBad;
       L('الخريطة: قبل «' + w0.country + ' / ' + w0.city + '» ← بعد «' + w.country + ' / ' + w.city + '»' + (w.short && !w0.short ? ' (ظهرت خانة العنوان المختصر)' : ''));
       if (bad) {
         L('⛔ الخريطة غيّرت ' + (lost || ksa ? 'الدولة' : 'العنوان') + ' — ألغيت تعديلات العنوان وما حفظت');
@@ -2019,10 +2021,9 @@
       return false;
     }
     var needSt = !!field('الشارع') && !clean(field('الشارع').value), needPo = !clean(pin.value);
-    if (!fresh && !needSt && !needPo && opts.city && cityIn(where().city, opts.city)) L('المدينة «' + where().city + '» = «' + opts.city + '» — ما يحتاج تغيير');
-    else if (!fresh && opts.city) L('المدينة «' + (where().city || '—') + '» ← أبيها «' + opts.city + '» — من الخريطة');
-    if (!fresh && !needSt && !needPo && (!opts.city || cityIn(where().city, opts.city))) {
-      L('العنوان كامل (الشارع والرمز البريدي)');
+    if (!fresh && !needSt && !needPo) {
+      L('العنوان كامل (الشارع والرمز البريدي) — خليته زي ما هو');
+      if (opts.city && !cityIn(where().city + ' ' + savedCity, opts.city)) L('⚠️ المدينة في الرسالة «' + opts.city + '» غير اللي في الطلب «' + (where().city || savedCity) + '» — ما غيّرت شي، عدّلها بيدك لو لازم');
       var cx = buttons('إلغاء تعديلات العنوان')[0]; if (cx) cx.click();
       await until(function () { return addrPanel() ? null : 1; }, 4000, null);
       var lv = buttons('مغادرة')[0]; if (lv && vis(lv)) lv.click();
@@ -2034,6 +2035,10 @@
     // the city alone («Dubai»): the city dropdown, else the district, else the first part of «وصف العنوان»
     var dist0 = field('اختر الحي'), desc0 = field('وصف العنوان');
     var desc0v = desc0 ? clean(desc0.value) : '';
+    var ARx = /[\u0600-\u06FF]/;
+    function orig(w) { var f = field(w), v = f ? clean(f.value) : ''; return v && !ARx.test(v) && !/^(اختر|ابحث)/.test(v) ? v : ''; }
+    var ORIG = { 'اختر الحي': orig('اختر الحي'), 'الشارع': orig('الشارع'), 'رقم المبنى': orig('رقم المبنى') };
+    if (ORIG['الشارع'] || ORIG['اختر الحي']) L('العنوان الأصلي: الحي «' + ORIG['اختر الحي'] + '» — الشارع «' + ORIG['الشارع'] + '» — المبنى «' + ORIG['رقم المبنى'] + '» (أرجّعها بعد الخريطة)');
     var city = !fresh && opts.city ? opts.city : fresh ? (w0.city || savedCity) : w0.city || (dist0 && clean(dist0.value)) || (desc0 ? clean(desc0.value).split(/[,،]/)[0] : '') || savedCity;
     if (/^اختر/.test(city)) city = '';
     // an Arabic city from the message: its English name (Google and the English fields both want it)
@@ -2094,25 +2099,26 @@
     if (sb) {
       var dv0 = dist0 ? clean(dist0.value) : '';
       var cityOnly = clean(String(city || '').replace(/[0-9]+/g, ' '));
-      var tries = [cityOnly && (COUNTRY[cName] || w0.country) ? cityOnly + ' ' + (COUNTRY[cName] || w0.country) : '', q, dv0, COUNTRY[cName] || w0.country].filter(function (x, i, a) { return x && !/^اختر/.test(x) && a.indexOf(x) == i; });
+      var dEn = ORIG['اختر الحي'] && norm(ORIG['اختر الحي']) != norm(cityOnly) ? ORIG['اختر الحي'] : '';
+      var tries = [dEn && cityOnly ? dEn + ', ' + cityOnly + ' ' + (COUNTRY[cName] || w0.country) : '', cityOnly && (COUNTRY[cName] || w0.country) ? cityOnly + ' ' + (COUNTRY[cName] || w0.country) : '', q, dv0, COUNTRY[cName] || w0.country].filter(function (x, i, a) { return x && !/^اختر/.test(x) && a.indexOf(x) == i; });
       for (var tq = 0; tq < tries.length && !picked; tq++) {
         var qq = tries[tq];
         L('الخريطة: محاولة ' + (tq + 1) + ' من ' + tries.length);
         await keyType(sb, qq); L('الخريطة: كتبت «' + qq + '»');
-        var opts = await until(function () { var o = options(sb); return o.length ? o : null; }, 8000, null);
-        if (!opts) { L('الخريطة: ما طلعت اقتراحات'); continue; }
-        L('الخريطة: طلعت ' + opts.length + ' اقتراحات');
+        var sugg = await until(function () { var o = options(sb); return o.length ? o : null; }, 8000, null);
+        if (!sugg) { L('الخريطة: ما طلعت اقتراحات'); continue; }
+        L('الخريطة: طلعت ' + sugg.length + ' اقتراحات');
         // only a place in the order's country: «470 Al Doha، جدة السعودية» is not Doha in Qatar
         var CN_RE = { 'UAE': /امارات|إمارات|emirates|uae/i, 'Kuwait': /kuwait|الكويت/i, 'Qatar': /qatar|قطر/i, 'Bahrain': /bahrain|البحرين/i, 'Oman': /oman|عمان|عُمان/i,
                       'Jordan': /jordan|الأردن|الاردن/i, 'Egypt': /egypt|مصر/i, 'Iraq': /iraq|العراق/i, 'Lebanon': /lebanon|لبنان/i };
         var cre = CN_RE[cName] || null, homeKsa = /السعودية|saudi/i.test(w0.country);
-        var good = opts.filter(function (e) {
+        var good = sugg.filter(function (e) {
           var tx = clean(e.textContent);
           if (!homeKsa && /السعودية|saudi arabia/i.test(tx)) return false;
           return !cre || cre.test(tx);
         });
-        if (!good.length) { L('الخريطة: ولا اقتراح في ' + (w0.country || cName) + ' — ' + opts.slice(0, 3).map(function (e) { return clean(e.textContent); }).join(' | ')); continue; }
-        var cw = opts.city || '';
+        if (!good.length) { L('الخريطة: ولا اقتراح في ' + (w0.country || cName) + ' — ' + sugg.slice(0, 3).map(function (e) { return clean(e.textContent); }).join(' | ')); continue; }
+        var cw = refCity;
         var inCity = cw ? good.filter(function (e) { return cityIn(clean(e.textContent), cw); }) : good;
         if (cw && !inCity.length) { L('الخريطة: ولا اقتراح في «' + cw + '» — ' + good.slice(0, 3).map(function (e) { return clean(e.textContent); }).join(' | ')); continue; }
         var op = inCity[0];
@@ -2213,6 +2219,8 @@
       WANT.forEach(function (w) {
         var f = field(w[0]); if (!f) return;
         var v = clean(f.value);
+        var o = ORIG[w[0]];
+        if (o && v != o) { quiet(f, o); did++; if (log) L(w[0] + ': رجّعت الأصلي «' + o + '»' + (v ? ' (بدل «' + v + '»)' : '')); return; }
         if (AR.test(v) || (w[2] && !v)) {
           var nv = w[1]();
           quiet(f, nv); did++;
@@ -2263,17 +2271,17 @@
     if (fresh) { var sc = pi ? parseFloat(digits(pi.value)) : NaN; window.__ship = isNaN(sc) ? 0 : sc; L('سعر الشحن من سلة ' + window.__ship); }
     await sleep(800);
     if (await moved()) return false;
-    if (opts.city) {
+    if (refCity) {
       var wc = where().city;
-      if (!cityIn(wc, opts.city)) {
-        L('⛔ المدينة في سلة «' + (wc || 'فاضية') + '» — في الرسالة «' + opts.city + '» — ما حفظت');
-        window.__why = 'المدينة طلعت «' + (wc || '؟') + '» بدل «' + opts.city + '» — اكتب الحي أو اسم المنطقة أوضح، أو اختر العنوان بيدك';
+      if (!cityIn(wc, refCity) && !(wc && norm(wc) == norm(refCity))) {
+        L('⛔ المدينة في سلة «' + (wc || 'فاضية') + '» — في ' + (opts.city ? 'الرسالة' : 'الطلب') + ' «' + refCity + '» — ما حفظت');
+        window.__why = 'المدينة طلعت «' + (wc || '؟') + '» بدل «' + refCity + '» — ما حفظت شي في العنوان، اختره بيدك';
         var cx3 = buttons('إلغاء تعديلات العنوان')[0]; if (cx3) cx3.click();
         await until(function () { return addrPanel() ? null : 1; }, 4000, null);
         var lv3 = buttons('مغادرة')[0]; if (lv3 && vis(lv3)) lv3.click();
         return false;
       }
-      L('✅ المدينة «' + wc + '» = «' + opts.city + '»');
+      L('✅ المدينة «' + wc + '» = «' + refCity + '»');
     }
     var ok = await saveTab('حفظ تعديلات العنوان', '#mobile-edit-panel-address');
     if (!ok) {
