@@ -77,6 +77,7 @@ class ElevenApi(private val keyProvider: () -> String) {
         speed: Float,
         out: File,
         dictionary: Pair<String, String>? = null,
+        outputFormat: String = "mp3_44100_128",
     ) {
         // eleven_v3 only accepts stability 0.0 / 0.5 / 1.0
         val stab = if (modelId == "eleven_v3")
@@ -100,8 +101,7 @@ class ElevenApi(private val keyProvider: () -> String) {
             )
         }
         execToFile(
-            request("/text-to-speech/$voiceId?output_format=mp3_44100_128")
-                .header("Accept", "audio/mpeg")
+            request("/text-to-speech/$voiceId?output_format=$outputFormat")
                 .post(body.toString().toRequestBody(json)).build(),
             out,
         )

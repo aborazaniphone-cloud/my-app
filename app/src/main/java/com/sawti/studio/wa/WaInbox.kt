@@ -93,6 +93,64 @@ object WaInbox {
         get() = prefs.getBoolean("wa_autosend", false)
         set(v) { prefs.edit().putBoolean("wa_autosend", v).apply() }
 
+    /** Voice notes shorter than this (seconds) are ignored. 0 = answer everything. */
+    var minSecs: Int
+        get() = prefs.getInt("wa_min_secs", 2)
+        set(v) { prefs.edit().putInt("wa_min_secs", v).apply() }
+
+    /** "all", "only" (just the listed numbers) or "except" (everyone but the listed numbers). */
+    var scope: String
+        get() = prefs.getString("wa_scope", "all")!!
+        set(v) { prefs.edit().putString("wa_scope", v).apply() }
+
+    /** Listed numbers for the scope, as digits ("9665…"), with a display name. */
+    fun scopeList(): List<Pair<String, String>> = try {
+        val a = org.json.JSONArray(prefs.getString("wa_scope_list", "[]"))
+        (0 until a.length()).map { a.getJSONObject(it).let { o -> o.getString("n") to o.optString("name") } }
+    } catch (_: Exception) { emptyList() }
+
+    private fun saveScopeList(list: List<Pair<String, String>>) {
+        val a = org.json.JSONArray()
+        list.forEach { (n, name) -> a.put(org.json.JSONObject().put("n", n).put("name", name)) }
+        prefs.edit().putString("wa_scope_list", a.toString()).apply()
+    }
+
+    fun addToScope(number: String, name: String) {
+        val n = normalizeNumber(number) ?: return
+        saveScopeList(scopeList().filterNot { it.first == n } + (n to name))
+    }
+
+    fun removeFromScope(number: String) = saveScopeList(scopeList().filterNot { it.first == number })
+
+    /** 05xxxxxxxx / +966… / 00966… / jid -> 9665xxxxxxxx. */
+    fun normalizeNumber(raw: String): String? {
+        var d = raw.substringBefore('@').filter { it.isDigit() }
+        if (d.startsWith("00")) d = d.drop(2)
+        if (d.startsWith("05") && d.length == 10) d = "966" + d.drop(1)
+        if (d.startsWith("5") && d.length == 9) d = "966$d"
+        return d.takeIf { it.length >= 8 }
+    }
+
+    /** People who messaged before (learnt from notifications): name to number. */
+    fun knownContacts(): List<Pair<String, String>> =
+        prefs.all.entries.filter { it.key.startsWith("wa_jid_") && (it.value as? String)?.endsWith("@s.whatsapp.net") == true }
+            .mapNotNull { e -> normalizeNumber(e.value as String)?.let { e.key.removePrefix("wa_jid_") to it } }
+            .sortedBy { it.first }
+
+    fun isGroup(jid: String?) = jid?.endsWith("@g.us") == true
+
+    /** Whether we should answer this chat at all (groups never). */
+    private fun allowed(jid: String?, name: String?): Pair<Boolean, String> {
+        if (isGroup(jid) || isGroup(jidFor(name))) return false to "قروب — يتم تجاهله"
+        val n = jid?.let { normalizeNumber(it) } ?: jidFor(name)?.let { normalizeNumber(it) }
+        val listed = n != null && scopeList().any { it.first == n }
+        return when (scope) {
+            "only" -> if (listed) true to "" else false to "ليس ضمن الأرقام المحددة"
+            "except" -> if (listed) false to "رقم مستثنى" else true to ""
+            else -> true to ""
+        }
+    }
+
     /** WhatsApp's own "Reply" action from the notification, per item (used to send text). */
     private val replyActions = HashMap<Long, android.app.Notification.Action>()
     private val readActions = HashMap<Long, android.app.Notification.Action>()
@@ -128,6 +186,8 @@ object WaInbox {
         if (pkg != watchPackage) return
         val dedupe = "$key|$postTime"
         if (!seen.add(dedupe)) return
+        if (!allowed(jid, sender).first) return
+        if (expectedSecs != null && minSecs > 0 && expectedSecs < minSecs) return
         val item = WaItem(
             System.nanoTime(), pkg, sender, jid, postTime, "waiting_file",
             expectedSecs = expectedSecs,
@@ -236,8 +296,19 @@ object WaInbox {
                 }
                 update(id) { it.copy(status = "speaking", error = null) }
                 val vId = voiceId ?: throw ApiException("اختر صوت الرد من إعدادات الفقاعة")
-                val out = File(File(app.cacheDir, "wa").apply { mkdirs() }, "reply_${System.currentTimeMillis()}.mp3")
-                api.textToSpeech(vId, get(id)?.reply.orEmpty(), "eleven_v4_turbo", 0.5f, 0.75f, 0f, 1f, out)
+                val waDir = File(app.cacheDir, "wa").apply { mkdirs() }
+                val stamp = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
+                var out = File(waDir, "PTT-$stamp-SW${System.currentTimeMillis() % 100000}.opus")
+                try {
+                    // Same format WhatsApp uses for its own voice notes (Ogg/Opus).
+                    api.textToSpeech(vId, get(id)?.reply.orEmpty(), "eleven_v4_turbo", 0.5f, 0.75f, 0f, 1f, out, outputFormat = "opus_48000_64")
+                    log(id, "الرد بصيغة الفويس (opus)")
+                } catch (e: ApiException) {
+                    out.delete()
+                    out = File(waDir, "reply_${System.currentTimeMillis()}.mp3")
+                    log(id, "صيغة opus غير متاحة (${e.message}) — استخدمت mp3")
+                    api.textToSpeech(vId, get(id)?.reply.orEmpty(), "eleven_v4_turbo", 0.5f, 0.75f, 0f, 1f, out)
+                }
                 update(id) { it.copy(replyFile = out, status = "ready") }
                 log(id, "الرد الصوتي جاهز · نوع الرد: $replyMode · الإرسال التلقائي: ${if (autoSend) "مفعّل" else "مطفأ (اضغط أرسل)"}")
                 if (autoSend) autoSendItem(id)
@@ -419,6 +490,9 @@ object WaInbox {
                 out.length() > 0
             } catch (_: Exception) { false }
             if (!ok) continue
+            if (!allowed(jidFor(chat), chat).first) { out.delete(); continue }
+            val secs = audioSecs(out)
+            if (secs != null && minSecs > 0 && secs < minSecs) { out.delete(); continue }
             withContext(Dispatchers.Main) {
                 val item = WaItem(
                     System.nanoTime(), watchPackage, chat, jidFor(chat), d.modified, "transcribing",
@@ -482,6 +556,12 @@ object WaInbox {
             try {
                 val item = get(id) ?: return@launch
                 if (item.sent || item.status != "ready") return@launch
+                if (isGroup(item.jid)) { log(id, "قروب — لن يُرسل شيء"); return@launch }
+                if (item.jid.isNullOrBlank() && !canSendTextDirectly(id)) {
+                    log(id, "لا أعرف رقم المحادثة — لن أرسل تلقائياً حتى لا يذهب لشخص خطأ. اضغط «أرسل» يدوياً.")
+                    update(id) { it.copy(error = "رقم المحادثة غير معروف — أرسله يدوياً") }
+                    return@launch
+                }
                 val mode = replyMode
                 var textOk = mode == "voice"
                 log(id, "بدء الإرسال التلقائي ($mode)")
@@ -504,6 +584,7 @@ object WaInbox {
                 if (mode == "text") {
                     update(id) { it.copy(sent = true, status = "sent_auto", error = null) }
                     markRead(id)
+                    markPlayed(id)
                     return@launch
                 }
 
@@ -516,6 +597,11 @@ object WaInbox {
                 if (!screenUsable()) {
                     log(id, "الجوال مقفول — بانتظار فتحه")
                     update(id) { it.copy(status = "queued") }
+                    return@launch
+                }
+                if (item.jid.isNullOrBlank()) {
+                    log(id, "لا أعرف رقم المحادثة — الصوت يحتاج إرسالاً يدوياً")
+                    update(id) { it.copy(error = "رقم المحادثة غير معروف — أرسل الصوت يدوياً") }
                     return@launch
                 }
                 val intent = try {
@@ -538,6 +624,7 @@ object WaInbox {
                 if (ok) {
                     update(id) { it.copy(sent = true, status = "sent_auto", error = null) }
                     markRead(id)
+                    markPlayed(id)
                 }
                 else {
                     WaAutoSendService.disarm()
@@ -548,6 +635,26 @@ object WaInbox {
                 sendLock.unlock()
             }
         }
+    }
+
+    /** Opens the chat and taps Play on the customer's voice notes so they show as listened (blue mic). */
+    private suspend fun markPlayed(id: Long) {
+        val item = get(id) ?: return
+        val n = item.jid?.let { normalizeNumber(it) } ?: return
+        if (isGroup(item.jid) || !WaAutoSendService.isEnabled(app) || !screenUsable()) return
+        kotlinx.coroutines.delay(1500)
+        val done = WaAutoSendService.armPlay()
+        try {
+            app.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=$n"))
+                    .setPackage(item.pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (e: Exception) {
+            WaAutoSendService.disarm(); log(id, "تعذّر فتح المحادثة لتشغيل الفويس"); return
+        }
+        val played = kotlinx.coroutines.withTimeoutOrNull(10_000) { done.await() } ?: 0
+        if (played == 0) WaAutoSendService.disarm()
+        log(id, if (played > 0) "تم تشغيل $played فويس داخل واتساب (المايك صار أزرق)" else "لم أجد فويسات غير مسموعة لتشغيلها")
     }
 
     private fun markRead(id: Long) {
@@ -571,7 +678,7 @@ object WaInbox {
         val f = item.replyFile ?: return null
         val uri = FileProvider.getUriForFile(app, app.packageName + ".files", f)
         val i = Intent(Intent.ACTION_SEND)
-            .setType("audio/mpeg")
+            .setType(if (f.extension == "opus" || f.extension == "ogg") "audio/ogg" else "audio/mpeg")
             .setPackage(item.pkg)
             .putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)

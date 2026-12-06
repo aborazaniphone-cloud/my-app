@@ -41,6 +41,10 @@ class WaNotificationListener : NotificationListenerService() {
         if (chatName != null) WaInbox.rememberContact(chatName.substringBefore(" (").trim(), jid0)
 
         if (!isVoice(text)) return
+        // Groups are never answered.
+        val isGroup = (Build.VERSION.SDK_INT >= 28 && ex.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION)) ||
+            jid0?.endsWith("@g.us") == true
+        if (isGroup) return
         val jid = n.shortcutId?.takeIf { it.contains("@") }
         val reply = n.actions?.firstOrNull { a -> a.remoteInputs?.isNotEmpty() == true }
             ?: android.app.Notification.WearableExtender(n).actions.firstOrNull { a -> a.remoteInputs?.isNotEmpty() == true }

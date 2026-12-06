@@ -47,6 +47,10 @@ class WaAutoSendService : AccessibilityService() {
                 trackChat(pkg0)
             }
         }
+        if (playArmedUntil > System.currentTimeMillis() && (pkg0 == WaInbox.PKG_BUSINESS || pkg0 == WaInbox.PKG_WHATSAPP) && !playing) {
+            tryPlay(pkg0!!)
+            return
+        }
         if (System.currentTimeMillis() > armedUntil) return
         val pkg = event?.packageName?.toString() ?: return
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
@@ -54,6 +58,64 @@ class WaAutoSendService : AccessibilityService() {
         }
         if (pkg != WaInbox.PKG_BUSINESS && pkg != WaInbox.PKG_WHATSAPP) return
         tryClick(pkg)
+    }
+
+    // ---------------- "listened" marking ----------------
+
+    @Volatile private var playing = false
+
+    private fun isOutgoing(node: AccessibilityNodeInfo, pkg: String): Boolean {
+        var row: AccessibilityNodeInfo? = node
+        repeat(6) {
+            row = row?.parent ?: return false
+            val r = row ?: return false
+            if (r.findAccessibilityNodeInfosByViewId("$pkg:id/status").isNotEmpty()) return true
+        }
+        return false
+    }
+
+    private fun tryPlay(pkg: String) {
+        val root = rootInActiveWindow ?: return
+        if (root.findAccessibilityNodeInfosByViewId("$pkg:id/conversation_contact_name").isEmpty()) return
+        val buttons = PLAY_LABELS.flatMap { root.findAccessibilityNodeInfosByText(it) }
+            .filter { n ->
+                val t = (n.contentDescription ?: n.text)?.toString()?.trim()?.lowercase().orEmpty()
+                n.isVisibleToUser && PLAY_LABELS.any { it.lowercase() == t } && !isOutgoing(n, pkg)
+            }
+            .distinctBy { n -> android.graphics.Rect().also { n.getBoundsInScreen(it) }.toShortString() }
+            .sortedByDescending { n -> android.graphics.Rect().also { n.getBoundsInScreen(it) }.top }
+            .take(3)
+        if (buttons.isEmpty()) return
+        playing = true
+        var delayMs = 0L
+        buttons.forEach { b ->
+            handler.postDelayed({
+                clickUp(b)
+                handler.postDelayed({ pauseAny(pkg) }, 700)
+            }, delayMs)
+            delayMs += 1300
+        }
+        handler.postDelayed({
+            playArmedUntil = 0L
+            playing = false
+            performGlobalAction(GLOBAL_ACTION_BACK)
+            val d = playPending; playPending = null
+            d?.complete(buttons.size)
+        }, delayMs + 300)
+    }
+
+    private fun clickUp(n: AccessibilityNodeInfo) {
+        var t: AccessibilityNodeInfo? = n
+        var hops = 0
+        while (t != null && !t.isClickable && hops < 4) { t = t.parent; hops++ }
+        t?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    }
+
+    private fun pauseAny(pkg: String) {
+        val root = rootInActiveWindow ?: return
+        PAUSE_LABELS.flatMap { root.findAccessibilityNodeInfosByText(it) }
+            .firstOrNull { n -> PAUSE_LABELS.any { it.lowercase() == (n.contentDescription ?: n.text)?.toString()?.trim()?.lowercase() } }
+            ?.let { clickUp(it) }
     }
 
     /** Remembers which conversation is open and whether the user is recording a voice note. */
@@ -134,6 +196,20 @@ class WaAutoSendService : AccessibilityService() {
         @Volatile var instance: WaAutoSendService? = null
         /** Last WhatsApp screen seen while armed (for the diagnostics log). */
         @Volatile var lastSeen: String = "لم تظهر شاشة واتساب"
+        private val PLAY_LABELS = listOf("Play", "تشغيل", "Play voice message", "تشغيل الرسالة الصوتية", "Play audio", "تشغيل الصوت")
+        private val PAUSE_LABELS = listOf("Pause", "إيقاف مؤقت", "إيقاف")
+        @Volatile private var playArmedUntil = 0L
+        @Volatile private var playPending: CompletableDeferred<Int>? = null
+
+        /** Arms one "tap Play on the customer's voice notes" pass; completes with how many were played. */
+        fun armPlay(ms: Long = 9000): CompletableDeferred<Int> {
+            val d = CompletableDeferred<Int>()
+            playPending?.complete(0)
+            playPending = d
+            playArmedUntil = System.currentTimeMillis() + ms
+            return d
+        }
+
         @Volatile var lastWaEventAt = 0L
         @Volatile var currentChat: String? = null
         @Volatile var currentChatAt = 0L
@@ -163,6 +239,9 @@ class WaAutoSendService : AccessibilityService() {
         }
 
         fun disarm() {
+            playArmedUntil = 0L
+            playPending?.complete(0)
+            playPending = null
             armedUntil = 0L
             pending?.complete(false)
             pending = null

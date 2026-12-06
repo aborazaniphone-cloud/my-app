@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -159,9 +160,76 @@ fun WaSetupTool(vm: MainViewModel) {
             WaInbox.replyMode = mode
         }
         if (mode != "text") WaVoicePicker(vm)
+        var minSecs by remember { mutableStateOf(WaInbox.minSecs.toFloat()) }
+        LabeledSlider(
+            "تجاهل الفويس الأقصر من", minSecs, 0f..5f,
+            if (minSecs < 0.5f) "بدون" else "${minSecs.toInt()} ث", steps = 4,
+            hint = "حتى لا يرد على فويس أُرسل بالغلط",
+        ) { minSecs = it.toInt().toFloat(); WaInbox.minSecs = it.toInt() }
         var auto by remember { mutableStateOf(WaInbox.autoPrepare) }
         SwitchRow("جهّز الرد تلقائياً عند وصول الفويس", auto) { auto = it; WaInbox.autoPrepare = it }
         Text("كل رد يستهلك رصيداً بسيطاً: تفريغ + كتابة الرد + تحويله لصوت.", color = TextDim, fontSize = 11.sp)
+    }
+    Spacer(Modifier.height(12.dp))
+    SectionCard {
+        SectionTitle("على من يرد؟")
+        Text("القروبات يتم تجاهلها دائماً.", color = TextDim, fontSize = 12.sp)
+        var scope by remember { mutableStateOf(WaInbox.scope) }
+        Segmented(listOf("الكل", "أرقام معينة فقط", "الكل ما عدا"), when (scope) { "only" -> 1; "except" -> 2; else -> 0 }) {
+            scope = when (it) { 1 -> "only"; 2 -> "except"; else -> "all" }
+            WaInbox.scope = scope
+        }
+        if (scope != "all") {
+            var list by remember { mutableStateOf(WaInbox.scopeList()) }
+            Text(
+                if (scope == "only") "يرد فقط على هذه الأرقام:" else "لا يرد على هذه الأرقام:",
+                color = TextMain, fontSize = 13.sp,
+            )
+            if (list.isEmpty()) Text("لا توجد أرقام بعد.", color = TextDim, fontSize = 12.sp)
+            list.forEach { (n, name) ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Bg).padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        if (name.isNotBlank()) Text(name, color = TextMain, fontSize = 14.sp)
+                        Text("+$n", color = TextDim, fontSize = 12.sp)
+                    }
+                    androidx.compose.material3.IconButton(onClick = { WaInbox.removeFromScope(n); list = WaInbox.scopeList() }) {
+                        Icon(androidx.compose.material.icons.Icons.Rounded.Close, contentDescription = "حذف", tint = TextDim)
+                    }
+                }
+            }
+            // add from people who messaged before
+            var open by remember { mutableStateOf(false) }
+            val known = remember(tick, list) { WaInbox.knownContacts().filter { k -> list.none { it.first == k.second } } }
+            Box {
+                SmallOutlineButton("أضف من المحادثات السابقة (${known.size})", color = Gold) { open = true }
+                DropdownMenu(open, { open = false }, containerColor = CardBg2, modifier = Modifier.heightIn(max = 360.dp)) {
+                    if (known.isEmpty()) DropdownMenuItem(text = { Text("لا يوجد — تظهر هنا الأسماء بعد وصول رسائل منها", color = TextDim) }, onClick = { open = false })
+                    known.forEach { (name, n) ->
+                        DropdownMenuItem(
+                            text = { Text("$name  ·  +$n", color = TextMain) },
+                            onClick = { WaInbox.addToScope(n, name); list = WaInbox.scopeList(); open = false },
+                        )
+                    }
+                }
+            }
+            var manual by remember { mutableStateOf("") }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = manual, onValueChange = { manual = it },
+                    label = { Text("أو اكتب الرقم (05… أو 9665…)") }, singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone),
+                    colors = fieldColors(), shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.size(8.dp))
+                SmallOutlineButton("أضف", color = Gold) {
+                    if (WaInbox.normalizeNumber(manual) == null) vm.toast("الرقم غير صحيح")
+                    else { WaInbox.addToScope(manual, ""); list = WaInbox.scopeList(); manual = "" }
+                }
+            }
+        }
     }
     Spacer(Modifier.height(12.dp))
     SectionCard {
