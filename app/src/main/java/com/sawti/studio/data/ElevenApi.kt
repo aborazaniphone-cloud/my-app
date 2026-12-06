@@ -374,22 +374,65 @@ class ElevenApi(private val keyProvider: () -> String) {
         return o.optString("agent_id").ifBlank { throw ApiException("لم يرجع الخادم رقم المساعد") }
     }
 
+    /** A knowledge-base document attached to the WhatsApp agent: type is "file", "url" or "text". */
+    data class KbDoc(val id: String, val name: String, val type: String)
+
+    private fun textAgentConfig(prompt: String, kb: List<KbDoc>): JSONObject {
+        val kbArr = JSONArray()
+        kb.forEach { kbArr.put(JSONObject().put("type", it.type).put("name", it.name).put("id", it.id).put("usage_mode", "auto")) }
+        val promptObj = JSONObject().put("prompt", prompt).put("knowledge_base", kbArr)
+        if (kb.isNotEmpty()) {
+            promptObj.put("rag", JSONObject().put("enabled", true).put("embedding_model", "multilingual_e5_large_instruct"))
+        }
+        return JSONObject()
+            .put("agent", JSONObject().put("prompt", promptObj).put("first_message", "").put("language", "ar"))
+            .put("conversation", JSONObject().put("text_only", true))
+    }
+
     /** Text-only agent used as the "brain" for WhatsApp replies. */
-    suspend fun createTextAgent(name: String, prompt: String): String {
-        val body = JSONObject()
-            .put("name", name)
-            .put(
-                "conversation_config", JSONObject()
-                    .put(
-                        "agent", JSONObject()
-                            .put("prompt", JSONObject().put("prompt", prompt))
-                            .put("first_message", "")
-                            .put("language", "ar")
-                    )
-                    .put("conversation", JSONObject().put("text_only", true))
-            )
+    suspend fun createTextAgent(name: String, prompt: String, kb: List<KbDoc> = emptyList()): String {
+        val body = JSONObject().put("name", name).put("conversation_config", textAgentConfig(prompt, kb))
         val o = execJson(request("/convai/agents/create").post(body.toString().toRequestBody(json)).build())
         return o.optString("agent_id").ifBlank { throw ApiException("لم يرجع الخادم رقم المساعد") }
+    }
+
+    /** Updates the same agent in place (keeps its id), so nothing attached to it is lost. */
+    suspend fun updateTextAgent(agentId: String, prompt: String, kb: List<KbDoc>) {
+        val body = JSONObject().put("conversation_config", textAgentConfig(prompt, kb))
+        execJson(request("/convai/agents/$agentId").patch(body.toString().toRequestBody(json)).build())
+    }
+
+    // ---------- knowledge base ----------
+
+    suspend fun kbAddFile(file: File, mime: String, name: String): KbDoc {
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("file", file.name, file.asBody(mime))
+            .addFormDataPart("name", name)
+            .build()
+        val o = execJson(request("/convai/knowledge-base/file").post(body).build())
+        return KbDoc(o.getString("id"), o.optString("name", name), "file")
+    }
+
+    suspend fun kbAddUrl(url: String, name: String): KbDoc {
+        val body = JSONObject().put("url", url).put("name", name)
+        val o = execJson(request("/convai/knowledge-base/url").post(body.toString().toRequestBody(json)).build())
+        return KbDoc(o.getString("id"), o.optString("name", name), "url")
+    }
+
+    suspend fun kbAddText(text: String, name: String): KbDoc {
+        val body = JSONObject().put("text", text).put("name", name)
+        val o = execJson(request("/convai/knowledge-base/text").post(body.toString().toRequestBody(json)).build())
+        return KbDoc(o.getString("id"), o.optString("name", name), "text")
+    }
+
+    suspend fun kbDelete(id: String) = withContext(Dispatchers.IO) {
+        try {
+            client.newCall(request("/convai/knowledge-base/$id?force=true").delete().build()).execute().use { resp ->
+                if (!resp.isSuccessful && resp.code != 404) throw ApiException(errorMessage(resp.code, resp.body?.string().orEmpty()))
+            }
+        } catch (e: IOException) {
+            throw ApiException(networkMessage(e))
+        }
     }
 
     suspend fun agentSignedUrl(agentId: String): String {

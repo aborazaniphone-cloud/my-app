@@ -18,10 +18,23 @@ object TextAgent {
 
     suspend fun ask(context: Context, api: ElevenApi, prompt: String, userText: String): String {
         val prefs = context.getSharedPreferences("sawti", Context.MODE_PRIVATE)
+        val kb = WaInbox.kbDocs.value
+        val sig = (prompt + "|" + kb.joinToString(",") { it.id }).hashCode().toString()
         var agentId = prefs.getString("wa_agent_id", null)
-        if (agentId == null || prefs.getString("wa_agent_sig", null) != prompt.hashCode().toString()) {
-            agentId = api.createTextAgent("Sawti WhatsApp", prompt)
-            prefs.edit().putString("wa_agent_id", agentId).putString("wa_agent_sig", prompt.hashCode().toString()).apply()
+        if (agentId == null) {
+            agentId = api.createTextAgent("Sawti WhatsApp", prompt, kb)
+            prefs.edit().putString("wa_agent_id", agentId).putString("wa_agent_sig", sig).apply()
+        } else if (prefs.getString("wa_agent_sig", null) != sig) {
+            // Same agent, updated in place: knowledge stays attached.
+            try {
+                api.updateTextAgent(agentId, prompt, kb)
+            } catch (e: com.sawti.studio.data.ApiException) {
+                if (e.message?.contains("غير موجود") == true) {
+                    agentId = api.createTextAgent("Sawti WhatsApp", prompt, kb)
+                    prefs.edit().putString("wa_agent_id", agentId).apply()
+                } else throw e
+            }
+            prefs.edit().putString("wa_agent_sig", sig).apply()
         }
         val url = api.agentSignedUrl(agentId)
         return withTimeout(60_000) { converse(api, url, userText) }

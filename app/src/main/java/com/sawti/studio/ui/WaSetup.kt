@@ -32,6 +32,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -170,6 +173,8 @@ fun WaSetupTool(vm: MainViewModel) {
         SwitchRow("جهّز الرد تلقائياً عند وصول الفويس", auto) { auto = it; WaInbox.autoPrepare = it }
         Text("كل رد يستهلك رصيداً بسيطاً: تفريغ + كتابة الرد + تحويله لصوت.", color = TextDim, fontSize = 11.sp)
     }
+    Spacer(Modifier.height(12.dp))
+    KnowledgeBaseCard(vm)
     Spacer(Modifier.height(12.dp))
     SectionCard {
         SectionTitle("على من يرد؟")
@@ -338,3 +343,81 @@ private fun WaVoicePicker(vm: MainViewModel) {
 
 @Suppress("unused")
 private val waGreen = Color(0xFF25D366)
+
+
+@Composable
+private fun KnowledgeBaseCard(vm: MainViewModel) {
+    val docs by WaInbox.kbDocs.collectAsState()
+    val busy by WaInbox.kbBusy.collectAsState()
+    val onError: (String) -> Unit = { vm.toast(it) }
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) WaInbox.kbAddFile(uri, onError)
+    }
+    var mode by remember { mutableStateOf<String?>(null) }   // "url" | "text"
+    var url by remember { mutableStateOf("") }
+    var textName by remember { mutableStateOf("") }
+    var text by remember { mutableStateOf("") }
+
+    SectionCard {
+        SectionTitle("قاعدة المعرفة")
+        Text(
+            "ارفع ملفات (PDF، Word، نص) أو روابط أو نصوصاً عن نشاطك ومنتجاتك. المساعد يبحث فيها قبل كل رد، وإذا لم يجد الجواب يقول «أتأكد وأرجع لك» بدل ما يخمّن.",
+            color = TextDim, fontSize = 12.sp, lineHeight = 18.sp,
+        )
+        if (docs.isEmpty()) Text("لا توجد ملفات بعد.", color = TextDim, fontSize = 13.sp)
+        docs.forEach { d ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Bg).padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    when (d.type) { "url" -> "🔗"; "text" -> "📝"; else -> "📄" },
+                    fontSize = 16.sp,
+                )
+                Text(d.name, color = TextMain, fontSize = 14.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp).weight(1f))
+                androidx.compose.material3.IconButton(onClick = { WaInbox.kbRemove(d.id, onError) }, enabled = busy == null) {
+                    Icon(Icons.Rounded.Close, contentDescription = "حذف", tint = TextDim)
+                }
+            }
+        }
+        if (busy != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp), color = Purple, strokeWidth = 2.dp)
+                Text("  $busy", color = Purple, fontSize = 13.sp)
+            }
+        }
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            SmallOutlineButton("📄 ارفع ملف", color = Gold, enabled = busy == null) { filePicker.launch(arrayOf("*/*")) }
+            SmallOutlineButton("🔗 أضف رابط", color = Gold, enabled = busy == null) { mode = if (mode == "url") null else "url" }
+            SmallOutlineButton("📝 ألصق نص", color = Gold, enabled = busy == null) { mode = if (mode == "text") null else "text" }
+        }
+        when (mode) {
+            "url" -> {
+                OutlinedTextField(
+                    value = url, onValueChange = { url = it }, label = { Text("رابط صفحة (مثلاً صفحة منتجاتك)") },
+                    singleLine = true, colors = fieldColors(), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(),
+                )
+                GoldButton("أضف الرابط", "…", busy = false, enabled = url.isNotBlank() && busy == null) {
+                    WaInbox.kbAddUrl(url, onError); url = ""; mode = null
+                }
+            }
+            "text" -> {
+                OutlinedTextField(
+                    value = textName, onValueChange = { textName = it }, label = { Text("عنوان (مثلاً: أسعار العود)") },
+                    singleLine = true, colors = fieldColors(), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = text, onValueChange = { text = it }, label = { Text("النص") },
+                    minLines = 5, maxLines = 12, colors = fieldColors(), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(),
+                )
+                GoldButton("احفظ النص", "…", busy = false, enabled = text.isNotBlank() && busy == null) {
+                    WaInbox.kbAddText(textName, text, onError); text = ""; textName = ""; mode = null
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+}

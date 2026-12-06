@@ -62,6 +62,7 @@ object WaInbox {
         val keys = KeyStore(app)
         api = ElevenApi { keys.get() }
         installCrashLogger()
+        loadKb()
     }
 
     private val prefs get() = app.getSharedPreferences("sawti", Context.MODE_PRIVATE)
@@ -404,9 +405,87 @@ object WaInbox {
         append("أنت ترد نيابةً عن صاحب الحساب على رسائل واتساب الصوتية التي تصله من العملاء والناس.\n")
         append("أسلوب الرد: ").append(replyStyle.ifBlank { "ودود ومختصر باللهجة السعودية" }).append(".\n")
         if (businessInfo.isNotBlank()) append("معلومات النشاط التي تعتمد عليها في الإجابة:\n").append(businessInfo).append("\n")
+        if (kbDocs.value.isNotEmpty()) {
+            append("لديك قاعدة معرفة مرفقة (ملفات وروابط ونصوص عن النشاط والمنتجات). ابحث فيها أولاً واعتمد عليها في كل معلومة. ")
+            append("إذا لم تجد الجواب فيها ولا في معلومات النشاط فلا تخمّن: قل باختصار إنك ستتأكد وترجع له.\n")
+        }
         append("قواعد مهمة: الرد سيتحول إلى رسالة صوتية، فاكتب جملاً قصيرة طبيعية (من جملة إلى ثلاث جمل)، ")
         append("بدون إيموجي أو رموز أو روابط أو تنسيق. إذا لم تعرف المعلومة قل إنك ستتأكد وترجع له. ")
         append("لا تخترع أسعاراً أو وعوداً غير موجودة في المعلومات.")
+    }
+
+    // ---------------- knowledge base ----------------
+
+    private val _kbDocs = MutableStateFlow<List<ElevenApi.KbDoc>>(emptyList())
+    val kbDocs: StateFlow<List<ElevenApi.KbDoc>> = _kbDocs.asStateFlow()
+    private val _kbBusy = MutableStateFlow<String?>(null)
+    val kbBusy: StateFlow<String?> = _kbBusy.asStateFlow()
+
+    private fun loadKb() {
+        _kbDocs.value = try {
+            val a = org.json.JSONArray(prefs.getString("wa_kb", "[]"))
+            (0 until a.length()).map { a.getJSONObject(it).let { o -> ElevenApi.KbDoc(o.getString("id"), o.getString("name"), o.getString("type")) } }
+        } catch (_: Exception) { emptyList() }
+    }
+
+    private fun saveKb(list: List<ElevenApi.KbDoc>) {
+        val a = org.json.JSONArray()
+        list.forEach { a.put(org.json.JSONObject().put("id", it.id).put("name", it.name).put("type", it.type)) }
+        prefs.edit().putString("wa_kb", a.toString()).apply()
+        _kbDocs.value = list
+    }
+
+    /** Pushes the current prompt + knowledge to the WhatsApp agent right away (if it exists). */
+    private suspend fun syncAgent() {
+        val id = prefs.getString("wa_agent_id", null) ?: return
+        val kb = _kbDocs.value
+        val prompt = agentPrompt()
+        api.updateTextAgent(id, prompt, kb)
+        prefs.edit().putString("wa_agent_sig", (prompt + "|" + kb.joinToString(",") { it.id }).hashCode().toString()).apply()
+    }
+
+    fun kbRun(label: String, onError: (String) -> Unit, block: suspend () -> Unit) {
+        if (_kbBusy.value != null) return
+        _kbBusy.value = label
+        scope.launch {
+            try { block(); syncAgent() }
+            catch (e: ApiException) { onError(e.message ?: "حدث خطأ") }
+            catch (e: Exception) { onError(e.message ?: "حدث خطأ") }
+            finally { _kbBusy.value = null }
+        }
+    }
+
+    fun kbAddFile(uri: Uri, onError: (String) -> Unit) = kbRun("جاري رفع الملف…", onError) {
+        val (file, name, mime) = withContext(Dispatchers.IO) {
+            val cr = app.contentResolver
+            var name = "ملف"
+            cr.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) name = c.getString(0) ?: name
+            }
+            val mime = cr.getType(uri) ?: "application/octet-stream"
+            val f = File(app.cacheDir, "kb_" + System.currentTimeMillis() + "_" + name.replace(Regex("[^A-Za-z0-9._-]"), "_"))
+            cr.openInputStream(uri)?.use { i -> f.outputStream().use { i.copyTo(it) } }
+            Triple(f, name, mime)
+        }
+        val doc = try { api.kbAddFile(file, mime, name) } finally { file.delete() }
+        saveKb(_kbDocs.value + doc)
+    }
+
+    fun kbAddUrl(url: String, onError: (String) -> Unit) = kbRun("جاري قراءة الرابط…", onError) {
+        val u = url.trim().let { if (it.startsWith("http")) it else "https://$it" }
+        val doc = api.kbAddUrl(u, Uri.parse(u).host ?: u)
+        saveKb(_kbDocs.value + doc)
+    }
+
+    fun kbAddText(name: String, text: String, onError: (String) -> Unit) = kbRun("جاري الحفظ…", onError) {
+        val doc = api.kbAddText(text.trim(), name.trim().ifBlank { "نص " + (_kbDocs.value.size + 1) })
+        saveKb(_kbDocs.value + doc)
+    }
+
+    fun kbRemove(id: String, onError: (String) -> Unit) = kbRun("جاري الحذف…", onError) {
+        saveKb(_kbDocs.value.filterNot { it.id == id })
+        syncAgent()          // detach first, then delete the document
+        api.kbDelete(id)
     }
 
     // ---------------- WhatsApp folder ----------------
