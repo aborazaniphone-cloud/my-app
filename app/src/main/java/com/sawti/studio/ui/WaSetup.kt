@@ -193,7 +193,7 @@ fun WaSetupTool(vm: MainViewModel) {
                 ) {
                     Column(Modifier.weight(1f)) {
                         if (name.isNotBlank()) Text(name, color = TextMain, fontSize = 14.sp)
-                        Text("+$n", color = TextDim, fontSize = 12.sp)
+                        if (n.firstOrNull()?.isDigit() == true) Text("+$n", color = TextDim, fontSize = 12.sp)
                     }
                     androidx.compose.material3.IconButton(onClick = { WaInbox.removeFromScope(n); list = WaInbox.scopeList() }) {
                         Icon(androidx.compose.material.icons.Icons.Rounded.Close, contentDescription = "حذف", tint = TextDim)
@@ -219,14 +219,15 @@ fun WaSetupTool(vm: MainViewModel) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = manual, onValueChange = { manual = it },
-                    label = { Text("أو اكتب الرقم (05… أو 9665…)") }, singleLine = true,
+                    label = { Text("أو اكتب الرقم مع رمز الدولة (+62…)") }, singleLine = true,
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone),
                     colors = fieldColors(), shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.size(8.dp))
                 SmallOutlineButton("أضف", color = Gold) {
-                    if (WaInbox.normalizeNumber(manual) == null) vm.toast("الرقم غير صحيح")
-                    else { WaInbox.addToScope(manual, ""); list = WaInbox.scopeList(); manual = "" }
+                    val n = WaInbox.manualNumber(manual)
+                    if (n == null) vm.toast("اكتب الرقم مع رمز الدولة، مثل +62812… أو +9665…")
+                    else { WaInbox.addToScope("+$n", ""); list = WaInbox.scopeList(); manual = "" }
                 }
             }
         }

@@ -191,7 +191,7 @@ class BubbleService : Service() {
     }
 
     private fun updateBadge() {
-        val items = WaInbox.items.value.filter { !it.sent }
+        val items = WaInbox.items.value.filter { !it.sent && it.status != "ignored" }
         val ready = items.count { it.status == "ready" }
         val working = items.any { it.status in setOf("waiting_file", "transcribing", "thinking", "speaking") }
         badge?.let {

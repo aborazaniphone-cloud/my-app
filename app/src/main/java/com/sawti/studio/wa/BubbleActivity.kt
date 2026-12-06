@@ -97,6 +97,7 @@ private fun statusLabel(s: String): Pair<String, Color> = when (s) {
     "no_file", "error" -> "يحتاج تدخل" to Danger
     "queued" -> "بانتظار فتح الجوال للإرسال" to Purple
     "sent_auto" -> "أُرسل تلقائياً ✓" to Success
+    "ignored" -> "تم تجاهله" to TextDim
     else -> s to TextDim
 }
 
@@ -219,7 +220,31 @@ private fun ItemCard(item: WaItem, playing: String?, audio: AudioController, onS
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Bg).padding(10.dp),
             )
         }
-        item.error?.let { Text(it, color = Danger, fontSize = 13.sp) }
+        item.error?.let { Text(it, color = if (item.status == "ignored") TextDim else Danger, fontSize = 13.sp) }
+        if (item.status == "ignored") {
+            SmallOutlineButton(
+                if (WaInbox.replyScope == "all") "ردّ عليه على أي حال" else "أضفه للقائمة وردّ عليه",
+                color = Gold,
+            ) { WaInbox.allowAndAnswer(item.id) }
+        }
+        if (item.jid == null && item.status != "ignored" && !item.sent) {
+            var pick by remember(item.id) { mutableStateOf(false) }
+            val chats = remember(item.id) { WaInbox.knownChats() }
+            Box {
+                SmallOutlineButton("اختر المحادثة لإرسال الرد", color = Gold) { pick = true }
+                androidx.compose.material3.DropdownMenu(pick, { pick = false }, containerColor = CardBg) {
+                    if (chats.isEmpty()) androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("لا توجد محادثات محفوظة بعد", color = TextDim) }, onClick = { pick = false },
+                    )
+                    chats.forEach { (name, jid) ->
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(name, color = TextMain) },
+                            onClick = { WaInbox.setRecipient(item.id, name, jid); pick = false },
+                        )
+                    }
+                }
+            }
+        }
         var showLog by remember(item.id) { mutableStateOf(false) }
         Text(
             if (showLog) "▾ إخفاء التفاصيل" else "▸ التفاصيل (${item.log.size})",

@@ -122,6 +122,22 @@ object WaInbox {
 
     fun removeFromScope(number: String) = saveScopeList(scopeList().filterNot { it.first == number })
 
+    /**
+     * Number typed by hand: must carry the country code (+62…, 0062…, 62…),
+     * except Saudi mobiles written locally (05…). Returns digits or null.
+     */
+    fun manualNumber(raw: String): String? {
+        val t = raw.trim().replace(" ", "").replace("-", "")
+        val d = t.filter { it.isDigit() }
+        return when {
+            t.startsWith("+") -> d.takeIf { it.length >= 8 }
+            d.startsWith("00") -> d.drop(2).takeIf { it.length >= 8 }
+            d.startsWith("05") && d.length == 10 -> "966" + d.drop(1)
+            d.startsWith("0") -> null          // local format of another country: ambiguous
+            else -> d.takeIf { it.length >= 10 }
+        }
+    }
+
     /** 05xxxxxxxx / +966… / 00966… / jid -> 9665xxxxxxxx. */
     fun normalizeNumber(raw: String): String? {
         var d = raw.substringBefore('@').filter { it.isDigit() }
@@ -133,8 +149,12 @@ object WaInbox {
 
     /** People who messaged before (learnt from notifications): name to number. */
     fun knownContacts(): List<Pair<String, String>> =
-        prefs.all.entries.filter { it.key.startsWith("wa_jid_") && (it.value as? String)?.endsWith("@s.whatsapp.net") == true }
-            .mapNotNull { e -> normalizeNumber(e.value as String)?.let { e.key.removePrefix("wa_jid_") to it } }
+        knownChats().map { (name, jid) -> name to (normalizeNumber(jid) ?: jid) }
+
+    /** Every person (not group) seen in notifications: name to raw jid. */
+    fun knownChats(): List<Pair<String, String>> =
+        prefs.all.entries.filter { it.key.startsWith("wa_jid_") && (it.value as? String)?.contains("@") == true && !isGroup(it.value as String) }
+            .map { e -> e.key.removePrefix("wa_jid_") to (e.value as String) }
             .sortedBy { it.first }
 
     fun isGroup(jid: String?) = jid?.endsWith("@g.us") == true
@@ -143,7 +163,10 @@ object WaInbox {
     private fun allowed(jid: String?, name: String?): Pair<Boolean, String> {
         if (isGroup(jid) || isGroup(jidFor(name))) return false to "قروب — يتم تجاهله"
         val n = jid?.let { normalizeNumber(it) } ?: jidFor(name)?.let { normalizeNumber(it) }
-        val listed = n != null && scopeList().any { it.first == n }
+        val cleanName = name?.substringBefore(" (")?.trim()?.removePrefix("~")?.trim()
+        val listed = scopeList().any { (num, nm) ->
+            (n != null && num == n) || (!cleanName.isNullOrBlank() && nm.isNotBlank() && nm.trim() == cleanName)
+        }
         return when (replyScope) {
             "only" -> if (listed) true to "" else false to "ليس ضمن الأرقام المحددة"
             "except" -> if (listed) false to "رقم مستثنى" else true to ""
@@ -171,7 +194,29 @@ object WaInbox {
     val voiceId: String? get() = prefs.getString("wa_voice", null) ?: prefs.getString("voice_id", null)
     fun setVoice(id: String) { prefs.edit().putString("wa_voice", id).apply() }
 
-    fun pendingCount(): Int = _items.value.count { !it.sent && it.status != "dismissed" }
+    fun pendingCount(): Int = _items.value.count { !it.sent && it.status != "dismissed" && it.status != "ignored" }
+
+    /** "Add to my list and answer": for an ignored card. */
+    fun allowAndAnswer(id: Long) {
+        val item = get(id) ?: return
+        val n = item.jid?.let { normalizeNumber(it) }
+        val name = item.sender.substringBefore(" (").trim()
+        if (replyScope == "except") {
+            scopeList().filter { (num, nm) -> num == n || nm == name }.forEach { removeFromScope(it.first) }
+        } else if (replyScope == "only") {
+            saveScopeList(scopeList().filterNot { it.first == n } + ((n ?: "-") to name))
+        }
+        update(id) { it.copy(status = "waiting_file", error = null) }
+        log(id, "أُضيف للقائمة («$name») — جاري الرد")
+        process(id, "file")
+    }
+
+    /** For a card whose chat is unknown: pick the person to answer. */
+    fun setRecipient(id: Long, name: String, jid: String) {
+        update(id) { it.copy(sender = name, jid = jid, error = null) }
+        log(id, "تم اختيار المحادثة: $name ($jid)")
+        if (autoSend && get(id)?.status == "ready") autoSendItem(id)
+    }
 
     // ---------------- intake ----------------
 
@@ -186,8 +231,27 @@ object WaInbox {
         if (pkg != watchPackage) return
         val dedupe = "$key|$postTime"
         if (!seen.add(dedupe)) return
-        if (!allowed(jid, sender).first) return
-        if (expectedSecs != null && minSecs > 0 && expectedSecs < minSecs) return
+        val (ok, why) = allowed(jid, sender)
+        if (!ok && isGroup(jid)) return
+        val short = expectedSecs != null && minSecs > 0 && expectedSecs < minSecs
+        if (!ok || short) {
+            val reason = if (!ok) why else "أقصر من $minSecs ث"
+            val ignored = WaItem(
+                System.nanoTime(), pkg, sender, jid, postTime, "ignored",
+                error = "تم تجاهله: $reason",
+                expectedSecs = expectedSecs,
+                log = listOf(
+                    "${clock.format(java.util.Date())}  وصل إشعار فويس من «$sender»",
+                    "المعرّف في الإشعار: ${jid ?: "لا يوجد"}",
+                    "الرقم بعد التحويل: ${jid?.let { normalizeNumber(it) } ?: "—"}${if (jid?.endsWith("@lid") == true) " (معرّف داخلي من واتساب وليس رقم الجوال)" else ""}",
+                    "قائمتك: ${scopeList().joinToString("، ") { (n, nm) -> if (nm.isBlank()) n else "$nm $n" }.ifBlank { "فارغة" }}",
+                ),
+            )
+            if (replyAction != null) replyActions[ignored.id] = replyAction
+            if (readAction != null) readActions[ignored.id] = readAction
+            _items.value = listOf(ignored) + _items.value.take(29)
+            return
+        }
         val item = WaItem(
             System.nanoTime(), pkg, sender, jid, postTime, "waiting_file",
             expectedSecs = expectedSecs,
