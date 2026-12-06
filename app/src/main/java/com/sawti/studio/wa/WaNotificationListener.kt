@@ -49,7 +49,10 @@ class WaNotificationListener : NotificationListenerService() {
             val t = a.title?.toString()?.lowercase().orEmpty()
             "read" in t || "مقروء" in t || "قراءة" in t
         }
-        WaInbox.onVoiceNotification(pkg, sbn.key, sender.ifBlank { "رسالة صوتية" }, jid, sbn.postTime, reply, read)
+        val secs = Regex("\\((\\d+):(\\d{2})\\)").find(text)?.let { m ->
+            m.groupValues[1].toInt() * 60 + m.groupValues[2].toInt()
+        }
+        WaInbox.onVoiceNotification(pkg, sbn.key, sender.ifBlank { "رسالة صوتية" }, jid, sbn.postTime, reply, read, secs)
         BubbleService.refresh(applicationContext)
     }
 

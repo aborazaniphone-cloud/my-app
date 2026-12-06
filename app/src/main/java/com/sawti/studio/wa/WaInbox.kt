@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 /** One incoming WhatsApp voice note and the reply prepared for it. */
@@ -35,6 +36,8 @@ data class WaItem(
     val replyFile: File? = null,
     val sent: Boolean = false,
     val log: List<String> = emptyList(),
+    /** Length shown in the notification, e.g. "(0:05)" -> 5. */
+    val expectedSecs: Int? = null,
 )
 
 /**
@@ -119,6 +122,7 @@ object WaInbox {
         pkg: String, key: String, sender: String, jid: String?, postTime: Long,
         replyAction: android.app.Notification.Action? = null,
         readAction: android.app.Notification.Action? = null,
+        expectedSecs: Int? = null,
     ) {
         if (!::app.isInitialized || !enabled) return
         if (pkg != watchPackage) return
@@ -126,6 +130,7 @@ object WaInbox {
         if (!seen.add(dedupe)) return
         val item = WaItem(
             System.nanoTime(), pkg, sender, jid, postTime, "waiting_file",
+            expectedSecs = expectedSecs,
             log = listOf(
                 "${clock.format(java.util.Date())}  وصل إشعار فويس من «$sender»",
                 "رقم المحادثة: ${jid ?: "غير موجود في الإشعار"} · زر الرد في الإشعار: ${if (replyAction != null) "موجود" else "غير موجود"}",
@@ -196,12 +201,12 @@ object WaInbox {
                 var item = get(id) ?: return@launch
                 if (fromStep == "file") {
                     update(id) { it.copy(status = "waiting_file", error = null) }
-                    val f = findVoiceFile(item.time) ?: run {
+                    val f = findVoiceFile(item.time, item.expectedSecs) ?: run {
                         update(id) { it.copy(status = "no_file", error = "لم أجد الفويس في مجلد واتساب. افتح المحادثة ليتنزل، ثم اضغط «أعد المحاولة».") }
                         return@launch
                     }
                     update(id) { it.copy(voiceFile = f) }
-                    log(id, "وجدت ملف الفويس (${f.length() / 1024} KB)")
+                    log(id, "وجدت ملف الفويس (${f.length() / 1024} KB، ${audioSecs(f)?.let { "%.1f ث".format(java.util.Locale.US, it) } ?: "مدة غير معروفة"}${item.expectedSecs?.let { " · المتوقع $it ث" } ?: ""})")
                     item = get(id) ?: return@launch
                 }
                 if (fromStep == "file" || fromStep == "stt") {
@@ -314,38 +319,65 @@ object WaInbox {
         return null
     }
 
-    /** Polls for up to ~45 s for a voice note newer than the notification. */
-    private suspend fun findVoiceFile(notifTime: Long): File? = withContext(Dispatchers.IO) {
+    /** Voice-note duration in seconds, or null if the system can't read it. */
+    private fun audioSecs(f: File): Double? = try {
+        val r = android.media.MediaMetadataRetriever()
+        try {
+            r.setDataSource(f.absolutePath)
+            r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.let { it / 1000.0 }
+        } finally { r.release() }
+    } catch (_: Exception) { null }
+
+    /** Only one item picks a file at a time, so two people never get the same voice note. */
+    private val pickLock = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * Finds the voice note that belongs to a notification: the unclaimed file closest in time
+     * to the notification whose length matches the length WhatsApp showed. Polls up to ~45 s.
+     */
+    private suspend fun findVoiceFile(notifTime: Long, expectedSecs: Int?): File? = withContext(Dispatchers.IO) {
         val treeStr = folderUri ?: throw ApiException("حدد مجلد واتساب من إعدادات الفقاعة أولاً")
         val tree = Uri.parse(treeStr)
         val dirId = voiceDirId(tree)
             ?: throw ApiException("المجلد المختار لا يحتوي فويسات واتساب. اختر مجلد Android/media/$watchPackage")
         val deadline = System.currentTimeMillis() + 45_000
         var result: File? = null
-        var keepGoing = true
-        while (keepGoing) {
-            val top = children(tree, dirId)
-            // Week folders are named like 202549; newest first.
-            val weeks = top.filter { it.isDir && it.name.firstOrNull()?.isDigit() == true }
-                .sortedByDescending { it.name }.take(2)
-            val files = weeks.flatMap { children(tree, it.id) } + top.filter { !it.isDir }
-            val audio = files.filter { d ->
-                !d.isDir && d.size > 0 &&
-                    (d.name.endsWith(".opus") || d.name.endsWith(".ogg") || d.name.endsWith(".m4a"))
-            }.sortedByDescending { it.modified }
-            val fresh = audio.filter { it.id !in claimed }
-            val pick = if (notifTime == 0L) fresh.firstOrNull()
-            else fresh.firstOrNull { it.modified >= notifTime - 120_000 }
-            if (pick != null) {
-                val docUri = DocumentsContract.buildDocumentUriUsingTree(tree, pick.id)
-                val out = File(File(app.cacheDir, "wa").apply { mkdirs() }, "in_${System.currentTimeMillis()}.ogg")
-                app.contentResolver.openInputStream(docUri)?.use { i -> out.outputStream().use { i.copyTo(it) } }
-                if (out.length() > 0) { result = out; keepGoing = false; claimed.add(pick.id) }
+        var searching = true
+        while (searching) {
+            val found = pickLock.withLock {
+                val top = children(tree, dirId)
+                val weeks = top.filter { it.isDir && it.name.firstOrNull()?.isDigit() == true }
+                    .sortedByDescending { it.name }.take(2)
+                val files = weeks.flatMap { children(tree, it.id) } + top.filter { !it.isDir }
+                val audio = files.filter { d ->
+                    !d.isDir && d.size > 0 && d.id !in claimed &&
+                        (d.name.endsWith(".opus") || d.name.endsWith(".ogg") || d.name.endsWith(".m4a"))
+                }
+                val candidates = if (notifTime == 0L) audio.sortedByDescending { it.modified }.take(1)
+                else audio.filter { it.modified in (notifTime - 90_000)..(notifTime + 60_000) }
+                    .sortedBy { kotlin.math.abs(it.modified - notifTime) }
+                var picked: File? = null
+                for (c in candidates) {
+                    val out = File(File(app.cacheDir, "wa").apply { mkdirs() }, "in_${System.nanoTime()}.ogg")
+                    try {
+                        app.contentResolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, c.id))
+                            ?.use { i -> out.outputStream().use { i.copyTo(it) } }
+                    } catch (_: Exception) { }
+                    if (out.length() == 0L) { out.delete(); continue }
+                    val secs = if (expectedSecs != null) audioSecs(out) else null
+                    if (expectedSecs != null && secs != null && kotlin.math.abs(secs - expectedSecs) > 1.6) {
+                        out.delete()   // different length: belongs to someone else
+                        continue
+                    }
+                    claimed.add(c.id)
+                    picked = out
+                    break
+                }
+                picked
             }
-            if (keepGoing) {
-                if (notifTime == 0L || System.currentTimeMillis() > deadline) keepGoing = false
-                else delay(3000)
-            }
+            if (found != null) { result = found; searching = false }
+            else if (notifTime == 0L || System.currentTimeMillis() > deadline) searching = false
+            else delay(3000)
         }
         result
     }
