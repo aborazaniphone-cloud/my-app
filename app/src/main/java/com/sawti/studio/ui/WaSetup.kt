@@ -55,6 +55,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.sawti.studio.MainViewModel
+import kotlinx.coroutines.launch
 import com.sawti.studio.wa.BubbleActivity
 import com.sawti.studio.wa.BubbleService
 import com.sawti.studio.wa.WaInbox
@@ -180,7 +181,11 @@ fun WaSetupTool(vm: MainViewModel) {
             mode = when (it) { 1 -> "text"; 2 -> "both"; else -> "voice" }
             WaInbox.replyMode = mode
         }
-        if (mode != "text") WaVoicePicker(vm)
+        if (mode != "text") {
+            WaVoicePicker(vm)
+            WaVoiceSettings(vm)
+        }
+        WaDialectPicker()
         var minSecs by remember { mutableStateOf(WaInbox.minSecs.toFloat()) }
         LabeledSlider(
             "تجاهل الفويس الأقصر من", minSecs, 0f..5f,
@@ -439,3 +444,70 @@ private fun KnowledgeBaseCard(vm: MainViewModel) {
     }
     Spacer(Modifier.height(12.dp))
 }
+
+
+@Composable
+private fun WaDialectPicker() {
+    var d by remember { mutableStateOf(WaInbox.dialect) }
+    Text("لهجة الرد", color = TextDim, fontSize = 12.sp)
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        com.sawti.studio.data.DIALECTS.forEach { x ->
+            Pill(x.label, d == x.key, Gold) { d = x.key; WaInbox.dialect = x.key }
+        }
+    }
+    Text(
+        if (d == "natural") "يرد حسب «أسلوب الرد» المكتوب فوق." else com.sawti.studio.data.DIALECTS.first { it.key == d }.hint,
+        color = TextDim, fontSize = 11.sp,
+    )
+}
+
+@Composable
+private fun WaVoiceSettings(vm: MainViewModel) {
+    var open by remember { mutableStateOf(false) }
+    var model by remember { mutableStateOf(WaInbox.ttsModel) }
+    var stab by remember { mutableStateOf(WaInbox.ttsStability) }
+    var sim by remember { mutableStateOf(WaInbox.ttsSimilarity) }
+    var style by remember { mutableStateOf(WaInbox.ttsStyle) }
+    var speed by remember { mutableStateOf(WaInbox.ttsSpeed) }
+    var testing by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val player = remember { arrayOfNulls<android.media.MediaPlayer>(1) }
+    DisposableEffect(Unit) { onDispose { player[0]?.release() } }
+
+    SmallOutlineButton(if (open) "▾ إعدادات الصوت" else "▸ إعدادات الصوت (النسخة، القوة، السرعة)", color = Purple) { open = !open }
+    if (!open) return
+    Text("النسخة", color = TextDim, fontSize = 12.sp)
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(
+            "eleven_v4" to "v4 ⭐ أعلى جودة",
+            "eleven_v4_turbo" to "v4 Turbo سريع",
+            "eleven_v3" to "v3 مشاعر",
+            "eleven_multilingual_v2" to "Multilingual v2",
+            "eleven_flash_v2_5" to "Flash الأسرع",
+        ).forEach { (id, label) -> Pill(label, model == id, Gold) { model = id; WaInbox.ttsModel = id } }
+    }
+    if (model == "eleven_v3") {
+        Text("الثبات", color = TextDim, fontSize = 12.sp)
+        Segmented(listOf("إبداعي", "طبيعي", "ثابت"), when { stab < 0.25f -> 0; stab > 0.75f -> 2; else -> 1 }) {
+            stab = it * 0.5f; WaInbox.ttsStability = stab
+        }
+    } else {
+        LabeledSlider("الثبات", stab, 0f..1f, waFmt(stab), hint = "أقل = تعبير أكثر · أعلى = أداء أثبت") { stab = it; WaInbox.ttsStability = it }
+    }
+    LabeledSlider("التشابه مع الصوت", sim, 0f..1f, waFmt(sim), hint = "1.0 = أقرب شيء لصوتك المستنسخ") { sim = it; WaInbox.ttsSimilarity = it }
+    LabeledSlider("المبالغة في الأسلوب", style, 0f..1f, waFmt(style), hint = "0 = هادئ · أعلى = حماس وتلوين (قد يقل الثبات)") { style = it; WaInbox.ttsStyle = it }
+    LabeledSlider("السرعة", speed, 0.7f..1.2f, waFmt(speed), hint = "1.0 = عادي") { speed = it; WaInbox.ttsSpeed = it }
+    GoldButton("🔊 جرّب الصوت", "جاري التجهيز…", busy = testing, enabled = !testing) {
+        testing = true
+        scope.launch {
+            try {
+                val f = WaInbox.testVoice("هلا والله، حياك الله. وصلني سؤالك وأبشر، أرد عليك بكل اللي تحتاجه.")
+                player[0]?.release()
+                player[0] = android.media.MediaPlayer().apply { setDataSource(f.absolutePath); prepare(); start() }
+            } catch (e: Exception) {
+                vm.toast(e.message ?: "تعذّر تجربة الصوت")
+            } finally { testing = false }
+        }
+    }
+}
+private fun waFmt(v: Float) = "%.2f".format(java.util.Locale.US, v)

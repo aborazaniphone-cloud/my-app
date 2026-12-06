@@ -295,6 +295,37 @@ object WaInbox {
     val voiceId: String? get() = prefs.getString("wa_voice", null) ?: prefs.getString("voice_id", null)
     fun setVoice(id: String) { prefs.edit().putString("wa_voice", id).apply() }
 
+    // Voice settings for the spoken reply.
+    var ttsModel: String
+        get() = prefs.getString("wa_model", "eleven_v4_turbo")!!
+        set(v) { prefs.edit().putString("wa_model", v).apply() }
+    var ttsStability: Float
+        get() = prefs.getFloat("wa_stab", 0.5f)
+        set(v) { prefs.edit().putFloat("wa_stab", v).apply() }
+    var ttsSimilarity: Float
+        get() = prefs.getFloat("wa_sim", 0.75f)
+        set(v) { prefs.edit().putFloat("wa_sim", v).apply() }
+    var ttsStyle: Float
+        get() = prefs.getFloat("wa_style", 0f)
+        set(v) { prefs.edit().putFloat("wa_style", v).apply() }
+    var ttsSpeed: Float
+        get() = prefs.getFloat("wa_speed", 1f)
+        set(v) { prefs.edit().putFloat("wa_speed", v).apply() }
+    var dialect: String
+        get() = prefs.getString("wa_dialect", "natural")!!
+        set(v) { prefs.edit().putString("wa_dialect", v).apply() }
+
+    private suspend fun speak(voice: String, text: String, out: File, format: String) =
+        api.textToSpeech(voice, text, ttsModel, ttsStability, ttsSimilarity, ttsStyle, ttsSpeed, out, outputFormat = format)
+
+    /** Reads a short sample with the current voice settings; returns the file to play. */
+    suspend fun testVoice(sample: String): File {
+        val vId = voiceId ?: throw ApiException("اختر صوت الرد أولاً")
+        val f = File(File(app.cacheDir, "wa").apply { mkdirs() }, "test_${System.currentTimeMillis()}.mp3")
+        speak(vId, sample, f, "mp3_44100_128")
+        return f
+    }
+
     fun pendingCount(): Int = _items.value.count { !it.sent && it.status != "dismissed" && it.status != "ignored" }
 
     /** "Add to my list and answer": for an ignored card. */
@@ -466,13 +497,13 @@ object WaInbox {
                 var out = File(waDir, "PTT-$stamp-SW${System.currentTimeMillis() % 100000}.opus")
                 try {
                     // Same format WhatsApp uses for its own voice notes (Ogg/Opus).
-                    api.textToSpeech(vId, get(id)?.reply.orEmpty(), "eleven_v4_turbo", 0.5f, 0.75f, 0f, 1f, out, outputFormat = "opus_48000_64")
+                    speak(vId, get(id)?.reply.orEmpty(), out, "opus_48000_64")
                     log(id, "الرد بصيغة الفويس (opus)")
                 } catch (e: ApiException) {
                     out.delete()
                     out = File(waDir, "reply_${System.currentTimeMillis()}.mp3")
                     log(id, "صيغة opus غير متاحة (${e.message}) — استخدمت mp3")
-                    api.textToSpeech(vId, get(id)?.reply.orEmpty(), "eleven_v4_turbo", 0.5f, 0.75f, 0f, 1f, out)
+                    speak(vId, get(id)?.reply.orEmpty(), out, "mp3_44100_128")
                 }
                 update(id) { it.copy(replyFile = out, status = "ready") }
                 log(id, "الرد الصوتي جاهز · نوع الرد: $replyMode · الإرسال التلقائي: ${if (autoSend) "مفعّل" else "مطفأ (اضغط أرسل)"}")
@@ -490,6 +521,9 @@ object WaInbox {
     private fun agentPrompt(): String = buildString {
         append("أنت ترد نيابةً عن صاحب الحساب على رسائل واتساب الصوتية التي تصله من العملاء والناس.\n")
         append("أسلوب الرد: ").append(replyStyle.ifBlank { "ودود ومختصر باللهجة السعودية" }).append(".\n")
+        com.sawti.studio.data.DIALECTS.firstOrNull { it.key == dialect && it.key != "natural" }?.let {
+            append("اللهجة: اكتب كل ردودك بلهجة ").append(it.label).append(". ").append(it.guide).append("\n")
+        }
         if (businessInfo.isNotBlank()) append("معلومات النشاط التي تعتمد عليها في الإجابة:\n").append(businessInfo).append("\n")
         if (kbDocs.value.isNotEmpty()) {
             append("لديك قاعدة معرفة مرفقة (ملفات وروابط ونصوص عن النشاط والمنتجات). ابحث فيها أولاً واعتمد عليها في كل معلومة. ")

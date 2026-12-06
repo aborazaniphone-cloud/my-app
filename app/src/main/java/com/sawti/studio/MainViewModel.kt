@@ -100,6 +100,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var dlgStability by mutableFloatStateOf(0.5f)
     var dlgSimilarity by mutableFloatStateOf(1f)
     var dialect by mutableStateOf("natural")
+    var dialogueTopic by mutableStateOf("")
+    var dialogueCount by mutableFloatStateOf(10f)
     /** Lines as they were before the last dialect rewrite (for undo). */
     var dialectUndo by mutableStateOf<List<com.sawti.studio.data.DialogueLine>?>(null)
     /** The dialect the current lines were rewritten into (null = not rewritten since the last edit). */
@@ -456,6 +458,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             dialectApplied = d.key
             toast(if (thenNotify) "حوّلت النص إلى ${d.label} — راجعه ثم اضغط «أنشئ الحوار»" else "تم التحويل إلى ${d.label}")
+        }
+    }
+
+    /** Writes a whole dialogue (A/B alternating) from a topic with a helper AI agent. */
+    fun writeDialogue() {
+        val topic = dialogueTopic.trim()
+        if (topic.isEmpty()) return toast("اكتب موضوع الحوار")
+        val n = dialogueCount.toInt().coerceIn(2, 30)
+        val a = speakerVoice(0)?.name ?: "أ"
+        val b = speakerVoice(1)?.name ?: "ب"
+        val d = com.sawti.studio.data.DIALECTS.firstOrNull { it.key == dialect }
+        runTask(Tool.DIALOGUE) {
+            val msg = buildString {
+                append("الموضوع: ").append(topic).append("\n")
+                append("عدد الأسطر: ").append(n).append("\n")
+                append("المتحدث أ اسمه ").append(a).append(" والمتحدث ب اسمه ").append(b).append(". يبدأ أ ويتبادلان.\n")
+                if (d != null && d.key != "natural") append("اللهجة: ").append(d.label).append(". ").append(d.guide).append("\n")
+                else append("اللهجة: سعودية بيضاء طبيعية.\n")
+            }
+            val prompt = """أنت كاتب حوارات صوتية عربية قصيرة وطبيعية. تكتب حواراً بين شخصين أ و ب حسب الموضوع والعدد واللهجة المطلوبة.
+أرجع الحوار فقط بهذا الشكل، سطراً لكل جملة حوار، بلا مقدمة ولا شرح:
+[[A]] كلام المتحدث أ
+[[B]] كلام المتحدث ب
+قواعد: جمل طبيعية قصيرة إلى متوسطة كأنها كلام حقيقي. يمكنك إضافة وسوم مشاعر إنجليزية بين أقواس مربعة مفردة مثل [laughs] [excited] [whispers] [sighs] [curious] بشكل معتدل. اكتب الأرقام كلاماً. لا تذكر أسماء المتحدثين داخل الأسطر إلا إذا كان طبيعياً. التزم بالعدد المطلوب تماماً."""
+            val reply = com.sawti.studio.wa.TextAgent.askWith(ctx, api, "dlg_writer", "Sawti Dialogue Writer", prompt, msg)
+            val out = Regex("""\[\[([AB])]]\s*(.*?)(?=\[\[[AB]]]|$)""", RegexOption.DOT_MATCHES_ALL)
+                .findAll(reply).map { (if (it.groupValues[1] == "A") 0 else 1) to it.groupValues[2].trim() }
+                .filter { it.second.isNotBlank() }.toList()
+            if (out.isEmpty()) throw com.sawti.studio.data.ApiException("ما قدرت أكتب الحوار، جرّب مرة ثانية")
+            dialectUndo = dialogueLines.toList()
+            dialogueLines.clear()
+            out.forEachIndexed { i, (sp, t) -> dialogueLines.add(com.sawti.studio.data.DialogueLine(System.nanoTime() + i, sp, t)) }
+            dialectApplied = dialect   // already written in the chosen dialect
+            toast("كتبت ${out.size} سطر — راجعها ثم اضغط «أنشئ الحوار»")
         }
     }
 

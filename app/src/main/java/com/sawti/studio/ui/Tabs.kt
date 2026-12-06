@@ -315,6 +315,19 @@ private fun DialogueCard(vm: MainViewModel) {
     }
     Spacer(Modifier.height(12.dp))
     SectionCard {
+        SectionTitle("اكتب لي الحوار")
+        OutlinedTextField(
+            value = vm.dialogueTopic, onValueChange = { vm.dialogueTopic = it },
+            label = { Text("موضوع الحوار (مثلاً: زبون يسأل عن عود كلمنتان وأسعاره)") },
+            minLines = 2, maxLines = 4, colors = fieldColors(), shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        LabeledSlider("عدد الأسطر", vm.dialogueCount, 2f..30f, "${vm.dialogueCount.toInt()}", steps = 27) { vm.dialogueCount = it.toInt().toFloat() }
+        Text("يكتبه بالذكاء الاصطناعي باللهجة المختارة تحت، ويستبدل الأسطر الحالية (تقدر تتراجع). تكلفته بسيطة جداً.", color = TextDim, fontSize = 11.sp, lineHeight = 16.sp)
+        SmallOutlineButton("✍️ اكتب لي الحوار", color = Gold, enabled = vm.busyTool == null) { vm.writeDialogue() }
+    }
+    Spacer(Modifier.height(12.dp))
+    SectionCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SectionTitle("نص الحوار", Modifier.weight(1f))
             Text("${vm.dialogueLines.size} سطر", color = TextDim, fontSize = 12.sp)
