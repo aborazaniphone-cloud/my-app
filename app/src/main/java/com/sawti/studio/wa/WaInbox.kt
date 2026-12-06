@@ -99,7 +99,7 @@ object WaInbox {
         set(v) { prefs.edit().putInt("wa_min_secs", v).apply() }
 
     /** "all", "only" (just the listed numbers) or "except" (everyone but the listed numbers). */
-    var scope: String
+    var replyScope: String
         get() = prefs.getString("wa_scope", "all")!!
         set(v) { prefs.edit().putString("wa_scope", v).apply() }
 
@@ -144,7 +144,7 @@ object WaInbox {
         if (isGroup(jid) || isGroup(jidFor(name))) return false to "قروب — يتم تجاهله"
         val n = jid?.let { normalizeNumber(it) } ?: jidFor(name)?.let { normalizeNumber(it) }
         val listed = n != null && scopeList().any { it.first == n }
-        return when (scope) {
+        return when (replyScope) {
             "only" -> if (listed) true to "" else false to "ليس ضمن الأرقام المحددة"
             "except" -> if (listed) false to "رقم مستثنى" else true to ""
             else -> true to ""

@@ -174,10 +174,10 @@ fun WaSetupTool(vm: MainViewModel) {
     SectionCard {
         SectionTitle("على من يرد؟")
         Text("القروبات يتم تجاهلها دائماً.", color = TextDim, fontSize = 12.sp)
-        var scope by remember { mutableStateOf(WaInbox.scope) }
+        var scope by remember { mutableStateOf(WaInbox.replyScope) }
         Segmented(listOf("الكل", "أرقام معينة فقط", "الكل ما عدا"), when (scope) { "only" -> 1; "except" -> 2; else -> 0 }) {
             scope = when (it) { 1 -> "only"; 2 -> "except"; else -> "all" }
-            WaInbox.scope = scope
+            WaInbox.replyScope = scope
         }
         if (scope != "all") {
             var list by remember { mutableStateOf(WaInbox.scopeList()) }
