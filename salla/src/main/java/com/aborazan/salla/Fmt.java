@@ -21,7 +21,7 @@ final class Fmt {
     }
 
     /** one list row («no | منذ … - #no NAME AMOUNT توصيل STATUS») → {no, name, amount, status, age} */
-    private static final Pattern ROW = Pattern.compile("^(?:🏷 )?(?:\\+\\d+ )?(منذ [^-]+?) - #(\\d+)\\s+(.+?)\\s+([\\d,]+\\.\\d{2}|عند الاستلام)\\s+(?:توصيل|استلام من الفرع|لا يتطلب شحن)?\\s*(.*)$");
+    private static final Pattern ROW = Pattern.compile("^(?:🏷 ?)?(?:\\+\\d+ ?)?(منذ [^-]+?) - #(\\d+)\\s*(.+?)\\s*([\\d,]+\\.\\d{2}|عند الاستلام)\\s*(?:توصيل|استلام من الفرع|لا يتطلب شحن)?\\s*(.*)$");
 
     static String[] row(String line) {
         int bar = line.indexOf(" | ");
