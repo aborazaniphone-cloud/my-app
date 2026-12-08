@@ -143,7 +143,7 @@ public class ToolsActivity extends Activity {
     private JSONArray couriers() { try { return new JSONArray(Order.prefs(this).getString("couriers", "[]")); } catch (Exception e) { return new JSONArray(); } }
     private String[] courierNames() {
         JSONArray a = couriers(); List<String> l = new ArrayList<>(); l.add("كل الشركات");
-        for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o != null && !o.optString("id").isEmpty()) l.add(o.optString("name")); }
+        for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o != null && !o.optString("name").isEmpty()) l.add(o.optString("name")); }
         return l.toArray(new String[0]);
     }
     private String page(Spinner s) {
@@ -151,8 +151,12 @@ public class ToolsActivity extends Activity {
         if (p <= 0) return null;
         String name = (String) s.getSelectedItem();
         JSONArray a = couriers();
-        for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o != null && name.equals(o.optString("name"))) return "orders?shipping_company_id[]=" + o.optString("id"); }
-        return null;
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o == null || !name.equals(o.optString("name"))) continue;
+            return o.optString("id").isEmpty() ? "name:" + name : "orders?shipping_company_id[]=" + o.optString("id");
+        }
+        return "name:" + name;
     }
     private ArrayAdapter<String> adapter(String[] items) {
         ArrayAdapter<String> ad = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, items);

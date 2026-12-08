@@ -2627,7 +2627,7 @@
   }
 
   // «قائمة: <حالة>» (from the Claude chat): the orders page, that status tab, scrolled to the end; read only
-  async function listStatus(st, limit, labelsOnly) {
+  async function listStatus(st, limit, labelsOnly, courierName) {
     keepT0 = true; T0 = Date.now(); window.__abort = 0;
     limit = +limit || 50; // never the whole store: 50 unless asked
     var out = { status: st || 'الكل', count: '', rows: [], err: '', filter: '' };
@@ -2639,6 +2639,11 @@
       // an old search would hide orders: emptied first
       var sb = inner(document.querySelector('#resource-search'));
       if (sb && clean(sb.value)) { sb.focus(); typeInto(sb, ''); sb.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true, composed: true })); await sleep(2500); }
+      if (courierName) {
+        L('🔎 أختار «' + courierName + '» من فلتر سلة');
+        var fe = await filterCourier(courierName);
+        if (fe) { out.err = fe; return; }
+      }
       var tag = all().filter(function (e) { return String(e.tagName).toLowerCase() == 's-tag' && vis(e) && /:/.test(clean(e.innerText)); })[0];
       if (tag) { out.filter = clean(tag.innerText); L('🔎 الفلتر: ' + out.filter); }
       function rows() { return [].slice.call(document.querySelectorAll('li')).filter(function (e) { return /#\d{6,}/.test(e.innerText || ''); }); }
@@ -2682,60 +2687,82 @@
     finally { keepT0 = false; SLOW = 1; Pilot.listEnd(JSON.stringify(out)); }
   }
 
-  // 🧰 this store's couriers as Salla's filter knows them ({id, name}): the filter opened, «شركة الشحن» read, closed again
+  // 🧰 Salla's filter, «شركة الشحن» opened: {d: the filter dialog, acc: that section} — or an error text
+  async function courierBox() {
+    await until(function () { return document.querySelector('#resource-search') ? 1 : null; }, 10000, 'صفحة الطلبات');
+    var sb = document.querySelector('#resource-search');
+    if (!sb) return 'ما لقيت صفحة الطلبات';
+    var tried = [];
+    for (var row = sb.parentElement, up = 0; row && up < 5 && !dialogWith('تصفية'); row = row.parentElement, up++) {
+      var cands = all(row).filter(function (e) {
+        var t = String(e.tagName || '').toLowerCase();
+        return t == 's-button' && vis(e) && !clean(e.innerText) && tried.indexOf(e) < 0 && !(e.compareDocumentPosition(sb) & 8);
+      });
+      for (var i = 0; i < cands.length && !dialogWith('تصفية'); i++) {
+        tried.push(cands[i]);
+        await press(cands[i], 'زر جنب البحث');
+        if (await until(function () { return dialogWith('تصفية') ? 1 : null; }, 2500, null)) break;
+        esc(); await sleep(600);
+        for (var k = 0; k < 3 && dialogWith(''); k++) { esc(); await sleep(400); }
+      }
+    }
+    var d = dialogWith('تصفية');
+    if (!d) return 'ما لقيت زر الفلتر';
+    var h = all(d).filter(function (e) { return e.tagName == 'H3' && clean(e.innerText) == 'شركة الشحن'; })[0];
+    if (!h) return 'ما فيه «شركة الشحن» في الفلتر';
+    try { h.scrollIntoView({ block: 'center' }); } catch (e) {}
+    await press(h, 'شركة الشحن');
+    await sleep(900);
+    var acc = h.closest('s-accordion') || h.parentElement;
+    var opener = all(acc).filter(function (e) { return e.getAttribute && e.getAttribute('aria-label') == 'Select dropdown' && vis(e); })[0];
+    if (opener) { await press(opener, 'قائمة الشركات'); await sleep(1200); }
+    return { d: d, acc: acc };
+  }
+  // the courier ticks in that list: {box, id, name} (anywhere on the page, shadow roots too)
+  function courierTicks() {
+    return all().filter(function (e) {
+      return String(e.tagName).toLowerCase() == 's-checkbox' && !/select-all|checkbox_all/.test(e.id || '') && vis(e);
+    }).map(function (b) {
+      var inp = all(b).filter(function (e) { return e.tagName == 'INPUT'; })[0];
+      var id = String((inp && inp.value) || b.getAttribute('value') || b.value || '');
+      var lb = all(b).filter(function (e) { return e.tagName == 'LABEL'; })[0];
+      return { box: b, id: /^\d+$/.test(id) ? id : '', name: clean(lb ? lb.textContent : b.textContent) };
+    }).filter(function (x) { return x.name && x.name != 'تحديد الكل'; });
+  }
+  async function closeAll() { for (var k = 0; k < 4 && dialogWith(''); k++) { esc(); await sleep(500); } }
+
+  // 🧰 this store's couriers ({id, name}) — ids when Salla shows them, names always
   async function couriers() {
     var out = { list: [], err: '' };
     try {
-      await until(function () { return document.querySelector('#resource-search') ? 1 : null; }, 10000, 'صفحة الطلبات');
-      var sb = document.querySelector('#resource-search');
-      if (!sb) { out.err = 'ما لقيت صفحة الطلبات'; return; }
-      // the filter button: an icon-only button beside the search box (the one that opens «تصفية»)
-      var tried = [];
-      for (var row = sb.parentElement, up = 0; row && up < 5 && !dialogWith('تصفية'); row = row.parentElement, up++) {
-        var cands = all(row).filter(function (e) {
-          var t = String(e.tagName || '').toLowerCase();
-          return t == 's-button' && vis(e) && !clean(e.innerText) && tried.indexOf(e) < 0 && !(e.compareDocumentPosition(sb) & 8);
-        });
-        for (var i = 0; i < cands.length && !dialogWith('تصفية'); i++) {
-          tried.push(cands[i]);
-          await press(cands[i], 'زر جنب البحث');
-          if (await until(function () { return dialogWith('تصفية') ? 1 : null; }, 2500, null)) break;
-          esc(); await sleep(600);
-          for (var k = 0; k < 3 && dialogWith(''); k++) { esc(); await sleep(400); }
-        }
-      }
-      var d = dialogWith('تصفية');
-      if (!d) { out.err = 'ما لقيت زر الفلتر'; return; }
-      var h = all(d).filter(function (e) { return e.tagName == 'H3' && clean(e.innerText) == 'شركة الشحن'; })[0];
-      if (!h) { out.err = 'ما فيه «شركة الشحن» في الفلتر'; esc(); return; }
-      try { h.scrollIntoView({ block: 'center' }); } catch (e) {}
-      await press(h, 'شركة الشحن');
-      await sleep(900);
-      var acc = h.closest('s-accordion') || h.parentElement;
-      var opener = all(acc).filter(function (e) { return e.getAttribute && e.getAttribute('aria-label') == 'Select dropdown' && vis(e); })[0];
-      if (opener) { await press(opener, 'قائمة الشركات'); await sleep(1200); }
-      var boxes = await until(function () {
-        var b = all(acc).filter(function (e) { return String(e.tagName).toLowerCase() == 's-checkbox' && e.getAttribute && e.getAttribute('role') == 'menuitem'; });
-        return b.length ? b : null;
-      }, 6000, 'الشركات');
-      (boxes || []).forEach(function (b) {
-        var inp = all(b).filter(function (e) { return e.tagName == 'INPUT'; })[0];
-        var id = (inp && inp.value) || b.getAttribute('value') || '';
-        var lb = all(b).filter(function (e) { return e.tagName == 'LABEL'; })[0];
-        var name = clean(lb ? lb.textContent : b.textContent);
-        if (id && name && /^\d+$/.test(id)) out.list.push({ id: id, name: name });
-      });
-      if (!out.list.length) {
-        // no ids: at least the names, from the dropdown's own options
-        all(acc).filter(function (e) { return e.tagName == 'OPTION'; }).forEach(function (o) { var n = clean(o.textContent); if (n) out.list.push({ id: '', name: n }); });
-        if (!out.list.length) out.err = 'ما قدرت أقرأ الشركات';
-      }
-      L('🚚 شركات الشحن: ' + out.list.map(function (x) { return x.name + (x.id ? '' : ' (بدون رقم)'); }).join('، '));
+      var c = await courierBox();
+      if (typeof c == 'string') { out.err = c; return; }
+      var ticks = await until(function () { var t = courierTicks(); return t.length ? t : null; }, 6000, 'الشركات') || [];
+      L('🚚 مربعات الشركات: ' + ticks.length + ' — ' + ticks.map(function (t) { return t.name + '=' + (t.id || '؟'); }).join('، '));
+      ticks.forEach(function (t) { out.list.push({ id: t.id, name: t.name }); });
+      if (!out.list.length)
+        all(c.acc).filter(function (e) { return e.tagName == 'OPTION'; }).forEach(function (o) { var n = clean(o.textContent); if (n) out.list.push({ id: '', name: n }); });
+      if (!out.list.length) out.err = 'ما قدرت أقرأ الشركات';
+      L('🚚 شركات الشحن: ' + out.list.map(function (x) { return x.name + (x.id ? '' : ' (بالاسم)'); }).join('، '));
     } catch (e) { out.err = String(e); }
-    finally {
-      for (var k2 = 0; k2 < 4 && dialogWith(''); k2++) { esc(); await sleep(500); }
-      Pilot.couriersEnd(JSON.stringify(out));
-    }
+    finally { await closeAll(); Pilot.couriersEnd(JSON.stringify(out)); }
+  }
+  // one courier picked in Salla's filter by its name, then «عرض النتائج»
+  async function filterCourier(name) {
+    var c = await courierBox();
+    if (typeof c == 'string') return c;
+    var want = norm(name);
+    var t = await until(function () { return courierTicks().filter(function (x) { return norm(x.name) == want || norm(x.name).indexOf(want) >= 0; })[0] || null; }, 6000, '«' + name + '»');
+    if (!t) { await closeAll(); return 'ما لقيت «' + name + '» في الفلتر'; }
+    await press(t.box, name);
+    await sleep(800);
+    esc(); await sleep(500); // the dropdown closes, the filter stays
+    var go = await until(function () { var d = dialogWith('تصفية'); return d ? inside(d, 'عرض النتائج') : null; }, 5000, '«عرض النتائج»');
+    if (!go) { await closeAll(); return 'ما لقيت «عرض النتائج»'; }
+    await press(go, 'عرض النتائج');
+    await until(function () { return dialogWith('تصفية') ? null : 1; }, 8000, null);
+    await sleep(2500);
+    return '';
   }
 
   // «تتبع بوليصات» + numbers: each order's courier and tracking number (the app reads the courier's page after)

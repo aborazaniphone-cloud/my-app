@@ -69,9 +69,24 @@ final class Fmt {
 
     /** tracking results {no, cat, line, courier, trk}, grouped */
     static String track(String store, List<String[]> res, Map<String, String> names) {
+        java.util.LinkedHashSet<String> crs = new java.util.LinkedHashSet<>();
+        for (String[] r : res) crs.add(r[3].isEmpty() ? "شركة غير معروفة" : r[3]);
+        if (crs.size() <= 1) return trackOne(store, res, names, null);
+        StringBuilder t = new StringBuilder("📦 *تتبع الشحنات — ").append(res.size()).append(" طلب — ").append(store).append("*\n").append(today()).append("\n");
+        for (String cr : crs) {
+            List<String[]> part = new ArrayList<>();
+            for (String[] r : res) if ((r[3].isEmpty() ? "شركة غير معروفة" : r[3]).equals(cr)) part.add(r);
+            t.append("\n━━━━━━━━━━\n🚚 *").append(cr).append(" (").append(part.size()).append(")*\n");
+            t.append(trackOne(null, part, names, cr)).append("\n");
+        }
+        return t.toString().trim();
+    }
+
+    private static String trackOne(String store, List<String[]> res, Map<String, String> names, String courier) {
         String[][] groups = {{"ret", "🔙 *راجعة للمرسل*"}, {"cus", "🛃 *في الجمارك / موقوفة*"}, {"trn", "🚚 *في الطريق*"}, {"del", "✅ *وصلت*"},
                 {"nf", "❓ *الرقم ما طلع عند الشركة*"}, {"block", "❓ *الشركة حجبت القراءة*"}, {"x", "❓ *ما انقرأ*"}};
-        StringBuilder t = new StringBuilder("📦 *تتبع الشحنات — ").append(res.size()).append(" طلب — ").append(store).append("*\n").append(today()).append("\n");
+        StringBuilder t = new StringBuilder();
+        if (store != null) t.append("📦 *تتبع الشحنات — ").append(res.size()).append(" طلب — ").append(store).append("*\n").append(today()).append("\n");
         for (String[] g : groups) {
             StringBuilder b = new StringBuilder(); int n = 0;
             for (String[] r : res) if (r[1].equals(g[0])) {

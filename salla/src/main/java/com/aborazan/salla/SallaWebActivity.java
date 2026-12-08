@@ -267,7 +267,9 @@ public class SallaWebActivity extends Activity {
             int lim = i.getIntExtra("listLimit", 0); i.removeExtra("listLimit");
             boolean labels = i.getBooleanExtra("listLabels", false); i.removeExtra("listLabels");
             orderId = 0;
-            pending = "SP.listStatus(" + org.json.JSONObject.quote(lst) + "," + lim + "," + labels + ")";
+            String crName = page != null && page.startsWith("name:") ? page.substring(5) : "";
+            if (!crName.isEmpty()) page = null; // picked by name in Salla's own filter
+            pending = "SP.listStatus(" + org.json.JSONObject.quote(lst) + "," + lim + "," + labels + "," + org.json.JSONObject.quote(crName) + ")";
             startRun();
             newRunLog();
             note("📋 قائمة «" + lst + "»" + (lim > 0 ? " — " + lim : "") + (labels ? " (اللي لها بوليصة)" : "") + " — 🏪 " + Stores.activeName(this));
@@ -1562,8 +1564,8 @@ public class SallaWebActivity extends Activity {
             StringBuilder n = new StringBuilder();
             if (a != null) for (int k = 0; k < a.length(); k++) {
                 org.json.JSONObject o = a.optJSONObject(k);
-                if (o == null || o.optString("id").isEmpty()) continue;
-                keep.put(o); n.append("\n• ").append(o.optString("name"));
+                if (o == null || o.optString("name").isEmpty()) continue;
+                keep.put(o); n.append("\n• ").append(o.optString("name")).append(o.optString("id").isEmpty() ? " (بالاسم)" : "");
             }
             if (keep.length() > 0) {
                 Order.prefs(this).edit().putString("couriers", keep.toString()).apply();
