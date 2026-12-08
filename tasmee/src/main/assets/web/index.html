@@ -39,6 +39,7 @@ button{cursor:pointer}
 .go{min-height:44px;padding:0 22px;border:0;border-radius:10px;background:var(--gold);color:#1b1407;font-weight:700}
 .opts{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--mute)}
 .opts label{display:flex;gap:6px;align-items:center;min-height:36px}
+.opts .clr{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:18px;background:transparent;color:var(--mute);font-size:14px}
 .opts input{width:20px;height:20px;accent-color:var(--teal)}
 </style>
 <header class="top">
@@ -58,6 +59,7 @@ button{cursor:pointer}
   <div class="opts">
     <label><input type="checkbox" id="cue"> إظهار أول كلمة من كل آية</label>
     <label><input type="checkbox" id="prev"> تمييز مواضع أخطائي السابقة</label>
+    <button class="clr" id="clr">مسح سجل الأخطاء</button>
   </div>
   <div class="vnote" id="vnote">التسميع بالصوت يعمل في متصفح كروم (أو إيدج) وفي تطبيق Claude للكمبيوتر، ولا يعمل داخل تطبيق الجوال.</div>
 </header>
@@ -78,7 +80,7 @@ button{cursor:pointer}
 .w.f{color:transparent;background:var(--mask);cursor:pointer;position:relative}
 .w.f::before{content:attr(data-f);position:absolute;inset-inline-start:2px;color:var(--teal)}
 .w.cur{box-shadow:0 0 0 2px var(--gold)}
-.w.s2{color:var(--hint)}.w.s3{color:var(--err);text-decoration:underline wavy 1px;text-underline-offset:10px}
+.w.s2{color:var(--hint)}.w.s4{color:var(--mute);text-decoration:underline dotted 2px;text-underline-offset:10px;cursor:pointer}.w.s3{cursor:pointer}.w.s3{color:var(--err);text-decoration:underline wavy 1px;text-underline-offset:10px}
 .w.old{background-image:linear-gradient(transparent 88%,var(--err) 88%,var(--err) 94%,transparent 94%)}
 .n{color:var(--teal);white-space:nowrap}
 .empty{font-family:"IBM Plex Sans Arabic",sans-serif;font-size:16px;color:var(--mute);text-align:center;padding-top:18vh}
@@ -120,7 +122,7 @@ button{cursor:pointer}
     <button class="bad" id="bErr">أخطأت</button>
     <button id="bUndo">تراجع</button>
     <button id="bReset">من البداية</button>
-    <div class="keys">مسافة: كلمة · Enter: آية · X: خطأ · Z: تراجع — المس كلمة مخفية لتلقينها</div>
+    <div class="keys">مسافة: كلمة · Enter: آية · X: خطأ · Z: تراجع — المس كلمة مخفية لتلقينها، والرمادية لتسجيلها خطأ، والحمراء لإلغاء الخطأ</div>
   </div>
   <div class="in ty" id="ty">
     <div class="diff" id="diff"></div>
@@ -145,9 +147,11 @@ let W=[],ayat=[],hist=[],ti=0;
 
 const tashk=/[ؐ-ًؚ-ٰٟۖ-ۭـ ۞]/g;
 const norm=s=>s.replace(tashk,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/[^ء-ي ]/g,'').trim();
+const toks=t=>norm(t||'').split(/\s+/).filter(Boolean);
 const wn=w=>norm(w.replace(/[وىي]ٰ/g,'ا').replace(/ٰ/g,'ا'));
 function lev(a,b){let p=Array.from({length:b.length+1},(_,j)=>j);for(let i=1;i<=a.length;i++){const q=[i];for(let j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=q}return p[b.length]}
-const near=(a,b)=>{if(a===b)return true;const L=Math.max(a.length,b.length);return lev(a,b)<=(L>=7?2:L>=3?1:0)};
+const near=(a,b)=>{if(a===b)return true;const L=Math.max(a.length,b.length);return lev(a,b)<=(L<=2?0:L<=4?1:Math.floor(L*0.3))};
+const SPELL={'ا':'الف','ل':'لام','م':'ميم','ر':'را','ص':'صاد','ك':'كاف','ه':'ها','ي':'يا','ع':'عين','ط':'طا','س':'سين','ح':'حا','ق':'قاف','ن':'نون'};
 const first=w=>{const b=w.replace(tashk,'').replace(/^ٱ/,'ا');return b.charAt(0)};
 
 function ayatFor(){
@@ -195,7 +199,7 @@ function start(){
     }
     prevS=r[0];
     const ws=r[4].split(' ').filter(Boolean),k=r[0]+':'+r[1];
-    h+=ws.map((w,wi)=>{const i=W.length;W.push({ai,wi,t:w,n:wn(w),st:0,k,cue:sel.cue&&wi===0});return `<span class="w" data-i="${i}" data-f="${esc(first(w))}">${esc(w)}</span> `}).join('')+`<span class="n"> ${AR(r[1])}</span> `;
+    h+=ws.map((w,wi)=>{const i=W.length;const n=wn(w);W.push({ai,wi,t:w,n,alt:wi===0&&w.includes('\u0653')&&n.length<=5?[...n].map(c=>SPELL[c]||c).join(''):'',st:0,k,cue:sel.cue&&wi===0});return `<span class="w" data-i="${i}" data-f="${esc(first(w))}">${esc(w)}</span> `}).join('')+`<span class="n"> ${AR(r[1])}</span> `;
   });
   $('mus').innerHTML=h||'<div class="empty">لا توجد آيات في هذا المقطع</div>';
   $('mus').querySelectorAll('.w').forEach(el=>W[+el.dataset.i].el=el);
@@ -215,17 +219,18 @@ function paint(){
     const hid=w.st===0;
     w.el.className='w'+(hid?(sel.m==='first'?' f':' h'):' s'+w.st)+(w.el.dataset.i==c?' cur':'')+(sel.prev&&errs[w.k+':'+w.wi]?' old':'');
   }
-  const tot=W.length,shown=W.filter(w=>w.st).length,e=W.filter(w=>w.st===3).length,hn=W.filter(w=>w.st===2).length;
+  const tot=W.length,shown=W.filter(w=>w.st).length,e=W.filter(w=>w.st===3).length,hn=W.filter(w=>w.st===2).length,un=W.filter(w=>w.st===4).length;
   const ac=sel.m==='type'?ti:ayat.findIndex((r,ai)=>W.some(w=>w.ai===ai&&!w.st));
-  $('meter').innerHTML=`<span><b>${AR(ayat.length)}</b> آية</span><span><b>${AR(shown)}</b> من ${AR(tot)} كلمة</span><span class="e"><b>${AR(e)}</b> خطأ</span><span class="h"><b>${AR(hn)}</b> تلقين</span>`;
+  $('meter').innerHTML=`<span><b>${AR(ayat.length)}</b> آية</span><span><b>${AR(shown)}</b> من ${AR(tot)} كلمة</span><span class="e"><b>${AR(e)}</b> خطأ</span><span class="h"><b>${AR(hn)}</b> تلقين</span>${un?`<span><b>${AR(un)}</b> لم تُسمع</span>`:''}`;
   $('bar').style.width=(tot?shown/tot*100:0)+'%';
   const fin=tot&&shown===tot;
   $('done').className='done'+(fin?' on':'');
-  if(fin){const p=Math.round((tot-e-hn)/tot*100);$('done').innerHTML=`<strong>أتممت التسميع — ${AR(p)}٪ دون خطأ أو تلقين</strong><br>${e||hn?'الكلمات الحمراء أخطاء والذهبية تلقين، وقد حُفظت مواضعها لتراجعها لاحقًا.':'بارك الله في حفظك.'}`}
+  if(fin){const p=Math.round((tot-e-hn-un)/tot*100);$('done').innerHTML=`<strong>أتممت التسميع — ${AR(p)}٪ دون خطأ أو تلقين</strong><br>${e||hn||un?'الحمراء أخطاء، والذهبية تلقين، والرمادية لم يلتقطها الميكروفون (المسها إن كانت خطأً منك).':'بارك الله في حفظك.'}`}
   if(c>=0)W[c].el.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
 }
 function mark(i,st){if(i<0)return;hist.push([[i,W[i].st]]);W[i].st=st;if(st===3||st===2)logErr(W[i]);paint()}
 function logErr(w){const k=w.k+':'+w.wi;errs[k]=(errs[k]||0)+1;LS.set('tsm-err',errs)}
+function unlogErr(w){const k=w.k+':'+w.wi;if(errs[k]>1)errs[k]--;else delete errs[k];LS.set('tsm-err',errs)}
 function nextAya(){const c=cur();if(c<0)return;const a=W[c].ai,ch=[];W.forEach((w,i)=>{if(w.ai===a&&!w.st){ch.push([i,0]);w.st=1}});hist.push(ch);paint()}
 function undo(){const h=hist.pop();if(!h)return;h.forEach(([i,s])=>W[i].st=s);paint()}
 
@@ -234,7 +239,11 @@ $('bAya').onclick=nextAya;
 $('bErr').onclick=()=>mark(cur(),3);
 $('bUndo').onclick=undo;
 $('bReset').onclick=start;$('tReset').onclick=start;
-$('mus').addEventListener('click',e=>{const el=e.target.closest('.w');if(!el||sel.m==='type')return;const i=+el.dataset.i;if(W[i].st===0)mark(i,2)});
+$('mus').addEventListener('click',e=>{const el=e.target.closest('.w');if(!el||sel.m==='type')return;const i=+el.dataset.i,w=W[i];
+  if(w.st===0)mark(i,2);
+  else if(w.st===4)mark(i,3);
+  else if(w.st===3){hist.push([[i,3]]);w.st=1;unlogErr(w);paint()}
+});
 document.addEventListener('keydown',e=>{
   if(sel.m==='type'||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
   if(e.key===' '){e.preventDefault();mark(cur(),1)}
@@ -244,6 +253,7 @@ document.addEventListener('keydown',e=>{
 });
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;sel.t=b.dataset.t;drawPick()};
 $('modes').onclick=e=>{const b=e.target.closest('button');if(!b)return;sel.m=b.dataset.m;drawPick();start()};
+$('clr').onclick=()=>{const b=$('clr');if(b.dataset.ok){errs={};LS.set('tsm-err',errs);b.textContent='مُسح السجل';delete b.dataset.ok;paint()}else{b.dataset.ok=1;b.textContent='اضغط مرة ثانية للتأكيد'}};
 $('cue').checked=sel.cue;$('prev').checked=sel.prev;
 $('cue').onchange=()=>{sel.cue=$('cue').checked;start()};
 $('prev').onchange=()=>{sel.prev=$('prev').checked;LS.set('tsm-sel',sel);paint()};
@@ -267,21 +277,52 @@ $('tIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preve
 
 /* التسميع بالصوت: كل كلمة مسموعة تُطابق مع الكلمات المخفية التالية */
 let D=null,listening=false;
-function hear(text){
-  const ws=norm(text).split(/\s+/).filter(Boolean);if(!ws.length||!W.length)return;
-  const ch=[];
-  for(let j=0;j<ws.length;j++){
-    const nx=[];for(let i=0;i<W.length&&nx.length<4;i++)if(W[i].st===0)nx.push(i);
-    if(!nx.length)break;
-    const cands=[[ws[j],0]];if(ws[j+1])cands.push([ws[j]+ws[j+1],1]);
-    let hit=-1,used=0;
-    outer:for(let k=0;k<nx.length;k++)for(const[g,u]of cands)if(near(g,W[nx[k]].n)){hit=k;used=u;break outer}
-    if(hit<0)continue;
-    for(let k=0;k<hit;k++){const i=nx[k];ch.push([i,0]);W[i].st=3;logErr(W[i])}
-    ch.push([nx[hit],0]);W[nx[hit]].st=1;j+=used;
+/* مطابقة التلاوة: نافذة ٤٠ كلمة، والقفز لأبعد من كلمتين يحتاج كلمتين متتاليتين مطابقتين.
+   الكلمات المتجاوزة لا تُحسب خطأ بل «لم تُسمع» لأن المُتعرِّف كثيرًا ما يُسقط كلمات. */
+function matchAt(T,j,k,idx){
+  if(j>=T.length||k>=idx.length)return null;
+  const w=W[idx[k]],w2=k+1<idx.length?W[idx[k+1]]:null;
+  const targets=[[w.n,1]];if(w.alt)targets.push([w.alt,1]);if(w2)targets.push([w.n+w2.n,2]);
+  let best=null;
+  for(let tj=1;tj<=3&&j+tj<=T.length;tj++){
+    const g=T.slice(j,j+tj).join('');
+    for(const[t,wk]of targets){
+      if(g===t)return{tj,wk,fz:false};
+      if(!near(g,t))continue;
+      const sc=lev(g,t)/Math.max(g.length,t.length)+(tj===wk?0:0.05);
+      if(!best||sc<best.sc)best={tj,wk,fz:true,sc};
+    }
   }
-  if(ch.length){hist.push(ch);paint()}
+  return best;
 }
+function align(T){
+  const idx=[];for(let i=0;i<W.length&&idx.length<600;i++)if(W[i].st===0)idx.push(i);
+  const out=[];let p=0,j=0;
+  while(j<T.length&&p<idx.length){
+    let best=null;
+    for(let k=p;k<Math.min(idx.length,p+40);k++){
+      const m=matchAt(T,j,k,idx);if(!m)continue;
+      /* بلا قفز: يكفي التقريب. قفز قصير: تطابق تام أو تأكيد بالكلمة التالية. قفز بعيد: لا بد من تأكيد */
+      const ok=k===p||(k-p<=2&&!m.fz)||matchAt(T,j+m.tj,k+m.wk,idx);
+      if(ok){best={k,...m};break}
+    }
+    if(!best){j++;continue}
+    for(let q=p;q<best.k;q++)out.push([idx[q],4]);
+    for(let q=0;q<best.wk;q++)out.push([idx[best.k+q],1]);
+    p=best.k+best.wk;j+=best.tj;
+  }
+  return out;
+}
+let uch=[];
+function hearUtter(text,final){
+  for(let x=uch.length-1;x>=0;x--)W[uch[x][0]].st=uch[x][1];
+  uch=[];
+  let T=toks(text);if(!final&&T.length)T=T.slice(0,-1);
+  for(const[i,st]of align(T)){uch.push([i,W[i].st]);W[i].st=st}
+  if(final)commitUtter();
+  paint();
+}
+function commitUtter(){if(uch.length)hist.push(uch);uch=[]}
 function micUi(){$('bMic').classList.toggle('on',listening);$('bMic').textContent=listening?'إيقاف الاستماع':'سمّع بصوتك';$('live').style.display=listening?'block':'none'}
 $('bMic').onclick=()=>{
   if(!D)return;
@@ -298,16 +339,14 @@ function nativeDict(){
   return{start(){window.TasmeeNative.start();return Promise.resolve()},stop(){window.TasmeeNative.stop();return Promise.resolve()},
     onState(fn){L.state.push(fn)},onPartial(fn){L.partial.push(fn)},onFinal(fn){L.final.push(fn)}};
 }
-let pdone=0;
-const toks=t=>norm(t||'').split(/\s+/).filter(Boolean);
 (async()=>{
   try{D=window.TasmeeNative?nativeDict():(window.claude&&typeof window.claude.use==='function'?await window.claude.use('dictation'):null)}catch(e){D=null}
   if(!D)return;
-  $('bMic').style.display='block';$('vnote').textContent='اضغط «سمّع بصوتك» واقرأ؛ كل كلمة صحيحة تنكشف، والكلمة التي تتجاوزها تُعلَّم خطأ (ويمكنك التراجع).';
-  D.onState(({state})=>{listening=state==='listening';if(!listening)pdone=0;micUi()});
+  $('bMic').style.display='block';$('vnote').textContent='اضغط «سمّع بصوتك» واقرأ؛ كل كلمة صحيحة تنكشف، وما لم يلتقطه الميكروفون يظهر رماديًا؛ المسه إن كان خطأً منك.';
+  D.onState(({state})=>{listening=state==='listening';if(!listening)commitUtter();micUi()});
   /* الكلمات المستقرة من النتيجة الجزئية تُكشف فورًا، والأخيرة تنتظر لأنها قد تتغير */
-  D.onPartial(({text})=>{$('live').textContent=text||'';const ws=toks(text);if(ws.length-1>pdone){hear(ws.slice(pdone,ws.length-1).join(' '));pdone=ws.length-1}});
-  D.onFinal(({text})=>{$('live').textContent=text||'';hear(toks(text).slice(pdone).join(' '));pdone=0});
+  D.onPartial(({text})=>{$('live').textContent=text||'';hearUtter(text,false)});
+  D.onFinal(({text})=>{$('live').textContent=text||'';hearUtter(text,true)});
 })();
 
 drawPick();
