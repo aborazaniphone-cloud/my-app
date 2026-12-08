@@ -1138,7 +1138,7 @@ public class SallaWebActivity extends Activity {
 
     private static boolean smsa(String cr) { return cr != null && cr.contains("سمسا"); }
     // SMSA takes many numbers only in its box (space between them), then «TRACK NOW»
-    private static final String SMSA_FORM = "https://www.smsaexpress.com/en/gb/track-shipment";
+    private static final String SMSA_FORM = "https://www.smsaexpress.com/"; // its home page holds the «TRACK AND TRACE» box
     private static String smsaFill(String nos) {
         return "(function(){var t=[].slice.call(document.querySelectorAll('textarea,input[type=text],input:not([type])')).filter(function(e){return e.offsetParent&&/track/i.test((e.placeholder||'')+(e.name||'')+(e.id||''))})[0]"
                 + "||[].slice.call(document.querySelectorAll('textarea')).filter(function(e){return e.offsetParent})[0];if(!t)return 'no box';"
@@ -1192,7 +1192,12 @@ public class SallaWebActivity extends Activity {
                 trackWeb.evaluateJavascript(smsaFill(android.text.TextUtils.join(" ", trks)), r -> {
                     if (tok != trackToken) return;
                     if (r != null && r.contains("ok")) { sent[0] = true; note("🔎 سمسا: لصقت " + trks.length + " رقم وضغطت TRACK NOW"); }
-                    else if (System.currentTimeMillis() - t0 > 20000) { sent[0] = true; note("⚠️ سمسا: " + r + " — ما قدرت ألصق الأرقام"); }
+                    else if (System.currentTimeMillis() - t0 > 20000) {
+                        // no box: its tracking link with the numbers, a space between them
+                        sent[0] = true;
+                        note("⚠️ سمسا: " + r + " — أجرب رابط التتبع بالأرقام");
+                        trackWeb.loadUrl(trackReadUrl(cr, android.text.TextUtils.join("%20", trks)));
+                    }
                     root.postDelayed(poll[0], 2500);
                 });
                 return;
