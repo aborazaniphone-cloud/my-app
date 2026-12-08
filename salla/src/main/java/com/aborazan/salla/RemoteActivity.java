@@ -44,7 +44,7 @@ public class RemoteActivity extends Activity {
             String l = raw.trim();
             if (l.isEmpty()) continue;
             if (!l.startsWith("#")) return true;
-            if (l.matches("#\\s*(دولي|بوليصة_رقم|حذف|قائمة)\\s*:.*")) return true;
+            if (l.matches("#\\s*(دولي|بوليصة_رقم|حذف|قائمة|تتبع)\\s*:.*")) return true;
         }
         return false;
     }
@@ -89,7 +89,7 @@ public class RemoteActivity extends Activity {
         String store = null, courier = "", labelNo = null, listSt = null, listPage = null;
         int listLim = 0; boolean listLabels = false;
         boolean label = false, wantStatus = false;
-        List<String> intl = new ArrayList<>(), sets = new ArrayList<>(), del = new ArrayList<>();
+        List<String> intl = new ArrayList<>(), sets = new ArrayList<>(), del = new ArrayList<>(), trk = new ArrayList<>();
         StringBuilder msg = new StringBuilder();
         for (String raw : all.split("\n")) {
             String l = raw.trim();
@@ -106,6 +106,7 @@ public class RemoteActivity extends Activity {
                 case "شركة": courier = v; break;
                 case "بوليصة_رقم": labelNo = v.replaceAll("\\D", ""); break;
                 case "قائمة": listSt = v; break;
+                case "تتبع": for (String n : v.split("[\\s,،#]+")) if (n.replaceAll("\\D", "").length() >= 5) trk.add(n.replaceAll("\\D", "")); break;
                 case "صفحة": listPage = v; break;
                 case "عدد": try { listLim = Integer.parseInt(v.replaceAll("\\D", "")); } catch (Exception ignored) {} break;
                 case "بوليصات_فقط": listLabels = true; break;
@@ -114,7 +115,7 @@ public class RemoteActivity extends Activity {
             }
         }
         String fMsg = msg.toString().trim();
-        boolean work = !fMsg.isEmpty() || !intl.isEmpty() || (labelNo != null && !labelNo.isEmpty()) || !del.isEmpty() || (listSt != null && !listSt.isEmpty());
+        boolean work = !fMsg.isEmpty() || !intl.isEmpty() || (labelNo != null && !labelNo.isEmpty()) || !del.isEmpty() || (listSt != null && !listSt.isEmpty()) || !trk.isEmpty();
 
         // the store first (Salla's screen closes and opens again on it)
         String back = null;
@@ -135,12 +136,19 @@ public class RemoteActivity extends Activity {
         if (!work) { if (sets.isEmpty() && store == null && !wantStatus) say("⚠️ ما فيه شي أسويه"); done(); return; }
         final String fBack = back, fCourier = courier, fLabelNo = labelNo;
         final boolean fLabel = label;
-        final List<String> fIntl = intl, fDel = del;
+        final List<String> fIntl = intl, fDel = del, fTrk = trk;
         final String fList = listSt, fPage = listPage;
         final int fLim = listLim; final boolean fLabels = listLabels;
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
             boolean started;
-            if (fList != null && !fList.isEmpty()) {
+            if (!fTrk.isEmpty()) {
+                startActivity(new android.content.Intent(this, SallaWebActivity.class).putExtra("trackNos", new JSONArray(fTrk).toString()).putExtra("quiet", true)
+                        .putExtra("bg", Order.prefs(this).getBoolean("floatOn", true) && Bubble.on())
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP | android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+                say("🔎 بدأ تتبع " + fTrk.size() + " على «" + Stores.activeName(this) + "»: #" + String.join(" #", fTrk));
+                started = true;
+            }
+            else if (fList != null && !fList.isEmpty()) {
                 startActivity(new android.content.Intent(this, SallaWebActivity.class).putExtra("listStatus", fList)
                         .putExtra("listPage", fPage).putExtra("listLimit", fLim).putExtra("listLabels", fLabels)
                         .putExtra("bg", Order.prefs(this).getBoolean("floatOn", true) && Bubble.on())

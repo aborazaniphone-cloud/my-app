@@ -229,12 +229,14 @@ public class SallaWebActivity extends Activity {
         String tnos = i == null ? null : i.getStringExtra("trackNos");
         if (tnos != null && !tnos.isEmpty()) {
             i.removeExtra("trackNos");
+            quietRun = i.getBooleanExtra("quiet", false); i.removeExtra("quiet");
             orderId = 0;
             pending = "SP.trackBatch(" + tnos + ")";
             startRun();
             newRunLog();
-            note("🔎 تتبع بوليصات: " + tnos);
+            note("🔎 تتبع بوليصات: " + tnos + " — 🏪 " + Stores.activeName(this));
             aborted = false; pageRetried = false;
+            if (i.getBooleanExtra("bg", false)) { i.removeExtra("bg"); goBack(); }
             freshOrders();
             return;
         }
@@ -1108,7 +1110,12 @@ public class SallaWebActivity extends Activity {
         endRun();
         trackRes.clear(); trackIdx = 0;
         try { trackItems = new org.json.JSONArray(json); } catch (Exception e) { trackItems = new org.json.JSONArray(); }
-        if (!err.isEmpty() || trackItems.length() == 0) { NoticeActivity.show(this, "🔎 تتبع البوليصات", err.isEmpty() ? "ما فيه أرقام" : "⛔ " + err); return; }
+        if (!err.isEmpty() || trackItems.length() == 0) {
+            String m = err.isEmpty() ? "ما فيه أرقام" : "⛔ " + err;
+            note("🔎 تتبع البوليصات: " + m);
+            if (quietRun) quietRun = false; else NoticeActivity.show(this, "🔎 تتبع البوليصات", m);
+            return;
+        }
         note("🔎 يقرأ صفحات التتبع: " + trackItems.length());
         nextTrack();
     }
@@ -1162,6 +1169,9 @@ public class SallaWebActivity extends Activity {
         root.postDelayed(poll[0], 4000);
     }
 
+    /** started from the Claude chat: the result goes to the log (the chat reads it), nothing pops up */
+    private boolean quietRun;
+
     private void trackSummary() {
         if (trackWeb != null) { root.removeView(trackWeb); trackWeb.destroy(); trackWeb = null; }
         Bubble.progress(100, "التتبع");
@@ -1179,6 +1189,7 @@ public class SallaWebActivity extends Activity {
         }
         String sum = t.toString();
         note(sum);
+        if (quietRun) { quietRun = false; return; }
         String staff = Store.staffPhone(this);
         boolean sent = !staff.isEmpty() && Bubble.sendToStaff(staff, sum, null, null);
         NoticeActivity.show(this, "🔎 تتبع البوليصات", sum + (sent ? "" : "\n\n(ما انرسل الملخص على الواتساب)"));
