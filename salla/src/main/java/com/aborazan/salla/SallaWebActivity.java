@@ -238,6 +238,20 @@ public class SallaWebActivity extends Activity {
             freshOrders();
             return;
         }
+        String dnos = i == null ? null : i.getStringExtra("deleteNos");
+        if (dnos != null && !dnos.isEmpty()) {
+            // 🗑 from the Claude chat (he said yes there): each order deleted, checked again after
+            i.removeExtra("deleteNos");
+            orderId = 0;
+            pending = "SP.deleteBatch(" + dnos + ")";
+            startRun();
+            newRunLog();
+            note("🗑 حذف طلبات: " + dnos + " — 🏪 " + Stores.activeName(this));
+            aborted = false; pageRetried = false;
+            if (i.getBooleanExtra("bg", false)) { i.removeExtra("bg"); goBack(); }
+            freshOrders();
+            return;
+        }
         String cnos = i == null ? null : i.getStringExtra("cancelNos");
         if (cnos != null && !cnos.isEmpty()) {
             i.removeExtra("cancelNos");
@@ -483,6 +497,7 @@ public class SallaWebActivity extends Activity {
         @JavascriptInterface public void readEnd(String json, String err) { runOnUiThread(() -> readDone(json, err)); }
         @JavascriptInterface public void trackList(String json, String err) { runOnUiThread(() -> trackListed(json, err)); }
         @JavascriptInterface public void cancelEnd(String json) { runOnUiThread(() -> cancelDone(json)); }
+        @JavascriptInterface public void deleteEnd(String json) { runOnUiThread(() -> deleteDone(json)); }
         @JavascriptInterface public void labelsEnd(String ok, String none, String bad) { runOnUiThread(() -> labelsDone(ok, none, bad)); }
         @JavascriptInterface public void intlEnd(String summary) {
             runOnUiThread(() -> {
@@ -1301,6 +1316,22 @@ public class SallaWebActivity extends Activity {
         String staff = Store.staffPhone(this);
         boolean sent = !staff.isEmpty() && Bubble.sendToStaff(staff, sum, null, null);
         NoticeActivity.show(this, "🚫 إلغاء البوليصات", sum + (sent ? "" : "\n\n(ما انرسل الملخص على الواتساب)"));
+    }
+
+    /** 🗑 the deleted orders: the summary in the log (it reaches the chat by itself) — nothing pops up */
+    private void deleteDone(String json) {
+        endRun();
+        Bubble.progress(100, "الحذف");
+        StringBuilder t = new StringBuilder("🗑 حذف الطلبات — 🏪 ").append(Stores.activeName(this));
+        try {
+            org.json.JSONObject j = new org.json.JSONObject(json);
+            org.json.JSONArray ok = j.optJSONArray("ok"), bad = j.optJSONArray("bad"), uns = j.optJSONArray("unsure");
+            t.append("\n✅ انحذفت: ").append(ok == null ? 0 : ok.length());
+            if (ok != null && ok.length() > 0) t.append("\n").append(joinNos(ok.toString()));
+            if (bad != null) for (int k = 0; k < bad.length(); k++) t.append("\n⛔ ").append(bad.optString(k));
+            if (uns != null) for (int k = 0; k < uns.length(); k++) t.append("\n⚠️ ما تأكدت — ").append(uns.optString(k));
+        } catch (Exception e) { t.append("\n").append(json); }
+        note(t.toString());
     }
 
     private void labelsDone(String ok, String none, String bad) {

@@ -2558,6 +2558,82 @@
     Pilot.cancelEnd(JSON.stringify(out));
   }
 
+  // «حذف» + numbers (from the Claude chat, after he said yes): each order opened, its number checked,
+  // «إجراءات الطلب» → «حذف الطلب» → Salla's confirm; then searched again to be sure. Anything unknown: stop, no guessing.
+  function esc() { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); }
+  async function deleteOne(no) {
+    var opened = await openOrder(no);
+    if (!opened) { esc(); await sleep(1500); opened = await openOrder(no); }
+    if (!opened) return { r: 'bad', why: 'ما لقيته في سلة' };
+    var v = orderView(no);
+    if (!v || clean(v.innerText).indexOf('#' + no) < 0) return { r: 'bad', why: 'الطلب المفتوح مو #' + no + ' — ما حذفت' };
+    var act = await until(function () {
+      var vv = orderView(no), bs = buttons('إجراءات الطلب').filter(function (b) { return !b.closest('li'); });
+      return bs.filter(function (b) { return vv && vv.contains(b); })[0] || bs[0] || null;
+    }, 8000, '«إجراءات الطلب»');
+    if (!act) return { r: 'bad', why: 'ما لقيت «إجراءات الطلب»' };
+    await press(act, 'إجراءات الطلب');
+    var del = await until(function () { var d = dialogWith('إجراءات الطلب'); return d ? inside(d, 'حذف الطلب') : null; }, 8000, '«حذف الطلب»');
+    if (!del) { esc(); return { r: 'bad', why: 'القائمة ما فيها «حذف الطلب»' }; }
+    if (del.disabled || del.hasAttribute('disabled')) { esc(); return { r: 'bad', why: 'سلة ما تسمح بحذفه (الزر مقفل)' }; }
+    await sleep(400);
+    await press(del, 'حذف الطلب');
+    // Salla's own question: its yes button («حذف» / «تأكيد» / «نعم») — never one that needs typing
+    var OK = /^(حذف|حذف الطلب|تأكيد|تأكيد الحذف|نعم|نعم، احذف|نعم احذف)$/;
+    var ask = await until(function () {
+      var ds = all().filter(function (e) {
+        var t = String(e.tagName || '').toLowerCase();
+        return (t == 's-modal' || (e.getAttribute && e.getAttribute('role') == 'dialog') || t == 'dialog') && vis(e)
+          && /حذف/.test(clean(e.innerText)) && clean(e.innerText).indexOf('إجراءات الطلب') < 0 && clean(e.innerText).indexOf('تفاصيل الطلب') < 0;
+      });
+      var d = ds.pop(); if (!d) return null;
+      var yes = all(d).filter(function (b) { return clickable(b) && vis(b) && OK.test(label(b) || ''); }).pop();
+      return yes ? { d: d, yes: yes } : null;
+    }, 8000, 'تأكيد الحذف');
+    if (!ask) { L('⚠️ ما طلع سؤال تأكيد معروف بعد «حذف الطلب»'); esc(); await sleep(800); esc(); return { r: 'bad', why: 'ما لقيت زر تأكيد الحذف — ما حذفت' }; }
+    var typing = all(ask.d).filter(function (e) { return (e.tagName == 'TEXTAREA' || (e.tagName == 'INPUT' && /^(text|)$/.test(e.type || ''))) && vis(e); });
+    if (typing.length) { L('⛔ سلة تطلب كتابة شي قبل الحذف: ' + clean(ask.d.innerText).slice(0, 80)); esc(); await sleep(800); esc(); return { r: 'bad', why: 'سلة تطلب سبب أو كتابة قبل الحذف — ما حذفت' }; }
+    L('سؤال سلة: ' + clean(ask.d.innerText).slice(0, 80));
+    await press(ask.yes, 'تأكيد الحذف («' + label(ask.yes) + '»)');
+    await until(function () { return vis(ask.d) ? null : 1; }, 10000, null);
+    await sleep(1500);
+    // be sure: searched again — gone, or «محذوف»
+    for (var k = 0; k < 4 && (orderDialog() || dialogWith('إجراءات الطلب')); k++) { esc(); await sleep(900); }
+    var sb = await until(function () { var x = document.querySelector('#resource-search'); var i = inner(x); return i && vis(i) ? i : null; }, 10000, null);
+    if (!sb) return { r: 'unsure', why: 'سلة قبلت الحذف، بس ما قدرت أبحث أتأكد' };
+    sb.focus(); typeInto(sb, ''); typeInto(sb, no);
+    sb.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true, composed: true }));
+    await sleep(3500);
+    var li = [].slice.call(document.querySelectorAll('li')).filter(function (e) { return vis(e) && clean(e.innerText).indexOf('#' + no) >= 0; })[0];
+    if (!li) return { r: 'ok', how: 'ما عاد يطلع في البحث' };
+    if (/محذوف/.test(clean(li.innerText))) return { r: 'ok', how: 'حالته «محذوف»' };
+    return { r: 'unsure', why: 'سلة قبلت الحذف، بس الطلب لسه يطلع: ' + clean(li.innerText).slice(0, 60) };
+  }
+  async function deleteBatch(nos) {
+    keepT0 = true; T0 = Date.now();
+    window.__abort = 0;
+    var out = { ok: [], none: [], bad: [], unsure: [] };
+    try {
+      var net = await netCheck();
+      if (net < 0) { out.bad.push('النت مقطوع — ما سويت شي'); Pilot.cancelEnd(JSON.stringify(out)); return; }
+      SLOW = net < 500 ? 1 : net < 2000 ? 1.5 : 2.5;
+      for (var i = 0; i < nos.length; i++) {
+        var no = nos[i];
+        try { Pilot.progress(Math.round(i * 100 / nos.length), 'حذف #' + no); } catch (e) {}
+        L('🗑 ' + (i + 1) + ' من ' + nos.length + ': #' + no);
+        var r;
+        try { r = await deleteOne(no); } catch (e) { if (String(e).indexOf('أوقفته') >= 0) throw e; r = { r: 'bad', why: String(e) }; }
+        if (r.r == 'ok') { out.ok.push(no); L('✅ #' + no + ' انحذف (' + r.how + ')'); }
+        else if (r.r == 'unsure') { out.unsure.push('#' + no + ': ' + r.why); L('⚠️ #' + no + ': ' + r.why); }
+        else { out.bad.push('#' + no + ': ' + r.why); L('⛔ #' + no + ': ' + r.why); }
+        esc();
+        await sleep(1200);
+      }
+    } catch (e) { out.bad.push(String(e)); }
+    finally { keepT0 = false; SLOW = 1; }
+    Pilot.deleteEnd(JSON.stringify(out));
+  }
+
   // «تتبع بوليصات» + numbers: each order's courier and tracking number (the app reads the courier's page after)
   async function trackBatch(nos) {
     keepT0 = true; T0 = Date.now();
@@ -3048,5 +3124,5 @@
       try { await f.apply(null, arguments); } finally { window.__spBusy = false; }
     };
   }
-  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), labelsBatch: once(labelsBatch), cancelBatch: once(cancelBatch), trackBatch: once(trackBatch), readBatch: once(readBatch), findRecent: findRecent, reprint: reprint, followList: once(followList), followBatch: once(followBatch), carts: once(carts), cartPhone: once(cartPhone) };
+  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), labelsBatch: once(labelsBatch), cancelBatch: once(cancelBatch), deleteBatch: once(deleteBatch), trackBatch: once(trackBatch), readBatch: once(readBatch), findRecent: findRecent, reprint: reprint, followList: once(followList), followBatch: once(followBatch), carts: once(carts), cartPhone: once(cartPhone) };
 })();
