@@ -1,1 +1,45 @@
-⏳ استلمه الجهاز B944-GKW7
+⚠️ أمر ما أعرفه: #تتبع
+🏪 المتجر «النوار للطيب»
+
+===== حالة الجهاز =====
+الجهاز: B944-GKW7 — نسخة 17.54
+المتجر المفتوح: النوار للطيب
+  • كسرة عودة
+  • النوار للطيب
+فيه شغل الحين: لا
+
+===== إعدادات المتجر المفتوح (store.) =====
+bankName = 
+bx = 760
+by = 600
+carrier = سمسا
+current = 1796713560182
+cx = 260
+cy = 325
+floatOn = true
+intlCarrier = سمسا
+intlMaxFee = 100
+intlPostal = 00000
+intlTypes = طيب كانوج 1448
+pCost = 0
+pIntl = 
+pName = Sample test oud
+pPrice = 0
+pWeight = 1
+payMethods = البطاقة الائتمانية,مدى,أبل باي,تحويل بنكي
+sendConfirm = false
+sendInvoice = false
+staffPhone = +966537447702
+storeAddrEn = Jeddah, Saudi Arabia
+storeDone = true
+storeEn = 
+storeV1 = true
+waPkg = com.whatsapp.w4b
+
+===== المتابعة (follow.) =====
+
+===== التقارير (report.) =====
+ev = [{"k":"new","no":"303505460","name":"Salem Almarri","pay":"paid","amt":950,"intl":true,"t":1796157321728},{"k":"intl","no":"303505460","courier":"DHL","t":17961…
+
+===== الدعم (support.) =====
+claude = https://claude.ai/code/session_0158fEKbhUzy9YhvGA2ysZqD
