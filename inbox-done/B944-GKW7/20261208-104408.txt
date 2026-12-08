@@ -1,1 +1,76 @@
-⏳ استلمه الجهاز B944-GKW7
+🏪 المتجر «كسرة عودة»
+🗑 بدأ حذف 11 طلب على «كسرة عودة»: #304102202 #303952542 #303791043 #303724825 #303708721 #302694590 #302692565 #302690002 #302689435 #302685949 #302685596
+السجل يوصل بعد ما يخلص.
+
+===== حالة الجهاز =====
+الجهاز: B944-GKW7 — نسخة 17.51
+المتجر المفتوح: كسرة عودة
+  • كسرة عودة
+  • النوار للطيب
+فيه شغل الحين: لا
+
+===== إعدادات المتجر المفتوح (store.) =====
+bankName = 
+bx = 620
+by = 870
+carrier = سمسا
+clip = https://mtjr.at/6b024876npe64j
+clipAt = 1795311741177
+current = 1796714796832
+cx = 69
+cy = 821
+elKey = sk_cf233d6e395c6ac97a3de448ad43d5b0239270a43bbb6e27
+elStab = 0.35
+elVoice = VLV6oM2S5mh4LWTD0MHt
+floatOn = true
+intlCarrier = سمسا
+intlMaxFee = 100
+intlPostal = 00000
+intlTypes = Oud sample
+labelFee = 29.5
+nbKey = nb_V5pdyFCuuSE_rqbPWZoDblq3E28
+nbModel = nabrah_tts_v2
+nbVoice = 01a21aa8-9ed5-7b4e-83b0-ae10bb4ad9b7
+nbVoiceName = Meahmed
+noDup = false
+pCost = 0
+pIntl = ميني مستكه
+pName = ميني مستكه
+pPrice = 
+pWeight = 1
+payMethods = البطاقة الائتمانية,مدى,أبل باي,تحويل بنكي
+sendConfirm = false
+sendInvoice = false
+staffPhone = 0599776340
+storeAddrEn = Jeddah, Saudi Arabia
+storeDone = true
+storeEn = 
+storeV1 = true
+ttsVoice = ar-xa-x-are-local
+voiceOn = true
+voiceProvider = phone
+waPkg = com.whatsapp.w4b
+wallet = 71.25
+walletAt = 1795908144873
+walletBal = 12.75
+walletExact = false
+
+===== المتابعة (follow.) =====
+at_pay = 1796165587553
+at_review = 1796155783006
+at_track = 1796165503177
+days_track = 10
+err_pay = 
+err_review = 
+err_track = 
+list_pay = {"count":17,"rows":[{"no":"303257549","name":"أحمد الزهراني","amount":"120.00","cod":false,"ago":"منذ 20 ساعات","age":1.1},{"no":"302957662","name":"أحمد الزهرا…
+list_review = {"count":6,"rows":[{"no":"302694590","name":"أحمد الزهراني","amount":"200.00","cod":false,"ago":"منذ 3 أيام"},{"no":"302692565","name":"أحمد الزهراني","amount":…
+list_track = {"count":366,"rows":[{"no":"303171167","name":"حمد الصعب","amount":"4312.00","cod":false,"ago":"منذ يوم واحد","age":2.1},{"no":"303170171","name":"يزيد البشري",…
+sent_pay = {"303257549":1796165725537,"302957662":1796165725538,"302692006":1796165725539,"302690682":1796165725539,"302217185":1796165725540,"302216577":1796165725541,"30…
+sent_track = {"303171167":1796165551673,"303170171":1796165560390}
+
+===== التقارير (report.) =====
+ev = [{"k":"stop","name":"خالد","why":"العميل","t":1796097201555},{"k":"stop","name":"خالد","why":"ما قدرت أغيّر مفتاح الجوال لـ +974","t":1796097742833},{"k":"stop"…
+
+===== الدعم (support.) =====
+claude = https://claude.ai/code/session_0158fEKbhUzy9YhvGA2ysZqD
