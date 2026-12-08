@@ -455,6 +455,7 @@ public class SallaWebActivity extends Activity {
     }
 
     private void note(String s) {
+        lastSign = System.currentTimeMillis();
         if (lines.length() == 0) { runStamp = System.currentTimeMillis(); runHasPage = false; synced = ""; }
         lines.append(s).append('\n');
         if (root != null && LogSync.on(this)) { root.removeCallbacks(syncTask); root.postDelayed(syncTask, 25000); }
@@ -489,7 +490,7 @@ public class SallaWebActivity extends Activity {
             runOnUiThread(t);
             try { return t.get(2, java.util.concurrent.TimeUnit.SECONDS); } catch (Exception e) { return ""; }
         }
-        @JavascriptInterface public void progress(int pct, String next) { Bubble.progress(pct, next); }
+        @JavascriptInterface public void progress(int pct, String next) { lastSign = System.currentTimeMillis(); Bubble.progress(pct, next); }
         @JavascriptInterface public void fileUrl(String url) { runOnUiThread(() -> SallaWebActivity.this.fileUrl(url)); }
         @JavascriptInterface public void fileData(String b64, String mime) { runOnUiThread(() -> SallaWebActivity.this.fileData(b64, mime)); }
         @JavascriptInterface public void labelArm(String no) { runOnUiThread(() -> { if (labelsBatch) { if (!no.equals(lastLabelNo)) labelRetries = 0; labelDone = false; labelWanted = true; } labelArmedNo = no; lastLabelNo = no; labelArmedAt = System.currentTimeMillis(); note("📦 ينتظر ملف البوليصة…"); root.postDelayed(() -> { if (labelArmedNo != null && System.currentTimeMillis() - labelArmedAt >= 29000) fileFailed("ملف البوليصة ما وصل خلال 30 ثانية"); }, 30000); }); }
@@ -1529,8 +1530,27 @@ public class SallaWebActivity extends Activity {
         root.postDelayed(() -> { try { moveTaskToBack(true); } catch (Exception ignored) {} }, 350);
     }
 
+    // 🐕 the page went silent mid-run (Salla reloaded it, or it hangs): stopped by itself after 2.5 minutes, not forever
+    private volatile long lastSign;
+    private final Runnable watch = new Runnable() {
+        @Override public void run() {
+            if (!running) return;
+            if (System.currentTimeMillis() - lastSign > 150_000L) {
+                aborted = true; pending = null; orderId = 0; invDone = true; labelArmedNo = null;
+                SallaWebActivity.this.run("window.__abort=1");
+                note("⛔ الصفحة سكتت دقيقتين ونص — وقّفت الشغل بنفسي (اللي قبلها في السجل)");
+                Bubble.progress(-1, "وقف: الصفحة سكتت");
+                endRun();
+                return;
+            }
+            root.postDelayed(this, 15000);
+        }
+    };
+
     private void startRun() {
         running = true;
+        lastSign = System.currentTimeMillis();
+        root.removeCallbacks(watch); root.postDelayed(watch, 15000);
         Bubble.halt = false;
         RunService.start(this, "يكمل حتى لو طلعت من التطبيق — لا تقفله");
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)

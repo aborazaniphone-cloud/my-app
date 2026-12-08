@@ -2595,24 +2595,11 @@
     if (typing.length) { L('⛔ سلة تطلب كتابة شي قبل الحذف: ' + clean(ask.d.innerText).slice(0, 80)); esc(); await sleep(800); esc(); return { r: 'bad', why: 'سلة تطلب سبب أو كتابة قبل الحذف — ما حذفت' }; }
     L('سؤال سلة: ' + clean(ask.d.innerText).slice(0, 80));
     await press(ask.yes, 'تأكيد الحذف («' + label(ask.yes) + '»)');
-    await until(function () { return vis(ask.d) ? null : 1; }, 10000, null);
-    await sleep(1500);
-    // be sure: searched again — gone, or «محذوف»
+    // Salla's question closing = it took it (the list on screen doesn't refresh after a delete, so it isn't asked)
+    var closed = await until(function () { return vis(ask.d) ? null : 1; }, 10000, null);
+    await sleep(1200);
     for (var k = 0; k < 4 && (orderDialog() || dialogWith('إجراءات الطلب')); k++) { esc(); await sleep(900); }
-    var sb = await until(function () { var x = document.querySelector('#resource-search'); var i = inner(x); return i && vis(i) ? i : null; }, 10000, null);
-    if (!sb) return { r: 'unsure', why: 'سلة قبلت الحذف، بس ما قدرت أبحث أتأكد' };
-    function enter() { sb.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true, composed: true })); }
-    function row() { return [].slice.call(document.querySelectorAll('li')).filter(function (e) { return vis(e) && clean(e.innerText).indexOf('#' + no) >= 0; })[0] || null; }
-    // the box still holds this number: emptied and searched first, so the list really comes again
-    sb.focus(); typeInto(sb, ''); enter();
-    await until(function () { return row() ? null : 1; }, 6000, null);
-    await sleep(1500);
-    typeInto(sb, no); enter();
-    var li = await until(row, 7000, null);
-    if (!li) return { r: 'ok', how: 'ما عاد يطلع في البحث' };
-    var st = digits(clean(li.innerText));
-    if (/محذوف/.test(st)) return { r: 'ok', how: 'حالته «محذوف»' };
-    return { r: 'unsure', why: 'سلة قبلت الحذف، بس الطلب لسه يطلع: ' + st.slice(0, 140) };
+    return closed ? { r: 'ok', how: 'سلة أكدت' } : { r: 'unsure', why: 'ضغطت «حذف» بس رسالة سلة ما سكّرت' };
   }
   async function deleteBatch(nos) {
     keepT0 = true; T0 = Date.now();
