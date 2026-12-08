@@ -358,7 +358,7 @@ async function tStart(){
   tErr.clear();
   tSess.subscribe(onT);
   try{tMic=await tilawa.listen(tSess)}
-  catch(e){tBusy=false;tSess=null;micUi();say(e&&e.reason==='denied'?'لم يُسمح باستخدام الميكروفون. اسمح له من إعدادات التطبيق.':'تعذّر فتح الميكروفون.');return}
+  catch(e){tBusy=false;tSess=null;micUi();say(e&&e.reason==='denied'?'لم يُسمح باستخدام الميكروفون. اسمح له من إعدادات التطبيق.':'تعذّر فتح الميكروفون ('+String(e&&(e.reason||e.name||''))+': '+String(e&&e.message||e).slice(0,120)+')');return}
   tBusy=false;listening=true;micUi();say('استمع… ابدأ القراءة');
 }
 async function tStop(){
