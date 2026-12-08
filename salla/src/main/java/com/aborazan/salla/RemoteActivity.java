@@ -86,7 +86,8 @@ public class RemoteActivity extends Activity {
 
     private void handle(String all) {
         if (!License.allowed(this)) { say("⛔ الجهاز غير مفعّل"); done(); return; }
-        String store = null, courier = "", labelNo = null, listSt = null;
+        String store = null, courier = "", labelNo = null, listSt = null, listPage = null;
+        int listLim = 0; boolean listLabels = false;
         boolean label = false, wantStatus = false;
         List<String> intl = new ArrayList<>(), sets = new ArrayList<>(), del = new ArrayList<>();
         StringBuilder msg = new StringBuilder();
@@ -105,6 +106,9 @@ public class RemoteActivity extends Activity {
                 case "شركة": courier = v; break;
                 case "بوليصة_رقم": labelNo = v.replaceAll("\\D", ""); break;
                 case "قائمة": listSt = v; break;
+                case "صفحة": listPage = v; break;
+                case "عدد": try { listLim = Integer.parseInt(v.replaceAll("\\D", "")); } catch (Exception ignored) {} break;
+                case "بوليصات_فقط": listLabels = true; break;
                 case "حذف": for (String n : v.split("[\\s,،#]+")) if (n.replaceAll("\\D", "").length() >= 5) del.add(n.replaceAll("\\D", "")); break;
                 default: say("⚠️ أمر ما أعرفه: #" + k);
             }
@@ -132,11 +136,13 @@ public class RemoteActivity extends Activity {
         final String fBack = back, fCourier = courier, fLabelNo = labelNo;
         final boolean fLabel = label;
         final List<String> fIntl = intl, fDel = del;
-        final String fList = listSt;
+        final String fList = listSt, fPage = listPage;
+        final int fLim = listLim; final boolean fLabels = listLabels;
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
             boolean started;
             if (fList != null && !fList.isEmpty()) {
                 startActivity(new android.content.Intent(this, SallaWebActivity.class).putExtra("listStatus", fList)
+                        .putExtra("listPage", fPage).putExtra("listLimit", fLim).putExtra("listLabels", fLabels)
                         .putExtra("bg", Order.prefs(this).getBoolean("floatOn", true) && Bubble.on())
                         .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP | android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
                 say("📋 بدأ يقرأ «" + fList + "» على «" + Stores.activeName(this) + "»");

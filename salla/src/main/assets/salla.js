@@ -2627,9 +2627,10 @@
   }
 
   // «قائمة: <حالة>» (from the Claude chat): the orders page, that status tab, scrolled to the end; read only
-  async function listStatus(st) {
+  async function listStatus(st, limit, labelsOnly) {
     keepT0 = true; T0 = Date.now(); window.__abort = 0;
-    var out = { status: st, count: '', rows: [], err: '' };
+    limit = +limit || 50; // never the whole store: 50 unless asked
+    var out = { status: st || 'الكل', count: '', rows: [], err: '', filter: '' };
     try {
       var net = await netCheck();
       if (net < 0) { out.err = 'النت مقطوع'; return; }
@@ -2638,6 +2639,13 @@
       // an old search would hide orders: emptied first
       var sb = inner(document.querySelector('#resource-search'));
       if (sb && clean(sb.value)) { sb.focus(); typeInto(sb, ''); sb.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true, composed: true })); await sleep(2500); }
+      var tag = all().filter(function (e) { return String(e.tagName).toLowerCase() == 's-tag' && vis(e) && /:/.test(clean(e.innerText)); })[0];
+      if (tag) { out.filter = clean(tag.innerText); L('🔎 الفلتر: ' + out.filter); }
+      function rows() { return [].slice.call(document.querySelectorAll('li')).filter(function (e) { return /#\d{6,}/.test(e.innerText || ''); }); }
+      function wanted() { return rows().filter(function (e) { return !labelsOnly || /طباعة بوليصة/.test(e.innerText || ''); }); }
+      if (!st || /^(الكل|كل الطلبات)$/.test(st.trim())) {
+        await until(function () { return rows().length ? 1 : null; }, 10000, 'الطلبات');
+      } else {
       var want = norm(st);
       var tab = await until(function () {
         return all().filter(function (e) { return e.tagName == 'BUTTON' && vis(e) && norm(clean(e.innerText).replace(/[0-9٠-٩]+$/, '')) == want; })[0]
@@ -2648,11 +2656,12 @@
       L('📋 «' + st + '» فيه ' + out.count + ' — أفتحه');
       await press(tab, 'تبويب ' + st);
       await sleep(3000);
-      function rows() { return [].slice.call(document.querySelectorAll('li')).filter(function (e) { return /#\d{6,}/.test(e.innerText || ''); }); }
-      // to the end: scrolled down (and «عرض المزيد» pressed) until no new orders come, or all of them are there
+      }
+      // down only as far as needed: «limit» orders (with a label, if asked), or the tab's end
       var n = -1, still = 0;
-      for (var r = 0; r < 60 && still < 3; r++) {
+      for (var r = 0; r < 40 && still < 3; r++) {
         var cur = rows().length;
+        if (wanted().length >= limit) break;
         if (out.count && cur >= +out.count) break;
         if (cur == n) still++; else { still = 0; n = cur; }
         var last = rows().pop(); if (last) { try { last.scrollIntoView({ block: 'end' }); } catch (e) {} }
@@ -2661,10 +2670,12 @@
         await sleep(1500);
       }
       var seen = {};
-      rows().forEach(function (li) {
+      wanted().forEach(function (li) {
+        if (out.rows.length >= limit) return;
         var t = digits(clean(li.innerText)), m = t.match(/#(\d{6,})/);
         if (!m || seen[m[1]]) return; seen[m[1]] = 1;
-        out.rows.push(m[1] + ' | ' + t.replace(/\s*(إصدار البوليصة|طباعة بوليصة الشحن)\s*/g, ' ').slice(0, 150));
+        var lab = /طباعة بوليصة/.test(t) ? '🏷 ' : '';
+        out.rows.push(m[1] + ' | ' + lab + t.replace(/\s*(إصدار البوليصة|طباعة بوليصة الشحن)\s*/g, ' ').slice(0, 150));
       });
       L('📋 قريت ' + out.rows.length + (out.count ? ' من ' + out.count : '') + ' طلب');
     } catch (e) { out.err = String(e); }

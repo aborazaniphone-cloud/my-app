@@ -242,14 +242,19 @@ public class SallaWebActivity extends Activity {
         if (lst != null && !lst.isEmpty()) {
             // 📋 from the Claude chat: one status tab read whole (nothing touched)
             i.removeExtra("listStatus");
+            String page = i.getStringExtra("listPage"); i.removeExtra("listPage");
+            int lim = i.getIntExtra("listLimit", 0); i.removeExtra("listLimit");
+            boolean labels = i.getBooleanExtra("listLabels", false); i.removeExtra("listLabels");
             orderId = 0;
-            pending = "SP.listStatus(" + org.json.JSONObject.quote(lst) + ")";
+            pending = "SP.listStatus(" + org.json.JSONObject.quote(lst) + "," + lim + "," + labels + ")";
             startRun();
             newRunLog();
-            note("📋 قائمة «" + lst + "» — 🏪 " + Stores.activeName(this));
+            note("📋 قائمة «" + lst + "»" + (lim > 0 ? " — " + lim : "") + (labels ? " (اللي لها بوليصة)" : "") + " — 🏪 " + Stores.activeName(this));
             aborted = false; pageRetried = false;
             if (i.getBooleanExtra("bg", false)) { i.removeExtra("bg"); goBack(); }
-            freshOrders();
+            // a filtered orders page (e.g. orders?shipping_company_id[]=…), straight from its link
+            if (page != null && page.matches("orders\\?[\\w\\[\\]=&%.,-]+")) { note("🔎 " + page); web.loadUrl("https://s.salla.sa/" + page); }
+            else freshOrders();
             return;
         }
         String dnos = i == null ? null : i.getStringExtra("deleteNos");
@@ -1343,6 +1348,7 @@ public class SallaWebActivity extends Activity {
             org.json.JSONObject j = new org.json.JSONObject(json);
             org.json.JSONArray rows = j.optJSONArray("rows");
             t.append("📋 «").append(j.optString("status")).append("» — 🏪 ").append(Stores.activeName(this))
+                    .append(j.optString("filter").isEmpty() ? "" : " — " + j.optString("filter"))
                     .append(" — العدد في سلة ").append(j.optString("count", "؟")).append(" — قريت ").append(rows == null ? 0 : rows.length());
             if (!j.optString("err").isEmpty()) t.append("\n⛔ ").append(j.optString("err"));
             if (rows != null) for (int k = 0; k < rows.length(); k++) t.append("\n").append(rows.optString(k));
