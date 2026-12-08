@@ -201,6 +201,22 @@ public class SallaWebActivity extends Activity {
     }
 
     private void takeOrder(Intent i) {
+        // 🧰 from the tools screen: the result opens laid out for WhatsApp when it's done
+        boolean tl = i != null && i.getBooleanExtra("tools", false);
+        if (i != null) i.removeExtra("tools");
+        if (i != null && i.getBooleanExtra("couriers", false)) {
+            i.removeExtra("couriers");
+            toolsRun = tl;
+            orderId = 0;
+            pending = "SP.couriers()";
+            startRun();
+            newRunLog();
+            note("🚚 يقرأ شركات الشحن — 🏪 " + Stores.activeName(this));
+            aborted = false; pageRetried = false;
+            if (i.getBooleanExtra("bg", false)) { i.removeExtra("bg"); goBack(); }
+            freshOrders();
+            return;
+        }
         String fk = i == null ? null : i.getStringExtra("follow");
         if (fk != null && !fk.isEmpty()) { startFollow(i, fk); return; }
         String mids = i == null ? null : i.getStringExtra("multiIds");
@@ -230,6 +246,7 @@ public class SallaWebActivity extends Activity {
         if (tnos != null && !tnos.isEmpty()) {
             i.removeExtra("trackNos");
             quietRun = i.getBooleanExtra("quiet", false); i.removeExtra("quiet");
+            toolsRun = tl; trackNames.clear();
             orderId = 0;
             pending = "SP.trackBatch(" + tnos + ")";
             startRun();
@@ -244,6 +261,8 @@ public class SallaWebActivity extends Activity {
         if (lst != null && !lst.isEmpty()) {
             // 📋 from the Claude chat: one status tab read whole (nothing touched)
             i.removeExtra("listStatus");
+            toolsRun = tl;
+            listThenTrack = i.getBooleanExtra("listThenTrack", false); i.removeExtra("listThenTrack");
             String page = i.getStringExtra("listPage"); i.removeExtra("listPage");
             int lim = i.getIntExtra("listLimit", 0); i.removeExtra("listLimit");
             boolean labels = i.getBooleanExtra("listLabels", false); i.removeExtra("listLabels");
@@ -263,6 +282,7 @@ public class SallaWebActivity extends Activity {
         if (dnos != null && !dnos.isEmpty()) {
             // 🗑 from the Claude chat (he said yes there): each order deleted, checked again after
             i.removeExtra("deleteNos");
+            toolsRun = tl;
             orderId = 0;
             pending = "SP.deleteBatch(" + dnos + ")";
             startRun();
@@ -521,6 +541,7 @@ public class SallaWebActivity extends Activity {
         @JavascriptInterface public void cancelEnd(String json) { runOnUiThread(() -> cancelDone(json)); }
         @JavascriptInterface public void deleteEnd(String json) { runOnUiThread(() -> deleteDone(json)); }
         @JavascriptInterface public void listEnd(String json) { runOnUiThread(() -> listDone(json)); }
+        @JavascriptInterface public void couriersEnd(String json) { runOnUiThread(() -> couriersDone(json)); }
         @JavascriptInterface public void labelsEnd(String ok, String none, String bad) { runOnUiThread(() -> labelsDone(ok, none, bad)); }
         @JavascriptInterface public void intlEnd(String summary) {
             runOnUiThread(() -> {
@@ -1113,7 +1134,8 @@ public class SallaWebActivity extends Activity {
         if (!err.isEmpty() || trackItems.length() == 0) {
             String m = err.isEmpty() ? "ما فيه أرقام" : "⛔ " + err;
             note("🔎 تتبع البوليصات: " + m);
-            if (quietRun) quietRun = false; else NoticeActivity.show(this, "🔎 تتبع البوليصات", m);
+            if (toolsRun) { toolsRun = false; ResultActivity.show(this, "🔎 التتبع", m); }
+            else if (quietRun) quietRun = false; else NoticeActivity.show(this, "🔎 تتبع البوليصات", m);
             return;
         }
         note("🔎 يقرأ صفحات التتبع: " + trackItems.length());
@@ -1309,6 +1331,7 @@ public class SallaWebActivity extends Activity {
         }
         String sum = t.toString();
         note(sum);
+        if (toolsRun) { toolsRun = false; quietRun = false; ResultActivity.show(this, "🔎 التتبع", Fmt.track(Stores.activeName(this), trackRes, trackNames)); return; }
         if (quietRun) { quietRun = false; return; }
         String staff = Store.staffPhone(this);
         boolean sent = !staff.isEmpty() && Bubble.sendToStaff(staff, sum, null, null);
@@ -1471,6 +1494,9 @@ public class SallaWebActivity extends Activity {
     }
 
     /** 📋 the orders of one status, one line each, into the log (it reaches the chat by itself) */
+    private boolean toolsRun, listThenTrack;
+    private final java.util.Map<String, String> trackNames = new java.util.HashMap<>();
+
     private void listDone(String json) {
         endRun();
         Bubble.progress(100, "القائمة");
@@ -1478,6 +1504,27 @@ public class SallaWebActivity extends Activity {
         try {
             org.json.JSONObject j = new org.json.JSONObject(json);
             org.json.JSONArray rows = j.optJSONArray("rows");
+            java.util.List<String> rl = new java.util.ArrayList<>();
+            if (rows != null) for (int k = 0; k < rows.length(); k++) rl.add(rows.optString(k));
+            if (listThenTrack) {
+                // 🧰 «تتبع آخر N»: the list's numbers straight into tracking
+                listThenTrack = false;
+                trackNames.clear();
+                org.json.JSONArray nos = new org.json.JSONArray();
+                for (String r : rl) { String[] f = Fmt.row(r); if (!f[0].isEmpty()) { nos.put(f[0]); trackNames.put(f[0], f[1]); } }
+                note("📋 " + nos.length() + " طلب لها بوليصة — أتتبعها");
+                if (nos.length() == 0) {
+                    if (toolsRun) { toolsRun = false; ResultActivity.show(this, "🔎 التتبع", "ما لقيت طلبات لها بوليصة" + (j.optString("err").isEmpty() ? "" : "\n⛔ " + j.optString("err"))); }
+                    return;
+                }
+                orderId = 0;
+                pending = "SP.trackBatch(" + nos + ")";
+                startRun();
+                aborted = false; pageRetried = false;
+                web.loadUrl(HOME);
+                return;
+            }
+            if (toolsRun) { toolsRun = false; ResultActivity.show(this, "📋 القائمة", Fmt.list(Stores.activeName(this), j.optString("status"), j.optString("filter"), rl)); }
             t.append("📋 «").append(j.optString("status")).append("» — 🏪 ").append(Stores.activeName(this))
                     .append(j.optString("filter").isEmpty() ? "" : " — " + j.optString("filter"))
                     .append(" — العدد في سلة ").append(j.optString("count", "؟")).append(" — قريت ").append(rows == null ? 0 : rows.length());
@@ -1501,6 +1548,30 @@ public class SallaWebActivity extends Activity {
             if (uns != null) for (int k = 0; k < uns.length(); k++) t.append("\n⚠️ ما تأكدت — ").append(uns.optString(k));
         } catch (Exception e) { t.append("\n").append(json); }
         note(t.toString());
+        if (toolsRun) { toolsRun = false; ResultActivity.show(this, "🗑 الحذف", t.toString()); }
+    }
+
+    /** 🚚 this store's couriers from Salla's filter, kept for the tools screen */
+    private void couriersDone(String json) {
+        endRun();
+        Bubble.progress(100, "شركات الشحن");
+        String msg;
+        try {
+            org.json.JSONObject j = new org.json.JSONObject(json);
+            org.json.JSONArray a = j.optJSONArray("list"), keep = new org.json.JSONArray();
+            StringBuilder n = new StringBuilder();
+            if (a != null) for (int k = 0; k < a.length(); k++) {
+                org.json.JSONObject o = a.optJSONObject(k);
+                if (o == null || o.optString("id").isEmpty()) continue;
+                keep.put(o); n.append("\n• ").append(o.optString("name"));
+            }
+            if (keep.length() > 0) {
+                Order.prefs(this).edit().putString("couriers", keep.toString()).apply();
+                msg = "🚚 *شركات الشحن — " + Stores.activeName(this) + "*" + n;
+            } else msg = "⛔ " + (j.optString("err").isEmpty() ? "ما قدرت أقرأ أرقام الشركات" : j.optString("err"));
+        } catch (Exception e) { msg = "⛔ " + e.getMessage(); }
+        note(msg);
+        if (toolsRun) { toolsRun = false; ResultActivity.show(this, "🚚 شركات الشحن", msg); }
     }
 
     private void labelsDone(String ok, String none, String bad) {

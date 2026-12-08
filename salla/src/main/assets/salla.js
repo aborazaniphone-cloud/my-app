@@ -2682,6 +2682,62 @@
     finally { keepT0 = false; SLOW = 1; Pilot.listEnd(JSON.stringify(out)); }
   }
 
+  // 🧰 this store's couriers as Salla's filter knows them ({id, name}): the filter opened, «شركة الشحن» read, closed again
+  async function couriers() {
+    var out = { list: [], err: '' };
+    try {
+      await until(function () { return document.querySelector('#resource-search') ? 1 : null; }, 10000, 'صفحة الطلبات');
+      var sb = document.querySelector('#resource-search');
+      if (!sb) { out.err = 'ما لقيت صفحة الطلبات'; return; }
+      // the filter button: an icon-only button beside the search box (the one that opens «تصفية»)
+      var tried = [];
+      for (var row = sb.parentElement, up = 0; row && up < 5 && !dialogWith('تصفية'); row = row.parentElement, up++) {
+        var cands = all(row).filter(function (e) {
+          var t = String(e.tagName || '').toLowerCase();
+          return t == 's-button' && vis(e) && !clean(e.innerText) && tried.indexOf(e) < 0 && !(e.compareDocumentPosition(sb) & 8);
+        });
+        for (var i = 0; i < cands.length && !dialogWith('تصفية'); i++) {
+          tried.push(cands[i]);
+          await press(cands[i], 'زر جنب البحث');
+          if (await until(function () { return dialogWith('تصفية') ? 1 : null; }, 2500, null)) break;
+          esc(); await sleep(600);
+          for (var k = 0; k < 3 && dialogWith(''); k++) { esc(); await sleep(400); }
+        }
+      }
+      var d = dialogWith('تصفية');
+      if (!d) { out.err = 'ما لقيت زر الفلتر'; return; }
+      var h = all(d).filter(function (e) { return e.tagName == 'H3' && clean(e.innerText) == 'شركة الشحن'; })[0];
+      if (!h) { out.err = 'ما فيه «شركة الشحن» في الفلتر'; esc(); return; }
+      try { h.scrollIntoView({ block: 'center' }); } catch (e) {}
+      await press(h, 'شركة الشحن');
+      await sleep(900);
+      var acc = h.closest('s-accordion') || h.parentElement;
+      var opener = all(acc).filter(function (e) { return e.getAttribute && e.getAttribute('aria-label') == 'Select dropdown' && vis(e); })[0];
+      if (opener) { await press(opener, 'قائمة الشركات'); await sleep(1200); }
+      var boxes = await until(function () {
+        var b = all(acc).filter(function (e) { return String(e.tagName).toLowerCase() == 's-checkbox' && e.getAttribute && e.getAttribute('role') == 'menuitem'; });
+        return b.length ? b : null;
+      }, 6000, 'الشركات');
+      (boxes || []).forEach(function (b) {
+        var inp = all(b).filter(function (e) { return e.tagName == 'INPUT'; })[0];
+        var id = (inp && inp.value) || b.getAttribute('value') || '';
+        var lb = all(b).filter(function (e) { return e.tagName == 'LABEL'; })[0];
+        var name = clean(lb ? lb.textContent : b.textContent);
+        if (id && name && /^\d+$/.test(id)) out.list.push({ id: id, name: name });
+      });
+      if (!out.list.length) {
+        // no ids: at least the names, from the dropdown's own options
+        all(acc).filter(function (e) { return e.tagName == 'OPTION'; }).forEach(function (o) { var n = clean(o.textContent); if (n) out.list.push({ id: '', name: n }); });
+        if (!out.list.length) out.err = 'ما قدرت أقرأ الشركات';
+      }
+      L('🚚 شركات الشحن: ' + out.list.map(function (x) { return x.name + (x.id ? '' : ' (بدون رقم)'); }).join('، '));
+    } catch (e) { out.err = String(e); }
+    finally {
+      for (var k2 = 0; k2 < 4 && dialogWith(''); k2++) { esc(); await sleep(500); }
+      Pilot.couriersEnd(JSON.stringify(out));
+    }
+  }
+
   // «تتبع بوليصات» + numbers: each order's courier and tracking number (the app reads the courier's page after)
   async function trackBatch(nos) {
     keepT0 = true; T0 = Date.now();
@@ -3172,5 +3228,5 @@
       try { await f.apply(null, arguments); } finally { window.__spBusy = false; }
     };
   }
-  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), labelsBatch: once(labelsBatch), cancelBatch: once(cancelBatch), deleteBatch: once(deleteBatch), listStatus: once(listStatus), trackBatch: once(trackBatch), readBatch: once(readBatch), findRecent: findRecent, reprint: reprint, followList: once(followList), followBatch: once(followBatch), carts: once(carts), cartPhone: once(cartPhone) };
+  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), labelsBatch: once(labelsBatch), cancelBatch: once(cancelBatch), deleteBatch: once(deleteBatch), listStatus: once(listStatus), couriers: once(couriers), trackBatch: once(trackBatch), readBatch: once(readBatch), findRecent: findRecent, reprint: reprint, followList: once(followList), followBatch: once(followBatch), carts: once(carts), cartPhone: once(cartPhone) };
 })();

@@ -261,6 +261,7 @@ public class MainActivity extends Activity {
             String s = !Pilot.lastLog(this).isEmpty() ? Pilot.lastLog(this) : "(ما فيه سجل — صار شي غلط؟ اكتب وش صار)";
             Bubble.sendToDeveloper(this, "مساعد الطلبات " + versionName() + " — Android " + android.os.Build.VERSION.RELEASE + " — جهاز " + License.code(this) + "\n" + s);
         }));
+        menu.addView(row("🧰", "الأدوات", "قائمة طلبات، تتبع الشحنات، بوليصة، حذف", false, v -> startActivity(new Intent(this, ToolsActivity.class))));
         if (License.owner(this))
             menu.addView(row("٥", "إدارة الأجهزة", "التفعيل والتجربة لكل جهاز", false, v -> startActivity(new Intent(this, DevicesActivity.class))));
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, -2);

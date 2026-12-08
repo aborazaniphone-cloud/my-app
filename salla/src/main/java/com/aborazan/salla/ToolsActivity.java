@@ -1,0 +1,182 @@
+package com.aborazan.salla;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.os.Bundle;
+import android.text.InputType;
+import android.view.View;
+import android.widget.ArrayAdapter;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Spinner;
+import android.widget.TextView;
+import android.widget.Toast;
+import java.util.ArrayList;
+import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import static com.aborazan.salla.Ui.*;
+
+/** 🧰 الأدوات: lists, tracking, delete, a label — the same things the Claude chat can ask, as buttons. */
+public class ToolsActivity extends Activity {
+    static final String[] STATUSES = {"الكل", "بإنتظار المراجعة", "بإنتظار الدفع", "قيد التنفيذ", "تم التنفيذ", "جاري التوصيل", "تم الشحن", "تم التوصيل", "ملغي", "مسترجع"};
+    private Spinner listSt, listCr, trkCr;
+    private TextView crNote;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        if (!License.gate(this)) return;
+        getWindow().setStatusBarColor(TEAL2);
+        ScrollView sv = new ScrollView(this);
+        sv.setBackgroundColor(CREAM);
+        LinearLayout col = column(this);
+        col.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        sv.addView(col);
+        TextView t = tv(this, "🧰 الأدوات", 22, TEAL, true);
+        t.setTypeface(title(this));
+        col.addView(t);
+        col.addView(tv(this, "🏪 " + Stores.activeName(this) + " — الشغل يصير في الخلفية، والنتيجة تطلع لك مرتبة للواتساب", 13, MUTED, false));
+
+        // 📋 a list
+        LinearLayout c1 = card(this);
+        c1.addView(tv(this, "📋 قائمة طلبات", 16, INK, true));
+        c1.addView(tv(this, "الحالة", 13, MUTED, false));
+        listSt = spinner(STATUSES);
+        c1.addView(listSt, full(this, 48, 4));
+        c1.addView(tv(this, "شركة الشحن", 13, MUTED, false));
+        listCr = spinner(courierNames());
+        c1.addView(listCr, full(this, 48, 4));
+        EditText n1 = number("20");
+        c1.addView(tv(this, "العدد (أقصى شي 100)", 13, MUTED, false));
+        c1.addView(n1, full(this, 48, 4));
+        CheckBox lab1 = new CheckBox(this);
+        lab1.setText("اللي لها بوليصة بس");
+        lab1.setTypeface(font(this, false));
+        c1.addView(lab1);
+        c1.addView(button(this, "📋 اعرض", TEAL, WHITE, v -> {
+            Intent i = run().putExtra("listStatus", STATUSES[listSt.getSelectedItemPosition()])
+                    .putExtra("listLimit", count(n1, 20)).putExtra("listLabels", lab1.isChecked());
+            String p = page(listCr); if (p != null) i.putExtra("listPage", p);
+            go(i, "📋 يقرأ القائمة");
+        }), full(this, 48, 8));
+        col.addView(c1);
+
+        // 🔎 tracking
+        LinearLayout c2 = card(this);
+        c2.addView(tv(this, "🔎 تتبع الشحنات", 16, INK, true));
+        c2.addView(tv(this, "آخر طلبات لها بوليصة", 13, MUTED, false));
+        trkCr = spinner(courierNames());
+        c2.addView(trkCr, full(this, 48, 4));
+        EditText n2 = number("20");
+        c2.addView(n2, full(this, 48, 4));
+        c2.addView(button(this, "🔎 تتبع آخر العدد", TEAL, WHITE, v -> {
+            Intent i = run().putExtra("listStatus", "الكل").putExtra("listLimit", count(n2, 20)).putExtra("listLabels", true).putExtra("listThenTrack", true);
+            String p = page(trkCr); if (p != null) i.putExtra("listPage", p);
+            go(i, "🔎 يجيب الطلبات ويتتبعها");
+        }), full(this, 48, 8));
+        c2.addView(tv(this, "أو أرقام طلبات معيّنة", 13, MUTED, false));
+        EditText nos2 = input(this, "", "أرقام الطلبات، مثل 304059357 304648393", true);
+        c2.addView(nos2, full(this, 90, 4));
+        c2.addView(button(this, "🔎 تتبع الأرقام", PALE, INK, v -> {
+            List<String> l = nos(nos2);
+            if (l.isEmpty()) { toast("اكتب أرقام الطلبات"); return; }
+            go(run().putExtra("trackNos", new JSONArray(l).toString()), "🔎 يتتبع " + l.size());
+        }), full(this, 46, 8));
+        col.addView(c2);
+
+        // 🏷 a label
+        LinearLayout c4 = card(this);
+        c4.addView(tv(this, "🏷 بوليصة لطلب", 16, INK, true));
+        EditText one = number("");
+        one.setHint("رقم الطلب");
+        c4.addView(one, full(this, 48, 4));
+        c4.addView(button(this, "🏷 طلّع البوليصة", PALE, INK, v -> {
+            String no = one.getText().toString().replaceAll("\\D", "");
+            if (no.length() < 5) { toast("اكتب رقم الطلب"); return; }
+            if (SallaWebActivity.busy()) { toast("فيه شغل شغّال، انتظره يخلص"); return; }
+            QuickActivity.startWaybill(this, no, "");
+        }), full(this, 46, 8));
+        col.addView(c4);
+
+        // 🗑 delete
+        LinearLayout c3 = card(this);
+        c3.addView(tv(this, "🗑 حذف طلبات", 16, RED, true));
+        c3.addView(tv(this, "الحذف من سلة نهائي وما يرجع", 13, MUTED, false));
+        EditText nos3 = input(this, "", "أرقام الطلبات", true);
+        c3.addView(nos3, full(this, 90, 4));
+        c3.addView(button(this, "🗑 احذف…", PALE, RED, v -> {
+            List<String> l = nos(nos3);
+            if (l.isEmpty()) { toast("اكتب أرقام الطلبات"); return; }
+            new AlertDialog.Builder(this)
+                    .setTitle("حذف " + l.size() + " طلب من «" + Stores.activeName(this) + "»؟")
+                    .setMessage("#" + String.join("\n#", l) + "\n\nالحذف ما يرجع.")
+                    .setPositiveButton("احذف", (d, w) -> go(run().putExtra("deleteNos", new JSONArray(l).toString()), "🗑 يحذف " + l.size()))
+                    .setNegativeButton("لا", null).show();
+        }), full(this, 46, 8));
+        col.addView(c3);
+
+        // 🚚 couriers of this store
+        LinearLayout c5 = card(this);
+        c5.addView(tv(this, "🚚 شركات الشحن في هذا المتجر", 16, INK, true));
+        crNote = tv(this, "", 13, MUTED, false);
+        c5.addView(crNote);
+        c5.addView(button(this, "🔄 جيب شركات الشحن من سلة", PALE, INK, v -> go(run().putExtra("couriers", true), "🚚 يقرأ شركات الشحن")), full(this, 46, 8));
+        col.addView(c5);
+
+        setContentView(sv);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (crNote == null) return;
+        String[] n = courierNames();
+        crNote.setText(n.length <= 1 ? "ما انقرت للحين — اضغط الزر تحت مرة وحدة" : String.join("، ", java.util.Arrays.copyOfRange(n, 1, n.length)));
+        for (Spinner s : new Spinner[]{listCr, trkCr}) if (s.getCount() != n.length) s.setAdapter(adapter(n));
+    }
+
+    // ---------- helpers
+    private JSONArray couriers() { try { return new JSONArray(Order.prefs(this).getString("couriers", "[]")); } catch (Exception e) { return new JSONArray(); } }
+    private String[] courierNames() {
+        JSONArray a = couriers(); List<String> l = new ArrayList<>(); l.add("كل الشركات");
+        for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o != null && !o.optString("id").isEmpty()) l.add(o.optString("name")); }
+        return l.toArray(new String[0]);
+    }
+    private String page(Spinner s) {
+        int p = s.getSelectedItemPosition();
+        if (p <= 0) return null;
+        String name = (String) s.getSelectedItem();
+        JSONArray a = couriers();
+        for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o != null && name.equals(o.optString("name"))) return "orders?shipping_company_id[]=" + o.optString("id"); }
+        return null;
+    }
+    private ArrayAdapter<String> adapter(String[] items) {
+        ArrayAdapter<String> ad = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, items);
+        ad.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        return ad;
+    }
+    private Spinner spinner(String[] items) { Spinner s = new Spinner(this); s.setAdapter(adapter(items)); s.setBackground(stroke(this, WHITE, SAGE, 12)); return s; }
+    private EditText number(String v) { EditText e = input(this, v, "", false); e.setInputType(InputType.TYPE_CLASS_NUMBER); return e; }
+    private int count(EditText e, int def) { try { return Math.max(1, Math.min(100, Integer.parseInt(e.getText().toString().trim()))); } catch (Exception x) { return def; } }
+    private List<String> nos(EditText e) {
+        List<String> l = new ArrayList<>();
+        for (String n : e.getText().toString().split("[\\s,،#]+")) { n = n.replaceAll("\\D", ""); if (n.length() >= 5 && !l.contains(n)) l.add(n); }
+        return l;
+    }
+    private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
+
+    private Intent run() {
+        return new Intent(this, SallaWebActivity.class).putExtra("tools", true)
+                .putExtra("bg", Order.prefs(this).getBoolean("floatOn", true) && Bubble.on())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+    }
+    private void go(Intent i, String msg) {
+        if (SallaWebActivity.busy()) { toast("فيه شغل شغّال، انتظره يخلص"); return; }
+        startActivity(i);
+        toast(msg + " — النتيجة تطلع لك لما يخلص");
+    }
+}

@@ -85,6 +85,9 @@
             android:name=".LicenseActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+        <!-- 🧰 the tools screen, and a tool's result laid out for WhatsApp -->
+        <activity android:name=".ToolsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ResultActivity" android:exported="false" />
         <!-- 💬 an order sent from the Claude chat: no screen of its own -->
         <activity
             android:name=".RemoteActivity"
