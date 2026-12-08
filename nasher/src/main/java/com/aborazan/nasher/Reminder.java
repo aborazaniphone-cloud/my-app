@@ -105,12 +105,14 @@ public class Reminder extends BroadcastReceiver {
                     new Intent(c, AdActivity.class).putExtra("id", x.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         }
         if (a == null) return;
-        if (Recipes.get(c, a.recipe) == null) {
+        java.util.List<String> sites = Prefs.chainSites(c);
+        if (sites.contains("haraj") && Recipes.get(c, a.recipe) == null) {
             notice(c, 6, "📅 «" + a.title + "» ينتظر في الطابور", "ما له خطوات نشر — افتحه وعلّمني الخطوات مرة وحدة",
                     new Intent(c, AdActivity.class).putExtra("id", a.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return;
         }
-        Intent open = new Intent(c, HarajActivity.class).putExtra(HarajActivity.EXTRA_PUBLISH, a.id).putExtra(HarajActivity.EXTRA_AUTO, true)
+        Intent open = new Intent(c, HarajActivity.class).putExtra(HarajActivity.EXTRA_CHAIN, a.id)
+                .putExtra(HarajActivity.EXTRA_CHAIN_SITES, android.text.TextUtils.join(",", sites)).putExtra(HarajActivity.EXTRA_AUTO, true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         String title = "📅 وقت نشر «" + a.title + "»";
         if (selfRunOk(c)) {

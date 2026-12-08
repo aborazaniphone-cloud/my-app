@@ -47,7 +47,8 @@ public class HarajActivity extends Activity {
             EXTRA_MARKET = "market", EXTRA_AD = "ad", EXTRA_TEACH = "teach",
             EXTRA_ROUND = "round", EXTRA_AUTO = "auto", EXTRA_VIDEO = "video",
             EXTRA_BUY = "buy", EXTRA_BUY_COUNT = "buyCount", EXTRA_OPEN = "open",
-            EXTRA_EDIT = "edit", EXTRA_NEW_PRICE = "newPrice", EXTRA_SITE = "site";
+            EXTRA_EDIT = "edit", EXTRA_NEW_PRICE = "newPrice", EXTRA_SITE = "site",
+            EXTRA_CHAIN = "chain", EXTRA_CHAIN_SITES = "chainSites";
 
     private WebView web;
     private LinearLayout root;
@@ -143,7 +144,7 @@ public class HarajActivity extends Activity {
     private WindowManager.LayoutParams webLp;
     private final Runnable ticker = this::tick;
 
-    private boolean busy() { return "buy".equals(job) || running || playing || "video".equals(job); }
+    private boolean busy() { return "buy".equals(job) || running || playing || "video".equals(job) || chain != null; }
 
     @Override protected void onStop() {
         super.onStop();
@@ -299,7 +300,7 @@ public class HarajActivity extends Activity {
 
     /** No progress for a minute (and not a planned wait): stuck. */
     private boolean stalled() {
-        if (!busy() || waitingForHim()) return false;
+        if (!busy() || waitingForHim() || recording) return false; // teaching: his own pace
         String st = String.valueOf(status.getText());
         if (st.contains("⏳") || st.contains("⏸")) return false; // waiting on purpose (a person's pace, a 24-hour clock)
         return System.currentTimeMillis() - lastMove > 60_000;
@@ -374,12 +375,16 @@ public class HarajActivity extends Activity {
         String newPrice = i.getStringExtra(EXTRA_NEW_PRICE);
         i.removeExtra(EXTRA_EDIT); i.removeExtra(EXTRA_NEW_PRICE);
         boolean clock = i.getBooleanExtra(EXTRA_AUTO, false);
+        long chainId = i.getLongExtra(EXTRA_CHAIN, 0);
+        String chainKeys = i.getStringExtra(EXTRA_CHAIN_SITES);
+        i.removeExtra(EXTRA_CHAIN); i.removeExtra(EXTRA_CHAIN_SITES);
         if (pub != 0 || teach != 0) { Sites.Site ps = Sites.get(String.valueOf(i.getStringExtra(EXTRA_SITE))); pubSite = ps == null ? Sites.HARAJ : ps; }
         i.removeExtra(EXTRA_SITE);
         i.removeExtra(EXTRA_PUBLISH); i.removeExtra(EXTRA_SOLD); i.removeExtra(EXTRA_TEACH); i.removeExtra(EXTRA_MARKET);
         i.removeExtra(EXTRA_REFRESH_ALL); i.removeExtra(EXTRA_ROUND); i.removeExtra(EXTRA_AUTO);
         if (clock) wake();
         if (edit != 0) startEdit(edit, newPrice);
+        else if (chainId != 0) { if (clock) { autoMode = true; Reminder.cancelNotice(this, 4); } startChain(chainId, chainKeys); }
         else if (round >= 0) { Reminder.cancelNotice(this, 4); web.postDelayed(() -> startRound(round), 2500); }
         else if (buy != null) web.postDelayed(() -> startBuy(buy, buyCount), 800);
         else if (openUrl != null && openUrl.startsWith("http")) web.loadUrl(openUrl);
@@ -616,7 +621,7 @@ public class HarajActivity extends Activity {
 
     private void startVideo(long id, boolean chained) {
         Ad a = Ad.get(this, id);
-        if (a == null || !a.hasUrl() || !a.hasVideo()) { if (chained && autoMode) endAuto("✅ نشرت «" + (a == null ? "" : a.title) + "»", true); return; }
+        if (a == null || !a.hasUrl() || !a.hasVideo()) { if (chained && chain != null) { siteDone(true, ""); return; } if (chained && autoMode) endAuto("✅ نشرت «" + (a == null ? "" : a.title) + "»", true); return; }
         adId = id; job = "video"; videoChained = chained; videoGiven = false; videoArmed = false;
         note("🎬 يرفع الفيديو لإعلان «" + a.title + "»");
         expectAd = true;
@@ -632,6 +637,7 @@ public class HarajActivity extends Activity {
         note((ok ? "🎬 " : "⛔ ") + msg);
         job = ""; adId = 0;
         buildChips();
+        if (videoChained && chain != null) { siteDone(true, ok ? "مع الفيديو" : "⚠️ الفيديو: " + msg); return; }
         if (videoChained && autoMode) { endAuto((ok ? "✅ نشرت «" + t + "» مع الفيديو" : "✅ نشرت «" + t + "» — ⚠️ الفيديو: " + msg), true); return; }
         new AlertDialog.Builder(this).setTitle(ok ? "🎬 الفيديو" : "⛔ الفيديو ما انرفع")
                 .setMessage(msg + (ok ? "" : "\n\nارفعه بنفسك من صفحة الإعلان، أو أرسل لي «📋 انسخ لـClaude» عشان أضبطه."))
@@ -1048,6 +1054,100 @@ public class HarajActivity extends Activity {
     private boolean recording, published;
     private final List<JSONObject> recSteps = new ArrayList<>();
 
+    // ------------------------------------------------------------------ 🚀 «انشر في كل المواقع»: one site after the other
+
+    private java.util.List<Sites.Site> chain;
+    private int chainIdx;
+    private long chainAd;
+    private final StringBuilder chainReport = new StringBuilder();
+
+    private void startChain(long id, String keys) {
+        Ad a = Ad.get(this, id);
+        if (a == null) return;
+        if (busy()) { Toast.makeText(this, "ناشر مشغول الحين — جرّب بعد ما يخلص", Toast.LENGTH_LONG).show(); return; }
+        chain = new java.util.ArrayList<>();
+        for (String k : (keys == null || keys.isEmpty() ? "haraj" : keys).split(",")) { Sites.Site st = Sites.get(k.trim()); if (st != null) chain.add(st); }
+        chainIdx = 0; chainAd = id; chainReport.setLength(0);
+        note("🚀 أنشر «" + a.title + "» في " + chain.size() + " مواقع");
+        chainNext();
+    }
+
+    /** One site finished (or was skipped): note it, then the next one. */
+    private void siteDone(boolean ok, String msg) {
+        if (chain == null || chainIdx >= chain.size()) return;
+        Sites.Site st = chain.get(chainIdx);
+        String line = (ok ? "✅ " : "⛔ ") + st.name + (msg == null || msg.isEmpty() ? "" : ": " + msg);
+        chainReport.append(line).append('\n');
+        note(line);
+        stopPlay(); recording = false; job = ""; adId = 0;
+        chainIdx++;
+        web.postDelayed(this::chainNext, 2500);
+    }
+
+    private void chainNext() {
+        if (chain == null) return;
+        Ad a = Ad.get(this, chainAd);
+        while (a != null && chainIdx < chain.size()) {
+            Sites.Site st = chain.get(chainIdx);
+            boolean up = st == Sites.HARAJ ? a.posted() && a.hasUrl() : a.siteUrl(st.key).startsWith("http");
+            String skip = up ? "منشور فيه من قبل" : Prefs.login(this, st.key) == 0 ? "مو داخل حسابك فيه — سجّل دخولك وانشره" : null;
+            if (skip == null) break;
+            String line = (up ? "✅ " : "⏭ ") + st.name + ": " + skip;
+            chainReport.append(line).append('\n');
+            note(line);
+            chainIdx++;
+        }
+        if (a == null || chainIdx >= chain.size()) { chainEnd(a); return; }
+        Sites.Site st = chain.get(chainIdx);
+        pubSite = st;
+        // its learnt steps on this site: its own, or the ones with its Haraj steps' / section's name, or the only ones
+        if (Recipes.get(this, a.stepsFor(st.key)) == null) {
+            java.util.List<String> names = Recipes.namesFor(this, st);
+            String pick = null;
+            for (String n : names) {
+                String bare = n.substring(Sites.prefix(st).length());
+                if ((!a.recipe.isEmpty() && bare.equals(a.recipe)) || (!a.category.isEmpty() && bare.equals(a.category))) pick = n;
+            }
+            if (pick == null && names.size() == 1) pick = names.get(0);
+            if (pick != null) { a.stepsFor(st.key, pick); a.save(this); }
+            else if (names.isEmpty()) {
+                if (autoMode) { siteDone(false, "ما تعلّمت خطواته — انشر فيه مرة وأنت موجود"); return; }
+                status.setText("✋ " + st.name + ": أول مرة — علّمني");
+                startTeach(a.id);
+                return;
+            } else {
+                if (autoMode) { siteDone(false, "له أكثر من خطوات — اختر وحدة للإعلان"); return; }
+                java.util.List<String> opts = new java.util.ArrayList<>(names);
+                opts.add("🎓 علّمني خطوات جديدة");
+                final Ad fa = a;
+                new AlertDialog.Builder(this).setTitle("🧭 أي خطوات في " + st.name + "؟").setCancelable(false)
+                        .setItems(opts.toArray(new String[0]), (d, w) -> {
+                            if (w < names.size()) { fa.stepsFor(st.key, names.get(w)); fa.save(this); startPublish(fa.id); }
+                            else startTeach(fa.id);
+                        })
+                        .setNegativeButton("تخطّه", (d, w) -> siteDone(false, "تخطيته"))
+                        .show();
+                return;
+            }
+        }
+        status.setText("🚀 " + (chainIdx + 1) + "/" + chain.size() + " — " + st.name);
+        startPublish(a.id);
+    }
+
+    private void chainEnd(Ad a) {
+        String t = a == null ? "" : a.title;
+        String rep = chainReport.toString().trim();
+        chain = null;
+        // from the queue: never published twice, also when Haraj wasn't one of the sites
+        if (a != null && a.queued()) { a.status = a.hasUrl() ? Ad.POSTED : Ad.DRAFT; a.queuedAt = 0; a.save(this); }
+        status.setText("📣 خلصت");
+        buildChips();
+        if (autoMode) { endAuto("📣 نشرت «" + t + "»\n" + rep, true); return; }
+        new AlertDialog.Builder(this).setTitle("📣 «" + t + "»")
+                .setMessage(rep.isEmpty() ? "ما فيه مواقع" : rep)
+                .setPositiveButton("تمام", null).show();
+    }
+
     /** The site this publishing (or teaching) is on. */
     private Sites.Site pubSite = Sites.HARAJ;
 
@@ -1105,7 +1205,7 @@ public class HarajActivity extends Activity {
             note("✅ انحفظ رابط الإعلان");
         }
         JSONArray steps = Recipes.tidy(recSteps, a);
-        if (steps.length() == 0) { note("⚠️ ما سجّلت أي خطوة"); job = ""; buildChips(); return; }
+        if (steps.length() == 0) { note("⚠️ ما سجّلت أي خطوة"); job = ""; buildChips(); if (chain != null) siteDone(adUrl != null, "ما سجّلت أي خطوة"); return; }
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(this, 20), dp(this, 8), dp(this, 20), 0);
@@ -1132,8 +1232,9 @@ public class HarajActivity extends Activity {
                     if (adUrl != null && x != null && x.hasVideo() && !hadVideo && ts == Sites.HARAJ) { long vid = x.id; web.postDelayed(() -> startVideo(vid, false), 1500); }
                     job = ""; adId = 0;
                     buildChips();
+                    if (chain != null) siteDone(adUrl != null, adUrl != null ? "وتعلّمت خطواته" : "حفظت الخطوات بس رابطه ما انحفظ");
                 })
-                .setNegativeButton("لا تحفظ", (d, w) -> { job = ""; buildChips(); })
+                .setNegativeButton("لا تحفظ", (d, w) -> { job = ""; buildChips(); if (chain != null) siteDone(adUrl != null, adUrl != null ? "" : "ما انحفظ رابطه"); })
                 .show();
         buildChips();
     }
@@ -1171,7 +1272,7 @@ public class HarajActivity extends Activity {
                 run("NS.play(" + playSteps + "," + ad + "," + i + ",true)");
             } catch (Exception e) { playStopped(i, String.valueOf(e)); }
         };
-        if (Prefs.autoPublish(this) || autoMode) { go.run(); return; }
+        if (Prefs.autoPublish(this) || autoMode || chain != null) { go.run(); return; }
         status.setText("✋ جاهز للنشر");
         new AlertDialog.Builder(this).setTitle("🚀 جاهز، أنشر؟")
                 .setMessage("عبّيت كل شيء. راجع الإعلان في الصفحة لو تبي، وبعدها «انشر».")
@@ -1187,6 +1288,7 @@ public class HarajActivity extends Activity {
         String step = "";
         try { step = Recipes.describe(new JSONArray().put(playSteps.getJSONObject(Math.min(i, playSteps.length() - 1)))).replaceFirst("^1\\) ", ""); } catch (Exception ignored) {}
         note("⛔ وقف عند " + step + ": " + why);
+        if (chain != null) { siteDone(false, "وقف عند الخطوة " + (i + 1) + " (" + step + "): " + why); return; }
         if (autoMode) {
             Ad a = Ad.get(this, adId);
             endAuto("⛔ النشر التلقائي وقف\n«" + (a == null ? "" : a.title) + "» وقف عند الخطوة " + (i + 1) + ": " + step + " — " + why
@@ -1204,6 +1306,12 @@ public class HarajActivity extends Activity {
     private void playEnded() {
         if (!playing) return;
         stopPlay();
+        if (chain != null) {
+            if (!published) { siteDone(false, "خلصت الخطوات وما لقيت زر النشر"); return; }
+            final int at = chainIdx;
+            web.postDelayed(() -> { if (chain != null && chainIdx == at) siteDone(true, "انشر — بس رابطه ما انحفظ"); }, 25_000);
+            return;
+        }
         if (autoMode) {
             if (!published) { endAuto("⚠️ خلصت الخطوات وما لقيت زر النشر\nالإعلان باقي في الطابور — علّمني الخطوات من جديد.", true); return; }
             // published: its page should open and keepLink() reports; if the link never comes, still report
@@ -1232,6 +1340,11 @@ public class HarajActivity extends Activity {
         Toast.makeText(this, "✅ انشر الإعلان", Toast.LENGTH_LONG).show();
         job = ""; adId = 0; published = false;
         buildChips();
+        if (chain != null) {
+            if (a.hasVideo() && pubSite == Sites.HARAJ) { long vid = a.id; web.postDelayed(() -> startVideo(vid, true), 2500); return; }
+            siteDone(true, "");
+            return;
+        }
         if (a.hasVideo() && pubSite == Sites.HARAJ) { long vid = a.id; web.postDelayed(() -> startVideo(vid, true), 2500); return; }
         if (autoMode) endAuto("✅ نشرت «" + a.title + "» من الطابور\n" + Ad.queue(this).size() + " إعلان باقي في الطابور", true);
     }

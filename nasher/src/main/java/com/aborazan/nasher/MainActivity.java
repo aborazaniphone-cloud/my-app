@@ -64,6 +64,12 @@ public class MainActivity extends Activity {
                 button(this, "⬆️ تحديث التطبيق", WHITE, INK, v -> updateNow()),
                 button(this, "ℹ️ نسختك " + Updater.myName(this), PALE, MUTED, v -> updateNow())));
 
+        // 🔑 signed in on each site?
+        loginLine = tv(this, Logins.line(this), 13, INK, false);
+        loginLine.setPadding(dp(this, 4), dp(this, 10), dp(this, 4), dp(this, 2));
+        loginLine.setOnClickListener(v -> logins());
+        col.addView(loginLine);
+        probeHost = col;
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         col.addView(list);
@@ -79,6 +85,8 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        if (loginLine != null) loginLine.setText(Logins.line(this));
+        if (System.currentTimeMillis() - Prefs.loginAt(this) > 5 * 60_000) checkLogins();
         Drops.check(this);
         fillList();
         Updater.check(this, (code, name) -> {
@@ -97,6 +105,28 @@ public class MainActivity extends Activity {
                     .setPositiveButton("حدّث", (d, w) -> Updater.install(this))
                     .setNegativeButton("بعدين", null).show();
         });
+    }
+
+    private TextView loginLine;
+    private LinearLayout probeHost;
+
+    private void checkLogins() {
+        if (probeHost == null) return;
+        loginLine.setText(Logins.line(this) + "  ⏳");
+        Logins.check(this, probeHost, () -> loginLine.setText(Logins.line(this) + "  ⏳"), () -> loginLine.setText(Logins.line(this)));
+    }
+
+    /** 🔑 each site's sign-in: tap one to open it and sign in. */
+    private void logins() {
+        String[] n = new String[Sites.ALL.length];
+        for (int i = 0; i < n.length; i++) {
+            int v = Prefs.login(this, Sites.ALL[i].key);
+            n[i] = Logins.mark(v) + " " + Sites.ALL[i].name + (v == 1 ? ": داخل" : v == 0 ? ": مو داخل — اضغط وسجّل دخولك" : ": ما قدرت أتأكد — اضغط وشوف");
+        }
+        new AlertDialog.Builder(this).setTitle("🔑 الدخول في المواقع")
+                .setItems(n, (d, w) -> startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_OPEN, Sites.ALL[w].home)))
+                .setPositiveButton("🔄 افحص الحين", (d, w) -> checkLogins())
+                .setNegativeButton("تمام", null).show();
     }
 
     private LinearLayout row(View a, View b) {

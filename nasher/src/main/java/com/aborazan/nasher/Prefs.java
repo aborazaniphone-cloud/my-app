@@ -83,4 +83,22 @@ final class Prefs {
 
     static int notes(Context c) { return sp(c).getInt("notes", -1); }
     static void notes(Context c, int n) { sp(c).edit().putInt("notes", n).apply(); }
+
+    // ------------------------------------------------------------------ 🌐 «🚀 انشر في كل المواقع»: which sites, and his sign-in on each
+
+    /** The sites he publishes on (all by default): keys in order. */
+    static java.util.List<String> chainSites(Context c) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        String v = sp(c).getString("chainSites", null);
+        for (Sites.Site s : Sites.ALL) if (v == null || ("," + v + ",").contains("," + s.key + ",")) out.add(s.key);
+        return out;
+    }
+
+    static void chainSites(Context c, java.util.List<String> keys) { sp(c).edit().putString("chainSites", android.text.TextUtils.join(",", keys)).apply(); }
+
+    /** 🔑 1 = signed in, 0 = not, -1 = can't tell / not checked. */
+    static int login(Context c, String key) { return sp(c).getInt("login_" + key, -1); }
+    static void login(Context c, String key, int v) { sp(c).edit().putInt("login_" + key, v).apply(); }
+    static long loginAt(Context c) { return sp(c).getLong("loginAt", 0); }
+    static void loginAt(Context c, long t) { sp(c).edit().putLong("loginAt", t).apply(); }
 }

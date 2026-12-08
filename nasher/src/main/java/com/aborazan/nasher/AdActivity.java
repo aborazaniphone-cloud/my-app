@@ -123,7 +123,7 @@ public class AdActivity extends Activity {
         steps = button(this, "", PALE, INK, v -> chooseSteps(false));
         c4.addView(steps, full(this, 42, 0));
         c4.addView(button(this, "🔍 افحص الإعلان", PALE, INK, v -> inspect()), full(this, 42, 8));
-        c4.addView(button(this, "🚀 انشر في حراج", GREEN, WHITE, v -> publish()), full(this, 50, 8));
+        c4.addView(button(this, "🚀 انشر في كل المواقع", GREEN, WHITE, v -> publishAll()), full(this, 50, 8));
         queueBtn = button(this, "", GOLD, INK, v -> toggleQueue());
         c4.addView(queueBtn, full(this, 44, 8));
         c4.addView(tv(this, "بخطوات محفوظة: يفتح «أضف إعلان» ويختار القسم والمدينة ويكتب ويحط الصور، ويسألك «أنشر؟» قبل الزر الأخير.\nأول مرة: تنشره أنت وهو يتعلم الخطوات.", 12, MUTED, false));
@@ -145,7 +145,7 @@ public class AdActivity extends Activity {
         // 🌐 where it is up: Haraj and the other sites
         LinearLayout c5 = card(this);
         c5.addView(tv(this, "🌐 المواقع", 15, INK, true));
-        c5.addView(tv(this, "«🚀 انشر» ينشره في الموقع بخطواته. أول مرة في كل موقع تختار أنت القسم والمدينة وتضغط نشر، وأنا أعبّي الباقي وأتعلم، ومن بعدها أنشر لحالي.", 12, MUTED, false));
+        c5.addView(tv(this, "وين الإعلان منشور. «🚀 انشر في كل المواقع» فوق ينشره فيها ورا بعض. أول مرة في كل موقع تختار أنت القسم والمدينة وتضغط نشر، وأنا أتعلم، ومن بعدها أنشر لحالي.", 12, MUTED, false));
         sitesBox = new LinearLayout(this);
         sitesBox.setOrientation(LinearLayout.VERTICAL);
         c5.addView(sitesBox);
@@ -169,8 +169,11 @@ public class AdActivity extends Activity {
             boolean haraj = st == Sites.HARAJ;
             String url = ad.siteUrl(st.key);
             boolean up = haraj ? ad.posted() : url.startsWith("http");
+            if (haraj) up = ad.posted() && ad.hasUrl();
             boolean left = !haraj && ad.sold() && up; // sold, still up there
-            String txt = haraj ? ad.statusText().replace("منشور في حراج", "منشور").replaceFirst("^(\\S+)\\s*", "$1 حراج: ")
+            String txt = haraj && ad.sold() ? "✅ حراج: مباع"
+                    : haraj && ad.queued() ? "📅 حراج: في طابور النشر"
+                    : haraj && ad.posted() && !ad.hasUrl() ? "🟡 حراج: منشور — رابطه ما انحفظ"
                     : (left ? "🔴 " : up ? "🟢 " : "⚪ ") + st.name + ": " + (left ? "انباع — احذفه منه" : up ? "منشور فيه" : "الإعلان مو منشور فيه");
             LinearLayout r = new LinearLayout(this);
             r.setOrientation(LinearLayout.HORIZONTAL);
@@ -178,11 +181,8 @@ public class AdActivity extends Activity {
             r.setLayoutParams(wrap(8));
             r.addView(tv(this, txt, 13, INK, false), new LinearLayout.LayoutParams(0, -2, 1));
             LinearLayout.LayoutParams b1 = new LinearLayout.LayoutParams(dp(this, 72), dp(this, 38)); b1.setMarginStart(dp(this, 6));
-            if (!haraj && !up && !ad.sold())
-                r.addView(button(this, "🚀 انشر", GREEN, WHITE, v -> publishOn(st)), b1);
-            else
-                r.addView(button(this, "🌐 افتح", PALE, INK, v -> startActivity(new Intent(this, HarajActivity.class)
-                        .putExtra(HarajActivity.EXTRA_OPEN, url.startsWith("http") ? url : st.home))), b1);
+            r.addView(button(this, "🌐 افتح", PALE, INK, v -> startActivity(new Intent(this, HarajActivity.class)
+                    .putExtra(HarajActivity.EXTRA_OPEN, url.startsWith("http") ? url : st.home))), b1);
             if (!haraj) {
                 LinearLayout.LayoutParams b2 = new LinearLayout.LayoutParams(dp(this, 72), dp(this, 38)); b2.setMarginStart(dp(this, 6));
                 r.addView(button(this, "🔗 رابطه", PALE, INK, v -> siteLink(st)), b2);
@@ -191,40 +191,54 @@ public class AdActivity extends Activity {
         }
     }
 
-    /** 🚀 on another site: the same check as Haraj, then its learnt steps there (or learn them now, once). */
-    private void publishOn(Sites.Site st) {
+    /** 🚀 «انشر في كل المواقع»: the same check as before, pick the sites once, then one after the other. */
+    private void publishAll() {
         save(false);
         if (ad.title.isEmpty() || ad.body.isEmpty()) { Toast.makeText(this, "اكتب العنوان والوصف أول (أو «✍️ رتّب الإعلان»)", Toast.LENGTH_LONG).show(); return; }
         java.util.List<Checker.Issue> found = issues(this, ad);
-        if (Checker.stops(found)) {
-            new AlertDialog.Builder(this).setTitle("⛔ صلّح الإعلان أول")
-                    .setMessage(Checker.text(found))
-                    .setPositiveButton("✏️ أعدّل", null)
-                    .setNegativeButton("انشر على مسؤوليتي", (d, w) -> publishOnChecked(st)).show();
-            return;
-        }
-        publishOnChecked(st);
+        if (found.isEmpty()) { pickSites(); return; }
+        boolean stop = Checker.stops(found);
+        new AlertDialog.Builder(this)
+                .setTitle(stop ? "⛔ حراج يحظر على هذا" : "🔍 قبل ما تنشر")
+                .setMessage(Checker.text(found) + (stop ? "\n\nحراج يحظر بدون تنبيه، والحظر نهائي. عدّل الإعلان أول." : ""))
+                .setPositiveButton("✏️ أعدّل", null)
+                .setNegativeButton(stop ? "انشر على مسؤوليتي" : "انشر", (d, x) -> pickSites())
+                .show();
     }
 
-    private void publishOnChecked(Sites.Site st) {
-        Intent go = new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_SITE, st.key);
-        if (Recipes.get(this, ad.stepsFor(st.key)) != null) { startActivity(go.putExtra(HarajActivity.EXTRA_PUBLISH, ad.id)); return; }
-        java.util.List<String> names = Recipes.namesFor(this, st);
-        if (names.isEmpty()) { startActivity(go.putExtra(HarajActivity.EXTRA_TEACH, ad.id)); return; }
-        java.util.List<String> opts = new java.util.ArrayList<>();
-        for (String n : names) opts.add("🧭 " + n);
-        opts.add("🎓 علّمني خطوات جديدة في " + st.name);
-        new AlertDialog.Builder(this).setTitle("🧭 أي خطوات للنشر في " + st.name + "؟")
-                .setItems(opts.toArray(new String[0]), (d, w) -> {
-                    if (w < names.size()) {
-                        ad.stepsFor(st.key, names.get(w));
-                        ad.save(this);
-                        startActivity(go.putExtra(HarajActivity.EXTRA_PUBLISH, ad.id));
-                    } else {
-                        ad.save(this);
-                        startActivity(go.putExtra(HarajActivity.EXTRA_TEACH, ad.id));
+    private void pickSites() {
+        java.util.List<String> want = Prefs.chainSites(this);
+        String[] n = new String[Sites.ALL.length];
+        boolean[] on = new boolean[n.length];
+        for (int i = 0; i < n.length; i++) {
+            Sites.Site st = Sites.ALL[i];
+            boolean up = st == Sites.HARAJ ? ad.posted() && ad.hasUrl() : ad.siteUrl(st.key).startsWith("http");
+            int login = Prefs.login(this, st.key);
+            n[i] = st.name + (up ? " (منشور فيه)" : login == 0 ? " 🔴 مو داخل" : login == 1 ? " 🟢" : "");
+            on[i] = want.contains(st.key) && !up;
+        }
+        new AlertDialog.Builder(this).setTitle("🚀 أنشره في:")
+                .setMultiChoiceItems(n, on, (d, w, c) -> on[w] = c)
+                .setPositiveButton("انشر", (d, w) -> {
+                    java.util.List<String> keys = new java.util.ArrayList<>(), out = new java.util.ArrayList<>();
+                    for (int i = 0; i < on.length; i++) if (on[i]) {
+                        keys.add(Sites.ALL[i].key);
+                        if (Prefs.login(this, Sites.ALL[i].key) == 0) out.add(Sites.ALL[i].name);
                     }
-                }).show();
+                    if (keys.isEmpty()) { Toast.makeText(this, "ما اخترت ولا موقع", Toast.LENGTH_SHORT).show(); return; }
+                    Prefs.chainSites(this, keys);
+                    Runnable go = () -> startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_CHAIN, ad.id)
+                            .putExtra(HarajActivity.EXTRA_CHAIN_SITES, android.text.TextUtils.join(",", keys)));
+                    if (out.isEmpty()) { go.run(); return; }
+                    new AlertDialog.Builder(this).setTitle("🔴 مو داخل في: " + android.text.TextUtils.join("، ", out))
+                            .setMessage("أتخطاها وأنشر في الباقي؟ أو سجّل دخولك فيها أول من «🔑 الدخول» في الشاشة الرئيسية.\n\n(لو أنت داخل فعلاً وأنا غلطان، اضغط «انشر» وأجرّب.)")
+                            .setPositiveButton("انشر وأجرّب", (x, y) -> {
+                                for (Sites.Site st : Sites.ALL) if (out.contains(st.name)) Prefs.login(this, st.key, -1);
+                                go.run();
+                            })
+                            .setNegativeButton("إلغاء", null).show();
+                })
+                .setNegativeButton("إلغاء", null).show();
     }
 
     private void siteLink(Sites.Site st) {
