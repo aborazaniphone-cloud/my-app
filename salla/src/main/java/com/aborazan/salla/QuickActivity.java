@@ -100,6 +100,9 @@ public class QuickActivity extends Activity {
         }
         Order p = Order.parse(t);
         boolean looks = p.phone.replaceAll("\\D", "").length() >= 7 || !p.amount.isEmpty() || !p.items.isEmpty() || !p.shortAddr.isEmpty();
+        // 🤖 a messy order: Claude writes it in the app's own shape (owners with a key; never twice; not a 2nd part of an order)
+        if (!getIntent().getBooleanExtra("tidied", false) && Brain.ready(this)
+                && (looks ? !p.missing().isEmpty() && !Order.openRecent(this) : orderish(t))) { tidy(t, p, tap); return; }
         if (!looks) { if (tap) Toast.makeText(this, "📋 اللي نسخته مو رسالة طلب", Toast.LENGTH_LONG).show(); finish(); return; }
         Order o = Order.receive(this, t);
         if (!o.missing().isEmpty()) {
@@ -114,6 +117,78 @@ public class QuickActivity extends Activity {
             return;
         }
         show(o); // 🤖 إنشاء بس / 📦 إنشاء + بوليصة
+    }
+
+    // ------------------------------------------------------------------ 🤖 tidying a messy order message
+    private String aiNote;
+
+    /** Not parsed, but maybe an order (worth asking about): digits enough for a phone, or order words. */
+    private static boolean orderish(String t) {
+        String l = Order.latinDigits(t);
+        if (l.length() > 1500 || l.trim().length() < 12) return false;
+        return l.replaceAll("\\D", "").length() >= 9 || java.util.regex.Pattern.compile("مدفوع|تحويل|حولت|ريال|عنوان|الطلب|حبة|حبتين|ثنتين|كرتون|شحن|سمسا|ارامكس").matcher(t).find();
+    }
+
+    private void tidy(String t, Order before, boolean tap) {
+        Toast.makeText(this, "🤖 أرتب الرسالة…", Toast.LENGTH_SHORT).show();
+        final String products = Products.forAi(this);
+        new Thread(() -> {
+            String sys = "You tidy a Saudi merchant's WhatsApp order message (Arabic, any dialect) into the exact shape his app reads. Reply ONE JSON object only:\n"
+                    + "{\"order\": true|false, \"text\": \"the tidy message\", \"changes\": [\"short Arabic notes of what you rewrote\"], \"missing\": [\"what is really missing, in Arabic\"]}\n"
+                    + "order=false if it is not an order at all (chat, question, ad) - then text is empty.\n"
+                    + "The tidy message, one item per line, in this order, leaving out any line the message does not give:\n"
+                    + "<customer name>\n<mobile, digits only, Saudi as 05XXXXXXXX>\n<national short address: 4 Latin letters + 4 digits, e.g. RRRD2929>\n<city and district / written address, one line>\nالطلب:\n<product> ×<qty>   (one line per product)\n<payment and amount: «مدفوع 250» | «غير مدفوع 250» | «الدفع عند الاستلام 250»>\n<courier if written: سمسا | ارامكس | DHL>\n"
+                    + "Rules: NEVER invent anything - no name, number, address, product, amount or courier that is not in the message. Copy every number exactly (only turn Arabic-Indic digits to 0-9 and number words for a quantity like ثنتين=2). "
+                    + "Keep the amount exactly as written; if payment state is not written, write only the amount with no payment word. "
+                    + "If a product clearly matches one in the store list below, write the list's exact name; otherwise keep the words as written. "
+                    + "Put what is missing (name, mobile, short address when it ships) in missing, do not fill it.\n\nStore products:\n" + (products.isEmpty() ? "(none saved)" : products);
+            String[] err = new String[1];
+            String r = Brain.ask(this, sys, t, 600, err);
+            org.json.JSONObject j = Brain.json(r);
+            runOnUiThread(() -> tidied(t, before, tap, j, err[0]));
+        }).start();
+    }
+
+    private void tidied(String t, Order before, boolean tap, org.json.JSONObject j, String err) {
+        if (isFinishing()) return;
+        String text = j == null ? "" : j.optString("text").trim();
+        if (j == null || !j.optBoolean("order") || text.isEmpty()) {
+            if (j == null && err != null) Toast.makeText(this, "🤖 ما قدرت أرتبها (" + err + ")", Toast.LENGTH_SHORT).show();
+            plain(t, tap);
+            return;
+        }
+        Order a = Order.parse(text);
+        // guards: nothing new — every digit of its phone and its amount was in the message
+        String src = Order.latinDigits(t).replaceAll("\\D", "");
+        String ph = a.phone.replaceAll("\\D", "");
+        String ph9 = ph.length() > 9 ? ph.substring(ph.length() - 9) : ph;
+        boolean phoneOk = ph.isEmpty() || src.contains(ph9);
+        String am = Order.latinDigits(a.amount).replaceAll("[^0-9]", "");
+        boolean amountOk = am.isEmpty() || src.contains(am) || (!before.amount.isEmpty() && Order.latinDigits(before.amount).replaceAll("[^0-9]", "").equals(am));
+        boolean better = a.missing().size() < before.missing().size() || (before.phone.isEmpty() && !a.phone.isEmpty()) || (before.items.isEmpty() && !a.items.isEmpty());
+        if (!phoneOk || !amountOk || !better) {
+            if (!phoneOk || !amountOk) Toast.makeText(this, "🤖 رتبها بس غيّر رقم — تجاهلت ترتيبه", Toast.LENGTH_LONG).show();
+            plain(t, tap);
+            return;
+        }
+        StringBuilder note = new StringBuilder("رتبتها بالذكاء");
+        org.json.JSONArray ch = j.optJSONArray("changes");
+        for (int k = 0; ch != null && k < ch.length() && k < 4; k++) note.append("\n• ").append(ch.optString(k));
+        Order o = Order.receive(this, text);
+        if (!o.missing().isEmpty()) {
+            Toast.makeText(this, "🤖 رتبتها — بس ناقص " + String.join(" و", o.missing()) + " — انسخ الباقي", Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+        aiNote = note.toString();
+        show(o);
+    }
+
+    /** As before the tidying: the message as it came. */
+    private void plain(String t, boolean tap) {
+        Intent i = new Intent(getIntent()).putExtra("tidied", true);
+        setIntent(i);
+        auto(t);
     }
 
     /** Small bubbles right under the floating one (🤖 create / 📦 create + label) and a short summary beside them. */
@@ -180,6 +255,7 @@ public class QuickActivity extends Activity {
         card.setClickable(true);
         if (Stores.count(this) > 1) card.addView(tv(this, "🏪 " + Stores.activeName(this), 14, INK, true));
         card.addView(tv(this, o.title(), 15, TEAL, true));
+        if (aiNote != null) card.addView(tv(this, "🤖 " + aiNote, 12, ORANGE, true));
         card.addView(tv(this, line(o), 13, INK, false));
         for (Catalog.Match mm : items) card.addView(itemRow(mm));
         if (sumKnown && sumOff == null) card.addView(tv(this, "الإجمالي " + Order.money(sum) + " ريال" + (amt >= 0 ? " ✓" : ""), 13, OK, true));

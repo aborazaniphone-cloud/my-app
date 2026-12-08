@@ -128,6 +128,7 @@ public class SallaWebActivity extends Activity {
                 if (url != null && url.contains("s.salla.sa")) run("0"); // the window.open / download catcher, also for his own taps
                 maybeRunPending(url);
                 maybeRunCarts(url);
+                maybeRunProducts(url);
             }
         });
         root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -205,6 +206,20 @@ public class SallaWebActivity extends Activity {
         // 🧰 from the tools screen: the result opens laid out for WhatsApp when it's done
         boolean tl = i != null && i.getBooleanExtra("tools", false);
         if (i != null) i.removeExtra("tools");
+        if (i != null && i.getBooleanExtra("products", false)) {
+            i.removeExtra("products");
+            toolsRun = tl;
+            orderId = 0; pending = null;
+            pendingProducts = "SP.readProducts(500)";
+            productsHealed = false;
+            startRun();
+            newRunLog();
+            note("📦 يقرأ المنتجات — 🏪 " + Stores.activeName(this));
+            aborted = false; pageRetried = false;
+            if (i.getBooleanExtra("bg", false)) { i.removeExtra("bg"); goBack(); }
+            web.loadUrl(PRODUCTS);
+            return;
+        }
         if (i != null && i.getBooleanExtra("couriers", false)) {
             i.removeExtra("couriers");
             toolsRun = tl;
@@ -550,7 +565,9 @@ public class SallaWebActivity extends Activity {
         @JavascriptInterface public void readEnd(String json, String err) { runOnUiThread(() -> readDone(json, err)); }
         @JavascriptInterface public void trackList(String tok, String json, String err) { runOnUiThread(() -> trackEnded(tok, json, err)); }
         @JavascriptInterface public void trackItem(String tok, String json) { lastSign = System.currentTimeMillis(); runOnUiThread(() -> trackGot(tok, json)); }
-        @JavascriptInterface public void trackStuck(String tok) { lastSign = System.currentTimeMillis(); runOnUiThread(() -> { if (trackJob != null && trackTok.equals(tok)) trackResume("🔄 صفحة الطلب ما تسكّرت", true); }); }
+        @JavascriptInterface public void trackStuck(String tok) { lastSign = System.currentTimeMillis(); runOnUiThread(() -> { if (trackJob != null && trackTok.equals(tok)) healClose(); }); }
+        @JavascriptInterface public void productsEnd(String json) { runOnUiThread(() -> productsDone(json)); }
+        @JavascriptInterface public void healDone(String step, String sel, String result) { lastSign = System.currentTimeMillis(); runOnUiThread(() -> healed(step, sel, result)); }
         @JavascriptInterface public void trackAt(String tok, String no) { lastSign = System.currentTimeMillis(); runOnUiThread(() -> trackOpening(tok, no)); }
         @JavascriptInterface public void cancelEnd(String json) { runOnUiThread(() -> cancelDone(json)); }
         @JavascriptInterface public void deleteEnd(String json) { runOnUiThread(() -> deleteDone(json)); }
@@ -620,7 +637,7 @@ public class SallaWebActivity extends Activity {
                 helpers = out.toString("UTF-8");
             } catch (Exception e) { note("⛔ " + e); return; }
         }
-        web.evaluateJavascript(helpers + "\n;" + call, null);
+        web.evaluateJavascript(helpers + "\n;window.__learn=" + Brain.learnedJson(this) + ";" + call, null);
     }
 
     // ------------------------------------------------------------------ 📋 المتابعة
@@ -1668,6 +1685,112 @@ public class SallaWebActivity extends Activity {
     }
 
     /** 🚚 this store's couriers from Salla's filter, kept for the tools screen */
+    // ------------------------------------------------------------------ 📦 منتجاتي (17.72)
+    static final String PRODUCTS = "https://s.salla.sa/products";
+    private String pendingProducts;
+    private boolean productsHealed;
+
+    private void maybeRunProducts(String url) {
+        if (pendingProducts == null || url == null || !url.contains("s.salla.sa/products")) return;
+        String call = pendingProducts;
+        pendingProducts = null;
+        startRun();
+        web.postDelayed(() -> run(call), 2000);
+    }
+
+    private void productsDone(String json) {
+        org.json.JSONObject j;
+        try { j = new org.json.JSONObject(json); } catch (Exception e) { j = new org.json.JSONObject(); }
+        org.json.JSONArray rows = j.optJSONArray("rows");
+        int n = rows == null ? 0 : rows.length();
+        if (n == 0 && !productsHealed && Brain.ready(this) && j.optJSONArray("outline") != null && j.optJSONArray("outline").length() > 0) {
+            // 🧠 Salla's page wasn't read: Claude picks which repeated box is a product, learned for next time
+            productsHealed = true;
+            note("🧠 ما قريت المنتجات — أسأل الذكاء عن شكل الصفحة");
+            final String outline = j.optJSONArray("outline").toString();
+            new Thread(() -> {
+                String[] err = new String[1];
+                String r = Brain.ask(this, "You look at a summary of repeated boxes on the Salla merchant dashboard's PRODUCTS list page (Arabic). Each item: i, sel (CSS), n (how many), sample (text of the first). Pick the box that is ONE product row (has the product name and its price). Reply JSON only: {\"i\": number or -1, \"why\": \"short Arabic\"}.", outline, 150, err);
+                org.json.JSONObject a = Brain.json(r);
+                runOnUiThread(() -> {
+                    int k = a == null ? -1 : a.optInt("i", -1);
+                    String sel = null;
+                    try { org.json.JSONArray o = new org.json.JSONArray(outline); for (int x = 0; x < o.length(); x++) if (o.getJSONObject(x).optInt("i") == k) sel = o.getJSONObject(x).optString("sel"); } catch (Exception ignored) {}
+                    if (sel == null || sel.isEmpty()) { note("🧠 الذكاء ما عرف" + (err[0] == null ? "" : " (" + err[0] + ")")); productsShow(new org.json.JSONArray(), "ما لقيت المنتجات في الصفحة"); return; }
+                    Brain.learn(this, "products", sel);
+                    note("🧠 جرّبت اللي قاله الذكاء: " + sel);
+                    run("SP.readProducts(500)");
+                });
+            }).start();
+            return;
+        }
+        if (n == 0 && productsHealed) Brain.forget(this, "products"); // what it learned didn't read anything: not kept
+        else if (n > 0 && productsHealed) note("🧠 تعلمت شكل صفحة المنتجات — المرة الجاية أقراها على طول");
+        productsShow(rows == null ? new org.json.JSONArray() : rows, j.optString("err"));
+    }
+
+    private void productsShow(org.json.JSONArray rows, String err) {
+        endRun();
+        int n = rows.length();
+        if (n > 0) Products.save(this, rows);
+        Bubble.progress(n > 0 ? 100 : -1, n > 0 ? "📦 " + n + " منتج" : "المنتجات");
+        StringBuilder t = new StringBuilder();
+        if (n > 0) {
+            t.append("✅ انحفظ ").append(n).append(" منتج — 🏪 ").append(Stores.activeName(this)).append("\n\n");
+            for (int k = 0; k < n; k++) { org.json.JSONObject p = rows.optJSONObject(k); if (p != null) t.append("• ").append(Products.line(p)).append('\n'); }
+        } else t.append("⛔ ").append(err.isEmpty() ? "ما قريت ولا منتج" : err).append("\n\nشغّل «شكل الصفحة» وأنت على صفحة المنتجات وأرسلها لكلود.");
+        note(n > 0 ? "📦 انحفظ " + n + " منتج" : "⛔ المنتجات: " + err);
+        if (toolsRun) { toolsRun = false; ResultActivity.show(this, "📦 منتجاتي", t.toString()); }
+        else NoticeActivity.show(this, "📦 منتجاتي", t.toString(), n == 0);
+    }
+
+    // ------------------------------------------------------------------ 🧠 the order page won't close: learn its ✕ once, then go on
+    private boolean closeHealing;
+    private long closeHealAskedAt;
+
+    private void healClose() {
+        boolean tried = System.currentTimeMillis() - closeHealAskedAt < 30 * 60_000L; // once in half an hour, not every order
+        if (!Brain.ready(this) || tried || closeHealing) { trackResume("🔄 صفحة الطلب ما تسكّرت", true); return; }
+        closeHealing = true; closeHealAskedAt = System.currentTimeMillis();
+        note("🧠 صفحة الطلب ما تسكّرت — أسأل الذكاء وين زر الإغلاق");
+        root.postDelayed(healTimeout, 30000);
+        web.evaluateJavascript("SP.outlineDialog()", v -> {
+            String list;
+            try { list = String.valueOf(new org.json.JSONTokener(v).nextValue()); } catch (Exception e) { list = "[]"; }
+            final String outline = list;
+            if (outline.length() < 5) { healOver("ما قريت أزرار الصفحة"); return; }
+            new Thread(() -> {
+                String[] err = new String[1];
+                String r = Brain.ask(this, "An order-details dialog is open on the Salla merchant dashboard (Arabic, RTL) and must be CLOSED without changing anything. Below are its clickable elements: i, sel, text, label (aria-label/title), html (start of inner HTML), x, y, w (position/size in px). Pick the element that only closes/dismisses the dialog (usually a small X icon with no text near the top corner). NEVER pick anything that deletes, cancels, pays, prints, issues, edits or confirms. Reply JSON only: {\"i\": number or -1, \"why\": \"short Arabic\"}.", outline, 150, err);
+                org.json.JSONObject a = Brain.json(r);
+                runOnUiThread(() -> {
+                    if (!closeHealing) return;
+                    int k = a == null ? -1 : a.optInt("i", -1);
+                    String sel = null;
+                    try { org.json.JSONArray o = new org.json.JSONArray(outline); for (int x = 0; x < o.length(); x++) if (o.getJSONObject(x).optInt("i") == k) sel = o.getJSONObject(x).optString("sel"); } catch (Exception ignored) {}
+                    if (sel == null || sel.isEmpty()) { healOver("الذكاء ما عرف" + (err[0] == null ? "" : " (" + err[0] + ")")); return; }
+                    note("🧠 الذكاء يقول: " + (a.optString("why").isEmpty() ? sel : a.optString("why")) + " — أجربه");
+                    run("SP.tryCloseRun(" + org.json.JSONObject.quote(sel) + ")");
+                });
+            }).start();
+        });
+    }
+
+    private final Runnable healTimeout = () -> { if (closeHealing) healOver("أخذ وقت طويل"); };
+
+    private void healed(String step, String sel, String result) {
+        if (!"close".equals(step) || !closeHealing) return;
+        if ("closed".equals(result)) { Brain.learn(this, "close", sel); note("🧠 تعلمت زر إغلاق صفحة الطلب — المرة الجاية أستخدمه على طول"); healOver(null); }
+        else healOver("ضغطته وما تسكّرت (" + result + ")");
+    }
+
+    private void healOver(String fail) {
+        closeHealing = false;
+        root.removeCallbacks(healTimeout);
+        if (fail != null) note("🧠 " + fail);
+        if (trackJob != null) trackResume("🔄 صفحة الطلب ما تسكّرت", true);
+    }
+
     private void couriersDone(String json) {
         endRun();
         Bubble.progress(100, "شركات الشحن");

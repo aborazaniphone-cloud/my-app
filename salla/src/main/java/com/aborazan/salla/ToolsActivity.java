@@ -25,7 +25,7 @@ import static com.aborazan.salla.Ui.*;
 public class ToolsActivity extends Activity {
     static final String[] STATUSES = {"الكل", "بإنتظار المراجعة", "بإنتظار الدفع", "قيد التنفيذ", "تم التنفيذ", "جاري التوصيل", "تم الشحن", "تم التوصيل", "ملغي", "مسترجع"};
     private Spinner listSt, listCr, trkCr;
-    private TextView crNote;
+    private TextView crNote, prNote;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -126,6 +126,21 @@ public class ToolsActivity extends Activity {
         }), full(this, 46, 8));
         col.addView(c3);
 
+        // 📦 the store's products, kept on the phone
+        LinearLayout c6 = card(this);
+        c6.addView(tv(this, "📦 منتجاتي", 16, INK, true));
+        prNote = tv(this, "", 13, MUTED, false);
+        c6.addView(prNote);
+        c6.addView(button(this, "📦 جيب منتجاتي من سلة", TEAL, WHITE, v -> go(run().putExtra("products", true), "📦 يقرأ المنتجات")), full(this, 46, 8));
+        c6.addView(button(this, "👀 اعرض المحفوظة", PALE, INK, v -> {
+            JSONArray a = Products.all(this);
+            if (a == null || a.length() == 0) { toast("ما فيه منتجات محفوظة — اضغط «جيب منتجاتي» أول"); return; }
+            StringBuilder t2 = new StringBuilder("📦 " + a.length() + " منتج — 🏪 " + Stores.activeName(this) + "\n\n");
+            for (int k = 0; k < a.length(); k++) { JSONObject p = a.optJSONObject(k); if (p != null) t2.append("• ").append(Products.line(p)).append('\n'); }
+            ResultActivity.show(this, "📦 منتجاتي", t2.toString());
+        }), full(this, 46, 6));
+        col.addView(c6);
+
         // 🚚 couriers of this store
         LinearLayout c5 = card(this);
         c5.addView(tv(this, "🚚 شركات الشحن في هذا المتجر", 16, INK, true));
@@ -139,6 +154,10 @@ public class ToolsActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        if (prNote != null) {
+            JSONArray pa = Products.all(this); long at = Products.at(this);
+            prNote.setText(pa == null || pa.length() == 0 ? "ما انقرت للحين" : pa.length() + " منتج — آخر تحديث " + new java.text.SimpleDateFormat("d/M h:mm a", new java.util.Locale("ar")).format(new java.util.Date(at)));
+        }
         if (crNote == null) return;
         String[] n = courierNames();
         crNote.setText(n.length <= 1 ? "ما انقرت للحين — اضغط الزر تحت مرة وحدة" : String.join("، ", java.util.Arrays.copyOfRange(n, 1, n.length)));

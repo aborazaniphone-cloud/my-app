@@ -1856,6 +1856,7 @@
   // the order page closed by its own ✕ (Escape alone often leaves it open)
   // the order page closed the old way (Escape, as before 17.64); true = closed
   async function closeOrder() {
+    if (orderDialog() && learned('close')) { var lc = await tryClose(learned('close')); if (lc == 'closed') return true; }
     for (var k = 0; k < 4 && orderDialog(); k++) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(900); }
     // opened as its own page (/orders/<id>): back to the list the way the phone's Back would
     if (orderDialog() && /\/orders\/\d+/.test(location.pathname)) { history.back(); await until(function () { return orderDialog() ? null : 1; }, 4000, null); }
@@ -3341,5 +3342,120 @@
       try { await f.apply(null, arguments); } finally { window.__spBusy = false; }
     };
   }
-  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), labelsBatch: once(labelsBatch), cancelBatch: once(cancelBatch), deleteBatch: once(deleteBatch), listStatus: once(listStatus), couriers: once(couriers), trackBatch: once(trackBatch), readBatch: once(readBatch), findRecent: findRecent, reprint: reprint, followList: once(followList), followBatch: once(followBatch), carts: once(carts), cartPhone: once(cartPhone) };
+
+  // ------------------------------------------------------------------ 🧠 learned steps + 📦 products
+  // what the app learned (window.__learn, set by the app before each call): a CSS selector per step
+  function learned(step) { try { return (window.__learn || {})[step] || ''; } catch (e) { return ''; } }
+  function pick(sel, root) { if (!sel) return []; return all(root).filter(function (e) { try { return e.matches && e.matches(sel) && vis(e); } catch (x) { return false; } }); }
+  function sigOf(e) {
+    var t = String(e.tagName || '').toLowerCase();
+    var cls = String(typeof e.className == 'string' ? e.className : '').split(/\s+/).filter(function (c) { return c && !/\d{3,}|^(active|selected|hover|open|show)$/.test(c); }).slice(0, 2);
+    return t + cls.map(function (c) { return '.' + (window.CSS && CSS.escape ? CSS.escape(c) : c); }).join('');
+  }
+  var DANGER = /حذف|إلغاء|الغاء|إصدار|دفع|تأكيد|delete|cancel|remove|pay/i;
+  // the clickable things inside a box, short, for Claude to choose from
+  function outlineClicks(root) {
+    var out = [];
+    all(root).filter(function (e) { return (clickable(e) || typeof e.onclick == 'function') && vis(e); }).slice(0, 60).forEach(function (e, i) {
+      var al = (e.getAttribute && (e.getAttribute('aria-label') || e.getAttribute('title'))) || '';
+      var sel = al ? String(e.tagName).toLowerCase() + '[' + (e.getAttribute('aria-label') ? 'aria-label' : 'title') + '="' + al.replace(/"/g, '') + '"]' : sigOf(e);
+      sel += '|' + pick(sel.split('|')[0], root).indexOf(e); // which one of those that match
+      var r = rect(e);
+      out.push({ i: i, sel: sel, text: clean(e.innerText).slice(0, 30), label: al.slice(0, 30), html: String(e.innerHTML || '').replace(/\s+/g, ' ').slice(0, 80), x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width) });
+    });
+    return out;
+  }
+  function outlineDialog() { var d = orderDialog(); return JSON.stringify(d ? outlineClicks(d) : []); }
+  // a learned/proposed close control: never one whose words are dangerous; true = the order page closed
+  async function tryClose(sel) {
+    var d = orderDialog(); if (!d) return 'closed';
+    var sp = String(sel).split('|'), m = pick(sp[0], d), k = +(sp[1] || 0);
+    var x = m[k >= 0 && k < m.length ? k : 0];
+    // only a quiet control (no words, or «إغلاق» / ✕) — never one that does something
+    if (!x || DANGER.test(clean(x.innerText) + ' ' + (x.getAttribute('aria-label') || '') + ' ' + (x.getAttribute('title') || ''))) return 'none';
+    if (clean(x.innerText) && !/^(إغلاق|اغلاق|close|×|✕|x)$/i.test(clean(x.innerText))) return 'none';
+    x.click();
+    return (await until(function () { return orderDialog() ? null : 1; }, 3000, null)) ? 'closed' : 'open';
+  }
+  async function tryCloseRun(sel) { var r = await tryClose(sel); try { Pilot.healDone('close', sel, r); } catch (e) {} }
+
+  // 📦 the products page: rows found by repeat (the most repeated box with a price in it), or the learned selector
+  var PRICE = /([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:ر\.?\s?س|SAR|﷼)/;
+  function productRows() {
+    var sel = learned('products');
+    if (sel) return pick(sel);
+    var groups = {};
+    all().forEach(function (e) {
+      if (!vis(e) || !e.tagName || /^(BODY|HTML|MAIN|SCRIPT|STYLE|svg)$/i.test(e.tagName)) return;
+      var t = digits(clean(e.innerText));
+      if (t.length < 4 || t.length > 500 || !PRICE.test(t)) return;
+      var k = sigOf(e); (groups[k] = groups[k] || []).push(e);
+    });
+    var best = null;
+    Object.keys(groups).forEach(function (k) {
+      var g = groups[k].filter(function (e) { return !groups[k].some(function (o) { return o !== e && o.contains(e); }); });
+      if (g.length < 2) return;
+      // the row: many of them, each holding a single price
+      var one = g.filter(function (e) { return (digits(clean(e.innerText)).match(new RegExp(PRICE.source, 'g')) || []).length <= 2; }).length;
+      var score = one * 10 - (k.indexOf('.') < 0 ? 5 : 0);
+      if (!best || score > best.score) best = { k: k, g: g, score: score };
+    });
+    return best ? best.g : [];
+  }
+  function outlineRepeats() {
+    var groups = {};
+    all().forEach(function (e) {
+      if (!vis(e) || !e.tagName || /^(BODY|HTML|SCRIPT|STYLE)$/i.test(e.tagName)) return;
+      var t = clean(e.innerText); if (t.length < 4 || t.length > 600 || !/\d/.test(t)) return;
+      var k = sigOf(e); (groups[k] = groups[k] || []).push(t);
+    });
+    return Object.keys(groups).filter(function (k) { return groups[k].length >= 3 && groups[k].length <= 400; })
+      .sort(function (a, b) { return groups[b].length - groups[a].length; }).slice(0, 15)
+      .map(function (k, i) { return { i: i, sel: k, n: groups[k].length, sample: groups[k][0].slice(0, 140) }; });
+  }
+  function productOf(e) {
+    var t = digits(clean(e.innerText));
+    var lines = String(e.innerText || '').split(/\n+/).map(clean).filter(function (l) { return l && l.length > 1; });
+    var nameEl = e.querySelector('a[href*="product"], h1, h2, h3, h4, strong, b');
+    var name = nameEl ? clean(nameEl.innerText) : '';
+    if (!name || PRICE.test(digits(name))) name = lines.filter(function (l) { return !/^[0-9٠-٩.,\s%#-]+$/.test(l) && !PRICE.test(digits(l)) && !/^(السعر|الكمية|المخزون|متوفر|مخفي|غير متوفر|نفذ|نفدت|منتج|تعديل|نسخ|عرض|غير محدود)/.test(l); })[0] || '';
+    var pm = t.match(PRICE);
+    var qm = t.match(/(?:الكمية|المخزون|متوفر|المتبقي)\s*:?\s*([0-9]+)/) || t.match(/([0-9]+)\s*(?:قطعة|حبة)/);
+    var st = /مخفي|غير ظاهر|غير متاح/.test(t) ? 'مخفي' : /نفذ|نفدت|نفذت|غير متوفر|خلصان/.test(t) ? 'خلصان' : '';
+    return { n: name.slice(0, 120), p: pm ? pm[1].replace(/,/g, '') : '', q: qm ? qm[1] : (/غير محدود/.test(t) ? 'غير محدود' : ''), s: st };
+  }
+  async function readProducts(limit) {
+    keepT0 = true; T0 = Date.now(); window.__abort = 0;
+    limit = +limit || 500;
+    var out = { rows: [], err: '', outline: [], how: learned('products') ? 'learned' : 'guess' };
+    try {
+      var net = await netCheck();
+      if (net < 0) { out.err = 'النت مقطوع'; return; }
+      SLOW = net < 500 ? 1 : net < 2000 ? 1.5 : 2.5;
+      var got = await until(function () { return productRows().length ? 1 : null; }, 20000, null);
+      if (!got) { out.err = 'ما لقيت المنتجات في الصفحة'; out.outline = outlineRepeats(); return; }
+      var n = -1, still = 0;
+      for (var r = 0; r < 60 && still < 3; r++) {
+        var cur = productRows().length;
+        if (cur >= limit) break;
+        if (cur == n) still++; else { still = 0; n = cur; }
+        var last = productRows().pop(); if (last) { try { last.scrollIntoView({ block: 'end' }); } catch (e) {} }
+        window.scrollTo(0, document.body.scrollHeight);
+        var more = buttons('عرض المزيد')[0] || buttons('تحميل المزيد')[0]; if (more) { try { more.click(); } catch (e) {} }
+        await sleep(1500);
+        try { Pilot.progress(Math.min(90, 10 + cur), 'المنتجات ' + cur); } catch (e) {}
+      }
+      var seen = {};
+      productRows().forEach(function (e) {
+        if (out.rows.length >= limit) return;
+        var p = productOf(e); if (!p.n || seen[p.n + '|' + p.p]) return; seen[p.n + '|' + p.p] = 1;
+        out.rows.push(p);
+      });
+      if (!out.rows.length) { out.err = 'لقيت صفوف بس ما قريت منها أسماء'; out.outline = outlineRepeats(); }
+      L('📦 قريت ' + out.rows.length + ' منتج');
+    } catch (e) { out.err = String(e); }
+    finally { keepT0 = false; SLOW = 1; Pilot.productsEnd(JSON.stringify(out)); }
+  }
+
+  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), labelsBatch: once(labelsBatch), cancelBatch: once(cancelBatch), deleteBatch: once(deleteBatch), listStatus: once(listStatus), couriers: once(couriers), trackBatch: once(trackBatch), readProducts: once(readProducts), outlineDialog: outlineDialog, tryCloseRun: tryCloseRun, readBatch: once(readBatch), findRecent: findRecent, reprint: reprint, followList: once(followList), followBatch: once(followBatch), carts: once(carts), cartPhone: once(cartPhone) };
 })();

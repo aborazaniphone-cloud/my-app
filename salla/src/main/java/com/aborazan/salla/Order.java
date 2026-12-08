@@ -648,6 +648,13 @@ final class Order {
         return n;
     }
 
+    /** An unfinished order from the last 10 minutes that a new message may complete. */
+    static boolean openRecent(Context c) {
+        long now = System.currentTimeMillis();
+        for (Order o : all(c)) if (!o.done && !o.raw.isEmpty() && now - o.at <= 10 * 60_000L && o.sallaNo.isEmpty() && !o.missing().isEmpty()) return true;
+        return false;
+    }
+
     /** Walk-in customer at the warehouse: no shipping, paid, typed by hand. */
     static Order manual(Context c) {
         Order o = new Order();
