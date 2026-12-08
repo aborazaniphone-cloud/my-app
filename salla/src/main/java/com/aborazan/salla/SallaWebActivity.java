@@ -133,7 +133,10 @@ public class SallaWebActivity extends Activity {
         root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
         web.loadUrl(HOME);
-        takeOrder(getIntent());
+        // Android brought this screen back by itself (after an update, from the recent apps): its old order is not run again
+        boolean restored = b != null || (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
+        if (restored && getIntent().getExtras() != null && !getIntent().getExtras().isEmpty()) note("↩️ رجعت صفحة سلة — ما أعيد الأمر القديم اللي كان فيها");
+        else takeOrder(getIntent());
     }
 
     @Override protected void onNewIntent(Intent i) {
@@ -312,6 +315,7 @@ public class SallaWebActivity extends Activity {
         resetLabel(withLabel);
         Order o = Order.get(this, id);
         if (o == null) { note("⛔ ما لقيت الطلب"); return; }
+        if (o.done && !o.sallaNo.isEmpty()) { note("⚠️ «" + o.title() + "» انعمل من قبل #" + o.sallaNo + " — ما أعيده"); return; }
         // a paid international order: once the customer has his messages, its label + papers (the «طلب دولي» way)
         chainCourier = intlLabel && o.paid() ? o.courierFor(this) : null;
         try {
