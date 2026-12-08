@@ -58,7 +58,14 @@ public class AssistActivity extends Activity {
         LinearLayout c = card(this);
         ask = input(this, "", "مثل: تتبع آخر 20 طلب سمسا\nأو: وش الطلبات اللي بانتظار الدفع", true);
         c.addView(ask, full(this, 120, 4));
-        c.addView(button(this, "💬 اسأل", TEAL, WHITE, v -> send()), full(this, 50, 8));
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, dp(this, 50), 1);
+        LinearLayout.LayoutParams half2 = new LinearLayout.LayoutParams(0, dp(this, 50), 1);
+        half2.setMarginStart(dp(this, 8));
+        row.addView(button(this, "🎤 تكلم", PALE, INK, v -> listen()), half);
+        row.addView(button(this, "💬 اسأل", TEAL, WHITE, v -> send()), half2);
+        c.addView(row, full(this, 50, 8));
         col.addView(c);
 
         LinearLayout r = card(this);
@@ -97,6 +104,26 @@ public class AssistActivity extends Activity {
                 })
                 .setNeutralButton("امسح المفتاح", (d, w) -> { p().edit().remove("key").apply(); toast("انمسح"); })
                 .setNegativeButton("إلغاء", null).show();
+    }
+
+    // ---------- 🎤 his voice → text (Android's own speech typing, free), then asked straight away
+    private static final int VOICE = 41;
+    private void listen() {
+        Intent i = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "ar-SA")
+                .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "قل وش تبغى");
+        try { startActivityForResult(i, VOICE); }
+        catch (Exception e) { toast("ما لقيت خدمة تحويل الصوت في الجوال — فعّل الكتابة بالصوت من قوقل"); }
+    }
+
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != VOICE || res != RESULT_OK || data == null) return;
+        java.util.ArrayList<String> r = data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
+        if (r == null || r.isEmpty() || r.get(0).trim().isEmpty()) { toast("ما سمعت شي، جرّب مرة ثانية"); return; }
+        ask.setText(r.get(0).trim());
+        send();
     }
 
     // ---------- asking
