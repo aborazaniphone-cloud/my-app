@@ -142,10 +142,66 @@ public class AdActivity extends Activity {
         c4.addView(r4);
         col.addView(c4);
 
+        // 🌐 where it is up: Haraj and the other sites
+        LinearLayout c5 = card(this);
+        c5.addView(tv(this, "🌐 المواقع", 15, INK, true));
+        c5.addView(tv(this, "النشر الآلي في حراج بس للحين. المواقع الثانية: افتحها من هنا وسجّل دخولك مرة وحدة، وإذا نشرته فيها الصق رابطه عشان أتابعه.", 12, MUTED, false));
+        sitesBox = new LinearLayout(this);
+        sitesBox.setOrientation(LinearLayout.VERTICAL);
+        c5.addView(sitesBox);
+        col.addView(c5);
+
         setContentView(sv);
+        showSites();
         showPhotos();
         showSteps();
         showVideo();
+    }
+
+    private LinearLayout sitesBox;
+    private boolean remindedElsewhere;
+
+    /** One row a site: 🟢/⚪ its state, 🌐 open it (the ad, or the site), 🔗 its link. */
+    private void showSites() {
+        if (sitesBox == null) return;
+        sitesBox.removeAllViews();
+        for (Sites.Site st : Sites.ALL) {
+            boolean haraj = st == Sites.HARAJ;
+            String url = ad.siteUrl(st.key);
+            boolean up = haraj ? ad.posted() : url.startsWith("http");
+            boolean left = !haraj && ad.sold() && up; // sold, still up there
+            String txt = haraj ? ad.statusText().replace("منشور في حراج", "منشور").replaceFirst("^(\\S+)\\s*", "$1 حراج: ")
+                    : (left ? "🔴 " : up ? "🟢 " : "⚪ ") + st.name + ": " + (left ? "انباع — احذفه منه" : up ? "منشور" : "ما انشر");
+            LinearLayout r = new LinearLayout(this);
+            r.setOrientation(LinearLayout.HORIZONTAL);
+            r.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            r.setLayoutParams(wrap(8));
+            r.addView(tv(this, txt, 13, INK, false), new LinearLayout.LayoutParams(0, -2, 1));
+            LinearLayout.LayoutParams b1 = new LinearLayout.LayoutParams(dp(this, 72), dp(this, 38)); b1.setMarginStart(dp(this, 6));
+            r.addView(button(this, "🌐 افتح", PALE, INK, v -> startActivity(new Intent(this, HarajActivity.class)
+                    .putExtra(HarajActivity.EXTRA_OPEN, url.startsWith("http") ? url : st.home))), b1);
+            if (!haraj) {
+                LinearLayout.LayoutParams b2 = new LinearLayout.LayoutParams(dp(this, 72), dp(this, 38)); b2.setMarginStart(dp(this, 6));
+                r.addView(button(this, "🔗 رابطه", PALE, INK, v -> siteLink(st)), b2);
+            }
+            sitesBox.addView(r);
+        }
+    }
+
+    private void siteLink(Sites.Site st) {
+        EditText in = input(this, ad.siteUrl(st.key), "رابط الإعلان في " + st.name, false);
+        new AlertDialog.Builder(this).setTitle("🔗 رابطه في " + st.name)
+                .setMessage("الصق رابط الإعلان بعد ما تنشره هناك. فاضي = ما هو منشور فيه.")
+                .setView(in)
+                .setPositiveButton("احفظ", (d, w) -> {
+                    String u = in.getText().toString().trim();
+                    if (!u.isEmpty() && Sites.of(u) != st) { Toast.makeText(this, "هذا مو رابط من " + st.name, Toast.LENGTH_LONG).show(); return; }
+                    save(false);
+                    ad.siteUrl(st.key, u);
+                    ad.save(this);
+                    showSites();
+                })
+                .setNegativeButton("إلغاء", null).show();
     }
 
     private LinearLayout.LayoutParams wrap(int top) {
@@ -165,6 +221,8 @@ public class AdActivity extends Activity {
             if (!price.getText().toString().equals(ad.price)) price.setText(ad.price);
             if (!link.getText().toString().equals(ad.harajUrl)) link.setText(ad.harajUrl);
             state.setText(ad.statusText());
+            showSites();
+            if (ad.sold() && !remindedElsewhere && !ad.upElsewhere().isEmpty()) { remindedElsewhere = true; elsewhere(); }
             showSteps();
         }
     }
@@ -389,6 +447,25 @@ public class AdActivity extends Activity {
         ad.status = Ad.SOLD;
         ad.save(this);
         state.setText(ad.statusText());
+        showSites();
+        remindedElsewhere = true;
+        elsewhere();
+    }
+
+    /** 🌐 sold: it is still up on these sites — open each one to delete it there. */
+    private void elsewhere() {
+        java.util.List<Sites.Site> l = ad.upElsewhere();
+        if (l.isEmpty()) return;
+        String[] n = new String[l.size()];
+        for (int i = 0; i < n.length; i++) n[i] = "🌐 افتحه في " + l.get(i).name;
+        new AlertDialog.Builder(this).setTitle("🔴 لا تنسى: منشور بعد في " + l.size() + (l.size() == 1 ? " موقع" : " مواقع"))
+                .setItems(n, (d, w) -> startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_OPEN, ad.siteUrl(l.get(w).key))))
+                .setPositiveButton("✅ حذفته منها", (d, w) -> {
+                    for (Sites.Site st : l) ad.siteUrl(st.key, "");
+                    ad.save(this);
+                    showSites();
+                })
+                .setNegativeButton("بعدين", null).show();
     }
 
     private void copyAll() {

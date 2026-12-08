@@ -33,6 +33,7 @@ final class Ad {
     String soldPrice = "";   // 🧮 what it sold for
     long soldAt;
     boolean feePaid;         // 🧮 Haraj's 1% paid
+    JSONObject sites = new JSONObject(); // 🌐 its link on the other sites (Sites.others): key → url; none = not up there
     final List<String> photos = new ArrayList<>();
 
     boolean posted() { return POSTED.equals(status); }
@@ -57,6 +58,22 @@ final class Ad {
 
     /** Its round, kept inside the current number of rounds. */
     int slotIn(Context c) { return slot < 0 ? -1 : slot % Prefs.rounds(c); }
+    /** 🌐 its link on a site ("" = not up there). Haraj is harajUrl. */
+    String siteUrl(String key) { return "haraj".equals(key) ? (harajUrl == null ? "" : harajUrl) : sites.optString(key); }
+
+    void siteUrl(String key, String url) {
+        url = url == null ? "" : url.trim();
+        if ("haraj".equals(key)) { harajUrl = url; return; }
+        try { if (url.isEmpty()) sites.remove(key); else sites.put(key, url); } catch (Exception ignored) {}
+    }
+
+    /** The other sites it is up on (not Haraj). */
+    java.util.List<Sites.Site> upElsewhere() {
+        java.util.List<Sites.Site> l = new java.util.ArrayList<>();
+        for (Sites.Site s : Sites.others()) if (sites.optString(s.key).startsWith("http")) l.add(s);
+        return l;
+    }
+
     boolean hasUrl() { return harajUrl != null && harajUrl.startsWith("http"); }
 
     String statusText() {
@@ -80,7 +97,8 @@ final class Ad {
                     .put("postedAt", postedAt).put("refreshedAt", refreshedAt).put("nextAt", nextAt)
                     .put("queuedAt", queuedAt).put("slot", slot)
                     .put("comments", comments).put("section", section).put("floor", floor).put("priceAt", priceAt)
-                    .put("dropAskedAt", dropAskedAt).put("soldPrice", soldPrice).put("soldAt", soldAt).put("feePaid", feePaid);
+                    .put("dropAskedAt", dropAskedAt).put("soldPrice", soldPrice).put("soldAt", soldAt).put("feePaid", feePaid)
+                    .put("sites", sites);
             JSONArray p = new JSONArray();
             for (String s : photos) p.put(s);
             j.put("photos", p);
@@ -113,6 +131,8 @@ final class Ad {
         a.soldPrice = j.optString("soldPrice");
         a.soldAt = j.optLong("soldAt");
         a.feePaid = j.optBoolean("feePaid");
+        JSONObject st = j.optJSONObject("sites");
+        a.sites = st == null ? new JSONObject() : st;
         JSONArray p = j.optJSONArray("photos");
         if (p != null) for (int i = 0; i < p.length(); i++) {
             String s = p.optString(i);

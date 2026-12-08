@@ -113,6 +113,8 @@ public class HarajActivity extends Activity {
                 showStatus(url, true);
                 CookieManager.getInstance().flush();
                 pageReady(url);
+                Sites.Site st = Sites.of(url);
+                if (st != chipSite) { chipSite = st; buildChips(); } // «🔗 اربطه بإعلان» on the other sites
             }
             // Haraj moves between pages without reloading: this still sees the new address
             @Override public void doUpdateVisitedHistory(WebView v, String url, boolean reload) { watchUrl(url); }
@@ -418,8 +420,31 @@ public class HarajActivity extends Activity {
         chips.addView(chip("💰 اقرأ الأسعار هنا", PALE, v -> { job = "market"; run("NS.market()"); }));
         chips.addView(chip("📥 خذ إعلاناتي من الصفحة", PALE, v -> run("NS.myAds()")));
         chips.addView(chip("🏠 حراج", PALE, v -> web.loadUrl(HOME)));
-        chips.addView(chip("📄 انسخ الصفحة", PALE, v -> run("NS.dump()")));
-        chips.addView(chip("📋 انسخ السجل", PALE, v -> copy("سجل ناشر", lines.toString())));
+        chips.addView(chip("🌐 المواقع", PALE, v -> new AlertDialog.Builder(this).setTitle("🌐 افتح موقع")
+                .setItems(Sites.names(), (d, w) -> web.loadUrl(Sites.ALL[w].home)).show()));
+        Sites.Site here = Sites.of(web.getUrl());
+        if (here != null && here != Sites.HARAJ) chips.addView(chip("🔗 اربطه بإعلان", PALE, v -> linkHere(here)));
+        chips.addView(chip("📋 انسخ لـClaude", PALE, v -> run("NS.dump()")));
+    }
+
+    private Sites.Site chipSite = Sites.HARAJ;
+
+    /** 🔗 this page is one of his ads on another site: which ad? */
+    private void linkHere(Sites.Site st) {
+        String url = web.getUrl();
+        java.util.List<Ad> mine = new java.util.ArrayList<>();
+        for (Ad x : Ad.all(this)) if (!x.sold()) mine.add(x);
+        if (mine.isEmpty()) { Toast.makeText(this, "ما عندك إعلانات في ناشر", Toast.LENGTH_LONG).show(); return; }
+        String[] n = new String[mine.size()];
+        for (int i = 0; i < n.length; i++) n[i] = (mine.get(i).siteUrl(st.key).startsWith("http") ? "🟢 " : "⚪ ") + mine.get(i).title;
+        new AlertDialog.Builder(this).setTitle("🔗 هذي الصفحة إعلان في " + st.name + " — أي إعلان؟")
+                .setItems(n, (d, w) -> {
+                    Ad x = mine.get(w);
+                    x.siteUrl(st.key, url);
+                    x.save(this);
+                    note("🔗 «" + x.title + "» صار منشور في " + st.name);
+                    Toast.makeText(this, "✅ ربطته: «" + x.title + "» في " + st.name, Toast.LENGTH_SHORT).show();
+                }).show();
     }
 
     private View chip(String text, int bg, View.OnClickListener l) {
@@ -585,7 +610,7 @@ public class HarajActivity extends Activity {
         buildChips();
         if (videoChained && autoMode) { endAuto((ok ? "✅ نشرت «" + t + "» مع الفيديو" : "✅ نشرت «" + t + "» — ⚠️ الفيديو: " + msg), true); return; }
         new AlertDialog.Builder(this).setTitle(ok ? "🎬 الفيديو" : "⛔ الفيديو ما انرفع")
-                .setMessage(msg + (ok ? "" : "\n\nارفعه بنفسك من صفحة الإعلان، أو أرسل لي «📄 انسخ الصفحة» عشان أضبطه."))
+                .setMessage(msg + (ok ? "" : "\n\nارفعه بنفسك من صفحة الإعلان، أو أرسل لي «📋 انسخ لـClaude» عشان أضبطه."))
                 .setPositiveButton("تمام", null).show();
     }
 
@@ -740,7 +765,7 @@ public class HarajActivity extends Activity {
         String why = "⛔ وقفت التحديث: إعلانين ورا بعض ما لقيت فيهم زر «تحديث».\n"
                 + "يا إنك طالع من حسابك في حراج، يا إن حراج غيّر شكل الصفحة.\n"
                 + "باقي " + left + " إعلان ما لمستها.\n\n"
-                + "📄 نسخت لك شكل الصفحة: الصقه لـClaude عشان يصلّحه.";
+                + "📋 نسخت لك الصفحة والسجل: الصقها لـClaude عشان يصلّحه.";
         report.append(why).append('\n');
         noneRow = 0;
         stopRun();
@@ -1346,7 +1371,7 @@ public class HarajActivity extends Activity {
         status.setText("🛒 خلص: " + n + " إعلان");
         new AlertDialog.Builder(this)
                 .setTitle(n > 0 ? "🛒 قرأت " + n + " إعلان" : "🛒 ما لقيت شيء")
-                .setMessage((why == null ? "" : why + "\n\n") + (n > 0 ? "📞 " + phones + " منها فيها رقم، والباقي تراسلهم من محادثة حراج." : "جرّب كلمة ثانية، أو أرسل لي «📄 انسخ الصفحة» من صفحة البحث."))
+                .setMessage((why == null ? "" : why + "\n\n") + (n > 0 ? "📞 " + phones + " منها فيها رقم، والباقي تراسلهم من محادثة حراج." : "جرّب كلمة ثانية، أو أرسل لي «📋 انسخ لـClaude» من صفحة البحث."))
                 .setPositiveButton(n > 0 ? "اعرض القائمة" : "تمام", (d, w) -> { if (n > 0) { startActivity(new Intent(this, BuyActivity.class)); finish(); } })
                 .show();
     }
@@ -1436,7 +1461,13 @@ public class HarajActivity extends Activity {
     private class Bridge {
         @JavascriptInterface public void log(String s) { runOnUiThread(() -> note(s)); }
         @JavascriptInterface public void toast(String s) { runOnUiThread(() -> Toast.makeText(HarajActivity.this, s, Toast.LENGTH_SHORT).show()); }
-        @JavascriptInterface public void page(String s) { runOnUiThread(() -> { copy("شكل الصفحة", s); note("📄 نسخت شكل الصفحة — الصقه في المحادثة"); }); }
+        @JavascriptInterface public void page(String s) {
+            runOnUiThread(() -> {
+                String log = lines.toString().trim();
+                copy("لـClaude", "📄 الصفحة\n" + s + "\n\n📋 سجل ناشر\n" + (log.isEmpty() ? "(فاضي)" : log));
+                note("📋 نسخت الصفحة والسجل — الصقها لـClaude في المحادثة");
+            });
+        }
         @JavascriptInterface public void filled(int n, String msg) {
             runOnUiThread(() -> {
                 if ("edit".equals(job)) {
