@@ -44,7 +44,7 @@ public class RemoteActivity extends Activity {
             String l = raw.trim();
             if (l.isEmpty()) continue;
             if (!l.startsWith("#")) return true;
-            if (l.matches("#\\s*(دولي|بوليصة_رقم|حذف)\\s*:.*")) return true;
+            if (l.matches("#\\s*(دولي|بوليصة_رقم|حذف|قائمة)\\s*:.*")) return true;
         }
         return false;
     }
@@ -86,7 +86,7 @@ public class RemoteActivity extends Activity {
 
     private void handle(String all) {
         if (!License.allowed(this)) { say("⛔ الجهاز غير مفعّل"); done(); return; }
-        String store = null, courier = "", labelNo = null;
+        String store = null, courier = "", labelNo = null, listSt = null;
         boolean label = false, wantStatus = false;
         List<String> intl = new ArrayList<>(), sets = new ArrayList<>(), del = new ArrayList<>();
         StringBuilder msg = new StringBuilder();
@@ -104,12 +104,13 @@ public class RemoteActivity extends Activity {
                 case "دولي": for (String n : v.split("[\\s,،]+")) if (n.replaceAll("\\D", "").length() >= 5) intl.add(n.replaceAll("\\D", "")); break;
                 case "شركة": courier = v; break;
                 case "بوليصة_رقم": labelNo = v.replaceAll("\\D", ""); break;
+                case "قائمة": listSt = v; break;
                 case "حذف": for (String n : v.split("[\\s,،#]+")) if (n.replaceAll("\\D", "").length() >= 5) del.add(n.replaceAll("\\D", "")); break;
                 default: say("⚠️ أمر ما أعرفه: #" + k);
             }
         }
         String fMsg = msg.toString().trim();
-        boolean work = !fMsg.isEmpty() || !intl.isEmpty() || (labelNo != null && !labelNo.isEmpty()) || !del.isEmpty();
+        boolean work = !fMsg.isEmpty() || !intl.isEmpty() || (labelNo != null && !labelNo.isEmpty()) || !del.isEmpty() || (listSt != null && !listSt.isEmpty());
 
         // the store first (Salla's screen closes and opens again on it)
         String back = null;
@@ -131,9 +132,17 @@ public class RemoteActivity extends Activity {
         final String fBack = back, fCourier = courier, fLabelNo = labelNo;
         final boolean fLabel = label;
         final List<String> fIntl = intl, fDel = del;
+        final String fList = listSt;
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
             boolean started;
-            if (!fDel.isEmpty()) {
+            if (fList != null && !fList.isEmpty()) {
+                startActivity(new android.content.Intent(this, SallaWebActivity.class).putExtra("listStatus", fList)
+                        .putExtra("bg", Order.prefs(this).getBoolean("floatOn", true) && Bubble.on())
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP | android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+                say("📋 بدأ يقرأ «" + fList + "» على «" + Stores.activeName(this) + "»");
+                started = true;
+            }
+            else if (!fDel.isEmpty()) {
                 startActivity(new android.content.Intent(this, SallaWebActivity.class).putExtra("deleteNos", new JSONArray(fDel).toString())
                         .putExtra("bg", Order.prefs(this).getBoolean("floatOn", true) && Bubble.on())
                         .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP | android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));

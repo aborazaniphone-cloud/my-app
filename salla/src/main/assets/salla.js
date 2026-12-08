@@ -2601,13 +2601,18 @@
     for (var k = 0; k < 4 && (orderDialog() || dialogWith('إجراءات الطلب')); k++) { esc(); await sleep(900); }
     var sb = await until(function () { var x = document.querySelector('#resource-search'); var i = inner(x); return i && vis(i) ? i : null; }, 10000, null);
     if (!sb) return { r: 'unsure', why: 'سلة قبلت الحذف، بس ما قدرت أبحث أتأكد' };
-    sb.focus(); typeInto(sb, ''); typeInto(sb, no);
-    sb.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true, composed: true }));
-    await sleep(3500);
-    var li = [].slice.call(document.querySelectorAll('li')).filter(function (e) { return vis(e) && clean(e.innerText).indexOf('#' + no) >= 0; })[0];
+    function enter() { sb.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true, composed: true })); }
+    function row() { return [].slice.call(document.querySelectorAll('li')).filter(function (e) { return vis(e) && clean(e.innerText).indexOf('#' + no) >= 0; })[0] || null; }
+    // the box still holds this number: emptied and searched first, so the list really comes again
+    sb.focus(); typeInto(sb, ''); enter();
+    await until(function () { return row() ? null : 1; }, 6000, null);
+    await sleep(1500);
+    typeInto(sb, no); enter();
+    var li = await until(row, 7000, null);
     if (!li) return { r: 'ok', how: 'ما عاد يطلع في البحث' };
-    if (/محذوف/.test(clean(li.innerText))) return { r: 'ok', how: 'حالته «محذوف»' };
-    return { r: 'unsure', why: 'سلة قبلت الحذف، بس الطلب لسه يطلع: ' + clean(li.innerText).slice(0, 60) };
+    var st = digits(clean(li.innerText));
+    if (/محذوف/.test(st)) return { r: 'ok', how: 'حالته «محذوف»' };
+    return { r: 'unsure', why: 'سلة قبلت الحذف، بس الطلب لسه يطلع: ' + st.slice(0, 140) };
   }
   async function deleteBatch(nos) {
     keepT0 = true; T0 = Date.now();
@@ -2632,6 +2637,51 @@
     } catch (e) { out.bad.push(String(e)); }
     finally { keepT0 = false; SLOW = 1; }
     Pilot.deleteEnd(JSON.stringify(out));
+  }
+
+  // «قائمة: <حالة>» (from the Claude chat): the orders page, that status tab, scrolled to the end; read only
+  async function listStatus(st) {
+    keepT0 = true; T0 = Date.now(); window.__abort = 0;
+    var out = { status: st, count: '', rows: [], err: '' };
+    try {
+      var net = await netCheck();
+      if (net < 0) { out.err = 'النت مقطوع'; return; }
+      SLOW = net < 500 ? 1 : net < 2000 ? 1.5 : 2.5;
+      for (var k = 0; k < 4 && (orderDialog() || dialogWith('إجراءات الطلب')); k++) { esc(); await sleep(900); }
+      // an old search would hide orders: emptied first
+      var sb = inner(document.querySelector('#resource-search'));
+      if (sb && clean(sb.value)) { sb.focus(); typeInto(sb, ''); sb.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true, composed: true })); await sleep(2500); }
+      var want = norm(st);
+      var tab = await until(function () {
+        return all().filter(function (e) { return e.tagName == 'BUTTON' && vis(e) && norm(clean(e.innerText).replace(/[0-9٠-٩]+$/, '')) == want; })[0]
+          || all().filter(function (e) { return e.tagName == 'BUTTON' && vis(e) && norm(clean(e.innerText)).indexOf(want) == 0; })[0] || null;
+      }, 10000, 'تبويب «' + st + '»');
+      if (!tab) { out.err = 'ما لقيت تبويب «' + st + '»'; return; }
+      out.count = digits(clean(tab.innerText)).replace(/[^0-9]/g, '');
+      L('📋 «' + st + '» فيه ' + out.count + ' — أفتحه');
+      await press(tab, 'تبويب ' + st);
+      await sleep(3000);
+      function rows() { return [].slice.call(document.querySelectorAll('li')).filter(function (e) { return /#\d{6,}/.test(e.innerText || ''); }); }
+      // to the end: scrolled down (and «عرض المزيد» pressed) until no new orders come, or all of them are there
+      var n = -1, still = 0;
+      for (var r = 0; r < 60 && still < 3; r++) {
+        var cur = rows().length;
+        if (out.count && cur >= +out.count) break;
+        if (cur == n) still++; else { still = 0; n = cur; }
+        var last = rows().pop(); if (last) { try { last.scrollIntoView({ block: 'end' }); } catch (e) {} }
+        window.scrollTo(0, document.body.scrollHeight);
+        var more = buttons('عرض المزيد')[0]; if (more) { try { more.click(); } catch (e) {} }
+        await sleep(1500);
+      }
+      var seen = {};
+      rows().forEach(function (li) {
+        var t = digits(clean(li.innerText)), m = t.match(/#(\d{6,})/);
+        if (!m || seen[m[1]]) return; seen[m[1]] = 1;
+        out.rows.push(m[1] + ' | ' + t.replace(/\s*(إصدار البوليصة|طباعة بوليصة الشحن)\s*/g, ' ').slice(0, 150));
+      });
+      L('📋 قريت ' + out.rows.length + (out.count ? ' من ' + out.count : '') + ' طلب');
+    } catch (e) { out.err = String(e); }
+    finally { keepT0 = false; SLOW = 1; Pilot.listEnd(JSON.stringify(out)); }
   }
 
   // «تتبع بوليصات» + numbers: each order's courier and tracking number (the app reads the courier's page after)
@@ -3124,5 +3174,5 @@
       try { await f.apply(null, arguments); } finally { window.__spBusy = false; }
     };
   }
-  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), labelsBatch: once(labelsBatch), cancelBatch: once(cancelBatch), deleteBatch: once(deleteBatch), trackBatch: once(trackBatch), readBatch: once(readBatch), findRecent: findRecent, reprint: reprint, followList: once(followList), followBatch: once(followBatch), carts: once(carts), cartPhone: once(cartPhone) };
+  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), labelsBatch: once(labelsBatch), cancelBatch: once(cancelBatch), deleteBatch: once(deleteBatch), listStatus: once(listStatus), trackBatch: once(trackBatch), readBatch: once(readBatch), findRecent: findRecent, reprint: reprint, followList: once(followList), followBatch: once(followBatch), carts: once(carts), cartPhone: once(cartPhone) };
 })();
