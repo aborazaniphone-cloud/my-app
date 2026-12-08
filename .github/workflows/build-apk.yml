@@ -50,6 +50,8 @@ jobs:
           cp farraz/build/outputs/apk/debug/farraz-debug.apk Farraz.apk
           cp nasher/build/outputs/apk/debug/nasher-debug.apk Nasher.apk
           cp tasmee/build/outputs/apk/debug/tasmee-debug.apk Tasmee.apk
+          grep -oE "versionCode [0-9]+" tasmee/build.gradle | grep -oE "[0-9]+" > tasmee-version.txt
+          grep -oE "versionName '[^']+'" tasmee/build.gradle | cut -d"'" -f2 > tasmee-name.txt
           grep -oE "versionCode [0-9]+" nasher/build.gradle | grep -oE "[0-9]+" > nasher-version.txt
           grep -oE "versionName '[^']+'" nasher/build.gradle | cut -d"'" -f2 > nasher-name.txt
 
@@ -132,6 +134,9 @@ jobs:
             Shop.apk
             shop-version.txt
             shop-name.txt
+            Tasmee.apk
+            tasmee-version.txt
+            tasmee-name.txt
           make_latest: true
 
       # A fixed link on another server (GitHub Pages): https://aborazaniphone-cloud.github.io/salla-releases/Salla.apk

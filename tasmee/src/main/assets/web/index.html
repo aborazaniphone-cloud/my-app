@@ -60,6 +60,7 @@ button{cursor:pointer}
     <label><input type="checkbox" id="cue"> إظهار أول كلمة من كل آية</label>
     <label><input type="checkbox" id="prev"> تمييز مواضع أخطائي السابقة</label>
     <button class="clr" id="clr">مسح سجل الأخطاء</button>
+    <button class="clr" id="upd" hidden>تحديث التطبيق</button>
   </div>
   <div class="vnote" id="vnote">التسميع بالصوت يعمل في متصفح كروم (أو إيدج) وفي تطبيق Claude للكمبيوتر، ولا يعمل داخل تطبيق الجوال.</div>
 </header>
@@ -80,6 +81,7 @@ button{cursor:pointer}
 .w.f{color:transparent;background:var(--mask);cursor:pointer;position:relative}
 .w.f::before{content:attr(data-f);position:absolute;inset-inline-start:2px;color:var(--teal)}
 .w.cur{box-shadow:0 0 0 2px var(--gold)}
+.w.h.sk,.w.f.sk{background:color-mix(in srgb,var(--err) 28%,var(--mask));box-shadow:0 0 0 2px var(--err)}
 .w.s2{color:var(--hint)}.w.s4{color:var(--mute);text-decoration:underline dotted 2px;text-underline-offset:10px;cursor:pointer}.w.s3{cursor:pointer}.w.s3{color:var(--err);text-decoration:underline wavy 1px;text-underline-offset:10px}
 .w.old{background-image:linear-gradient(transparent 88%,var(--err) 88%,var(--err) 94%,transparent 94%)}
 .n{color:var(--teal);white-space:nowrap}
@@ -219,9 +221,9 @@ function paint(){
   const c=sel.m==='type'?-1:cur();
   for(const w of W){
     const hid=w.st===0;
-    w.el.className='w'+(hid?(sel.m==='first'?' f':' h'):' s'+w.st)+(w.el.dataset.i==c?' cur':'')+(sel.prev&&errs[w.k+':'+w.wi]?' old':'');
+    w.el.className='w'+(hid?(sel.m==='first'?' f':' h')+(w.sk?' sk':''):' s'+w.st)+(w.el.dataset.i==c?' cur':'')+(sel.prev&&errs[w.k+':'+w.wi]?' old':'');
   }
-  const tot=W.length,shown=W.filter(w=>w.st).length,e=W.filter(w=>w.st===3).length,hn=W.filter(w=>w.st===2).length,un=W.filter(w=>w.st===4).length;
+  const tot=W.length,shown=W.filter(w=>w.st).length,e=W.filter(w=>w.st===3||(w.st===0&&w.sk)).length,hn=W.filter(w=>w.st===2).length,un=W.filter(w=>w.st===4).length;
   const ac=sel.m==='type'?ti:ayat.findIndex((r,ai)=>W.some(w=>w.ai===ai&&!w.st));
   $('meter').innerHTML=`<span><b>${AR(ayat.length)}</b> آية</span><span><b>${AR(shown)}</b> من ${AR(tot)} كلمة</span><span class="e"><b>${AR(e)}</b> خطأ</span><span class="h"><b>${AR(hn)}</b> تلقين</span>${un?`<span><b>${AR(un)}</b> لم تُسمع</span>`:''}`;
   $('bar').style.width=(tot?shown/tot*100:0)+'%';
@@ -230,7 +232,7 @@ function paint(){
   if(fin){const p=Math.round((tot-e-hn-un)/tot*100);$('done').innerHTML=`<strong>أتممت التسميع — ${AR(p)}٪ دون خطأ أو تلقين</strong><br>${e||hn||un?'الحمراء أخطاء، والذهبية تلقين، والرمادية لم يلتقطها الميكروفون (المسها إن كانت خطأً منك).':'بارك الله في حفظك.'}`}
   if(c>=0)W[c].el.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
 }
-function mark(i,st){if(i<0)return;hist.push([[i,W[i].st]]);W[i].st=st;if(st===3||st===2)logErr(W[i]);paint()}
+function mark(i,st){if(i<0)return;hist.push([[i,W[i].st]]);if(W[i].sk&&st){W[i].sk=false;W[i].st=3;paint();return}W[i].st=st;if(st===3||st===2)logErr(W[i]);paint()}
 function logErr(w){const k=w.k+':'+w.wi;errs[k]=(errs[k]||0)+1;LS.set('tsm-err',errs)}
 function unlogErr(w){const k=w.k+':'+w.wi;if(errs[k]>1)errs[k]--;else delete errs[k];LS.set('tsm-err',errs)}
 function nextAya(){const c=cur();if(c<0)return;const a=W[c].ai,ch=[];W.forEach((w,i)=>{if(w.ai===a&&!w.st){ch.push([i,0]);w.st=1}});hist.push(ch);paint()}
@@ -256,6 +258,13 @@ document.addEventListener('keydown',e=>{
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;sel.t=b.dataset.t;drawPick()};
 $('modes').onclick=e=>{const b=e.target.closest('button');if(!b)return;sel.m=b.dataset.m;drawPick();start()};
 $('clr').onclick=()=>{const b=$('clr');if(b.dataset.ok){errs={};LS.set('tsm-err',errs);b.textContent='مُسح السجل';delete b.dataset.ok;paint()}else{b.dataset.ok=1;b.textContent='اضغط مرة ثانية للتأكيد'}};
+/* تطبيق أندرويد: زر التحديث، وفحص هادئ عند الفتح */
+if(window.TasmeeNative&&TasmeeNative.checkUpdate){
+  const u=$('upd'),lbl=()=>{u.textContent='تحديث التطبيق (نسختك '+TasmeeNative.version()+')'};
+  lbl();u.hidden=false;window.__updDone=lbl;
+  u.onclick=()=>{u.textContent='جارٍ البحث عن تحديث…';TasmeeNative.checkUpdate(true)};
+  setTimeout(()=>TasmeeNative.checkUpdate(false),2000);
+}
 $('cue').checked=sel.cue;$('prev').checked=sel.prev;
 $('cue').onchange=()=>{sel.cue=$('cue').checked;start()};
 $('prev').onchange=()=>{sel.prev=$('prev').checked;LS.set('tsm-sel',sel);paint()};
@@ -355,7 +364,7 @@ async function tStart(){
   const policy={confirm:{after:'next-word'}};
   const one=W.every(w=>w.s===W[c].s);
   tSess=one?tilawa.startMemorization({surah:W[c].s,fromAyah:W[c].a,toAyah:W[W.length-1].a},policy):tilawa.startFreeRecitation(policy);
-  tErr.clear();
+  tErr.clear();skipAt=-1;
   tSess.subscribe(onT);
   try{tMic=await tilawa.listen(tSess)}
   catch(e){tBusy=false;tSess=null;micUi();say(e&&e.reason==='denied'?'لم يُسمح باستخدام الميكروفون. اسمح له من إعدادات التطبيق.':'تعذّر فتح الميكروفون ('+String(e&&(e.reason||e.name||''))+': '+String(e&&e.message||e).slice(0,120)+')');return}
@@ -366,21 +375,46 @@ async function tStop(){
   if(m){try{await m.stop()}catch(e){}}
   tSess=null;
 }
+/* القفز: إذا وصل القارئ لأبعد من كلمتين بعد أول كلمة مخفية، يتوقف الكشف عندها،
+   وتُحسب خطأً واحدًا، ويُطلب منه الرجوع. لا يُكشف شيء بعد القفزة حتى يعود. */
+let skipAt=-1;
+const head=a=>W.filter(w=>w.ai===a).slice(0,3).map(w=>w.n).join(' ');
+function buzz(){try{navigator.vibrate&&navigator.vibrate([120,80,120])}catch(e){}}
+function onSkip(c,i){
+  if(skipAt===c)return;
+  skipAt=c;
+  if(!W[c].sk){W[c].sk=true;logErr(W[c])}
+  const from=W[c],to=W[i];
+  let msg='تجاوزت. ارجع إلى آية '+AR(from.a);
+  if(to.ai!==from.ai&&head(to.ai)&&head(to.ai)===head(from.ai))msg+=' — انتبه: انتقلت إلى آية '+AR(to.a)+' المتشابهة معها';
+  say(msg);buzz();paint();
+}
 function onT(e){
   if(e.type==='position'){
     const o=e.observed&&e.observed[0];
     if(e.state!=='locked'||!o)return;
     const i=tw2i(o.word.surah,o.word.ayah,o.word.word);if(i==null)return;
     const c=W.findIndex(w=>w.st===0);if(c<0||i<c)return;
-    const ch=[];for(let j=c;j<=i;j++)if(W[j].st===0){ch.push([j,0]);W[j].st=i-c>3&&j<i-1?4:1}
+    if(i-c>2){onSkip(c,i);return}
+    if(skipAt>=0){skipAt=-1;say('أحسنت، تابع')}
+    const ch=[];
+    for(let j=c;j<=i;j++)if(W[j].st===0){ch.push([j,0]);if(W[j].sk){W[j].sk=false;W[j].st=3}else W[j].st=1}
     if(ch.length){hist.push(ch);paint()}
   }else if(e.type==='checker'&&ERRN[e.errorClass]){
     const i=tw2i(e.location.surah,e.location.ayah,e.location.word);if(i==null)return;
+    const c=W.findIndex(w=>w.st===0);
     if(e.state==='confirmed'&&!tErr.has(e.id)){
+      if(W[i].st===0){
+        // a mistake on a word still hidden: only the skip point counts; words past it wait for the reciter
+        if(e.errorClass==='skipped_passage'&&c>=0&&!W[c].sk){tErr.set(e.id,[c,'sk']);W[c].sk=true;logErr(W[c]);say('تجاوزت. ارجع إلى آية '+AR(W[c].a));buzz();paint()}
+        return;
+      }
       tErr.set(e.id,[i,W[i].st]);hist.push([[i,W[i].st]]);W[i].st=3;logErr(W[i]);paint();
-      say(ERRN[e.errorClass]+' عند «'+W[i].t+'»');
+      say(ERRN[e.errorClass]+' عند «'+W[i].t+'»');buzz();
     }else if(e.state==='resolved'&&tErr.has(e.id)){
-      const[ii,prev]=tErr.get(e.id);tErr.delete(e.id);if(W[ii].st===3){W[ii].st=prev===0?1:prev;unlogErr(W[ii]);paint()}
+      const[ii,prev]=tErr.get(e.id);tErr.delete(e.id);
+      if(prev==='sk'){if(W[ii].sk){W[ii].sk=false;unlogErr(W[ii]);paint()}}
+      else if(W[ii].st===3){W[ii].st=prev===0?1:prev;unlogErr(W[ii]);paint()}
       say('صحّحت نفسك ✓');
     }
   }

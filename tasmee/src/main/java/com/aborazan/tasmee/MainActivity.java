@@ -147,6 +147,33 @@ public class MainActivity extends Activity {
             h.post(() -> { bias = b; begin(); });
         }
         @JavascriptInterface public void stop() { h.post(MainActivity.this::end); }
+        @JavascriptInterface public String version() { return Updater.myName(MainActivity.this); }
+        /** manual: the button (says "you have the latest"); otherwise the quiet check at launch */
+        @JavascriptInterface public void checkUpdate(boolean manual) { h.post(() -> checkUpdate_(manual)); }
+    }
+
+    /* ---------- «تحديث التطبيق»: the newest Tasmee.apk from the public update repo ---------- */
+
+    private boolean offered = false;
+
+    private void checkUpdate_(boolean manual) {
+        Updater.check(this, (code, name) -> {
+            web.evaluateJavascript("window.__updDone&&window.__updDone()", null);
+            if (code > Updater.myCode(this)) {
+                if (!manual && offered) return;
+                offered = true;
+                new android.app.AlertDialog.Builder(this)
+                        .setTitle("نسخة جديدة" + (name.isEmpty() ? "" : " " + name))
+                        .setMessage("نسختك " + Updater.myName(this) + ". أنزّل الجديدة وأفتح لك التثبيت؟\n\nسجل أخطائك واختياراتك تبقى زي ما هي.")
+                        .setPositiveButton("حدّث", (d, w) -> Updater.install(this))
+                        .setNegativeButton("لاحقًا", null)
+                        .show();
+            } else if (manual) {
+                android.widget.Toast.makeText(this, code == 0
+                        ? "ما قدرت أتأكد من التحديث، تأكد من النت وجرب بعد شوي"
+                        : "عندك آخر نسخة (" + Updater.myName(this) + ")", android.widget.Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     private void begin() {
