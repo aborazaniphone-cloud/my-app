@@ -179,6 +179,7 @@ public class SallaWebActivity extends Activity {
         a.runOnUiThread(() -> {
             a.aborted = true;
             a.pending = null;
+            a.trackJob = null;
             a.orderId = 0;
             a.invDone = true;
             a.labelArmedNo = null;
@@ -248,7 +249,7 @@ public class SallaWebActivity extends Activity {
             quietRun = i.getBooleanExtra("quiet", false); i.removeExtra("quiet");
             toolsRun = tl; trackNames.clear();
             orderId = 0;
-            pending = "SP.trackBatch(" + tnos + ")";
+            try { beginTrack(new org.json.JSONArray(tnos)); } catch (Exception e) { pending = "SP.trackBatch(" + tnos + ")"; }
             startRun();
             newRunLog();
             note("🔎 تتبع بوليصات: " + tnos + " — 🏪 " + Stores.activeName(this));
@@ -393,6 +394,7 @@ public class SallaWebActivity extends Activity {
         pending = null;
         lastCall = call;
         startRun();
+        if (call.startsWith("SP.trackBatch(") && trackJob != null) trackLiveAt = System.currentTimeMillis() + 1500;
         web.postDelayed(() -> run(call), 1500);
     }
 
@@ -539,7 +541,9 @@ public class SallaWebActivity extends Activity {
         @JavascriptInterface public void intlSkip(String no, String why) { runOnUiThread(() -> { note("⛔ #" + no + ": " + why); Report.stopped(SallaWebActivity.this, "دولي #" + no, why); }); }
         @JavascriptInterface public void recentFound(String no) { runOnUiThread(() -> recentChecked(no)); }
         @JavascriptInterface public void readEnd(String json, String err) { runOnUiThread(() -> readDone(json, err)); }
-        @JavascriptInterface public void trackList(String json, String err) { runOnUiThread(() -> trackListed(json, err)); }
+        @JavascriptInterface public void trackList(String tok, String json, String err) { runOnUiThread(() -> trackEnded(tok, json, err)); }
+        @JavascriptInterface public void trackItem(String tok, String json) { lastSign = System.currentTimeMillis(); runOnUiThread(() -> trackGot(tok, json)); }
+        @JavascriptInterface public void trackAt(String tok, String no) { lastSign = System.currentTimeMillis(); runOnUiThread(() -> trackOpening(tok, no)); }
         @JavascriptInterface public void cancelEnd(String json) { runOnUiThread(() -> cancelDone(json)); }
         @JavascriptInterface public void deleteEnd(String json) { runOnUiThread(() -> deleteDone(json)); }
         @JavascriptInterface public void listEnd(String json) { runOnUiThread(() -> listDone(json)); }
@@ -1129,6 +1133,90 @@ public class SallaWebActivity extends Activity {
         return new String[]{"", ""};
     }
 
+    // ------------------------------------------------------------------ 🔎 tracking that survives Salla reloading its page (17.63)
+    private org.json.JSONArray trackJob;            // all the order numbers of this tracking run (null = none)
+    private final java.util.LinkedHashMap<String, org.json.JSONObject> trackHave = new java.util.LinkedHashMap<>();
+    private final java.util.Map<String, Integer> trackTries = new java.util.HashMap<>();
+    private String trackTok = "", trackCur;
+    private int trackRestarts;
+    private long trackLiveAt;                        // when the JS run started (0 = not yet)
+
+    private void beginTrack(org.json.JSONArray nos) {
+        trackJob = nos; trackHave.clear(); trackTries.clear(); trackRestarts = 0; trackCur = null;
+        launchTrack(nos);
+    }
+
+    private void launchTrack(org.json.JSONArray nos) {
+        trackTok = String.valueOf(System.currentTimeMillis());
+        trackLiveAt = 0;
+        pending = "SP.trackBatch(" + nos + "," + org.json.JSONObject.quote(trackTok) + ")";
+    }
+
+    private void trackGot(String tok, String json) {
+        if (trackJob == null || !trackTok.equals(tok)) return;
+        try { org.json.JSONObject o = new org.json.JSONObject(json); trackHave.put(o.optString("no"), o); } catch (Exception ignored) {}
+    }
+
+    private void trackOpening(String tok, String no) {
+        if (trackJob == null || !trackTok.equals(tok)) return;
+        trackCur = no;
+        Integer n = trackTries.get(no);
+        trackTries.put(no, n == null ? 1 : n + 1);
+    }
+
+    /** The run's end from the page: what it sent along the way plus its list, in the job's order. */
+    private void trackEnded(String tok, String json, String err) {
+        if (trackJob == null) { trackListed(json, err); return; }
+        if (!trackTok.equals(tok)) return; // an old run that was replaced
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(json);
+            for (int k = 0; k < a.length(); k++) { org.json.JSONObject o = a.optJSONObject(k); if (o != null && !o.optString("no").isEmpty()) trackHave.put(o.optString("no"), o); }
+        } catch (Exception ignored) {}
+        if (!err.isEmpty() && trackHave.isEmpty()) { trackJob = null; trackListed("[]", err); return; }
+        trackFinish();
+    }
+
+    private void trackFinish() {
+        org.json.JSONArray all = new org.json.JSONArray();
+        for (int k = 0; k < trackJob.length(); k++) { org.json.JSONObject o = trackHave.get(trackJob.optString(k)); if (o != null) all.put(o); }
+        trackJob = null; trackLiveAt = 0;
+        trackListed(all.toString(), "");
+    }
+
+    /** Every 15 s while tracking: is the page's run still there, and still talking? */
+    private void trackCheck() {
+        if (System.currentTimeMillis() < trackLiveAt + 5000) return;
+        final String tok = trackTok;
+        web.evaluateJavascript("String(window.__trkRun||'')", v -> {
+            if (trackJob == null || !tok.equals(trackTok)) return;
+            boolean gone = v == null || !v.replace("\"", "").equals(tok);
+            boolean silent = System.currentTimeMillis() - lastSign > 60_000L;
+            if (gone) trackResume("🔄 سلة أعادت تحميل الصفحة");
+            else if (silent) { run("window.__abort=1"); trackResume("🔄 الصفحة سكتت دقيقة"); }
+        });
+    }
+
+    private void trackResume(String why) {
+        org.json.JSONArray rest = new org.json.JSONArray();
+        for (int k = 0; k < trackJob.length(); k++) {
+            String no = trackJob.optString(k);
+            if (trackHave.containsKey(no)) continue;
+            Integer t = trackTries.get(no);
+            if (t != null && t >= 2) {
+                try { trackHave.put(no, new org.json.JSONObject().put("no", no).put("why", "⏭ تخطيته — ما انفتح مرتين")); } catch (Exception ignored) {}
+                note("⏭ تخطيت #" + no + " — ما انفتح مرتين");
+                continue;
+            }
+            rest.put(no);
+        }
+        if (rest.length() == 0) { note(why + " — وكل الأرقام عندي، أكمل"); trackFinish(); return; }
+        if (++trackRestarts > 3) { note(why + " — كثرت الإعادة، أكمل باللي جمعته (" + trackHave.size() + ")"); trackFinish(); return; }
+        note(why + " — أكمل من #" + rest.optString(0) + " (باقي " + rest.length() + "، معي " + trackHave.size() + ")");
+        launchTrack(rest);
+        lastSign = System.currentTimeMillis();
+        web.loadUrl(HOME);
+    }
+
     private void trackListed(String json, String err) {
         endRun();
         trackRes.clear(); trackIdx = 0;
@@ -1520,7 +1608,7 @@ public class SallaWebActivity extends Activity {
                     return;
                 }
                 orderId = 0;
-                pending = "SP.trackBatch(" + nos + ")";
+                beginTrack(nos);
                 startRun();
                 aborted = false; pageRetried = false;
                 web.loadUrl(HOME);
@@ -1745,6 +1833,7 @@ public class SallaWebActivity extends Activity {
     private final Runnable watch = new Runnable() {
         @Override public void run() {
             if (!running) return;
+            if (trackJob != null && trackLiveAt > 0) { trackCheck(); root.postDelayed(this, 15000); return; }
             if (System.currentTimeMillis() - lastSign > 150_000L) {
                 aborted = true; pending = null; orderId = 0; invDone = true; labelArmedNo = null;
                 SallaWebActivity.this.run("window.__abort=1");

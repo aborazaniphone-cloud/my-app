@@ -41,6 +41,8 @@ public class ToolsActivity extends Activity {
         t.setTypeface(title(this));
         col.addView(t);
         col.addView(tv(this, "🏪 " + Stores.activeName(this) + " — الشغل يصير في الخلفية، والنتيجة تطلع لك مرتبة للواتساب", 13, MUTED, false));
+        if (License.owner(this))
+            col.addView(button(this, "🤖 المساعد — اكتب وش تبغى بكلامك", TEAL, WHITE, v -> startActivity(new Intent(this, AssistActivity.class))), full(this, 52, 10));
 
         // 📋 a list
         LinearLayout c1 = card(this);
@@ -140,17 +142,23 @@ public class ToolsActivity extends Activity {
     }
 
     // ---------- helpers
-    private JSONArray couriers() { try { return new JSONArray(Order.prefs(this).getString("couriers", "[]")); } catch (Exception e) { return new JSONArray(); } }
-    private String[] courierNames() {
-        JSONArray a = couriers(); List<String> l = new ArrayList<>(); l.add("كل الشركات");
+    static JSONArray couriers(android.content.Context c) { try { return new JSONArray(Order.prefs(c).getString("couriers", "[]")); } catch (Exception e) { return new JSONArray(); } }
+    private JSONArray couriers() { return couriers(this); }
+    private String[] courierNames() { return courierNames(this); }
+    static String[] courierNames(android.content.Context c) {
+        JSONArray a = couriers(c); List<String> l = new ArrayList<>(); l.add("كل الشركات");
         for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o != null && !o.optString("name").isEmpty()) l.add(o.optString("name")); }
         return l.toArray(new String[0]);
     }
     private String page(Spinner s) {
         int p = s.getSelectedItemPosition();
         if (p <= 0) return null;
-        String name = (String) s.getSelectedItem();
-        JSONArray a = couriers();
+        return pageFor(this, (String) s.getSelectedItem());
+    }
+    /** The orders page of one courier (its id in the URL), or "name:<name>" for Salla's filter. */
+    static String pageFor(android.content.Context c, String name) {
+        if (name == null || name.isEmpty()) return null;
+        JSONArray a = couriers(c);
         for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i);
             if (o == null || !name.equals(o.optString("name"))) continue;
@@ -173,9 +181,10 @@ public class ToolsActivity extends Activity {
     }
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
 
-    private Intent run() {
-        return new Intent(this, SallaWebActivity.class).putExtra("tools", true)
-                .putExtra("bg", Order.prefs(this).getBoolean("floatOn", true) && Bubble.on())
+    private Intent run() { return runIntent(this); }
+    static Intent runIntent(android.content.Context c) {
+        return new Intent(c, SallaWebActivity.class).putExtra("tools", true)
+                .putExtra("bg", Order.prefs(c).getBoolean("floatOn", true) && Bubble.on())
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
     }
     private void go(Intent i, String msg) {
