@@ -1474,6 +1474,8 @@ public class SallaWebActivity extends Activity {
     }
     private final Runnable endRunLater = this::endRun;
     private boolean running, floating;
+    /** an order (or any run) going on right now */
+    static boolean busy() { SallaWebActivity a = live; return a != null && a.running; }
     private void endRun() {
         running = false;
         RunService.stop(this);

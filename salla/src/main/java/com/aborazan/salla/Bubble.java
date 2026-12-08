@@ -194,7 +194,7 @@ public class Bubble extends AccessibilityService {
 
 
     @Override
-    protected void onServiceConnected() { wm = (WindowManager) getSystemService(WINDOW_SERVICE); instance = this; }
+    protected void onServiceConnected() { wm = (WindowManager) getSystemService(WINDOW_SERVICE); instance = this; Inbox.start(this); }
 
     @Override
     public boolean onUnbind(Intent i) { hideAll(); instance = null; return super.onUnbind(i); }

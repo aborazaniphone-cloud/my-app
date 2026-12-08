@@ -85,6 +85,13 @@
             android:name=".LicenseActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+        <!-- 💬 an order sent from the Claude chat: no screen of its own -->
+        <activity
+            android:name=".RemoteActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity
             android:name=".DevicesActivity"
             android:exported="false"

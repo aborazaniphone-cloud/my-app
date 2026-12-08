@@ -29,6 +29,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         if (!License.gate(this)) return;
         LogSync.flush(this); // logs that waited for the internet
+        Inbox.start(this);   // 💬 orders sent from the Claude chat
         getWindow().setStatusBarColor(TEAL2);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -43,8 +44,9 @@ public class MainActivity extends Activity {
         setContentView(root);
     }
 
+    @Override protected void onPause() { super.onPause(); Inbox.mainVisible = false; }
     @Override
-    protected void onResume() { super.onResume(); if (!License.allowed(this)) { License.lock(this); finish(); return; } Store.migrate(this); render(); checkUpdate(); }
+    protected void onResume() { super.onResume(); if (!License.allowed(this)) { License.lock(this); finish(); return; } Inbox.mainVisible = true; Store.migrate(this); render(); checkUpdate(); }
 
     private int latest; // the newest build on GitHub (0 = not known)
     private String latestName = "";
