@@ -173,8 +173,28 @@ public class ToolsActivity extends Activity {
                 boolean hit = pass == 0 ? name.equals(n) : !ln.isEmpty() && !want.isEmpty() && (ln.contains(want) || want.contains(ln));
                 if (hit) return "orders?shipping_company_id[]=" + o.optString("id");
             }
+        // ids already seen working on a store, for when Salla's filter won't give them
+        String st = Stores.activeName(c);
+        if (st.contains("النوار") && want.equals("سمسا")) return "orders?shipping_company_id[]=1723506348";
         return "name:" + name;
     }
+
+    /** 🚚 a courier's id learned from a run that worked (its page + Salla's «شركة الشحن: X» tag), kept for next time */
+    static void learnCourier(android.content.Context c, String name, String id) {
+        if (name == null || name.trim().isEmpty() || id == null || !id.matches("\\d+")) return;
+        name = name.trim();
+        JSONArray a = couriers(c);
+        boolean found = false;
+        try {
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o != null && loose(o.optString("name")).equals(loose(name))) { o.put("id", id); found = true; }
+            }
+            if (!found) a.put(new JSONObject().put("name", name).put("id", id));
+        } catch (Exception ignored) {}
+        Order.prefs(c).edit().putString("couriers", a.toString()).apply();
+    }
+    static String looseName(String s) { return loose(s); }
     private static String loose(String s) {
         String t = (s == null ? "" : s).toLowerCase(java.util.Locale.ROOT)
                 .replaceAll("[أإآ]", "ا").replace('ة', 'ه').replace('ى', 'ي').replaceAll("[\\s\\-_.ـ]+", "");

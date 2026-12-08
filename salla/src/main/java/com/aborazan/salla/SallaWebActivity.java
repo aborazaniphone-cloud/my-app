@@ -277,6 +277,7 @@ public class SallaWebActivity extends Activity {
             aborted = false; pageRetried = false;
             if (i.getBooleanExtra("bg", false)) { i.removeExtra("bg"); goBack(); }
             // a filtered orders page (e.g. orders?shipping_company_id[]=…), straight from its link
+            listPageUsed = page;
             if (page != null && page.matches("orders\\?[\\w\\[\\]=&%.,-]+")) { note("🔎 " + page); web.loadUrl("https://s.salla.sa/" + page); }
             else freshOrders();
             return;
@@ -1599,6 +1600,7 @@ public class SallaWebActivity extends Activity {
 
     /** 📋 the orders of one status, one line each, into the log (it reaches the chat by itself) */
     private boolean toolsRun, listThenTrack;
+    private String listPageUsed;
     private final java.util.Map<String, String> trackNames = new java.util.HashMap<>();
 
     private void listDone(String json) {
@@ -1610,6 +1612,11 @@ public class SallaWebActivity extends Activity {
             org.json.JSONArray rows = j.optJSONArray("rows");
             java.util.List<String> rl = new java.util.ArrayList<>();
             if (rows != null) for (int k = 0; k < rows.length(); k++) rl.add(rows.optString(k));
+            // 🚚 a courier's page that worked: its id kept under the name Salla showed
+            String flt = j.optString("filter");
+            java.util.regex.Matcher pm = java.util.regex.Pattern.compile("shipping_company_id\\[\\]=(\\d+)$").matcher(listPageUsed == null ? "" : listPageUsed);
+            if (pm.find() && flt.startsWith("شركة الشحن:")) ToolsActivity.learnCourier(this, flt.substring("شركة الشحن:".length()).trim(), pm.group(1));
+            listPageUsed = null;
             if (listThenTrack) {
                 // 🧰 «تتبع آخر N»: the list's numbers straight into tracking
                 listThenTrack = false;
@@ -1672,6 +1679,14 @@ public class SallaWebActivity extends Activity {
             if (a != null) for (int k = 0; k < a.length(); k++) {
                 org.json.JSONObject o = a.optJSONObject(k);
                 if (o == null || o.optString("name").isEmpty()) continue;
+                // a refresh without ids doesn't lose an id learned before
+                if (o.optString("id").isEmpty()) {
+                    org.json.JSONArray old = ToolsActivity.couriers(this);
+                    for (int m = 0; m < old.length(); m++) {
+                        org.json.JSONObject x = old.optJSONObject(m);
+                        if (x != null && !x.optString("id").isEmpty() && ToolsActivity.looseName(x.optString("name")).equals(ToolsActivity.looseName(o.optString("name")))) { o.put("id", x.optString("id")); break; }
+                    }
+                }
                 keep.put(o); n.append("\n• ").append(o.optString("name")).append(o.optString("id").isEmpty() ? " (بالاسم)" : "");
             }
             if (keep.length() > 0) {

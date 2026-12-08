@@ -2812,7 +2812,8 @@
   async function filterCourier(name) {
     var c = await courierBox();
     if (typeof c == 'string') return c;
-    var want = norm(name), picked = false;
+    // «smsa» / «aramex» asked in English: Salla lists them in Arabic
+    var want = norm(name).replace(/smsa/g, 'سمسا').replace(/aramex/g, 'ارامكس').replace(/express|اكسبرس/g, ''), picked = false;
     // 1) its own <select>
     var cs = courierSelect(c.acc);
     if (cs.sel) for (var i = 0; i < cs.sel.options.length && !picked; i++) {
