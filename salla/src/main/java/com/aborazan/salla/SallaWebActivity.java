@@ -543,6 +543,7 @@ public class SallaWebActivity extends Activity {
         @JavascriptInterface public void readEnd(String json, String err) { runOnUiThread(() -> readDone(json, err)); }
         @JavascriptInterface public void trackList(String tok, String json, String err) { runOnUiThread(() -> trackEnded(tok, json, err)); }
         @JavascriptInterface public void trackItem(String tok, String json) { lastSign = System.currentTimeMillis(); runOnUiThread(() -> trackGot(tok, json)); }
+        @JavascriptInterface public void trackStuck(String tok) { lastSign = System.currentTimeMillis(); runOnUiThread(() -> { if (trackJob != null && trackTok.equals(tok)) trackResume("🔄 صفحة الطلب ما تسكّرت", true); }); }
         @JavascriptInterface public void trackAt(String tok, String no) { lastSign = System.currentTimeMillis(); runOnUiThread(() -> trackOpening(tok, no)); }
         @JavascriptInterface public void cancelEnd(String json) { runOnUiThread(() -> cancelDone(json)); }
         @JavascriptInterface public void deleteEnd(String json) { runOnUiThread(() -> deleteDone(json)); }
@@ -1142,7 +1143,7 @@ public class SallaWebActivity extends Activity {
     private long trackLiveAt;                        // when the JS run started (0 = not yet)
 
     private void beginTrack(org.json.JSONArray nos) {
-        trackJob = nos; trackHave.clear(); trackTries.clear(); trackRestarts = 0; trackCur = null;
+        trackJob = nos; trackHave.clear(); trackTries.clear(); trackRestarts = 0; trackReloads = 0; trackCur = null;
         launchTrack(nos);
     }
 
@@ -1185,18 +1186,24 @@ public class SallaWebActivity extends Activity {
 
     /** Every 15 s while tracking: is the page's run still there, and still talking? */
     private void trackCheck() {
-        if (System.currentTimeMillis() < trackLiveAt + 5000) return;
+        long now = System.currentTimeMillis();
+        if (trackLiveAt == 0) {
+            // reopening Salla: it never came up → the numbers already read go on to the courier
+            if (now - lastSign > 60_000L) { note("⛔ سلة ما انفتحت دقيقة — أكمل باللي جمعته (" + trackHave.size() + ")"); trackFinish(); }
+            return;
+        }
+        if (now < trackLiveAt + 5000) return;
+        // silent: reopened by force — a frozen page never answers, so its answer isn't waited for
+        if (now - lastSign > 75_000L) { run("window.__abort=1"); trackResume("🔄 الصفحة سكتت", false); return; }
         final String tok = trackTok;
         web.evaluateJavascript("String(window.__trkRun||'')", v -> {
             if (trackJob == null || !tok.equals(trackTok)) return;
-            boolean gone = v == null || !v.replace("\"", "").equals(tok);
-            boolean silent = System.currentTimeMillis() - lastSign > 60_000L;
-            if (gone) trackResume("🔄 سلة أعادت تحميل الصفحة");
-            else if (silent) { run("window.__abort=1"); trackResume("🔄 الصفحة سكتت دقيقة"); }
+            if (v == null || !v.replace("\"", "").equals(tok)) trackResume("🔄 سلة أعادت تحميل الصفحة", false);
         });
     }
 
-    private void trackResume(String why) {
+    private int trackReloads;
+    private void trackResume(String why, boolean stuck) {
         org.json.JSONArray rest = new org.json.JSONArray();
         for (int k = 0; k < trackJob.length(); k++) {
             String no = trackJob.optString(k);
@@ -1210,10 +1217,11 @@ public class SallaWebActivity extends Activity {
             rest.put(no);
         }
         if (rest.length() == 0) { note(why + " — وكل الأرقام عندي، أكمل"); trackFinish(); return; }
-        if (++trackRestarts > 3) { note(why + " — كثرت الإعادة، أكمل باللي جمعته (" + trackHave.size() + ")"); trackFinish(); return; }
+        if (stuck ? ++trackReloads > trackJob.length() + 2 : ++trackRestarts > 4) { note(why + " — كثرت الإعادة، أكمل باللي جمعته (" + trackHave.size() + ")"); trackFinish(); return; }
         note(why + " — أكمل من #" + rest.optString(0) + " (باقي " + rest.length() + "، معي " + trackHave.size() + ")");
         launchTrack(rest);
         lastSign = System.currentTimeMillis();
+        try { web.stopLoading(); } catch (Exception ignored) {}
         web.loadUrl(HOME);
     }
 
@@ -1833,7 +1841,7 @@ public class SallaWebActivity extends Activity {
     private final Runnable watch = new Runnable() {
         @Override public void run() {
             if (!running) return;
-            if (trackJob != null && trackLiveAt > 0) { trackCheck(); root.postDelayed(this, 15000); return; }
+            if (trackJob != null) { trackCheck(); root.postDelayed(this, 15000); return; }
             if (System.currentTimeMillis() - lastSign > 150_000L) {
                 aborted = true; pending = null; orderId = 0; invDone = true; labelArmedNo = null;
                 SallaWebActivity.this.run("window.__abort=1");

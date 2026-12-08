@@ -1853,6 +1853,18 @@
     L('↩️ سلة سكّرت الطلب — أفتح المسودة #' + no + ' وأكمل');
     return await openOrder(no);
   }
+  // the order page closed by its own ✕ (Escape alone often leaves it open)
+  async function closeOrder() {
+    for (var k = 0; k < 3 && orderDialog(); k++) {
+      var od = orderDialog();
+      var x = all(od).filter(function (e) { return clickable(e) && vis(e) && (/close|إغلاق|اغلاق/i.test((e.getAttribute('aria-label') || '') + ' ' + (e.getAttribute('title') || '')) || (!clean(e.innerText) && /close|cancel|sicon-cancel|times|x-mark/i.test(String(e.className || '') + ' ' + (e.innerHTML || '').slice(0, 200)))); })[0];
+      if (x) x.click(); else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      if (await until(function () { return orderDialog() ? null : 1; }, 2500, null)) return true;
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await sleep(700);
+    }
+    return !orderDialog();
+  }
   function orderDialog() { return all().filter(function (e) { return e.getAttribute && e.getAttribute('role') == 'dialog' && vis(e) && clean(e.innerText).indexOf('تفاصيل الطلب') >= 0; }).pop() || null; }
   async function openOrder(no) {
     var od = orderDialog();
@@ -2841,6 +2853,12 @@
       for (var i = 0; i < nos.length; i++) {
         var no = nos[i];
         try { Pilot.progress(Math.round(i * 60 / nos.length), 'تتبع #' + no); } catch (e) {}
+        if (orderDialog() && !(await closeOrder())) {
+          // the last order's page won't close: searching under it hangs Salla — the app reloads the page and goes on from here
+          L('⚠️ صفحة الطلب ما تسكّرت — أعيد فتح سلة');
+          try { Pilot.trackStuck(String(tok || '')); } catch (e) {}
+          return;
+        }
         try { Pilot.trackAt(String(tok || ''), no); } catch (e) {}
         L('🔎 ' + (i + 1) + ' من ' + nos.length + ': #' + no);
         var opened = await openOrder(no);
@@ -2858,8 +2876,8 @@
         if (!labelIssued(no) || !trk) got({ no: no, courier: cr, why: 'ما لها بوليصة/رقم تتبع في سلة' });
         else got({ no: no, courier: cr, trk: trk });
         L('#' + no + ' — ' + (cr || '؟') + ' ' + (trk || 'بدون رقم تتبع'));
-        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-        await sleep(1000);
+        await closeOrder();
+        await sleep(500);
       }
     } catch (e) { list.push({ no: '', why: String(e) }); }
     finally { keepT0 = false; SLOW = 1; }
