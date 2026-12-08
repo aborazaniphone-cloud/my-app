@@ -53,6 +53,7 @@ jobs:
           grep -oE "versionName '[^']+'" nasher/build.gradle | cut -d"'" -f2 > nasher-name.txt
 
       - uses: actions/upload-artifact@v4
+        continue-on-error: true # a full artifact store must not stop the release and the fixed link
         with:
           name: apks
           path: |
