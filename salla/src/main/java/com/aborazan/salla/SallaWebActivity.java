@@ -466,7 +466,9 @@ public class SallaWebActivity extends Activity {
     // 📤 by itself: each run's log goes to GitHub 25 s after its last line (the owner's phones only)
     private long runStamp; private boolean runHasPage; private String synced = "";
     private final Runnable syncTask = this::syncLog;
+    private long lastSyncAt;
     private void syncLog() {
+        lastSyncAt = System.currentTimeMillis();
         String t = lines.toString();
         if (t.trim().isEmpty() || (!runHasPage && t.equals(synced))) return;
         synced = t;
@@ -487,9 +489,13 @@ public class SallaWebActivity extends Activity {
 
     private void note(String s) {
         lastSign = System.currentTimeMillis();
-        if (lines.length() == 0) { runStamp = System.currentTimeMillis(); runHasPage = false; synced = ""; }
+        if (lines.length() == 0) { runStamp = System.currentTimeMillis(); runHasPage = false; synced = ""; lastSyncAt = runStamp; }
         lines.append(s).append('\n');
-        if (root != null && LogSync.on(this)) { root.removeCallbacks(syncTask); root.postDelayed(syncTask, 25000); }
+        if (root != null && LogSync.on(this)) {
+            root.removeCallbacks(syncTask);
+            // a run that keeps talking still reaches the chat once a minute
+            if (lastSyncAt > 0 && System.currentTimeMillis() - lastSyncAt > 60_000L) root.post(syncTask); else root.postDelayed(syncTask, 25000);
+        }
         String all = lines.toString();
         int cut = Math.max(0, all.length() - 600);
         log.setText(all.substring(cut));
@@ -1854,7 +1860,10 @@ public class SallaWebActivity extends Activity {
         }
     };
 
+    private long runEndedAt;
     private void startRun() {
+        // one clock for the whole job (list → tracking → courier): a new one only after a real pause
+        if (!running && (runEndedAt == 0 || System.currentTimeMillis() - runEndedAt > 20_000L)) Bubble.clockAt = System.currentTimeMillis();
         running = true;
         lastSign = System.currentTimeMillis();
         root.removeCallbacks(watch); root.postDelayed(watch, 15000);
@@ -1870,6 +1879,7 @@ public class SallaWebActivity extends Activity {
     /** an order (or any run) going on right now */
     static boolean busy() { SallaWebActivity a = live; return a != null && a.running; }
     private void endRun() {
+        if (running) runEndedAt = System.currentTimeMillis();
         running = false;
         RunService.stop(this);
         // the page stays up a minute more (the invoice and label are still being made), then back to its screen

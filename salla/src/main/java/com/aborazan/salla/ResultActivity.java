@@ -17,6 +17,8 @@ import static com.aborazan.salla.Ui.*;
 /** 🧰 a tool's result, laid out like a WhatsApp message: copy it, or send it on WhatsApp. */
 public class ResultActivity extends Activity {
     static void show(Context c, String title, String text) {
+        String tk = Bubble.took();
+        if (!tk.isEmpty()) text = text + "\n\n" + tk;
         c.startActivity(new Intent(c, ResultActivity.class).putExtra("t", title).putExtra("m", text)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
     }

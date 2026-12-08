@@ -73,6 +73,16 @@ public class Bubble extends AccessibilityService {
         }
     };
 
+    // ⏱ the run's clock: set when a run starts, shown beside the percent with the time still to go
+    static volatile long clockAt;
+    static String mmss(long ms) { long s = Math.max(0, ms / 1000); return (s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60); }
+    static String took() {
+        if (clockAt == 0) return "";
+        long s = (System.currentTimeMillis() - clockAt) / 1000;
+        if (s <= 0 || s > 3 * 3600) return "";
+        return "⏱ " + (s >= 60 ? (s / 60) + " د " : "") + (s % 60) + " ث";
+    }
+
     /** pct = done so far; next = the step under way. pct 100 → done (no = order number); pct < 0 → stopped there. */
     static void progress(int pct, String next) {
         Bubble b = instance;
@@ -164,7 +174,8 @@ public class Bubble extends AccessibilityService {
         if (pct >= 100) {
             h.removeCallbacks(creep);
             chip.setBackground(round(this, 0xFF2E7D5B, 16));
-            chip.setText("✅ تم" + (next == null || next.isEmpty() ? "" : " " + next));
+            String tk = took();
+            chip.setText("✅ تم" + (next == null || next.isEmpty() ? "" : " " + next) + (tk.isEmpty() ? "" : " — " + tk));
             h.postDelayed(hideChip, 8000);
             return;
         }
@@ -177,7 +188,13 @@ public class Bubble extends AccessibilityService {
     private void paintChip() {
         if (chip == null) return;
         chip.setBackground(round(this, TEAL, 16));
-        chip.setText("⏳ " + chipPct + "٪" + (chipNext.isEmpty() ? "" : " — " + chipNext));
+        String clock = "";
+        if (clockAt > 0) {
+            long el = System.currentTimeMillis() - clockAt;
+            clock = " — " + mmss(el) + " ⏱";
+            if (chipPct >= 5 && el > 15000) clock += " — باقي " + Math.max(1, Math.round(el * (100.0 - chipPct) / chipPct / 60000.0)) + " د تقريبًا";
+        }
+        chip.setText("⏳ " + chipPct + "٪" + clock + (chipNext.isEmpty() ? "" : " — " + chipNext));
     }
 
     private final Runnable hideChip = () -> {

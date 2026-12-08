@@ -1854,15 +1854,11 @@
     return await openOrder(no);
   }
   // the order page closed by its own ✕ (Escape alone often leaves it open)
+  // the order page closed the old way (Escape, as before 17.64); true = closed
   async function closeOrder() {
-    for (var k = 0; k < 3 && orderDialog(); k++) {
-      var od = orderDialog();
-      var x = all(od).filter(function (e) { return clickable(e) && vis(e) && (/close|إغلاق|اغلاق/i.test((e.getAttribute('aria-label') || '') + ' ' + (e.getAttribute('title') || '')) || (!clean(e.innerText) && /close|cancel|sicon-cancel|times|x-mark/i.test(String(e.className || '') + ' ' + (e.innerHTML || '').slice(0, 200)))); })[0];
-      if (x) x.click(); else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      if (await until(function () { return orderDialog() ? null : 1; }, 2500, null)) return true;
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      await sleep(700);
-    }
+    for (var k = 0; k < 4 && orderDialog(); k++) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(900); }
+    // opened as its own page (/orders/<id>): back to the list the way the phone's Back would
+    if (orderDialog() && /\/orders\/\d+/.test(location.pathname)) { history.back(); await until(function () { return orderDialog() ? null : 1; }, 4000, null); }
     return !orderDialog();
   }
   function orderDialog() { return all().filter(function (e) { return e.getAttribute && e.getAttribute('role') == 'dialog' && vis(e) && clean(e.innerText).indexOf('تفاصيل الطلب') >= 0; }).pop() || null; }
@@ -1888,7 +1884,8 @@
       var cur = [].slice.call(document.querySelectorAll('li')).filter(function (e) { return vis(e) && clean(e.innerText).indexOf('#' + no) >= 0; })[0];
       if (cur) { li = cur; h = [].slice.call(li.querySelectorAll('*')).filter(function (e) { return e.children.length == 0 && clean(e.textContent).indexOf('#' + no) >= 0; })[0] || li; }
       await ways[w]();
-      if (await until(function () { return orderView(no); }, 8000, null)) { await sleep(2000); return true; }
+      var wait = window.__slowOpen ? 25000 : 8000; window.__slowOpen = 0;
+      if (await until(function () { return orderView(no); }, wait, null)) { await sleep(2000); return true; }
       L('ضغطت وما انفتح #' + no);
     }
     return false;
@@ -2853,13 +2850,14 @@
       for (var i = 0; i < nos.length; i++) {
         var no = nos[i];
         try { Pilot.progress(Math.round(i * 60 / nos.length), 'تتبع #' + no); } catch (e) {}
-        if (orderDialog() && !(await closeOrder())) {
+        if (orderDialog() && !(await closeOrder()) && !(await until(function () { return orderDialog() ? null : 1; }, 3000, null))) {
           // the last order's page won't close: searching under it hangs Salla — the app reloads the page and goes on from here
           L('⚠️ صفحة الطلب ما تسكّرت — أعيد فتح سلة');
           try { Pilot.trackStuck(String(tok || '')); } catch (e) {}
           return;
         }
         try { Pilot.trackAt(String(tok || ''), no); } catch (e) {}
+        if (i == 0) window.__slowOpen = 1;
         L('🔎 ' + (i + 1) + ' من ' + nos.length + ': #' + no);
         var opened = await openOrder(no);
         if (!opened) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(1500); opened = await openOrder(no); }
@@ -2873,11 +2871,11 @@
         var sp = shipPanel(no), tx = sp ? clean(sp.innerText) : '';
         var trk = (tx.match(/\b(\d{8,})\b/) || [])[1] || '';
         var cr = /DHL/i.test(tx) ? 'DHL' : /أرامكس|ارامكس|aramex/i.test(tx) ? 'أرامكس' : /سمسا|smsa/i.test(tx) ? 'سمسا' : '';
-        if (!labelIssued(no) || !trk) got({ no: no, courier: cr, why: 'ما لها بوليصة/رقم تتبع في سلة' });
+        if (!trk || (!labelIssued(no) && !cr)) got({ no: no, courier: cr, why: 'ما لها بوليصة/رقم تتبع في سلة' });
         else got({ no: no, courier: cr, trk: trk });
         L('#' + no + ' — ' + (cr || '؟') + ' ' + (trk || 'بدون رقم تتبع'));
-        await closeOrder();
-        await sleep(500);
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await sleep(1000);
       }
     } catch (e) { list.push({ no: '', why: String(e) }); }
     finally { keepT0 = false; SLOW = 1; }
