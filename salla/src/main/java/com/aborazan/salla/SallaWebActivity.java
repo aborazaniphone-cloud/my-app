@@ -1117,7 +1117,97 @@ public class SallaWebActivity extends Activity {
             return;
         }
         note("🔎 يقرأ صفحات التتبع: " + trackItems.length());
-        nextTrack();
+        // one courier page for many numbers (10 a time); whatever it can't tell goes one by one after
+        java.util.Map<String, java.util.List<org.json.JSONObject>> by = new java.util.LinkedHashMap<>();
+        trackSingles = new org.json.JSONArray();
+        for (int k = 0; k < trackItems.length(); k++) {
+            org.json.JSONObject it = trackItems.optJSONObject(k);
+            if (it == null) continue;
+            String cr = it.optString("courier");
+            if (!it.optString("why").isEmpty() || trackReadUrl(cr, "x").isEmpty()) { trackSingles.put(it); continue; }
+            java.util.List<org.json.JSONObject> l = by.get(cr);
+            if (l == null) by.put(cr, l = new java.util.ArrayList<>());
+            l.add(it);
+        }
+        trackBatches = new java.util.ArrayList<>();
+        for (java.util.List<org.json.JSONObject> l : by.values())
+            for (int k = 0; k < l.size(); k += 10) trackBatches.add(l.subList(k, Math.min(l.size(), k + 10)));
+        batchIdx = 0;
+        nextBatch();
+    }
+
+    private java.util.List<java.util.List<org.json.JSONObject>> trackBatches;
+    private org.json.JSONArray trackSingles;
+    private int batchIdx;
+
+    private void ensureTrackWeb() {
+        if (trackWeb != null) return;
+        trackWeb = new WebView(this);
+        trackWeb.getSettings().setJavaScriptEnabled(true);
+        trackWeb.getSettings().setDomStorageEnabled(true);
+        trackWeb.getSettings().setUseWideViewPort(true);
+        trackWeb.getSettings().setLoadWithOverviewMode(true);
+        root.addView(trackWeb, new LinearLayout.LayoutParams(1, 1));
+    }
+
+    /** one page, many numbers: each number's own part of the page (up to the next number) is read */
+    private void nextBatch() {
+        if (batchIdx >= trackBatches.size()) {
+            trackItems = trackSingles; trackIdx = 0;
+            if (trackItems.length() > 0) note("🔎 واحد واحد: " + trackItems.length());
+            nextTrack();
+            return;
+        }
+        final java.util.List<org.json.JSONObject> b = trackBatches.get(batchIdx++);
+        final String cr = b.get(0).optString("courier");
+        final String[] trks = new String[b.size()];
+        for (int k = 0; k < trks.length; k++) trks[k] = b.get(k).optString("trk");
+        final String url = trackReadUrl(cr, android.text.TextUtils.join(",", trks));
+        note("🔎 " + cr + ": " + trks.length + " رقم في صفحة وحدة");
+        Bubble.progress(60 + 30 * batchIdx / Math.max(1, trackBatches.size()), "تتبع " + cr + " (" + trks.length + ")");
+        ensureTrackWeb();
+        final int tok = ++trackToken;
+        final long t0 = System.currentTimeMillis();
+        final String[][] got = new String[trks.length][];
+        trackWeb.setWebViewClient(new WebViewClient());
+        trackWeb.loadUrl(url);
+        final Runnable[] poll = new Runnable[1];
+        poll[0] = () -> {
+            if (tok != trackToken) return;
+            trackWeb.evaluateJavascript("(function(){return document.body?document.body.innerText.slice(0,120000):''})()", v -> {
+                if (tok != trackToken) return;
+                String text = "";
+                try { text = new org.json.JSONArray("[" + v + "]").getString(0); } catch (Exception ignored) {}
+                int left = 0;
+                for (int k = 0; k < trks.length; k++) {
+                    if (got[k] != null && !got[k][0].equals("trn")) continue;
+                    // every place the number shows; its part ends where another number starts
+                    for (int at = text.indexOf(trks[k]); at >= 0; at = text.indexOf(trks[k], at + 1)) {
+                        int end = Math.min(text.length(), at + 4000);
+                        for (String o : trks) { if (o.equals(trks[k])) continue; int e = text.indexOf(o, at + 1); if (e > at && e < end) end = e; }
+                        String[] c = classify(text.substring(at, end));
+                        if (!c[0].isEmpty() && !c[0].equals("nf") && !c[0].equals("block")) { got[k] = c; if (!c[0].equals("trn")) break; }
+                    }
+                    if (got[k] == null) left++;
+
+                }
+                long el = System.currentTimeMillis() - t0;
+                boolean done = (left == 0 && el > 8000) || el > 45000;
+                if (!done) { root.postDelayed(poll[0], 2500); return; }
+                trackToken++;
+                int n = 0;
+                for (int k = 0; k < trks.length; k++) {
+                    org.json.JSONObject it = b.get(k);
+                    if (got[k] == null) { trackSingles.put(it); continue; }
+                    n++;
+                    trackRes.add(new String[]{it.optString("no"), got[k][0], got[k][1], cr, trks[k]});
+                    note("#" + it.optString("no") + " → " + got[k][0] + " " + got[k][1]);
+                }
+                note("🔎 " + cr + ": انقرأ " + n + " من " + trks.length + " في " + (el / 1000) + " ث" + (n < trks.length ? " — الباقي واحد واحد" : ""));
+                root.postDelayed(this::nextBatch, 800);
+            });
+        };
+        root.postDelayed(poll[0], 5000);
     }
 
     private void nextTrack() {
@@ -1129,14 +1219,7 @@ public class SallaWebActivity extends Activity {
         String url = trackReadUrl(cr, trk);
         if (url.isEmpty()) { trackRes.add(new String[]{no, "x", "ما عرفت شركة الشحن", cr, trk}); nextTrack(); return; }
         note("🔎 #" + no + " — " + cr + " " + trk);
-        if (trackWeb == null) {
-            trackWeb = new WebView(this);
-            trackWeb.getSettings().setJavaScriptEnabled(true);
-            trackWeb.getSettings().setDomStorageEnabled(true);
-            trackWeb.getSettings().setUseWideViewPort(true);
-            trackWeb.getSettings().setLoadWithOverviewMode(true);
-            root.addView(trackWeb, new LinearLayout.LayoutParams(1, 1));
-        }
+        ensureTrackWeb();
         final int tok = ++trackToken;
         final long t0 = System.currentTimeMillis();
         final String[] last = {""};
