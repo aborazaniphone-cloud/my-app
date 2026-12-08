@@ -82,6 +82,7 @@ public class NoticeActivity extends Activity {
         String t = readReport(this);
         if (t.isEmpty()) { android.widget.Toast.makeText(this, "⛔ ما فيه سجل محفوظ", android.widget.Toast.LENGTH_LONG).show(); return; }
         if (!t.contains("\nURL ")) t += "\n\n(الصفحة ما انقرت — ممكن ما تكون جاهزة)";
+        LogSync.put(this, LogSync.path(this, System.currentTimeMillis(), "مرسل", ""), t);
         android.content.ClipboardManager cb = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         cb.setPrimaryClip(android.content.ClipData.newPlainText("سجل الخطأ", t));
         android.widget.Toast.makeText(this, "📋 السجل والصفحة منسوخة — الصقها في المحادثة وأرسل", android.widget.Toast.LENGTH_LONG).show();

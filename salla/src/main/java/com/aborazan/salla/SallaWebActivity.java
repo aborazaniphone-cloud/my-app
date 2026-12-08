@@ -162,7 +162,12 @@ public class SallaWebActivity extends Activity {
     private boolean intlBatch;     // «طلب دولي»: the papers go to his own number, one order after another
     private String intlStaff = "";
 
-    @Override protected void onDestroy() { if (live == this) live = null; super.onDestroy(); }
+    @Override protected void onDestroy() {
+        if (live == this) live = null;
+        if (root != null) root.removeCallbacks(syncTask);
+        if (LogSync.on(this)) syncLog();
+        super.onDestroy();
+    }
 
     /** ⏹ on the progress chip: the order stops where it is; no invoice, nothing sent. */
     static void cancelRun() {
@@ -212,7 +217,7 @@ public class SallaWebActivity extends Activity {
             orderId = 0;
             pending = "SP.readBatch(" + rnos + "," + org.json.JSONObject.quote(rc == null ? "ارامكس" : rc) + ")";
             startRun();
-            lines.setLength(0);
+            newRunLog();
             note("📖 بيانات طلبات: " + rnos);
             aborted = false; pageRetried = false;
             freshOrders();
@@ -224,7 +229,7 @@ public class SallaWebActivity extends Activity {
             orderId = 0;
             pending = "SP.trackBatch(" + tnos + ")";
             startRun();
-            lines.setLength(0);
+            newRunLog();
             note("🔎 تتبع بوليصات: " + tnos);
             aborted = false; pageRetried = false;
             freshOrders();
@@ -236,7 +241,7 @@ public class SallaWebActivity extends Activity {
             orderId = 0;
             pending = "SP.cancelBatch(" + cnos + ")";
             startRun();
-            lines.setLength(0);
+            newRunLog();
             note("🚫 إلغاء بوليصات: " + cnos);
             aborted = false; pageRetried = false;
             freshOrders();
@@ -250,7 +255,7 @@ public class SallaWebActivity extends Activity {
             orderId = 0;
             pending = "SP.labelsBatch(" + lnos + ")";
             startRun();
-            lines.setLength(0);
+            newRunLog();
             note("🖨️ بوليصات: " + lnos);
             aborted = false; pageRetried = false;
             freshOrders();
@@ -275,7 +280,7 @@ public class SallaWebActivity extends Activity {
             catch (Exception e) { cfg = "{}"; }
             pending = "SP.intlBatch(" + inos + "," + cfg + ")";
             i.removeExtra("bg"); startRun(); // he watches it: Salla's screen stays in front
-            lines.setLength(0);
+            newRunLog();
             note("🌍 طلبات دولية: " + inos);
             aborted = false; pageRetried = false;
             freshOrders();
@@ -288,7 +293,7 @@ public class SallaWebActivity extends Activity {
             orderId = 0;
             pending = "SP.labelOnly(" + org.json.JSONObject.quote(lno) + ")";
             if (i.getBooleanExtra("bg", false)) { i.removeExtra("bg"); goBack(); }
-            lines.setLength(0);
+            newRunLog();
             note("📦 بوليصة لطلب سابق #" + lno);
             aborted = false; pageRetried = false;
             freshOrders();
@@ -314,7 +319,7 @@ public class SallaWebActivity extends Activity {
             org.json.JSONObject oj = orderJson(this, o, o.paid() ? receiptB64(o) : "");
             if (withLabel) oj.put("label", true);
             pending = "SP.full(" + oj.toString() + ")";
-            lines.setLength(0);
+            newRunLog();
             note("🚀 طلب من الواتساب: " + o.title() + (withLabel || intlLabel ? " + 📦 بوليصة" : ""));
             aborted = false; pageRetried = false;
             freshOrders(); // a fresh orders page first, whatever page he left it on
@@ -395,8 +400,32 @@ public class SallaWebActivity extends Activity {
         else status.setText(done ? "🌐 " + url : "⏳ يفتح…");
     }
 
+    // 📤 by itself: each run's log goes to GitHub 25 s after its last line (the owner's phones only)
+    private long runStamp; private boolean runHasPage; private String synced = "";
+    private final Runnable syncTask = this::syncLog;
+    private void syncLog() {
+        String t = lines.toString();
+        if (t.trim().isEmpty() || (!runHasPage && t.equals(synced))) return;
+        synced = t;
+        String body = runHasPage ? NoticeActivity.readReport(this)
+                : "مساعد الطلبات " + verName() + " — جهاز " + License.code(this) + " — " + Stores.activeName(this) + "\n\n===== السجل =====\n" + t;
+        String first = t.split("\n")[0].replaceAll("^[^\\p{L}]+", "");
+        int c1 = first.indexOf(':'); if (c1 >= 0 && c1 < first.length() - 1) first = first.substring(c1 + 1);
+        boolean stop = runHasPage || t.contains("⛔ وقف") || (t.contains("⛔") && !t.contains("🏁"));
+        LogSync.put(this, LogSync.path(this, runStamp, stop ? "وقف" : "تم", first), body);
+    }
+
+    /** a new run: what is left of the last one goes first */
+    private void newRunLog() {
+        if (root != null) root.removeCallbacks(syncTask);
+        if (LogSync.on(this)) syncLog();
+        lines.setLength(0);
+    }
+
     private void note(String s) {
+        if (lines.length() == 0) { runStamp = System.currentTimeMillis(); runHasPage = false; synced = ""; }
         lines.append(s).append('\n');
+        if (root != null && LogSync.on(this)) { root.removeCallbacks(syncTask); root.postDelayed(syncTask, 25000); }
         String all = lines.toString();
         int cut = Math.max(0, all.length() - 600);
         log.setText(all.substring(cut));
@@ -412,8 +441,8 @@ public class SallaWebActivity extends Activity {
     private class Bridge {
         @JavascriptInterface public void log(String s) { runOnUiThread(() -> note(s)); }
         @JavascriptInterface public void page(String s) { runOnUiThread(() -> {
-            if (reportPage) { reportPage = false; NoticeActivity.writeReport(SallaWebActivity.this, "\n\n===== الصفحة =====\n" + s, true); note("📄 الصفحة انحفظت مع السجل"); }
-            else copy("شكل الصفحة", s);
+            if (reportPage) { reportPage = false; NoticeActivity.writeReport(SallaWebActivity.this, "\n\n===== الصفحة =====\n" + s, true); runHasPage = true; note("📄 الصفحة انحفظت مع السجل"); }
+            else { copy("شكل الصفحة", s); LogSync.put(SallaWebActivity.this, LogSync.path(SallaWebActivity.this, System.currentTimeMillis(), "صفحة", ""), s); }
         }); }
         @JavascriptInterface public void invoice(String no, String id, String info) { runOnUiThread(() -> { invInfo = info; markDone(no); makeInvoice(no, id); }); }
         /** The phone's clipboard text (Android lets the app read it only while it's on screen). */
@@ -529,7 +558,7 @@ public class SallaWebActivity extends Activity {
         int idx = i.getIntExtra("cartIdx", 0);
         String cname = i.getStringExtra("cartName");
         i.removeExtra("follow"); i.removeExtra("followNos"); i.removeExtra("cartIdx"); i.removeExtra("cartName");
-        lines.setLength(0);
+        newRunLog();
         aborted = false; pageRetried = false; orderId = 0; pending = null;
         followKind = kind;
         if (Follow.CARTS.equals(kind)) Follow.clearList(this, kind); // a fresh read: the old list goes
@@ -674,7 +703,7 @@ public class SallaWebActivity extends Activity {
 
     /** Test 3 on the open draft: paid in full, bank transfer, the first account, a receipt picture, save. */
     private void testPayment() {
-        lines.setLength(0);
+        newRunLog();
         note("🧪 الدفع: مدفوع كاملًا + تحويل بنكي + الحساب الأول + إيصال");
         run("SP.payment(" + org.json.JSONObject.quote(receiptB64()) + ")");
     }
@@ -710,7 +739,7 @@ public class SallaWebActivity extends Activity {
                         o.put("phone", ph.getText().toString().trim());
                         o.put("code", cd.getText().toString().trim()); o.put("ship", sh.getText().toString().trim());
                         o.put("receipt", receiptB64());
-                        lines.setLength(0);
+                        newRunLog();
                         note("🚀 طلب كامل");
                         run("SP.full(" + o.toString() + ")");
                     } catch (Exception e) { note("⛔ " + e); }
@@ -738,7 +767,7 @@ public class SallaWebActivity extends Activity {
                 .setTitle("🧪 إنشاء الطلب + الفاتورة")
                 .setMessage("بينشئ طلب حقيقي من المسودة المفتوحة، ويطلع فاتورته PDF.\nلو الطلب منشأ من قبل: يطلع الفاتورة بس.")
                 .setPositiveButton("جرّب", (d, w) -> {
-                    lines.setLength(0);
+                    newRunLog();
                     note("🧪 إنشاء + فاتورة");
                     run("SP.create()");
                 })
@@ -1549,7 +1578,7 @@ public class SallaWebActivity extends Activity {
                 .setTitle("🧪 العنوان")
                 .setItems(modes, (d, i) -> {
                     if (i == 0) {
-                        lines.setLength(0);
+                        newRunLog();
                         note("🧪 العنوان: لا يتطلب شحن");
                         run("SP.address('none','','')");
                         return;
@@ -1573,7 +1602,7 @@ public class SallaWebActivity extends Activity {
                             .setPositiveButton("جرّب", (d2, w) -> {
                                 String c = code.getText().toString().trim(), pr = price.getText().toString().trim();
                                 sp.edit().putString("testCode", c).putString("testShip", pr).apply();
-                                lines.setLength(0);
+                                newRunLog();
                                 note("🧪 العنوان: " + c + " — شحن " + pr);
                                 run("SP.address('ksa'," + org.json.JSONObject.quote(c) + "," + org.json.JSONObject.quote(pr) + ")");
                             })
@@ -1595,7 +1624,7 @@ public class SallaWebActivity extends Activity {
                 .setPositiveButton("جرّب", (d, w) -> {
                     String n = num.getText().toString().trim();
                     getSharedPreferences("web", MODE_PRIVATE).edit().putString("testPhone", n).apply();
-                    lines.setLength(0);
+                    newRunLog();
                     note("🧪 العميل: " + n);
                     run("SP.customer(" + org.json.JSONObject.quote(n) + ")");
                 })
@@ -1666,7 +1695,7 @@ public class SallaWebActivity extends Activity {
                             .setTitle("سعر «" + names[i] + "»")
                             .setView(price)
                             .setPositiveButton("جرّب", (d2, w) -> {
-                                lines.setLength(0);
+                                newRunLog();
                                 note("🧪 المنتجات: الأول ×2 + «" + names[i] + "» بـ " + price.getText());
                                 run("SP.products(" + org.json.JSONObject.quote(names[i]) + "," + org.json.JSONObject.quote(price.getText().toString().trim()) + ")");
                             })
@@ -1679,7 +1708,7 @@ public class SallaWebActivity extends Activity {
 
     /** Light test: «طلب جديد» → the product's button in Salla's list (made visible first) → wait for the draft. Times each part. */
     private void testNewOrder(String product) {
-        lines.setLength(0);
+        newRunLog();
         note("🧪 طلب جديد + «" + product + "»");
         run("SP.test(" + org.json.JSONObject.quote(product) + ")");
     }

@@ -28,6 +28,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         if (!License.gate(this)) return;
+        LogSync.flush(this); // logs that waited for the internet
         getWindow().setStatusBarColor(TEAL2);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
