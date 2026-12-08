@@ -45,10 +45,22 @@ final class Inbox {
         }
     };
 
+    // a command ran on another store: back to his own once the work is over (idle for 90 s, and at least 2 minutes after)
+    private static String backTo; private static long backAt; private static int idle;
+    static void returnTo(Context c, String storeId) { backTo = storeId; backAt = System.currentTimeMillis(); idle = 0; }
+
     private static void look() {
-        if (app == null || inFlight || !LogSync.on(app) || !License.allowed(app)) return;
+        if (app == null) return;
+        if (backTo != null) {
+            if (SallaWebActivity.busy()) idle = 0;
+            else if (++idle >= 3 && System.currentTimeMillis() - backAt > 120_000L) {
+                if (!backTo.equals(Stores.active(app))) Stores.switchTo(app, backTo);
+                backTo = null;
+            }
+        }
+        if (inFlight || !LogSync.on(app) || !License.allowed(app)) return;
         if (!(mainVisible || Bubble.on())) return;
-        if (SallaWebActivity.busy()) return; // one order at a time
+        if (SallaWebActivity.busy() || backTo != null) return; // one thing at a time (and his store back first)
         inFlight = true;
         new Thread(() -> {
             try { take(); } catch (Exception ignored) {} finally { inFlight = false; }

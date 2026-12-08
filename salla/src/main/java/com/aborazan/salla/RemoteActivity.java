@@ -1,36 +1,193 @@
 package com.aborazan.salla;
 
 import android.app.Activity;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
-/** 💬 a message from the Claude chat (Inbox): checked like a WhatsApp one, then run; the result goes back. */
+/**
+ * 💬 a command from the Claude chat (Inbox). Lines starting with «#» say what to do, the rest is an order message:
+ *   #متجر: كسرة عودة       run on this store (switched to, and back after); alone = just switch
+ *   #بوليصة                the order + its shipping label
+ *   #حالة                  the phone's state and settings, back to the chat
+ *   #إعداد: key = value    a setting (store./follow./report./support. as #حالة lists them; store. by default)
+ *   #دولي: 303938048 …     international orders by number;  #شركة: أرامكس
+ *   #بوليصة_رقم: 305023153 a label for an order already made
+ * The answer (and the state after it) goes back to inbox-done/<code>/<id>.txt.
+ */
 public class RemoteActivity extends Activity {
+    private final StringBuilder out = new StringBuilder();
+    private String id;
+
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        String id = getIntent().getStringExtra("id"), text = getIntent().getStringExtra("text");
-        String why = run(text == null ? "" : text.trim());
-        Inbox.reply(id, why);
+        id = getIntent().getStringExtra("id");
+        String text = getIntent().getStringExtra("text");
+        try { handle(text == null ? "" : text.trim()); }
+        catch (Exception e) { say("⛔ " + e); done(); }
+    }
+
+    private void say(String s) { out.append(s).append('\n'); }
+
+    private void done() {
+        Inbox.reply(id, out.toString().trim() + "\n\n" + status(this));
         finish();
     }
 
-    private String run(String t) {
-        if (!License.allowed(this)) return "⛔ الجهاز غير مفعّل";
-        boolean label = false;
-        if (t.startsWith("#بوليصة")) { label = true; t = t.substring("#بوليصة".length()).trim(); }
-        if (t.isEmpty()) return "⛔ الرسالة فاضية";
-        if (Order.isOurConfirmation(t)) return "⛔ هذي رسالة تأكيد، مو رسالة طلب";
-        if (!Store.ready(this)) return "⛔ «إعدادات متجري» ناقصة";
+    private void handle(String all) {
+        if (!License.allowed(this)) { say("⛔ الجهاز غير مفعّل"); done(); return; }
+        String store = null, courier = "", labelNo = null;
+        boolean label = false, wantStatus = false;
+        List<String> intl = new ArrayList<>(), sets = new ArrayList<>();
+        StringBuilder msg = new StringBuilder();
+        for (String raw : all.split("\n")) {
+            String l = raw.trim();
+            if (!l.startsWith("#")) { msg.append(raw).append('\n'); continue; }
+            String k = l.substring(1).trim(), v = "";
+            int c = k.indexOf(':');
+            if (c >= 0) { v = k.substring(c + 1).trim(); k = k.substring(0, c).trim(); }
+            switch (k) {
+                case "متجر": store = v; break;
+                case "بوليصة": label = true; break;
+                case "حالة": wantStatus = true; break;
+                case "إعداد": case "اعداد": sets.add(v); break;
+                case "دولي": for (String n : v.split("[\\s,،]+")) if (n.replaceAll("\\D", "").length() >= 5) intl.add(n.replaceAll("\\D", "")); break;
+                case "شركة": courier = v; break;
+                case "بوليصة_رقم": labelNo = v.replaceAll("\\D", ""); break;
+                default: say("⚠️ أمر ما أعرفه: #" + k);
+            }
+        }
+        String fMsg = msg.toString().trim();
+        boolean work = !fMsg.isEmpty() || !intl.isEmpty() || (labelNo != null && !labelNo.isEmpty());
+
+        // the store first (Salla's screen closes and opens again on it)
+        String back = null;
+        boolean switched = false;
+        if (store != null && !store.isEmpty()) {
+            String sid = storeId(store);
+            if (sid == null) { say("⛔ ما فيه متجر باسم «" + store + "» — المتاجر: " + storeNames()); done(); return; }
+            if (!sid.equals(Stores.active(this))) {
+                if (SallaWebActivity.busy()) { say("⛔ فيه شغل شغّال الحين على «" + Stores.activeName(this) + "» — ما بدّلت"); done(); return; }
+                if (work) back = Stores.active(this);
+                Stores.switchTo(this, sid);
+                switched = true;
+                say("🏪 بدّلت إلى «" + Stores.activeName(this) + "»" + (work ? " (وأرجع بعد ما يخلص)" : ""));
+            } else say("🏪 المتجر «" + Stores.activeName(this) + "»");
+        }
+        for (String s : sets) say(set(s)); // after the switch: on the store the command is for
+
+        if (!work) { if (sets.isEmpty() && store == null && !wantStatus) say("⚠️ ما فيه شي أسويه"); done(); return; }
+        final String fBack = back, fCourier = courier, fLabelNo = labelNo;
+        final boolean fLabel = label;
+        final List<String> fIntl = intl;
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            boolean started;
+            if (fLabelNo != null && !fLabelNo.isEmpty()) started = QuickActivity.startWaybill(this, fLabelNo, "");
+            else if (!fIntl.isEmpty()) started = QuickActivity.startIntl(this, fIntl, false, fCourier, null);
+            else started = order(fMsg, fLabel);
+            if (started) {
+                if (fLabelNo != null && !fLabelNo.isEmpty()) say("🚀 بدأ: بوليصة #" + fLabelNo);
+                else if (!fIntl.isEmpty()) say("🚀 بدأ: طلبات دولية " + fIntl + (fCourier.isEmpty() ? "" : " — " + fCourier));
+                say("السجل يوصل بعد ما يخلص.");
+                if (fBack != null) Inbox.returnTo(this, fBack);
+            } else if (fBack != null) { Stores.switchTo(this, fBack); say("🏪 رجعت إلى «" + Stores.activeName(this) + "»"); }
+            done();
+        }, switched ? 2000 : 0); // after a switch: Salla's old screen closes first
+    }
+
+    private boolean order(String t, boolean label) {
+        if (Order.isOurConfirmation(t)) { say("⛔ هذي رسالة تأكيد، مو رسالة طلب"); return false; }
+        if (!Store.ready(this)) { say("⛔ «إعدادات متجري» ناقصة"); return false; }
         Order o = Order.receive(this, t);
-        if (!o.missing().isEmpty()) return "⛔ الطلب ناقص: " + String.join(" و", o.missing());
+        if (!o.missing().isEmpty()) { say("⛔ الطلب ناقص: " + String.join(" و", o.missing())); return false; }
         Order dup = Order.prefs(this).getBoolean("noDup", false) ? Order.sameAs(this, o) : null;
-        if (dup != null) return "⛔ هذا الطلب انضاف من قبل #" + dup.sallaNo + " (منع التكرار شغّال)";
-        if ((o.intl() || o.needsShipping()) && o.courierFor(this).isEmpty()) return "⛔ ما تحددت شركة الشحن";
-        if (label && !o.paid() && !o.cod()) return "⛔ الطلب غير مدفوع، ما تنطلع له بوليصة";
+        if (dup != null) { say("⛔ هذا الطلب انضاف من قبل #" + dup.sallaNo + " (منع التكرار شغّال)"); return false; }
+        if ((o.intl() || o.needsShipping()) && o.courierFor(this).isEmpty()) { say("⛔ ما تحددت شركة الشحن"); return false; }
+        if (label && !o.paid() && !o.cod()) { say("⛔ الطلب غير مدفوع، ما تنطلع له بوليصة"); return false; }
         String no = SallaWebActivity.unsupported(o);
-        if (no != null) return "⛔ " + no;
-        if (!QuickActivity.startInSalla(this, o, label)) return "⛔ ما بدأ الطلب";
-        return "🚀 بدأ" + (label ? " (طلب + بوليصة)" : "") + " — " + Stores.activeName(this) + "\n" + QuickActivity.summary(o)
-                + "\n\nالسجل يوصل بعد ما يخلص.";
+        if (no != null) { say("⛔ " + no); return false; }
+        if (!QuickActivity.startInSalla(this, o, label)) { say("⛔ ما بدأ الطلب"); return false; }
+        say("🚀 بدأ" + (label ? " (طلب + بوليصة)" : "") + " — " + Stores.activeName(this) + "\n" + QuickActivity.summary(o));
+        return true;
+    }
+
+    // ---------- stores
+    private String storeId(String name) {
+        String want = Order.norm(name);
+        JSONArray a = Stores.all(this);
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject s = a.optJSONObject(i); if (s == null) continue;
+            String n = Order.norm(s.optString("name"));
+            if (!n.isEmpty() && !want.isEmpty() && (n.equals(want) || n.contains(want) || want.contains(n))) return s.optString("id");
+        }
+        return null;
+    }
+    private String storeNames() {
+        JSONArray a = Stores.all(this); List<String> n = new ArrayList<>();
+        for (int i = 0; i < a.length(); i++) { JSONObject s = a.optJSONObject(i); if (s != null) n.add(s.optString("name")); }
+        return String.join("، ", n);
+    }
+
+    // ---------- settings
+    private static SharedPreferences file(Context c, String which) {
+        if ("support".equals(which)) return c.getSharedPreferences("support", MODE_PRIVATE);
+        if ("follow".equals(which)) return Follow.p(c);
+        if ("report".equals(which)) return Report.p(c);
+        return Order.prefs(c);
+    }
+    private static boolean hidden(String k) { return "orders".equals(k); }
+
+    private String set(String line) {
+        int eq = line.indexOf('=');
+        if (eq <= 0) return "⛔ الإعداد لازم يكون «المفتاح = القيمة»: " + line;
+        String key = line.substring(0, eq).trim(), val = line.substring(eq + 1).trim();
+        String which = "store";
+        int dot = key.indexOf('.');
+        if (dot > 0 && key.substring(0, dot).matches("support|follow|report|store")) { which = key.substring(0, dot); key = key.substring(dot + 1); }
+        if (hidden(key)) return "⛔ «" + key + "» ما ينعدل من هنا";
+        SharedPreferences p = file(this, which);
+        Object old = p.getAll().get(key);
+        SharedPreferences.Editor e = p.edit();
+        try {
+            if (old instanceof Boolean) e.putBoolean(key, val.matches("(?i)true|1|نعم|شغّال|شغال|on"));
+            else if (old instanceof Integer) e.putInt(key, Integer.parseInt(val));
+            else if (old instanceof Long) e.putLong(key, Long.parseLong(val));
+            else if (old instanceof Float) e.putFloat(key, Float.parseFloat(val));
+            else e.putString(key, val);
+        } catch (NumberFormatException x) { return "⛔ «" + key + "» يبي رقم: " + val; }
+        e.commit();
+        return "⚙️ " + which + "." + key + ": " + (old == null ? "(جديد)" : "«" + old + "»") + " ← «" + p.getAll().get(key) + "»";
+    }
+
+    /** what the chat sees: the phone, the stores, the settings */
+    static String status(Context c) {
+        StringBuilder s = new StringBuilder("===== حالة الجهاز =====\n");
+        String ver = "؟";
+        try { ver = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (Exception ignored) {}
+        s.append("الجهاز: ").append(License.code(c)).append(" — نسخة ").append(ver).append('\n');
+        s.append("المتجر المفتوح: ").append(Stores.activeName(c)).append('\n');
+        JSONArray a = Stores.all(c);
+        for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o != null) s.append("  • ").append(o.optString("name")).append('\n'); }
+        s.append("فيه شغل الحين: ").append(SallaWebActivity.busy() ? "نعم" : "لا").append('\n');
+        String[][] files = {{"store", "إعدادات المتجر المفتوح"}, {"follow", "المتابعة"}, {"report", "التقارير"}, {"support", "الدعم"}};
+        for (String[] f : files) {
+            s.append("\n===== ").append(f[1]).append(" (").append(f[0]).append(".) =====\n");
+            for (Map.Entry<String, ?> en : new TreeMap<>(file(c, f[0]).getAll()).entrySet()) {
+                if (hidden(en.getKey())) continue;
+                String v = String.valueOf(en.getValue());
+                if (v.length() > 160) v = v.substring(0, 160) + "…";
+                s.append(en.getKey()).append(" = ").append(v.replace('\n', ' ')).append('\n');
+            }
+        }
+        return s.toString();
     }
 }
