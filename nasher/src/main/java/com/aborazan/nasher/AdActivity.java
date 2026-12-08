@@ -145,7 +145,7 @@ public class AdActivity extends Activity {
         // 🌐 where it is up: Haraj and the other sites
         LinearLayout c5 = card(this);
         c5.addView(tv(this, "🌐 المواقع", 15, INK, true));
-        c5.addView(tv(this, "النشر الآلي في حراج بس للحين. المواقع الثانية: افتحها من هنا وسجّل دخولك مرة وحدة، وإذا نشرته فيها الصق رابطه عشان أتابعه.", 12, MUTED, false));
+        c5.addView(tv(this, "«🚀 انشر» ينشره في الموقع بخطواته. أول مرة في كل موقع تختار أنت القسم والمدينة وتضغط نشر، وأنا أعبّي الباقي وأتعلم، ومن بعدها أنشر لحالي.", 12, MUTED, false));
         sitesBox = new LinearLayout(this);
         sitesBox.setOrientation(LinearLayout.VERTICAL);
         c5.addView(sitesBox);
@@ -178,14 +178,53 @@ public class AdActivity extends Activity {
             r.setLayoutParams(wrap(8));
             r.addView(tv(this, txt, 13, INK, false), new LinearLayout.LayoutParams(0, -2, 1));
             LinearLayout.LayoutParams b1 = new LinearLayout.LayoutParams(dp(this, 72), dp(this, 38)); b1.setMarginStart(dp(this, 6));
-            r.addView(button(this, "🌐 افتح", PALE, INK, v -> startActivity(new Intent(this, HarajActivity.class)
-                    .putExtra(HarajActivity.EXTRA_OPEN, url.startsWith("http") ? url : st.home))), b1);
+            if (!haraj && !up && !ad.sold())
+                r.addView(button(this, "🚀 انشر", GREEN, WHITE, v -> publishOn(st)), b1);
+            else
+                r.addView(button(this, "🌐 افتح", PALE, INK, v -> startActivity(new Intent(this, HarajActivity.class)
+                        .putExtra(HarajActivity.EXTRA_OPEN, url.startsWith("http") ? url : st.home))), b1);
             if (!haraj) {
                 LinearLayout.LayoutParams b2 = new LinearLayout.LayoutParams(dp(this, 72), dp(this, 38)); b2.setMarginStart(dp(this, 6));
                 r.addView(button(this, "🔗 رابطه", PALE, INK, v -> siteLink(st)), b2);
             }
             sitesBox.addView(r);
         }
+    }
+
+    /** 🚀 on another site: the same check as Haraj, then its learnt steps there (or learn them now, once). */
+    private void publishOn(Sites.Site st) {
+        save(false);
+        if (ad.title.isEmpty() || ad.body.isEmpty()) { Toast.makeText(this, "اكتب العنوان والوصف أول (أو «✍️ رتّب الإعلان»)", Toast.LENGTH_LONG).show(); return; }
+        java.util.List<Checker.Issue> found = issues(this, ad);
+        if (Checker.stops(found)) {
+            new AlertDialog.Builder(this).setTitle("⛔ صلّح الإعلان أول")
+                    .setMessage(Checker.text(found))
+                    .setPositiveButton("✏️ أعدّل", null)
+                    .setNegativeButton("انشر على مسؤوليتي", (d, w) -> publishOnChecked(st)).show();
+            return;
+        }
+        publishOnChecked(st);
+    }
+
+    private void publishOnChecked(Sites.Site st) {
+        Intent go = new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_SITE, st.key);
+        if (Recipes.get(this, ad.stepsFor(st.key)) != null) { startActivity(go.putExtra(HarajActivity.EXTRA_PUBLISH, ad.id)); return; }
+        java.util.List<String> names = Recipes.namesFor(this, st);
+        if (names.isEmpty()) { startActivity(go.putExtra(HarajActivity.EXTRA_TEACH, ad.id)); return; }
+        java.util.List<String> opts = new java.util.ArrayList<>();
+        for (String n : names) opts.add("🧭 " + n);
+        opts.add("🎓 علّمني خطوات جديدة في " + st.name);
+        new AlertDialog.Builder(this).setTitle("🧭 أي خطوات للنشر في " + st.name + "؟")
+                .setItems(opts.toArray(new String[0]), (d, w) -> {
+                    if (w < names.size()) {
+                        ad.stepsFor(st.key, names.get(w));
+                        ad.save(this);
+                        startActivity(go.putExtra(HarajActivity.EXTRA_PUBLISH, ad.id));
+                    } else {
+                        ad.save(this);
+                        startActivity(go.putExtra(HarajActivity.EXTRA_TEACH, ad.id));
+                    }
+                }).show();
     }
 
     private void siteLink(Sites.Site st) {
@@ -376,7 +415,7 @@ public class AdActivity extends Activity {
 
     private void openPublish() {
         if (Recipes.get(this, ad.recipe) == null) {
-            if (Recipes.names(this).isEmpty()) { startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_TEACH, ad.id)); return; }
+            if (Recipes.namesFor(this, Sites.HARAJ).isEmpty()) { startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_TEACH, ad.id)); return; }
             chooseSteps(true);
             return;
         }
@@ -392,7 +431,7 @@ public class AdActivity extends Activity {
 
     /** Which learnt steps this ad uses; or learn new ones; or fill only. go = publish right after. */
     private void chooseSteps(boolean go) {
-        java.util.List<String> names = Recipes.names(this);
+        java.util.List<String> names = Recipes.namesFor(this, Sites.HARAJ);
         java.util.List<String> opts = new java.util.ArrayList<>();
         for (String n : names) opts.add("🧭 " + n);
         opts.add("🎓 علّمني خطوات جديدة (تختار القسم والمدينة مرة، والباقي علي)");

@@ -33,6 +33,17 @@ final class Recipes {
         return out;
     }
 
+    /** The steps learnt on one site: Haraj's have no prefix, the others start with «مستعمل: » and so on. */
+    static List<String> namesFor(Context c, Sites.Site site) {
+        List<String> out = new ArrayList<>();
+        for (String n : names(c)) {
+            boolean other = false;
+            for (Sites.Site s : Sites.others()) if (n.startsWith(Sites.prefix(s))) { other = true; if (s == site) out.add(n); }
+            if (!other && site == Sites.HARAJ) out.add(n);
+        }
+        return out;
+    }
+
     static JSONArray get(Context c, String name) {
         if (name == null || name.isEmpty()) return null;
         try { return new JSONObject(sp(c).getString("all", "{}")).optJSONArray(name); } catch (Exception e) { return null; }

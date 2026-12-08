@@ -41,6 +41,22 @@ final class Sites {
         return null;
     }
 
+    /** A page that is one ad on that site (the page an ad lands on after publishing). */
+    static boolean isAdUrl(Site s, String url) {
+        if (url == null || of(url) != s) return false;
+        if (s == HARAJ) return Ad.isAdUrl(url);
+        String u = url.split("\\?")[0];
+        switch (s.key) {
+            case "mstaml": return u.contains("/product/");                     // mstaml.com/…/product/…
+            case "opensooq": return u.matches(".*/search/\\d{5,}.*");         // sa.opensooq.com/ar/search/283300380
+            case "dubizzle": return u.matches(".*(/ad/|-ID\\d|/\\d{6,}).*");
+            default: return false;
+        }
+    }
+
+    /** «مستعمل: » before the name of steps learnt on that site (Haraj's have none). */
+    static String prefix(Site s) { return s == HARAJ ? "" : s.name + ": "; }
+
     static String[] names() {
         String[] n = new String[ALL.length];
         for (int i = 0; i < ALL.length; i++) n[i] = "🌐 " + ALL[i].name;

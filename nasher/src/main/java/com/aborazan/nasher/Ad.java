@@ -34,6 +34,7 @@ final class Ad {
     long soldAt;
     boolean feePaid;         // 🧮 Haraj's 1% paid
     JSONObject sites = new JSONObject(); // 🌐 its link on the other sites (Sites.others): key → url; none = not up there
+    JSONObject siteSteps = new JSONObject(); // 🌐 the learnt steps it publishes with on the other sites: key → name
     final List<String> photos = new ArrayList<>();
 
     boolean posted() { return POSTED.equals(status); }
@@ -67,6 +68,22 @@ final class Ad {
         try { if (url.isEmpty()) sites.remove(key); else sites.put(key, url); } catch (Exception ignored) {}
     }
 
+    /** The learnt steps it publishes with on a site (Haraj: recipe). */
+    String stepsFor(String key) { return "haraj".equals(key) ? (recipe == null ? "" : recipe) : siteSteps.optString(key); }
+
+    void stepsFor(String key, String name) {
+        if ("haraj".equals(key)) { recipe = name; return; }
+        try { siteSteps.put(key, name); } catch (Exception ignored) {}
+    }
+
+    /** Some ad already has this link on that site. */
+    static boolean knownOn(Context c, Sites.Site s, String url) {
+        if (s == Sites.HARAJ) return known(c, url);
+        String u = url == null ? "" : url.split("\\?")[0];
+        for (Ad a : all(c)) if (!u.isEmpty() && u.equals(a.siteUrl(s.key).split("\\?")[0])) return true;
+        return false;
+    }
+
     /** The other sites it is up on (not Haraj). */
     java.util.List<Sites.Site> upElsewhere() {
         java.util.List<Sites.Site> l = new java.util.ArrayList<>();
@@ -98,7 +115,7 @@ final class Ad {
                     .put("queuedAt", queuedAt).put("slot", slot)
                     .put("comments", comments).put("section", section).put("floor", floor).put("priceAt", priceAt)
                     .put("dropAskedAt", dropAskedAt).put("soldPrice", soldPrice).put("soldAt", soldAt).put("feePaid", feePaid)
-                    .put("sites", sites);
+                    .put("sites", sites).put("siteSteps", siteSteps);
             JSONArray p = new JSONArray();
             for (String s : photos) p.put(s);
             j.put("photos", p);
@@ -133,6 +150,8 @@ final class Ad {
         a.feePaid = j.optBoolean("feePaid");
         JSONObject st = j.optJSONObject("sites");
         a.sites = st == null ? new JSONObject() : st;
+        JSONObject ss = j.optJSONObject("siteSteps");
+        a.siteSteps = ss == null ? new JSONObject() : ss;
         JSONArray p = j.optJSONArray("photos");
         if (p != null) for (int i = 0; i < p.length(); i++) {
             String s = p.optString(i);

@@ -47,7 +47,7 @@ public class HarajActivity extends Activity {
             EXTRA_MARKET = "market", EXTRA_AD = "ad", EXTRA_TEACH = "teach",
             EXTRA_ROUND = "round", EXTRA_AUTO = "auto", EXTRA_VIDEO = "video",
             EXTRA_BUY = "buy", EXTRA_BUY_COUNT = "buyCount", EXTRA_OPEN = "open",
-            EXTRA_EDIT = "edit", EXTRA_NEW_PRICE = "newPrice";
+            EXTRA_EDIT = "edit", EXTRA_NEW_PRICE = "newPrice", EXTRA_SITE = "site";
 
     private WebView web;
     private LinearLayout root;
@@ -374,6 +374,8 @@ public class HarajActivity extends Activity {
         String newPrice = i.getStringExtra(EXTRA_NEW_PRICE);
         i.removeExtra(EXTRA_EDIT); i.removeExtra(EXTRA_NEW_PRICE);
         boolean clock = i.getBooleanExtra(EXTRA_AUTO, false);
+        if (pub != 0 || teach != 0) { Sites.Site ps = Sites.get(String.valueOf(i.getStringExtra(EXTRA_SITE))); pubSite = ps == null ? Sites.HARAJ : ps; }
+        i.removeExtra(EXTRA_SITE);
         i.removeExtra(EXTRA_PUBLISH); i.removeExtra(EXTRA_SOLD); i.removeExtra(EXTRA_TEACH); i.removeExtra(EXTRA_MARKET);
         i.removeExtra(EXTRA_REFRESH_ALL); i.removeExtra(EXTRA_ROUND); i.removeExtra(EXTRA_AUTO);
         if (clock) wake();
@@ -484,13 +486,14 @@ public class HarajActivity extends Activity {
         if (a == null) return;
         adId = id; job = "publish"; filledOnce = false; photoArmed = false; photoNext = 0;
         lines.setLength(0);
-        JSONArray steps = Recipes.get(this, a.recipe);
+        String rn = a.stepsFor(pubSite.key);
+        JSONArray steps = Recipes.get(this, rn);
         if (steps != null && steps.length() > 0) {
             playSteps = steps; playNext = 0; playing = true; photosGiven = false; published = false;
-            note("🚀 نشر تلقائي: " + a.title + " — بخطوات «" + a.recipe + "» (" + steps.length() + " خطوة)");
+            note("🚀 نشر تلقائي في " + pubSite.name + ": " + a.title + " — بخطوات «" + rn + "» (" + steps.length() + " خطوة)");
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            armTimeout(60_000, () -> playStopped(playNext, "حراج ما فتح خلال دقيقة"));
-            web.loadUrl(HOME);
+            armTimeout(60_000, () -> playStopped(playNext, pubSite.name + " ما فتح خلال دقيقة"));
+            web.loadUrl(pubSite.home);
             return;
         }
         // no learnt steps yet: this first one is published while learning
@@ -525,15 +528,15 @@ public class HarajActivity extends Activity {
     private void watchUrl(String url) {
         if (url == null || url.equals(lastUrl)) return;
         lastUrl = url;
-        if (recording && Ad.isAdUrl(url) && !Ad.known(this, url) && published) {
+        if (recording && isPubAd(url) && !Ad.knownOn(this, pubSite, url) && published) {
             web.postDelayed(() -> finishTeach(url), 1500);
             return;
         }
-        if ("publish".equals(job) && published && Ad.isAdUrl(url) && !Ad.known(this, url)) {
+        if ("publish".equals(job) && published && isPubAd(url) && !Ad.knownOn(this, pubSite, url)) {
             web.postDelayed(() -> keepLink(url), 1200);
             return;
         }
-        if ("publish".equals(job) && filledOnce && Ad.isAdUrl(url) && !Ad.known(this, url)) {
+        if ("publish".equals(job) && filledOnce && isPubAd(url) && !Ad.knownOn(this, pubSite, url)) {
             web.postDelayed(() -> saveLink(url, false), 1500);
         }
     }
@@ -541,16 +544,15 @@ public class HarajActivity extends Activity {
     private void saveLink(String url, boolean asked) {
         Ad a = Ad.get(this, adId);
         if (a == null) return;
-        if (!Ad.isAdUrl(url)) { Toast.makeText(this, "افتح صفحة الإعلان نفسه في حراج أول", Toast.LENGTH_LONG).show(); return; }
-        if (!asked && Ad.key(url).equals(Ad.key(a.harajUrl))) return;
+        if (pubSite == Sites.HARAJ && !Ad.isAdUrl(url)) { Toast.makeText(this, "افتح صفحة الإعلان نفسه في حراج أول", Toast.LENGTH_LONG).show(); return; }
+        if (pubSite != Sites.HARAJ && Sites.of(url) != pubSite) { Toast.makeText(this, "افتح صفحة الإعلان نفسه في " + pubSite.name + " أول", Toast.LENGTH_LONG).show(); return; }
+        if (!asked && pubSite == Sites.HARAJ && Ad.key(url).equals(Ad.key(a.harajUrl))) return;
         new AlertDialog.Builder(this)
-                .setTitle("🔗 هذا إعلانك في حراج؟")
-                .setMessage("«" + a.title + "»\n\n" + url + "\n\nأحفظ الرابط عشان «حدّث الكل» و«انباع» يشتغلون عليه.")
+                .setTitle("🔗 هذا إعلانك في " + pubSite.name + "؟")
+                .setMessage("«" + a.title + "»\n\n" + url + "\n\nأحفظ الرابط عشان أتابعه، و«انباع» يذكّرك فيه.")
                 .setPositiveButton("احفظ", (d, w) -> {
-                    a.harajUrl = url.split("\\?")[0];
-                    boolean fresh = a.postedAt == 0;
-                    a.becamePosted(this);
-                    a.save(this);
+                    boolean fresh = pubSite == Sites.HARAJ && a.postedAt == 0;
+                    storeLink(a, url);
                     if (fresh) Prefs.lastPublish(this, System.currentTimeMillis());
                     note("✅ انحفظ رابط الإعلان");
                     job = ""; adId = 0;
@@ -1046,17 +1048,33 @@ public class HarajActivity extends Activity {
     private boolean recording, published;
     private final List<JSONObject> recSteps = new ArrayList<>();
 
+    /** The site this publishing (or teaching) is on. */
+    private Sites.Site pubSite = Sites.HARAJ;
+
+    private boolean isPubAd(String url) { return Sites.isAdUrl(pubSite, url); }
+
+    /** Steps learnt on another site get its name in front, once. */
+    private static boolean x0(String n, Sites.Site s) { return s != Sites.HARAJ && !n.startsWith(Sites.prefix(s)); }
+
+    /** Its link on the site it was just published on: Haraj also marks it published (status, refresh). */
+    private void storeLink(Ad a, String url) {
+        String u = url.split("\\?")[0];
+        if (pubSite == Sites.HARAJ) { a.harajUrl = u; a.becamePosted(this); }
+        else a.siteUrl(pubSite.key, u);
+        a.save(this);
+    }
+
     private void startTeach(long id) {
         Ad a = Ad.get(this, id);
         if (a == null) return;
         adId = id; job = "teach"; recording = true; published = false; filledOnce = false; photoArmed = false; photoNext = 0;
         recSteps.clear();
         lines.setLength(0);
-        note("🎓 أول مرة: اختر أنت القسم والمدينة، والباقي أعبّيه لحالي. أسجّل كل زر تضغطه.");
-        new AlertDialog.Builder(this).setTitle("🎓 علّمني الخطوات")
-                .setMessage("هذا أول إعلان، فأتعلم منك الخطوات مرة وحدة:\n\n١) اضغط «أضف إعلان»\n٢) اختر القسم والمدينة وكل اللي يطلبه حراج\n٣) العنوان والوصف والسعر والصور والتعهد بالعمولة أعبّيها لحالي أول ما تطلع صفحتها\n٤) اضغط زر النشر\n\nأسجّل كل خطوة، ومن الإعلان الجاي أسويها كلها بدالك.")
+        note("🎓 أول مرة في " + pubSite.name + ": اختر أنت القسم والمدينة، والباقي أعبّيه لحالي. أسجّل كل زر تضغطه.");
+        new AlertDialog.Builder(this).setTitle("🎓 علّمني الخطوات في " + pubSite.name)
+                .setMessage("هذا أول إعلان في " + pubSite.name + "، فأتعلم منك الخطوات مرة وحدة:\n\n١) اضغط «أضف إعلان»\n٢) اختر القسم والمدينة وكل اللي يطلبه " + pubSite.name + "\n٣) العنوان والوصف والسعر والصور أعبّيها لحالي أول ما تطلع صفحتها\n٤) اضغط زر النشر\n\nإذا خلصت وما وقفت لحالي، اضغط «⏹ خلصت — احفظ الخطوات» فوق.\n\nأسجّل كل خطوة، ومن الإعلان الجاي أسويها كلها بدالك.")
                 .setPositiveButton("ابدأ", null).show();
-        web.loadUrl(HOME);
+        web.loadUrl(pubSite.home);
     }
 
     private void addRecStep(String json) {
@@ -1082,10 +1100,8 @@ public class HarajActivity extends Activity {
         Ad a = Ad.get(this, adId);
         if (a == null) { job = ""; buildChips(); return; }
         if (adUrl != null) {
-            a.harajUrl = adUrl.split("\\?")[0];
-            a.becamePosted(this);
-            a.save(this);
-            Prefs.lastPublish(this, System.currentTimeMillis());
+            storeLink(a, adUrl);
+            if (pubSite == Sites.HARAJ) Prefs.lastPublish(this, System.currentTimeMillis());
             note("✅ انحفظ رابط الإعلان");
         }
         JSONArray steps = Recipes.tidy(recSteps, a);
@@ -1093,7 +1109,8 @@ public class HarajActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(this, 20), dp(this, 8), dp(this, 20), 0);
-        android.widget.EditText name = input(this, a.category.isEmpty() ? "قسم " + (Recipes.names(this).size() + 1) : a.category, "اسم الخطوات، مثل: قسم العود", false);
+        final Sites.Site ts = pubSite;
+        android.widget.EditText name = input(this, a.category.isEmpty() ? "قسم " + (Recipes.namesFor(this, ts).size() + 1) : a.category, "اسم الخطوات، مثل: قسم العود", false);
         box.addView(name);
         TextView list = tv(this, "\n" + Recipes.describe(steps) + (Recipes.hasPublish(steps) ? "" : "\n\n⚠️ ما عرفت زر النشر — بيوقف في الآخر وتضغطه أنت."), 13, INK, false);
         box.addView(list);
@@ -1104,14 +1121,15 @@ public class HarajActivity extends Activity {
                 .setCancelable(false)
                 .setPositiveButton("احفظ الخطوات", (d, w) -> {
                     String n = name.getText().toString().trim();
-                    if (n.isEmpty()) n = "قسم " + (Recipes.names(this).size() + 1);
+                    if (n.isEmpty()) n = "قسم " + (Recipes.namesFor(this, ts).size() + 1);
+                    if (x0(n, ts)) n = Sites.prefix(ts) + n; // «مستعمل: قسم العود»
                     Recipes.put(this, n, steps);
                     Ad x = Ad.get(this, adId);
-                    if (x != null) { x.recipe = n; if (x.category.isEmpty()) x.category = n; x.save(this); }
+                    if (x != null) { x.stepsFor(ts.key, n); if (x.category.isEmpty() && ts == Sites.HARAJ) x.category = n; x.save(this); }
                     note("✅ حفظت «" + n + "» — المرة الجاية «🚀 انشر» يسويها كلها");
                     boolean hadVideo = false;
                     for (int k = 0; k < steps.length(); k++) if ("video".equals(steps.optJSONObject(k).optString("kind"))) hadVideo = true;
-                    if (adUrl != null && x != null && x.hasVideo() && !hadVideo) { long vid = x.id; web.postDelayed(() -> startVideo(vid, false), 1500); }
+                    if (adUrl != null && x != null && x.hasVideo() && !hadVideo && ts == Sites.HARAJ) { long vid = x.id; web.postDelayed(() -> startVideo(vid, false), 1500); }
                     job = ""; adId = 0;
                     buildChips();
                 })
@@ -1206,17 +1224,15 @@ public class HarajActivity extends Activity {
     private void keepLink(String url) {
         Ad a = Ad.get(this, adId);
         if (a == null) return;
-        a.harajUrl = url.split("\\?")[0];
-        a.becamePosted(this);
-        a.save(this);
-        Prefs.lastPublish(this, System.currentTimeMillis());
+        storeLink(a, url);
+        if (pubSite == Sites.HARAJ) Prefs.lastPublish(this, System.currentTimeMillis());
         stopPlay();
-        status.setText("✅ انشر الإعلان وانحفظ رابطه");
-        note("✅ انشر «" + a.title + "» وانحفظ رابطه");
+        status.setText("✅ انشر الإعلان في " + pubSite.name + " وانحفظ رابطه");
+        note("✅ انشر «" + a.title + "» في " + pubSite.name + " وانحفظ رابطه");
         Toast.makeText(this, "✅ انشر الإعلان", Toast.LENGTH_LONG).show();
         job = ""; adId = 0; published = false;
         buildChips();
-        if (a.hasVideo()) { long vid = a.id; web.postDelayed(() -> startVideo(vid, true), 2500); return; }
+        if (a.hasVideo() && pubSite == Sites.HARAJ) { long vid = a.id; web.postDelayed(() -> startVideo(vid, true), 2500); return; }
         if (autoMode) endAuto("✅ نشرت «" + a.title + "» من الطابور\n" + Ad.queue(this).size() + " إعلان باقي في الطابور", true);
     }
 
