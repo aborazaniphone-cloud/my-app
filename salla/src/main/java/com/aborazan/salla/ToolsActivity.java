@@ -163,12 +163,22 @@ public class ToolsActivity extends Activity {
     static String pageFor(android.content.Context c, String name) {
         if (name == null || name.isEmpty()) return null;
         JSONArray a = couriers(c);
-        for (int i = 0; i < a.length(); i++) {
-            JSONObject o = a.optJSONObject(i);
-            if (o == null || !name.equals(o.optString("name"))) continue;
-            return o.optString("id").isEmpty() ? "name:" + name : "orders?shipping_company_id[]=" + o.optString("id");
-        }
+        // exact name first, then a loose one («سمسا» ↔ «سمسا إكسبرس» / «SMSA»): a saved id beats Salla's filter
+        String want = loose(name);
+        for (int pass = 0; pass < 2; pass++)
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o == null || o.optString("id").isEmpty()) continue;
+                String n = o.optString("name"), ln = loose(n);
+                boolean hit = pass == 0 ? name.equals(n) : !ln.isEmpty() && !want.isEmpty() && (ln.contains(want) || want.contains(ln));
+                if (hit) return "orders?shipping_company_id[]=" + o.optString("id");
+            }
         return "name:" + name;
+    }
+    private static String loose(String s) {
+        String t = (s == null ? "" : s).toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("[أإآ]", "ا").replace('ة', 'ه').replace('ى', 'ي').replaceAll("[\\s\\-_.ـ]+", "");
+        return t.replace("smsa", "سمسا").replace("aramex", "ارامكس").replace("express", "").replace("اكسبرس", "").replace("إكسبرس", "");
     }
     private ArrayAdapter<String> adapter(String[] items) {
         ArrayAdapter<String> ad = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, items);
