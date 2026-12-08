@@ -2,10 +2,13 @@ package com.aborazan.tasmee;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.media.AudioManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -13,31 +16,45 @@ import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * تسميع: the Quran recitation page (assets/web) in a WebView, served from
- * https://tasmee.local/ so fetch() works, plus the phone's own Arabic speech
- * recognition through the TasmeeNative bridge.
+ * https://tasmee.local/ so fetch(), modules, WASM and the microphone work (a secure origin).
+ *
+ * Voice: the page runs the tilawa engine (a model trained on Quran recitation) on the
+ * microphone through getUserMedia; this class grants that. If tilawa can't load, the page
+ * falls back to the phone's Google speech recognizer through the TasmeeNative bridge.
  */
 public class MainActivity extends Activity {
     private static final String HOST = "tasmee.local";
     private static final int REQ_MIC = 1;
+    private static final int REQ_WEB_MIC = 2;
+    private static final int[] BEEP_STREAMS = {
+            AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_SYSTEM, AudioManager.STREAM_MUSIC };
 
     private WebView web;
     private SpeechRecognizer sr;
     private boolean want = false;
+    private boolean muted = false;
+    private ArrayList<String> bias = new ArrayList<>();
+    private PermissionRequest pendingWebMic;
     private final Handler h = new Handler(Looper.getMainLooper());
 
     @Override
@@ -49,6 +66,7 @@ public class MainActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
         s.setTextZoom(100);
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -58,12 +76,20 @@ public class MainActivity extends Activity {
                 String p = u.getPath();
                 if (p == null || p.equals("/") || p.isEmpty()) p = "/index.html";
                 String mime = mime(p);
+                boolean text = mime.startsWith("text") || mime.endsWith("json");
+                WebResourceResponse r;
                 try {
                     InputStream in = getAssets().open("web" + p);
-                    return new WebResourceResponse(mime, mime.startsWith("font") ? null : "utf-8", in);
+                    r = new WebResourceResponse(mime, text ? "utf-8" : null, in);
                 } catch (IOException e) {
-                    return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
+                    r = new WebResourceResponse("text/plain", "utf-8", 404, "Not Found",
+                            null, new ByteArrayInputStream(new byte[0]));
                 }
+                Map<String, String> hd = new HashMap<>();
+                hd.put("Access-Control-Allow-Origin", "*");
+                hd.put("Cache-Control", "no-cache");
+                r.setResponseHeaders(hd);
+                return r;
             }
 
             @Override
@@ -72,6 +98,24 @@ public class MainActivity extends Activity {
                 if (HOST.equals(u.getHost())) return false;
                 try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) { }
                 return true;
+            }
+        });
+        // getUserMedia from the page (tilawa): grant the microphone once Android allows it
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(PermissionRequest r) {
+                runOnUiThread(() -> {
+                    boolean audio = false;
+                    for (String res : r.getResources())
+                        if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res)) audio = true;
+                    if (!audio || !HOST.equals(r.getOrigin().getHost())) { r.deny(); return; }
+                    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                        r.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                    } else {
+                        pendingWebMic = r;
+                        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_WEB_MIC);
+                    }
+                });
             }
         });
         web.addJavascriptInterface(new Bridge(), "TasmeeNative");
@@ -83,15 +127,25 @@ public class MainActivity extends Activity {
     private static String mime(String p) {
         if (p.endsWith(".html")) return "text/html";
         if (p.endsWith(".json")) return "application/json";
-        if (p.endsWith(".js")) return "text/javascript";
+        if (p.endsWith(".js") || p.endsWith(".mjs")) return "text/javascript";
+        if (p.endsWith(".wasm")) return "application/wasm";
         if (p.endsWith(".css")) return "text/css";
         if (p.endsWith(".woff2")) return "font/woff2";
         return "application/octet-stream";
     }
 
-    /** Called from the page: window.TasmeeNative.start() / stop() */
+    /* ---------- fallback: the phone's speech recognizer (Google) ---------- */
+
+    /** Called from the page: TasmeeNative.start(jsonArrayOfUpcomingAyat) / stop() */
     private class Bridge {
-        @JavascriptInterface public void start() { h.post(MainActivity.this::begin); }
+        @JavascriptInterface public void start(String hints) {
+            ArrayList<String> b = new ArrayList<>();
+            try {
+                JSONArray a = new JSONArray(hints);
+                for (int i = 0; i < a.length(); i++) b.add(a.getString(i));
+            } catch (Exception ignored) { }
+            h.post(() -> { bias = b; begin(); });
+        }
         @JavascriptInterface public void stop() { h.post(MainActivity.this::end); }
     }
 
@@ -106,6 +160,7 @@ public class MainActivity extends Activity {
             return;
         }
         want = true;
+        mute(true);
         listen();
         emit("state", "listening");
     }
@@ -113,8 +168,22 @@ public class MainActivity extends Activity {
     private void end() {
         want = false;
         h.removeCallbacksAndMessages(null);
-        if (sr != null) sr.stopListening();
+        if (sr != null) { try { sr.cancel(); } catch (Exception ignored) { } }
+        // unmute after the recognizer's closing beep has passed
+        h.postDelayed(() -> mute(false), 600);
         emit("state", "idle");
+    }
+
+    /** The start/stop beep: its extras are ignored by many recognizers, so the streams are muted while listening. */
+    private void mute(boolean on) {
+        if (muted == on) return;
+        AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        if (am == null) return;
+        for (int st : BEEP_STREAMS) {
+            try { am.adjustStreamVolume(st, on ? AudioManager.ADJUST_MUTE : AudioManager.ADJUST_UNMUTE, 0); }
+            catch (Exception ignored) { } // Do Not Disturb can refuse some streams
+        }
+        muted = on;
     }
 
     private void fresh() {
@@ -133,14 +202,18 @@ public class MainActivity extends Activity {
         i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
-        // recitation has long pauses (madd, breath): wait longer before ending a phrase
+        // recitation has long pauses (madd, breath); many recognizers ignore these, but they cost nothing
         i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L);
         i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L);
+        // Android 13+: lean the recognizer toward the verses being recited
+        if (Build.VERSION.SDK_INT >= 33 && !bias.isEmpty())
+            i.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, bias);
         try {
+            sr.cancel(); // starting while a previous request is open gives ERROR_RECOGNIZER_BUSY
             sr.startListening(i);
         } catch (Exception e) {
             fresh();
-            h.postDelayed(this::listen, 400);
+            h.postDelayed(this::listen, 500);
         }
     }
 
@@ -149,13 +222,14 @@ public class MainActivity extends Activity {
 
         @Override public void onResults(Bundle b) {
             emit("final", first(b));
-            if (want) h.postDelayed(MainActivity.this::listen, 80);
+            if (want) h.postDelayed(MainActivity.this::listen, 100);
         }
 
         @Override public void onError(int err) {
             if (!want) return;
             if (err == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
                 want = false;
+                mute(false);
                 emit("error", "لم يُسمح باستخدام الميكروفون.");
                 emit("state", "idle");
                 return;
@@ -165,8 +239,8 @@ public class MainActivity extends Activity {
                 emit("error", "التعرّف على الصوت يحتاج اتصال إنترنت، أو نزّل اللغة العربية للتعرّف دون اتصال.");
             }
             if (err == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || err == SpeechRecognizer.ERROR_CLIENT) fresh();
-            // silence or no match: just keep listening
-            h.postDelayed(MainActivity.this::listen, 300);
+            // a restart inside onError is refused on many devices: wait a moment (300–800 ms)
+            h.postDelayed(MainActivity.this::listen, 500);
         }
 
         @Override public void onReadyForSpeech(Bundle p) { }
@@ -192,8 +266,17 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        boolean ok = res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED;
+        if (code == REQ_WEB_MIC) {
+            PermissionRequest r = pendingWebMic;
+            pendingWebMic = null;
+            if (r == null) return;
+            if (ok) r.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+            else r.deny();
+            return;
+        }
         if (code != REQ_MIC) return;
-        if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) begin();
+        if (ok) begin();
         else {
             emit("error", "لم يُسمح باستخدام الميكروفون. تقدر تسمح له من إعدادات التطبيق.");
             emit("state", "idle");
@@ -205,6 +288,7 @@ public class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
 
     @Override protected void onDestroy() {
+        mute(false);
         if (sr != null) sr.destroy();
         if (web != null) web.destroy();
         super.onDestroy();
