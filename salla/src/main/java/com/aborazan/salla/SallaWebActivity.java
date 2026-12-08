@@ -1628,7 +1628,12 @@ public class SallaWebActivity extends Activity {
                 web.loadUrl(HOME);
                 return;
             }
-            if (toolsRun) { toolsRun = false; ResultActivity.show(this, "📋 القائمة", Fmt.list(Stores.activeName(this), j.optString("status"), j.optString("filter"), rl)); }
+            if (toolsRun) {
+                toolsRun = false;
+                String res = Fmt.list(Stores.activeName(this), j.optString("status"), j.optString("filter"), rl);
+                if (!j.optString("err").isEmpty()) res += "\n\n⛔ " + j.optString("err");
+                ResultActivity.show(this, "📋 القائمة", res);
+            }
             t.append("📋 «").append(j.optString("status")).append("» — 🏪 ").append(Stores.activeName(this))
                     .append(j.optString("filter").isEmpty() ? "" : " — " + j.optString("filter"))
                     .append(" — العدد في سلة ").append(j.optString("count", "؟")).append(" — قريت ").append(rows == null ? 0 : rows.length());

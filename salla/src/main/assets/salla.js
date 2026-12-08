@@ -2658,7 +2658,11 @@
       function rows() { return [].slice.call(document.querySelectorAll('li')).filter(function (e) { return /#\d{6,}/.test(e.innerText || ''); }); }
       function wanted() { return rows().filter(function (e) { return !labelsOnly || /طباعة بوليصة/.test(e.innerText || ''); }); }
       if (!st || /^(الكل|كل الطلبات)$/.test(st.trim())) {
-        await until(function () { return rows().length ? 1 : null; }, 10000, 'الطلبات');
+        // the «all» tab itself, in case Salla kept another tab open from before (no date, no status)
+        var allTab = all().filter(function (e) { return e.tagName == 'BUTTON' && vis(e) && /^(الكل|جميع الطلبات|كل الطلبات)\s*[0-9٠-٩]*$/.test(clean(e.innerText)); })[0];
+        if (allTab) { out.count = digits(clean(allTab.innerText)).replace(/[^0-9]/g, ''); await press(allTab, 'تبويب الكل'); await sleep(2000); }
+        var got = await until(function () { return rows().length ? 1 : null; }, 20000, 'الطلبات');
+        if (!got) { out.err = 'ما طلعت أي طلبات في صفحة سلة' + (out.filter ? ' (فيه فلتر: ' + out.filter + ')' : ' (يمكن الصفحة ما حمّلت)'); return; }
       } else {
       var want = norm(st);
       var tab = await until(function () {

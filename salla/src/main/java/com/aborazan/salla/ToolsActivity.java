@@ -47,6 +47,10 @@ public class ToolsActivity extends Activity {
         // 📋 a list
         LinearLayout c1 = card(this);
         c1.addView(tv(this, "📋 قائمة طلبات", 16, INK, true));
+        // 🕒 the newest 5, whatever their status or date
+        c1.addView(button(this, "🕒 آخر 5 طلبات", TEAL, WHITE, v ->
+                go(run().putExtra("listStatus", "الكل").putExtra("listLimit", 5).putExtra("listLabels", false), "🕒 يجيب آخر 5 طلبات")), full(this, 48, 8));
+        c1.addView(tv(this, "أو اختر حالة وعدد:", 13, MUTED, false));
         c1.addView(tv(this, "الحالة", 13, MUTED, false));
         listSt = spinner(STATUSES);
         c1.addView(listSt, full(this, 48, 4));
