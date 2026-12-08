@@ -1131,9 +1131,21 @@ public class SallaWebActivity extends Activity {
         }
         trackBatches = new java.util.ArrayList<>();
         for (java.util.List<org.json.JSONObject> l : by.values())
-            for (int k = 0; k < l.size(); k += 10) trackBatches.add(l.subList(k, Math.min(l.size(), k + 10)));
+            for (int k = 0, step = smsa(l.get(0).optString("courier")) ? 20 : 10; k < l.size(); k += step) trackBatches.add(l.subList(k, Math.min(l.size(), k + step)));
         batchIdx = 0;
         nextBatch();
+    }
+
+    private static boolean smsa(String cr) { return cr != null && cr.contains("سمسا"); }
+    // SMSA takes many numbers only in its box (space between them), then «TRACK NOW»
+    private static final String SMSA_FORM = "https://www.smsaexpress.com/en/gb/track-shipment";
+    private static String smsaFill(String nos) {
+        return "(function(){var t=[].slice.call(document.querySelectorAll('textarea,input[type=text],input:not([type])')).filter(function(e){return e.offsetParent&&/track/i.test((e.placeholder||'')+(e.name||'')+(e.id||''))})[0]"
+                + "||[].slice.call(document.querySelectorAll('textarea')).filter(function(e){return e.offsetParent})[0];if(!t)return 'no box';"
+                + "var p=Object.getPrototypeOf(t),d=Object.getOwnPropertyDescriptor(p,'value');if(d&&d.set)d.set.call(t," + org.json.JSONObject.quote(nos) + ");else t.value=" + org.json.JSONObject.quote(nos) + ";"
+                + "t.dispatchEvent(new Event('input',{bubbles:true}));t.dispatchEvent(new Event('change',{bubbles:true}));"
+                + "var b=[].slice.call(document.querySelectorAll('button,a,input[type=submit]')).filter(function(e){return e.offsetParent&&/track\\s*now|تتبع/i.test(e.innerText||e.value||'')})[0];"
+                + "if(!b)return 'no button';b.click();return 'ok'})()";
     }
 
     private java.util.List<java.util.List<org.json.JSONObject>> trackBatches;
@@ -1162,7 +1174,9 @@ public class SallaWebActivity extends Activity {
         final String cr = b.get(0).optString("courier");
         final String[] trks = new String[b.size()];
         for (int k = 0; k < trks.length; k++) trks[k] = b.get(k).optString("trk");
-        final String url = trackReadUrl(cr, android.text.TextUtils.join(",", trks));
+        final boolean form = smsa(cr);
+        final String url = form ? SMSA_FORM : trackReadUrl(cr, android.text.TextUtils.join(",", trks));
+        final boolean[] sent = {!form};
         note("🔎 " + cr + ": " + trks.length + " رقم في صفحة وحدة");
         Bubble.progress(60 + 30 * batchIdx / Math.max(1, trackBatches.size()), "تتبع " + cr + " (" + trks.length + ")");
         ensureTrackWeb();
@@ -1174,6 +1188,15 @@ public class SallaWebActivity extends Activity {
         final Runnable[] poll = new Runnable[1];
         poll[0] = () -> {
             if (tok != trackToken) return;
+            if (!sent[0]) { // the box first: the numbers typed, «TRACK NOW» pressed
+                trackWeb.evaluateJavascript(smsaFill(android.text.TextUtils.join(" ", trks)), r -> {
+                    if (tok != trackToken) return;
+                    if (r != null && r.contains("ok")) { sent[0] = true; note("🔎 سمسا: لصقت " + trks.length + " رقم وضغطت TRACK NOW"); }
+                    else if (System.currentTimeMillis() - t0 > 20000) { sent[0] = true; note("⚠️ سمسا: " + r + " — ما قدرت ألصق الأرقام"); }
+                    root.postDelayed(poll[0], 2500);
+                });
+                return;
+            }
             trackWeb.evaluateJavascript("(function(){return document.body?document.body.innerText.slice(0,120000):''})()", v -> {
                 if (tok != trackToken) return;
                 String text = "";
@@ -1185,25 +1208,34 @@ public class SallaWebActivity extends Activity {
                     for (int at = text.indexOf(trks[k]); at >= 0; at = text.indexOf(trks[k], at + 1)) {
                         int end = Math.min(text.length(), at + 4000);
                         for (String o : trks) { if (o.equals(trks[k])) continue; int e = text.indexOf(o, at + 1); if (e > at && e < end) end = e; }
-                        String[] c = classify(text.substring(at, end));
+                        String seg = text.substring(at, end);
+                        String[] c = classify(seg);
+                        // SMSA's own «Status» line says it best
+                        java.util.regex.Matcher st = java.util.regex.Pattern.compile("(?is)Status\\s*\\n?\\s*(.+?)\\s*\\n\\s*To\\b").matcher(seg);
+                        if (!c[0].isEmpty() && st.find()) c = new String[]{c[0], st.group(1).replaceAll("\\s+", " ").trim()};
                         if (!c[0].isEmpty() && !c[0].equals("nf") && !c[0].equals("block")) { got[k] = c; if (!c[0].equals("trn")) break; }
                     }
                     if (got[k] == null) left++;
 
                 }
                 long el = System.currentTimeMillis() - t0;
-                boolean done = (left == 0 && el > 8000) || el > 45000;
+                boolean done = (left == 0 && el > 8000) || el > (form ? 60000 : 45000);
                 if (!done) { root.postDelayed(poll[0], 2500); return; }
                 trackToken++;
                 int n = 0;
                 for (int k = 0; k < trks.length; k++) {
                     org.json.JSONObject it = b.get(k);
-                    if (got[k] == null) { trackSingles.put(it); continue; }
+                    if (got[k] == null) {
+                        if (form) trackRes.add(new String[]{it.optString("no"), "x", "ما طلع في صفحة سمسا", cr, trks[k]}); // all at once, never one by one
+                        else trackSingles.put(it);
+                        continue;
+                    }
                     n++;
                     trackRes.add(new String[]{it.optString("no"), got[k][0], got[k][1], cr, trks[k]});
                     note("#" + it.optString("no") + " → " + got[k][0] + " " + got[k][1]);
                 }
-                note("🔎 " + cr + ": انقرأ " + n + " من " + trks.length + " في " + (el / 1000) + " ث" + (n < trks.length ? " — الباقي واحد واحد" : ""));
+                note("🔎 " + cr + ": انقرأ " + n + " من " + trks.length + " في " + (el / 1000) + " ث" + (n < trks.length && !form ? " — الباقي واحد واحد" : ""));
+                if (n == 0) note("🔎 الصفحة: " + text.replaceAll("\\s+", " ").substring(0, Math.min(600, text.replaceAll("\\s+", " ").length())));
                 root.postDelayed(this::nextBatch, 800);
             });
         };
