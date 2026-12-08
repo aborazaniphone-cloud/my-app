@@ -2714,9 +2714,41 @@
     await press(h, 'شركة الشحن');
     await sleep(900);
     var acc = h.closest('s-accordion') || h.parentElement;
-    var opener = all(acc).filter(function (e) { return e.getAttribute && e.getAttribute('aria-label') == 'Select dropdown' && vis(e); })[0];
-    if (opener) { await press(opener, 'قائمة الشركات'); await sleep(1200); }
     return { d: d, acc: acc };
+  }
+  // a finger's tap, not only a click: some of Salla's lists listen to pointer/mouse down
+  function tap(el) {
+    var r = rect(el), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].forEach(function (t) {
+      var o = { bubbles: true, composed: true, cancelable: true, clientX: x, clientY: y };
+      try { el.dispatchEvent(t.indexOf('pointer') == 0 ? new PointerEvent(t, o) : new MouseEvent(t, o)); } catch (e) {}
+    });
+  }
+  // the courier list's own <select> (inside Salla's s-select) and the s-select itself
+  function courierSelect(acc) {
+    var host = all(acc).filter(function (e) { return String(e.tagName).toLowerCase() == 's-select'; })[0] || null;
+    var sel = all(acc).filter(function (e) { return e.tagName == 'SELECT'; })[0] || null;
+    return { host: host, sel: sel };
+  }
+  function hostValue(h) { if (!h) return ''; var v = String(h.value == null ? '' : h.value) || h.getAttribute('value') || ''; return v.replace(/[^0-9,]/g, ''); }
+  // pick one courier in that <select>: the s-select then holds its id
+  async function pickNative(acc, idx) {
+    var c = courierSelect(acc);
+    if (!c.sel || idx < 0 || idx >= c.sel.options.length) return '';
+    c.sel.selectedIndex = idx;
+    try { c.sel.options[idx].selected = true; } catch (e) {}
+    ['input', 'change'].forEach(function (t) { c.sel.dispatchEvent(new Event(t, { bubbles: true, composed: true })); });
+    await sleep(700);
+    return hostValue(c.host);
+  }
+  // the list opened like a finger would (for its ticks)
+  async function openCourierList(acc) {
+    var opener = all(acc).filter(function (e) { return e.getAttribute && e.getAttribute('aria-label') == 'Select dropdown' && vis(e); })[0];
+    if (!opener) return false;
+    tap(opener); await sleep(1200);
+    if (courierTicks().length) return true;
+    await press(opener, 'قائمة الشركات'); await sleep(1200);
+    return courierTicks().length > 0;
   }
   // the courier ticks in that list: {box, id, name} (anywhere on the page, shadow roots too)
   function courierTicks() {
@@ -2737,11 +2769,27 @@
     try {
       var c = await courierBox();
       if (typeof c == 'string') { out.err = c; return; }
-      var ticks = await until(function () { var t = courierTicks(); return t.length ? t : null; }, 6000, 'الشركات') || [];
-      L('🚚 مربعات الشركات: ' + ticks.length + ' — ' + ticks.map(function (t) { return t.name + '=' + (t.id || '؟'); }).join('، '));
-      ticks.forEach(function (t) { out.list.push({ id: t.id, name: t.name }); });
-      if (!out.list.length)
-        all(c.acc).filter(function (e) { return e.tagName == 'OPTION'; }).forEach(function (o) { var n = clean(o.textContent); if (n) out.list.push({ id: '', name: n }); });
+      // 1) its own <select>: each courier picked in turn, the id read back
+      var cs = courierSelect(c.acc);
+      L('🚚 القائمة الداخلية: ' + (cs.sel ? cs.sel.options.length + ' خيار' : 'ما لقيتها') + (cs.host ? '' : ' — ما فيه s-select'));
+      if (cs.sel) for (var i = 0; i < cs.sel.options.length; i++) {
+        var nm = clean(cs.sel.options[i].textContent);
+        var id = await pickNative(c.acc, i);
+        // a list that keeps several: the id is the one that wasn't there before
+        if (id.indexOf(',') >= 0) id = id.split(',').filter(function (x) { return x && !out.list.some(function (o) { return o.id == x; }); }).pop() || '';
+        L('🚚 ' + nm + ' = ' + (id || '؟'));
+        if (nm) out.list.push({ id: /^\d+$/.test(id) ? id : '', name: nm });
+      }
+      // 2) no ids that way: the list opened by a tap, ids from its ticks
+      if (!out.list.some(function (x) { return x.id; })) {
+        var opened = await openCourierList(c.acc);
+        var ticks = courierTicks();
+        L('🚚 مربعات الشركات (' + (opened ? 'انفتحت' : 'ما انفتحت') + '): ' + ticks.map(function (t) { return t.name + '=' + (t.id || '؟'); }).join('، '));
+        ticks.forEach(function (t) {
+          var x = out.list.filter(function (o) { return norm(o.name) == norm(t.name); })[0];
+          if (x) { if (t.id) x.id = t.id; } else out.list.push({ id: t.id, name: t.name });
+        });
+      }
       if (!out.list.length) out.err = 'ما قدرت أقرأ الشركات';
       L('🚚 شركات الشحن: ' + out.list.map(function (x) { return x.name + (x.id ? '' : ' (بالاسم)'); }).join('، '));
     } catch (e) { out.err = String(e); }
@@ -2751,17 +2799,30 @@
   async function filterCourier(name) {
     var c = await courierBox();
     if (typeof c == 'string') return c;
-    var want = norm(name);
-    var t = await until(function () { return courierTicks().filter(function (x) { return norm(x.name) == want || norm(x.name).indexOf(want) >= 0; })[0] || null; }, 6000, '«' + name + '»');
-    if (!t) { await closeAll(); return 'ما لقيت «' + name + '» في الفلتر'; }
-    await press(t.box, name);
-    await sleep(800);
-    esc(); await sleep(500); // the dropdown closes, the filter stays
+    var want = norm(name), picked = false;
+    // 1) its own <select>
+    var cs = courierSelect(c.acc);
+    if (cs.sel) for (var i = 0; i < cs.sel.options.length && !picked; i++) {
+      var on = norm(clean(cs.sel.options[i].textContent));
+      if (on == want || on.indexOf(want) >= 0) { var id = await pickNative(c.acc, i); picked = !!id; L('🔎 «' + name + '» من القائمة الداخلية: ' + (id || 'ما ثبت')); }
+    }
+    // 2) the list opened by a tap, its tick pressed
+    if (!picked) {
+      await openCourierList(c.acc);
+      var t = await until(function () { return courierTicks().filter(function (x) { return norm(x.name) == want || norm(x.name).indexOf(want) >= 0; })[0] || null; }, 5000, '«' + name + '»');
+      if (!t) { await closeAll(); return 'ما لقيت «' + name + '» في الفلتر'; }
+      tap(t.box); await sleep(800);
+      picked = true;
+      esc(); await sleep(500); // the dropdown closes, the filter stays
+    }
     var go = await until(function () { var d = dialogWith('تصفية'); return d ? inside(d, 'عرض النتائج') : null; }, 5000, '«عرض النتائج»');
     if (!go) { await closeAll(); return 'ما لقيت «عرض النتائج»'; }
     await press(go, 'عرض النتائج');
     await until(function () { return dialogWith('تصفية') ? null : 1; }, 8000, null);
     await sleep(2500);
+    // Salla shows the filter it took as a tag: «شركة الشحن: …»
+    var tagOk = all().some(function (e) { return String(e.tagName).toLowerCase() == 's-tag' && vis(e) && norm(clean(e.innerText)).indexOf(want) >= 0; });
+    if (!tagOk) return 'سلة ما أخذت فلتر «' + name + '»';
     return '';
   }
 
