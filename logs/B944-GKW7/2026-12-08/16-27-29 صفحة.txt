@@ -1,0 +1,1502 @@
+URL https://s.salla.sa/orders
+👁 div#main @-75710 «الطلبات طلب جديد تعديل الطلب متاحة في باقتك حدّث المنتجات وبيانات العم»
+∅ div#header @0 «الطلبات طلب جديد»
+👁 header#header-container @0 «الطلبات طلب جديد»
+👁 h2 @23 «الطلبات»
+👁 s-button#add-new[button] @15 «طلب جديد»
+👁 button#add-new[button]{button} @15 «» ⊂shadow
+👁 div#app @-75635 «تعديل الطلب متاحة في باقتك حدّث المنتجات وبيانات العميل وخيارات الشحن »
+∅ div#page-header-slot @-75635 «»
+↕ s-panel @-75635 «تعديل الطلب متاحة في باقتك حدّث المنتجات وبيانات العميل وخيارات الشحن »
+↕ s-panel-head @-75635 «تعديل الطلب متاحة في باقتك»
+↕ s-tag @-75618 «متاحة في باقتك»
+↕ s-button[button] @-75620 «close» aria=«close»
+↕ button[button]{button} @-75620 «close» aria=«close» ⊂shadow
+↕ s-panel-body @-75575 «حدّث المنتجات وبيانات العميل وخيارات الشحن والدفع لتلبية احتياجات عميل»
+↕ s-button[button] @-75515 «اعرف أكثر»
+∅ s-tooltip#tooltip @0 «»
+👁 button[submit] @75 «كل الطلبات 34166»
+👁 button[submit] @75 «محذوف 65»
+👁 button[submit] @75 «بإنتظار الدفع 0»
+👁 button[submit] @75 «بإنتظار المراجعة 2»
+👁 button[submit] @75 «قيد التنفيذ 0»
+👁 button[submit] @75 «تم التنفيذ 2440»
+👁 button[submit] @75 «جاري التوصيل 363»
+👁 button[submit] @75 «تم التوصيل 16087»
+👁 button[submit] @75 «تم الشحن 12933»
+👁 button[submit] @75 «قيد التجهيز 2»
+👁 button[submit] @75 «ملغي 1106»
+👁 button[submit] @75 «مسترجع 1168»
+👁 button[submit] @75 «قيد الإسترجاع 0»
+👁 button[submit] @75 «طلب عرض سعر 0»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+👁 s-input#resource-search[search] @141 «ابحث»
+👁 input#resource-search[search] @142 «ابحث» ⊂shadow
+👁 s-panel @-75327 «الإثنين 7 ديسمبر 2026 منذ يوم واحد - #304803338 لمى الصفيان 𝟣𝟢𝟩.𝟫�»
+👁 s-panel-body @-75267 «الإثنين 7 ديسمبر 2026 منذ يوم واحد - #304803338 لمى الصفيان 𝟣𝟢𝟩.𝟫�»
+↕ li{button} @-75229 «منذ يوم واحد - #304803338 لمى الصفيان 𝟣𝟢𝟩.𝟫𝟣 توصيل إصدار البوليصة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-75136 «إصدار البوليصة»
+↕ s-button[button] @-75136 «بإنتظار المراجعة»
+↕ s-button[button] @-75136 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-75136 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-75037 «منذ 6 أيام - #303757554 --- 𝟤𝟢𝟫.𝟧𝟢 توصيل إصدار البوليصة مسودة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] ⛔ @-74944 «إصدار البوليصة»
+↕ s-button[button] @-74944 «مسودة»
+↕ s-button[button] @-74944 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-74944 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-74882 «منذ 6 أيام - #303572592 فيصل العتيبي 𝟪𝟦.𝟢𝟢 توصيل إصدار البوليصة بإ»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-74790 «إصدار البوليصة»
+↕ s-button[button] @-74790 «بإنتظار المراجعة»
+↕ s-button[button] @-74790 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-74790 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-74690 «منذ 8 أيام - #303171167 حمد الصعب 𝟦,𝟥𝟣𝟤.𝟢𝟢 توصيل طباعة بوليصة ال»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-74597 «طباعة بوليصة الشحن»
+↕ s-button[button] @-74597 «تم التوصيل»
+↕ s-button[button] @-74597 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-74597 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-74536 «منذ 8 أيام - #303170171 يزيد البشري 𝟦𝟨.𝟢𝟢 توصيل طباعة بوليصة الشحن»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-74443 «طباعة بوليصة الشحن»
+↕ s-button[button] @-74443 «تم التوصيل»
+↕ s-button[button] @-74443 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-74443 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-74343 «منذ 9 أيام - #302726194 محمد القاضي 𝟦𝟨.𝟢𝟢 توصيل طباعة بوليصة الشحن»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-76306837 @0 «»
+↕ s-icon @-74280 «محمد القاضي» aria=«محمد القاضي»
+↕ s-button[button] @-74251 «طباعة بوليصة الشحن»
+↕ s-button[button] @-74251 «جاري التوصيل»
+↕ s-button[button] @-74251 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-74251 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-74151 «منذ 11 أيام - #302435076 أحمد الزهراني 𝟣,𝟢𝟢𝟢.𝟢𝟢 توصيل إصدار البو»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-74059 «إصدار البوليصة»
+↕ s-button[button] @-74059 «محذوف»
+↕ s-button[button] @-74059 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-74059 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-73997 «منذ 11 أيام - #302432137 أحمد الزهراني 𝟣,𝟢𝟢𝟢.𝟢𝟢 توصيل إصدار البو»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-73904 «إصدار البوليصة»
+↕ s-button[button] @-73904 «محذوف»
+↕ s-button[button] @-73904 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-73904 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-73805 «منذ 11 أيام - #302218893 أحمد الزهراني عند الاستلام توصيل إصدار البولي»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-73713 «إصدار البوليصة»
+↕ s-button[button] @-73713 «محذوف»
+↕ s-button[button] @-73713 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-73713 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-73651 «منذ 11 أيام - #302218146 أحمد الزهراني عند الاستلام توصيل إصدار البولي»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-73560 «إصدار البوليصة»
+↕ s-button[button] @-73560 «محذوف»
+↕ s-button[button] @-73560 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-73560 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-73498 «منذ 11 أيام - #302217361 أحمد الزهراني عند الاستلام توصيل إصدار البولي»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-73407 «إصدار البوليصة»
+↕ s-button[button] @-73407 «محذوف»
+↕ s-button[button] @-73407 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-73407 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-73345 «منذ 11 أيام - #302213298 أحمد الزهراني 𝟣,𝟢𝟢𝟢.𝟢𝟢 توصيل إصدار البو»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-73252 «إصدار البوليصة»
+↕ s-button[button] @-73252 «محذوف»
+↕ s-button[button] @-73252 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-73252 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-73190 «منذ 11 أيام - #302208650 أحمد الزهراني 𝟣,𝟢𝟢𝟢.𝟢𝟢 توصيل إصدار البو»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-73097 «إصدار البوليصة»
+↕ s-button[button] @-73097 «محذوف»
+↕ s-button[button] @-73097 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-73097 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-73035 «منذ 11 أيام - #302207532 أحمد الزهراني 𝟣,𝟢𝟢𝟢.𝟢𝟢 توصيل إصدار البو»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-72943 «إصدار البوليصة»
+↕ s-button[button] @-72943 «محذوف»
+↕ s-button[button] @-72943 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-72943 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-72881 «منذ 12 أيام - #302195453 مروان محمد 𝟧,𝟢𝟢𝟢.𝟢𝟢 توصيل طباعة بوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-72788 «طباعة بوليصة الشحن»
+↕ s-button[button] @-72788 «تم التوصيل»
+↕ s-button[button] @-72788 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-72788 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-72726 «منذ 12 أيام - #302182976 عبدالرحمن المبارك المبارك 𝟤𝟪.𝟢𝟢 توصيل طبا»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1231439259 @0 «»
+↕ s-icon @-72663 «عبدالرحمن المبارك المبارك» aria=«عبدالرحمن المبارك المبارك»
+↕ s-button[button] @-72633 «طباعة بوليصة الشحن»
+↕ s-button[button] @-72633 «تم التوصيل»
+↕ s-button[button] @-72633 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-72633 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-72572 «منذ 12 أيام - #302178370 أحمد الزهراني 𝟦𝟨.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-72479 «إصدار البوليصة»
+↕ s-button[button] @-72479 «محذوف»
+↕ s-button[button] @-72479 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-72479 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-72417 «منذ 12 أيام - #302177280 أحمد الزهراني 𝟦𝟨.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-72324 «إصدار البوليصة»
+↕ s-button[button] @-72324 «محذوف»
+↕ s-button[button] @-72324 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-72324 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-72262 «منذ 12 أيام - #302172035 عبدالله البغدادي 𝟦𝟨.𝟢𝟢 توصيل إصدار البولي»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-367107366 @0 «»
+↕ s-icon @-72199 «عبدالله البغدادي» aria=«عبدالله البغدادي»
+↕ s-button[button] @-72170 «إصدار البوليصة»
+↕ s-button[button] @-72170 «محذوف»
+↕ s-button[button] @-72170 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-72170 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-72108 «منذ 12 أيام - #302171648 فاطمة الزهراني 𝟦𝟨.𝟢𝟢 توصيل إصدار البوليصة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1677963867 @0 «»
+↕ s-icon @-72044 «فاطمة الزهراني» aria=«فاطمة الزهراني»
+↕ s-button[button] @-72015 «إصدار البوليصة»
+↕ s-button[button] @-72015 «محذوف»
+↕ s-button[button] @-72015 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-72015 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-71953 «منذ 12 أيام - #302171416 أحمد الزهراني 𝟦𝟨.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-71860 «إصدار البوليصة»
+↕ s-button[button] @-71860 «محذوف»
+↕ s-button[button] @-71860 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-71860 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-71799 «منذ 12 أيام - #302169604 أحمد الزهراني 𝟦𝟨.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-71706 «إصدار البوليصة»
+↕ s-button[button] @-71706 «محذوف»
+↕ s-button[button] @-71706 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-71706 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-71644 «منذ 12 أيام - #302169177 أحمد الزهراني 𝟦𝟨.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-71551 «إصدار البوليصة»
+↕ s-button[button] @-71551 «محذوف»
+↕ s-button[button] @-71551 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-71551 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-71489 «منذ 12 أيام - #302157076 أحمد الزهراني 𝟦𝟨.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-71397 «إصدار البوليصة»
+↕ s-button[button] @-71397 «محذوف»
+↕ s-button[button] @-71397 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-71397 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-71297 «منذ 12 أيام - #302120798 فاطمة الزهراني 𝟦𝟨.𝟢𝟢 توصيل إصدار البوليصة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-896854777 @0 «»
+↕ s-icon @-71233 «فاطمة الزهراني» aria=«فاطمة الزهراني»
+↕ s-button[button] @-71204 «إصدار البوليصة»
+↕ s-button[button] @-71204 «محذوف»
+↕ s-button[button] @-71204 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-71204 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-71143 «منذ 12 أيام - #302062310 فاطمة الزهراني 𝟦𝟨.𝟢𝟢 توصيل إصدار البوليصة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-445265729 @0 «»
+↕ s-icon @-71079 «فاطمة الزهراني» aria=«فاطمة الزهراني»
+↕ s-button[button] @-71050 «إصدار البوليصة»
+↕ s-button[button] @-71050 «محذوف»
+↕ s-button[button] @-71050 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-71050 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-70988 «منذ 12 أيام - #302056499 عبدالله البغدادي 𝟦𝟨.𝟢𝟢 توصيل إصدار البولي»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-2064949398 @0 «»
+↕ s-icon @-70924 «عبدالله البغدادي» aria=«عبدالله البغدادي»
+↕ s-button[button] @-70895 «إصدار البوليصة»
+↕ s-button[button] @-70895 «محذوف»
+↕ s-button[button] @-70895 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-70895 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-70833 «منذ 12 أيام - #302039533 Dana Alzhrani 𝟦𝟨.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1934588232 @0 «»
+↕ s-icon @-70770 «Dana Alzhrani» aria=«Dana Alzhrani»
+↕ s-button[button] @-70741 «إصدار البوليصة»
+↕ s-button[button] @-70741 «محذوف»
+↕ s-button[button] @-70741 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-70741 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-70679 «منذ 12 أيام - #302032836 فاطمة الزهراني 𝟦𝟨.𝟢𝟢 توصيل إصدار البوليصة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-206609511 @0 «»
+↕ s-icon @-70615 «فاطمة الزهراني» aria=«فاطمة الزهراني»
+↕ s-button[button] @-70586 «إصدار البوليصة»
+↕ s-button[button] @-70586 «محذوف»
+↕ s-button[button] @-70586 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-70586 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-70524 «منذ 12 أيام - #302029621 أحمد الزهراني 𝟦𝟨.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-70431 «إصدار البوليصة»
+↕ s-button[button] @-70431 «محذوف»
+↕ s-button[button] @-70431 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-70431 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-70370 «+1 منذ 12 أيام - #301934310 أحمد الزهراني 𝟣𝟤𝟢.𝟢𝟢 توصيل إصدار البو»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-70277 «إصدار البوليصة»
+↕ s-button[button] @-70277 «محذوف»
+↕ s-button[button] @-70277 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-70277 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-70215 «+1 منذ 12 أيام - #301933972 أحمد الزهراني 𝟣𝟤𝟢.𝟢𝟢 توصيل إصدار البو»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-70122 «إصدار البوليصة»
+↕ s-button[button] @-70122 «محذوف»
+↕ s-button[button] @-70122 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-70122 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-70060 «منذ 12 أيام - #301931683 أحمد الزهراني 𝟪𝟩.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-69968 «إصدار البوليصة»
+↕ s-button[button] @-69968 «محذوف»
+↕ s-button[button] @-69968 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-69968 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-69906 «منذ 12 أيام - #301930039 أحمد الزهراني 𝟪𝟩.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-69813 «إصدار البوليصة»
+↕ s-button[button] @-69813 «محذوف»
+↕ s-button[button] @-69813 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-69813 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-69751 «منذ 12 أيام - #301929079 أحمد الزهراني 𝟪𝟩.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-69658 «إصدار البوليصة»
+↕ s-button[button] @-69658 «محذوف»
+↕ s-button[button] @-69658 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-69658 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-69596 «منذ 12 أيام - #301928271 أحمد الزهراني 𝟪𝟩.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-69504 «إصدار البوليصة»
+↕ s-button[button] @-69504 «محذوف»
+↕ s-button[button] @-69504 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-69504 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-69442 «منذ 12 أيام - #301921453 أحمد الزهراني 𝟪𝟩.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-69349 «إصدار البوليصة»
+↕ s-button[button] @-69349 «محذوف»
+↕ s-button[button] @-69349 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-69349 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-69287 «منذ 12 أيام - #301920383 --- 𝟨𝟢.𝟢𝟢 --- إصدار البوليصة مسودة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] ⛔ @-69194 «إصدار البوليصة»
+↕ s-button[button] @-69194 «مسودة»
+↕ s-button[button] @-69194 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-69194 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-69133 «منذ 12 أيام - #301919656 --- 𝟨𝟢.𝟢𝟢 --- إصدار البوليصة مسودة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] ⛔ @-69040 «إصدار البوليصة»
+↕ s-button[button] @-69040 «مسودة»
+↕ s-button[button] @-69040 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-69040 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-68978 «منذ 12 أيام - #301919011 --- 𝟨𝟢.𝟢𝟢 --- إصدار البوليصة مسودة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] ⛔ @-68885 «إصدار البوليصة»
+↕ s-button[button] @-68885 «مسودة»
+↕ s-button[button] @-68885 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-68885 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-68823 «منذ 12 أيام - #301918301 --- 𝟨𝟢.𝟢𝟢 --- إصدار البوليصة مسودة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] ⛔ @-68731 «إصدار البوليصة»
+↕ s-button[button] @-68731 «مسودة»
+↕ s-button[button] @-68731 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-68731 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-68669 «منذ 12 أيام - #301917264 --- 𝟨𝟢.𝟢𝟢 --- إصدار البوليصة مسودة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] ⛔ @-68576 «إصدار البوليصة»
+↕ s-button[button] @-68576 «مسودة»
+↕ s-button[button] @-68576 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-68576 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-68514 «+1 منذ 13 أيام - #301899012 أحمد الزهراني 𝟣𝟤𝟢.𝟢𝟢 توصيل إصدار البو»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-68421 «إصدار البوليصة»
+↕ s-button[button] @-68421 «محذوف»
+↕ s-button[button] @-68421 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-68421 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-68322 «منذ 15 أيام - #301524864 أحمد الزهراني 𝟨𝟢.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-68229 «إصدار البوليصة»
+↕ s-button[button] @-68229 «محذوف»
+↕ s-button[button] @-68229 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-68229 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-68167 «منذ 15 أيام - #301514336 أحمد الزهراني 𝟨𝟢.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-68075 «إصدار البوليصة»
+↕ s-button[button] @-68075 «محذوف»
+↕ s-button[button] @-68075 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-68075 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-68013 «منذ 15 أيام - #301510860 أحمد الزهراني 𝟨𝟢.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-67920 «إصدار البوليصة»
+↕ s-button[button] @-67920 «محذوف»
+↕ s-button[button] @-67920 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-67920 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-67858 «منذ 15 أيام - #301506764 أحمد الزهراني 𝟨𝟢.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-67765 «إصدار البوليصة»
+↕ s-button[button] @-67765 «محذوف»
+↕ s-button[button] @-67765 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-67765 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-67704 «منذ 15 أيام - #301487709 أحمد الزهراني 𝟨𝟢.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-67611 «إصدار البوليصة»
+↕ s-button[button] @-67611 «محذوف»
+↕ s-button[button] @-67611 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-67611 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-67549 «منذ 15 أيام - #301485089 أحمد الزهراني 𝟨𝟢.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-67456 «إصدار البوليصة»
+↕ s-button[button] @-67456 «محذوف»
+↕ s-button[button] @-67456 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-67456 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-67394 «منذ 15 أيام - #301479452 أحمد الزهراني 𝟣𝟫.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-67302 «إصدار البوليصة»
+↕ s-button[button] @-67302 «محذوف»
+↕ s-button[button] @-67302 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-67302 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-67240 «منذ 15 أيام - #301478465 أحمد الزهراني 𝟣𝟫.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-67147 «إصدار البوليصة»
+↕ s-button[button] @-67147 «محذوف»
+↕ s-button[button] @-67147 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-67147 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-67048 «منذ 16 أيام - #301278269 أحمد الزهراني 𝟨𝟧.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-66955 «إصدار البوليصة»
+↕ s-button[button] @-66955 «محذوف»
+↕ s-button[button] @-66955 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-66955 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-66893 «منذ 17 أيام - #301277449 أحمد الزهراني 𝟨𝟧.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-66800 «إصدار البوليصة»
+↕ s-button[button] @-66800 «محذوف»
+↕ s-button[button] @-66800 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-66800 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-66701 «منذ 17 أيام - #301248619 Abdulla salem almarri 𝟫𝟦𝟦.𝟥𝟫 توصيل طباعة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1361824974 @0 «»
+↕ s-icon @-66637 «Abdulla salem almarri» aria=«Abdulla salem almarri»
+↕ s-button[button] @-66608 «طباعة بوليصة الشحن»
+↕ s-button[button] @-66608 «تم التوصيل»
+↕ s-button[button] @-66608 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-66608 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-66546 «منذ 17 أيام - #301247324 --- 𝟫𝟦𝟦.𝟥𝟫 توصيل إصدار البوليصة مسودة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] ⛔ @-66453 «إصدار البوليصة»
+↕ s-button[button] @-66453 «مسودة»
+↕ s-button[button] @-66453 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-66453 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-66392 «منذ 17 أيام - #301246412 --- 𝟫𝟦𝟦.𝟥𝟫 توصيل إصدار البوليصة مسودة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] ⛔ @-66299 «إصدار البوليصة»
+↕ s-button[button] @-66299 «مسودة»
+↕ s-button[button] @-66299 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-66299 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-66237 «منذ 17 أيام - #301245442 --- 𝟫𝟦𝟦.𝟥𝟫 توصيل إصدار البوليصة مسودة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] ⛔ @-66144 «إصدار البوليصة»
+↕ s-button[button] @-66144 «مسودة»
+↕ s-button[button] @-66144 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-66144 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-66045 «منذ 19 أيام - #300984847 وليد السيف 𝟧,𝟢𝟩𝟧.𝟢𝟢 توصيل إصدار البوليص»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-65952 «إصدار البوليصة»
+↕ s-button[button] @-65952 «محذوف»
+↕ s-button[button] @-65952 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-65952 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-65853 «منذ 19 أيام - #300957845 --- 𝟨𝟧.𝟢𝟢 توصيل إصدار البوليصة مسودة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] ⛔ @-65760 «إصدار البوليصة»
+↕ s-button[button] @-65760 «مسودة»
+↕ s-button[button] @-65760 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-65760 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-65698 «منذ 19 أيام - #300957142 وليد السيف 𝟧,𝟢𝟩𝟧.𝟢𝟢 توصيل إصدار البوليص»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-65605 «إصدار البوليصة»
+↕ s-button[button] @-65605 «محذوف»
+↕ s-button[button] @-65605 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-65605 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-65544 «منذ 19 أيام - #300943265 --- 𝟥𝟪.𝟢𝟢 --- إصدار البوليصة مسودة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] ⛔ @-65451 «إصدار البوليصة»
+↕ s-button[button] @-65451 «مسودة»
+↕ s-button[button] @-65451 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-65451 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-65389 «منذ 19 أيام - #300857052 أحمد الزهراني 𝟨𝟧.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-65296 «إصدار البوليصة»
+↕ s-button[button] @-65296 «ملغي»
+↕ s-button[button] @-65296 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-65296 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-65234 «منذ 19 أيام - #300856450 أحمد الزهراني 𝟨𝟧.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-65142 «إصدار البوليصة»
+↕ s-button[button] @-65142 «ملغي»
+↕ s-button[button] @-65142 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-65142 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-65080 «منذ 19 أيام - #300855996 أحمد الزهراني 𝟤𝟧.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-64987 «إصدار البوليصة»
+↕ s-button[button] @-64987 «ملغي»
+↕ s-button[button] @-64987 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-64987 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-64925 «منذ 19 أيام - #300854038 أحمد الزهراني 𝟤𝟧.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-64832 «إصدار البوليصة»
+↕ s-button[button] @-64832 «ملغي»
+↕ s-button[button] @-64832 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-64832 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-64770 «منذ 19 أيام - #300853134 أحمد الزهراني 𝟤𝟧.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-64678 «إصدار البوليصة»
+↕ s-button[button] @-64678 «ملغي»
+↕ s-button[button] @-64678 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-64678 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-64616 «منذ 19 أيام - #300852664 أحمد الزهراني 𝟤𝟧.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-64523 «إصدار البوليصة»
+↕ s-button[button] @-64523 «ملغي»
+↕ s-button[button] @-64523 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-64523 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-64461 «منذ 19 أيام - #300852337 أحمد الزهراني 𝟤𝟧.𝟢𝟢 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-64368 «إصدار البوليصة»
+↕ s-button[button] @-64368 «ملغي»
+↕ s-button[button] @-64368 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-64368 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-64307 «منذ 19 أيام - #300851960 حمد الصعب 𝟥,𝟫𝟢𝟧.𝟢𝟢 توصيل إصدار البوليصة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-64214 «إصدار البوليصة»
+↕ s-button[button] @-64214 «محذوف»
+↕ s-button[button] @-64214 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-64214 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-64152 «منذ 19 أيام - #300851587 حمد الصعب 𝟥,𝟫𝟢𝟧.𝟢𝟢 توصيل إصدار البوليصة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-64059 «إصدار البوليصة»
+↕ s-button[button] @-64059 «ملغي»
+↕ s-button[button] @-64059 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-64059 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-63960 «منذ شهر واحد - #298862763 Abdullah Salim 𝟪𝟢𝟦.𝟥𝟫 توصيل طباعة بوليص»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1749541902 @0 «»
+↕ s-icon @-63896 «Abdullah Salim» aria=«Abdullah Salim»
+↕ s-button[button] @-63867 «طباعة بوليصة الشحن»
+↕ s-button[button] @-63867 «تم التوصيل»
+↕ s-button[button] @-63867 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-63867 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-63805 «منذ شهر واحد - #298840818 صالح المقبل 𝟧,𝟧𝟢𝟢.𝟢𝟢 توصيل طباعة بوليص»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-63713 «طباعة بوليصة الشحن»
+↕ s-button[button] @-63713 «تم التوصيل»
+↕ s-button[button] @-63713 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-63713 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-63613 «منذ شهر واحد - #298638948 عبدالرحمن العقيلي 𝟤𝟪.𝟢𝟢 توصيل طباعة بولي»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1818342855 @0 «»
+↕ s-icon @-63549 «عبدالرحمن العقيلي» aria=«عبدالرحمن العقيلي»
+↕ s-button[button] @-63520 «طباعة بوليصة الشحن»
+↕ s-button[button] @-63520 «تم التوصيل»
+↕ s-button[button] @-63520 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-63520 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-63459 «منذ شهر واحد - #298638491 إبراهيم صالح 𝟤𝟪.𝟢𝟢 توصيل طباعة بوليصة ال»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-63366 «طباعة بوليصة الشحن»
+↕ s-button[button] @-63366 «تم التوصيل»
+↕ s-button[button] @-63366 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-63366 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-63266 «+18 منذ شهر واحد - #298039821 أحمد الزهراني 𝟩𝟨,𝟪𝟦𝟪.𝟢𝟢 توصيل إصد»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-63174 «إصدار البوليصة»
+↕ s-button[button] @-63174 «تم التنفيذ»
+↕ s-button[button] @-63174 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-63174 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-63112 «منذ شهر واحد - #298038529 عبدالرحمن المبارك المبارك 𝟧,𝟥𝟩𝟧.𝟢𝟢 توص»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-431546788 @0 «»
+↕ s-icon @-63048 «عبدالرحمن المبارك المبارك» aria=«عبدالرحمن المبارك المبارك»
+↕ s-button[button] @-63019 «إصدار البوليصة»
+↕ s-button[button] @-63019 «تم التنفيذ»
+↕ s-button[button] @-63019 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-63019 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-62920 «منذ شهر واحد - #296387874 مكارم العود 𝟦,𝟥𝟩𝟧.𝟢𝟢 توصيل طباعة بوليص»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-62827 «طباعة بوليصة الشحن»
+↕ s-button[button] @-62827 «تم التوصيل»
+↕ s-button[button] @-62827 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-62827 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-62728 «منذ 2 أشهر - #294471140 رهام العليان عند الاستلام توصيل طباعة بوليصة ا»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-62636 «طباعة بوليصة الشحن»
+↕ s-button[button] @-62636 «تم التوصيل»
+↕ s-button[button] @-62636 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-62636 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-62537 «منذ 2 أشهر - #293012375 Mohammed Ali 𝟣𝟥𝟨.𝟢𝟢 توصيل طباعة بوليصة ال»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1061145906 @0 «»
+↕ s-icon @-62473 «Mohammed Ali» aria=«Mohammed Ali»
+↕ s-button[button] @-62444 «طباعة بوليصة الشحن»
+↕ s-button[button] @-62444 «تم التوصيل»
+↕ s-button[button] @-62444 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-62444 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-62345 «منذ 2 أشهر - #290305481 مشعل مشعل 𝟣𝟥𝟨.𝟢𝟢 توصيل طباعة بوليصة الشحن»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-2050369900 @0 «»
+↕ s-icon @-62281 «مشعل مشعل» aria=«مشعل مشعل»
+↕ s-button[button] @-62252 «طباعة بوليصة الشحن»
+↕ s-button[button] @-62252 «تم التوصيل»
+↕ s-button[button] @-62252 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-62252 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-62153 «منذ 2 أشهر - #289796278 عبدالرحمن عند الاستلام توصيل طباعة بوليصة الشح»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-62061 «طباعة بوليصة الشحن»
+↕ s-button[button] @-62061 «تم التنفيذ»
+↕ s-button[button] @-62061 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-62061 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-61999 «+1 منذ 2 أشهر - #289701727 مجدي النفيعي 𝟥𝟥𝟢.𝟢𝟢 توصيل طباعة بوليصة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-353864186 @0 «»
+↕ s-icon @-61936 «مجدي النفيعي» aria=«مجدي النفيعي»
+↕ s-button[button] @-61906 «طباعة بوليصة الشحن»
+↕ s-button[button] @-61906 «تم التوصيل»
+↕ s-button[button] @-61906 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-61906 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-61807 «منذ 2 أشهر - #288712734 عاليه الرحيمي 𝟣𝟥𝟢.𝟧𝟧 توصيل طباعة بوليصة ا»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-61714 «طباعة بوليصة الشحن»
+↕ s-button[button] @-61714 «تم التوصيل»
+↕ s-button[button] @-61714 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-61714 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-61615 «منذ 2 أشهر - #288392436 هاني الزهراني 𝟣𝟪𝟫.𝟢𝟢 توصيل طباعة بوليصة ا»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-61522 «طباعة بوليصة الشحن»
+↕ s-button[button] @-61522 «تم التنفيذ»
+↕ s-button[button] @-61522 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-61522 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-61423 «منذ 3 أشهر - #287118087 Tareq عند الاستلام توصيل طباعة بوليصة الشحن تم»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-61331 «طباعة بوليصة الشحن»
+↕ s-button[button] @-61331 «تم التوصيل»
+↕ s-button[button] @-61331 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-61331 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-61232 «منذ 3 أشهر - #286875031 يوسف المديفر 𝟨,𝟢𝟣𝟨.𝟢𝟢 توصيل طباعة بوليصة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1677353778 @0 «»
+↕ s-icon @-61168 «يوسف المديفر» aria=«يوسف المديفر»
+↕ s-button[button] @-61139 «طباعة بوليصة الشحن»
+↕ s-button[button] @-61139 «تم التوصيل»
+↕ s-button[button] @-61139 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-61139 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-61040 «منذ 3 أشهر - #285446828 اماني الشمراني 𝟫.𝟢𝟢 توصيل طباعة بوليصة الشح»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-60947 «طباعة بوليصة الشحن»
+↕ s-button[button] @-60947 «تم التوصيل»
+↕ s-button[button] @-60947 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-60947 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-60848 «منذ 3 أشهر - #285430000 لمى باحمدان 𝟣𝟥𝟨.𝟢𝟢 توصيل طباعة بوليصة الش»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-60755 «طباعة بوليصة الشحن»
+↕ s-button[button] @-60755 «تم التوصيل»
+↕ s-button[button] @-60755 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-60755 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-60656 «منذ 3 أشهر - #283928509 مريم المطيري 𝟣𝟤𝟧.𝟣𝟢 توصيل طباعة بوليصة ال»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-302052120 @0 «»
+↕ s-icon @-60592 «مريم المطيري» aria=«مريم المطيري»
+↕ s-button[button] @-60563 «طباعة بوليصة الشحن»
+↕ s-button[button] @-60563 «تم التوصيل»
+↕ s-button[button] @-60563 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-60563 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-60464 «منذ 3 أشهر - #283446526 حسن عسيري 𝟤𝟩.𝟢𝟢 توصيل طباعة بوليصة الشحن ت»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1838628185 @0 «»
+↕ s-icon @-60400 «حسن عسيري» aria=«حسن عسيري»
+↕ s-button[button] @-60371 «طباعة بوليصة الشحن»
+↕ s-button[button] @-60371 «تم التوصيل»
+↕ s-button[button] @-60371 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-60371 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-60309 «منذ 3 أشهر - #283436062 محمد نايف 𝟤𝟩.𝟢𝟢 توصيل طباعة بوليصة الشحن ت»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-60216 «طباعة بوليصة الشحن»
+↕ s-button[button] @-60216 «تم التوصيل»
+↕ s-button[button] @-60216 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-60216 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-60117 «منذ 3 أشهر - #283285010 أداة كشوف 𝟤𝟦𝟧.𝟢𝟢 توصيل طباعة بوليصة الشحن»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-60024 «طباعة بوليصة الشحن»
+↕ s-button[button] @-60024 «تم التوصيل»
+↕ s-button[button] @-60024 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-60024 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-59925 «+1 منذ 3 أشهر - #281986575 أحمد خميسي 𝟥𝟥𝟨.𝟦𝟢 توصيل طباعة بوليصة ا»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1655472810 @0 «»
+↕ s-icon @-59861 «أحمد خميسي» aria=«أحمد خميسي»
+↕ s-button[button] @-59832 «طباعة بوليصة الشحن»
+↕ s-button[button] @-59832 «تم التوصيل»
+↕ s-button[button] @-59832 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-59832 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-59770 «منذ 3 أشهر - #281953589 نهى حسن 𝟣𝟣𝟫.𝟨𝟧 توصيل طباعة بوليصة الشحن ت»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-59677 «طباعة بوليصة الشحن»
+↕ s-button[button] @-59677 «تم التوصيل»
+↕ s-button[button] @-59677 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-59677 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-59616 «منذ 3 أشهر - #281844767 ميمونة يحيى نجمي 𝟣𝟣𝟣.𝟣𝟧 توصيل طباعة بوليص»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-828550330 @0 «»
+↕ s-icon @-59552 «ميمونة يحيى نجمي» aria=«ميمونة يحيى نجمي»
+↕ s-button[button] @-59523 «طباعة بوليصة الشحن»
+↕ s-button[button] @-59523 «تم التوصيل»
+↕ s-button[button] @-59523 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-59523 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-59423 «منذ 3 أشهر - #281682682 اماني الشمراني 𝟣𝟣𝟫.𝟨𝟧 توصيل طباعة بوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-59331 «طباعة بوليصة الشحن»
+↕ s-button[button] @-59331 «تم التوصيل»
+↕ s-button[button] @-59331 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-59331 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-59269 «منذ 3 أشهر - #281581338 أنوار النجمي 𝟧𝟥𝟣.𝟫𝟢 توصيل طباعة بوليصة ال»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-59176 «طباعة بوليصة الشحن»
+↕ s-button[button] @-59176 «تم التوصيل»
+↕ s-button[button] @-59176 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-59176 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-59077 «منذ 3 أشهر - #281482145 شوق نجمي 𝟣𝟣𝟫.𝟨𝟧 توصيل طباعة بوليصة الشحن »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-58984 «طباعة بوليصة الشحن»
+↕ s-button[button] @-58984 «تم التوصيل»
+↕ s-button[button] @-58984 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-58984 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-58885 «منذ 3 أشهر - #281133403 رنا احمد 𝟦𝟢𝟥.𝟤𝟢 توصيل طباعة بوليصة الشحن »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-58792 «طباعة بوليصة الشحن»
+↕ s-button[button] @-58792 «تم التوصيل»
+↕ s-button[button] @-58792 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-58792 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-58730 «منذ 3 أشهر - #281093660 خالد العصيمي 𝟣𝟥𝟨.𝟢𝟢 توصيل طباعة بوليصة ال»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1226618303 @0 «»
+↕ s-icon @-58666 «خالد العصيمي» aria=«خالد العصيمي»
+↕ s-button[button] @-58637 «طباعة بوليصة الشحن»
+↕ s-button[button] @-58637 «تم التوصيل»
+↕ s-button[button] @-58637 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-58637 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-58538 «منذ 3 أشهر - #280871898 نوف فيصل 𝟣𝟥𝟨.𝟢𝟢 توصيل طباعة بوليصة الشحن »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-58445 «طباعة بوليصة الشحن»
+↕ s-button[button] @-58445 «تم التوصيل»
+↕ s-button[button] @-58445 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-58445 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-58383 «منذ 3 أشهر - #280861268 راشد الدوسري 𝟤𝟪.𝟢𝟢 توصيل طباعة بوليصة الشح»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-518134263 @0 «»
+↕ s-icon @-58320 «راشد الدوسري» aria=«راشد الدوسري»
+↕ s-button[button] @-58290 «طباعة بوليصة الشحن»
+↕ s-button[button] @-58290 «تم التوصيل»
+↕ s-button[button] @-58290 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-58290 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-58191 «منذ 3 أشهر - #279965659 عبدالاله العرينان 𝟤𝟪.𝟢𝟢 توصيل طباعة بوليصة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-200678782 @0 «»
+↕ s-icon @-58127 «عبدالاله العرينان» aria=«عبدالاله العرينان»
+↕ s-button[button] @-58098 «طباعة بوليصة الشحن»
+↕ s-button[button] @-58098 «تم التوصيل»
+↕ s-button[button] @-58098 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-58098 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-57999 «منذ 4 أشهر - #279415797 محمد نايف 𝟤𝟩.𝟢𝟢 توصيل طباعة بوليصة الشحن ت»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-57906 «طباعة بوليصة الشحن»
+↕ s-button[button] @-57906 «تم التوصيل»
+↕ s-button[button] @-57906 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-57906 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-57844 «منذ 4 أشهر - #279415016 نايف السحباني 𝟤𝟩.𝟢𝟢 توصيل طباعة بوليصة الش»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-57752 «طباعة بوليصة الشحن»
+↕ s-button[button] @-57752 «تم التوصيل»
+↕ s-button[button] @-57752 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-57752 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-57652 «منذ 4 أشهر - #278390638 مؤسسة مشعل القريشي 𝟤𝟪.𝟢𝟢 توصيل طباعة بوليص»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-111207113 @0 «»
+↕ s-icon @-57589 «مؤسسة مشعل القريشي» aria=«مؤسسة مشعل القريشي»
+↕ s-button[button] @-57560 «طباعة بوليصة الشحن»
+↕ s-button[button] @-57560 «تم التوصيل»
+↕ s-button[button] @-57560 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-57560 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-57498 «منذ 4 أشهر - #278385568 أحمد البلوشي 𝟣𝟣,𝟧𝟢𝟢.𝟢𝟢 توصيل طباعة بولي»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-769393723 @0 «»
+↕ s-icon @-57434 «أحمد البلوشي» aria=«أحمد البلوشي»
+↕ s-button[button] @-57405 «طباعة بوليصة الشحن»
+↕ s-button[button] @-57405 «تم التوصيل»
+↕ s-button[button] @-57405 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-57405 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-57306 «منذ 4 أشهر - #277740117 jaber al-jaber 𝟩𝟫.𝟥𝟫 توصيل طباعة بوليصة ال»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-218093808 @0 «»
+↕ s-icon @-57242 «jaber al-jaber» aria=«jaber al-jaber»
+↕ s-button[button] @-57213 «طباعة بوليصة الشحن»
+↕ s-button[button] @-57213 «تم التوصيل»
+↕ s-button[button] @-57213 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-57213 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-57113 «منذ 4 أشهر - #276615127 راكان الشمري 𝟤𝟤𝟧.𝟢𝟢 توصيل طباعة بوليصة ال»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-57021 «طباعة بوليصة الشحن»
+↕ s-button[button] @-57021 «تم التوصيل»
+↕ s-button[button] @-57021 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-57021 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-56959 «منذ 4 أشهر - #276538496 نايف الهيفاني 𝟣𝟤𝟨.𝟢𝟢 توصيل طباعة بوليصة ا»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-56866 «طباعة بوليصة الشحن»
+↕ s-button[button] @-56866 «تم التوصيل»
+↕ s-button[button] @-56866 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-56866 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-56767 «منذ 4 أشهر - #276396541 مشعل مشعل 𝟤𝟥𝟧.𝟢𝟢 توصيل طباعة بوليصة الشحن»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1428791640 @0 «»
+↕ s-icon @-56703 «مشعل مشعل» aria=«مشعل مشعل»
+↕ s-button[button] @-56674 «طباعة بوليصة الشحن»
+↕ s-button[button] @-56674 «تم التوصيل»
+↕ s-button[button] @-56674 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-56674 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-56575 «منذ 4 أشهر - #276239851 صلاح الشمري 𝟦𝟪𝟢.𝟢𝟢 توصيل طباعة بوليصة الش»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1238619982 @0 «»
+↕ s-icon @-56511 «صلاح الشمري» aria=«صلاح الشمري»
+↕ s-button[button] @-56482 «طباعة بوليصة الشحن»
+↕ s-button[button] @-56482 «تم التوصيل»
+↕ s-button[button] @-56482 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-56482 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-56420 «منذ 4 أشهر - #276239041 فهد السواجي 𝟨,𝟣𝟩𝟧.𝟢𝟢 توصيل إصدار البوليص»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-56327 «إصدار البوليصة»
+↕ s-button[button] @-56327 «تم التنفيذ»
+↕ s-button[button] @-56327 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-56327 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-56228 «منذ 4 أشهر - #275570124 سارة الزهراني 𝟤𝟦𝟧.𝟢𝟢 توصيل طباعة بوليصة ا»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-56135 «طباعة بوليصة الشحن»
+↕ s-button[button] @-56135 «تم التوصيل»
+↕ s-button[button] @-56135 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-56135 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-56036 «منذ 4 أشهر - #275331626 وائل مبارك 𝟣𝟤𝟨.𝟢𝟢 توصيل طباعة بوليصة الشح»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-55943 «طباعة بوليصة الشحن»
+↕ s-button[button] @-55943 «تم التوصيل»
+↕ s-button[button] @-55943 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-55943 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-55844 «منذ 4 أشهر - #274854509 Saleh Nasser 𝟦𝟪𝟧.𝟥𝟧 توصيل طباعة بوليصة ال»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-978241736 @0 «»
+↕ s-icon @-55780 «Saleh Nasser» aria=«Saleh Nasser»
+↕ s-button[button] @-55751 «طباعة بوليصة الشحن»
+↕ s-button[button] @-55751 «تم التوصيل»
+↕ s-button[button] @-55751 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-55751 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-55652 «منذ 4 أشهر - #273735535 ساره سعد الثقفي 𝟣𝟣𝟧.𝟣𝟣 توصيل طباعة بوليصة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-373037514 @0 «»
+↕ s-icon @-55588 «ساره سعد الثقفي» aria=«ساره سعد الثقفي»
+↕ s-button[button] @-55559 «طباعة بوليصة الشحن»
+↕ s-button[button] @-55559 «تم التوصيل»
+↕ s-button[button] @-55559 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-55559 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-55459 «منذ 5 أشهر - #273574599 محمد نايف 𝟤𝟪.𝟢𝟢 توصيل طباعة بوليصة الشحن ت»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-55367 «طباعة بوليصة الشحن»
+↕ s-button[button] @-55367 «تم التوصيل»
+↕ s-button[button] @-55367 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-55367 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-55305 «منذ 5 أشهر - #273573902 يوسف السحيمي 𝟣,𝟢𝟥𝟢.𝟢𝟢 توصيل طباعة بوليصة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1906688425 @0 «»
+↕ s-icon @-55241 «يوسف السحيمي» aria=«يوسف السحيمي»
+↕ s-button[button] @-55212 «طباعة بوليصة الشحن»
+↕ s-button[button] @-55212 «تم التوصيل»
+↕ s-button[button] @-55212 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-55212 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-55150 «منذ 5 أشهر - #273573526 فهد المزمومي 𝟤,𝟪𝟥𝟢.𝟢𝟢 توصيل إصدار البولي»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1212107569 @0 «»
+↕ s-icon @-55086 «فهد المزمومي» aria=«فهد المزمومي»
+↕ s-button[button] @-55057 «إصدار البوليصة»
+↕ s-button[button] @-55057 «تم التوصيل»
+↕ s-button[button] @-55057 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-55057 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-54958 «+3 منذ 5 أشهر - #273256336 عبدالرحمن المبارك المبارك 𝟤𝟢,𝟧𝟨𝟧.𝟢𝟢 »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-840722475 @0 «»
+↕ s-icon @-54894 «عبدالرحمن المبارك المبارك» aria=«عبدالرحمن المبارك المبارك»
+↕ s-button[button] @-54865 «إصدار البوليصة»
+↕ s-button[button] @-54865 «تم التنفيذ»
+↕ s-button[button] @-54865 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-54865 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-54803 «منذ 5 أشهر - #273254534 صالح حمد المقبل 𝟥,𝟫𝟣𝟢.𝟢𝟢 توصيل طباعة بول»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-2070427937 @0 «»
+↕ s-icon @-54740 «صالح حمد المقبل» aria=«صالح حمد المقبل»
+↕ s-button[button] @-54711 «طباعة بوليصة الشحن»
+↕ s-button[button] @-54711 «تم التوصيل»
+↕ s-button[button] @-54711 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-54711 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-54649 «منذ 5 أشهر - #273253140 يزيد البشري 𝟣,𝟣𝟢𝟩.𝟢𝟢 توصيل إصدار البوليص»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-54556 «إصدار البوليصة»
+↕ s-button[button] @-54556 «ملغي»
+↕ s-button[button] @-54556 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-54556 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-54494 «منذ 5 أشهر - #273252432 فهد السواجي 𝟨,𝟢𝟤𝟧.𝟢𝟢 توصيل طباعة بوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-54401 «طباعة بوليصة الشحن»
+↕ s-button[button] @-54401 «تم التوصيل»
+↕ s-button[button] @-54401 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-54401 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-54340 «منذ 5 أشهر - #273251912 مصطفى باسيف 𝟨𝟢𝟢.𝟢𝟢 توصيل طباعة بوليصة الش»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-597537251 @0 «»
+↕ s-icon @-54276 «مصطفى باسيف» aria=«مصطفى باسيف»
+↕ s-button[button] @-54247 «طباعة بوليصة الشحن»
+↕ s-button[button] @-54247 «تم التوصيل»
+↕ s-button[button] @-54247 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-54247 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-54147 «منذ 5 أشهر - #272692097 يزيد البشري 𝟫𝟢𝟩.𝟢𝟢 توصيل طباعة بوليصة الش»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-54055 «طباعة بوليصة الشحن»
+↕ s-button[button] @-54055 «تم التوصيل»
+↕ s-button[button] @-54055 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-54055 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-53993 «منذ 5 أشهر - #272685729 محمد الزلفي 𝟤𝟪.𝟢𝟢 توصيل طباعة بوليصة الشحن»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-53900 «طباعة بوليصة الشحن»
+↕ s-button[button] @-53900 «تم التوصيل»
+↕ s-button[button] @-53900 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-53900 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-53838 «منذ 5 أشهر - #272684209 حسن القحطاني 𝟤𝟩.𝟢𝟢 توصيل طباعة بوليصة الشح»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1021383188 @0 «»
+↕ s-icon @-53775 «حسن القحطاني» aria=«حسن القحطاني»
+↕ s-button[button] @-53745 «طباعة بوليصة الشحن»
+↕ s-button[button] @-53745 «تم التوصيل»
+↕ s-button[button] @-53745 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-53745 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-53684 «منذ 5 أشهر - #272683266 مؤسسة مشعل القريشي 𝟤𝟩.𝟢𝟢 توصيل طباعة بوليص»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-665642149 @0 «»
+↕ s-icon @-53620 «مؤسسة مشعل القريشي» aria=«مؤسسة مشعل القريشي»
+↕ s-button[button] @-53591 «طباعة بوليصة الشحن»
+↕ s-button[button] @-53591 «تم التوصيل»
+↕ s-button[button] @-53591 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-53591 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-53529 «منذ 5 أشهر - #272681898 محمد الزلفي 𝟤𝟩.𝟢𝟢 توصيل إصدار البوليصة تم »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-53436 «إصدار البوليصة»
+↕ s-button[button] @-53436 «تم التنفيذ»
+↕ s-button[button] @-53436 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-53436 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-53337 «منذ 5 أشهر - #271940237 فهد القحطاني 𝟤𝟩.𝟢𝟢 توصيل طباعة بوليصة الشح»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-53244 «طباعة بوليصة الشحن»
+↕ s-button[button] @-53244 «تم التوصيل»
+↕ s-button[button] @-53244 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-53244 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-53145 «منذ 5 أشهر - #270923246 نورة الشبانات 𝟣𝟣𝟨.𝟣𝟢 توصيل طباعة بوليصة ا»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-53052 «طباعة بوليصة الشحن»
+↕ s-button[button] @-53052 «تم التوصيل»
+↕ s-button[button] @-53052 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-53052 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-52953 «منذ 5 أشهر - #270726955 بشرى الغامدي 𝟣𝟤𝟨.𝟢𝟢 توصيل طباعة بوليصة ال»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-787920270 @0 «»
+↕ s-icon @-52889 «بشرى الغامدي» aria=«بشرى الغامدي»
+↕ s-button[button] @-52860 «طباعة بوليصة الشحن»
+↕ s-button[button] @-52860 «تم التوصيل»
+↕ s-button[button] @-52860 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-52860 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-52761 «منذ 6 أشهر - #267111038 رنا احمد 𝟤𝟣𝟥.𝟥𝟢 توصيل طباعة بوليصة الشحن »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-52668 «طباعة بوليصة الشحن»
+↕ s-button[button] @-52668 «تم التوصيل»
+↕ s-button[button] @-52668 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-52668 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-52568 «منذ 6 أشهر - #267013337 Fahad Alharthi 𝟣𝟫𝟥.𝟦𝟦 توصيل طباعة بوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1765044860 @0 «»
+↕ s-icon @-52505 «Fahad Alharthi» aria=«Fahad Alharthi»
+↕ s-button[button] @-52476 «طباعة بوليصة الشحن»
+↕ s-button[button] @-52476 «تم التوصيل»
+↕ s-button[button] @-52476 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-52476 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-52376 «منذ 6 أشهر - #266093014 Doje Doj 𝟣𝟪𝟫.𝟥𝟨 توصيل طباعة بوليصة الشحن »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-52284 «طباعة بوليصة الشحن»
+↕ s-button[button] @-52284 «تم التوصيل»
+↕ s-button[button] @-52284 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-52284 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-52184 «منذ 6 أشهر - #265163159 مريم عبد العزيز 𝟣𝟢𝟪.𝟣𝟪 توصيل طباعة بوليصة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1221771058 @0 «»
+↕ s-icon @-52120 «مريم عبد العزيز» aria=«مريم عبد العزيز»
+↕ s-button[button] @-52091 «طباعة بوليصة الشحن»
+↕ s-button[button] @-52091 «تم التوصيل»
+↕ s-button[button] @-52091 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-52091 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-51992 «منذ 6 أشهر - #264806869 ابتسام الغامدي 𝟣𝟤𝟨.𝟢𝟢 توصيل طباعة بوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1550688624 @0 «»
+↕ s-icon @-51928 «ابتسام الغامدي» aria=«ابتسام الغامدي»
+↕ s-button[button] @-51899 «طباعة بوليصة الشحن»
+↕ s-button[button] @-51899 «تم التوصيل»
+↕ s-button[button] @-51899 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-51899 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-51800 «منذ 6 أشهر - #264600671 ابراهيم الفرحان 𝟣𝟢𝟪.𝟣𝟪 توصيل طباعة بوليصة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1207012602 @0 «»
+↕ s-icon @-51736 «ابراهيم الفرحان» aria=«ابراهيم الفرحان»
+↕ s-button[button] @-51707 «طباعة بوليصة الشحن»
+↕ s-button[button] @-51707 «تم التوصيل»
+↕ s-button[button] @-51707 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-51707 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-51608 «منذ 6 أشهر - #264455590 دعاء قاسم 𝟣𝟫𝟪.𝟢𝟢 توصيل طباعة بوليصة الشحن»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-51515 «طباعة بوليصة الشحن»
+↕ s-button[button] @-51515 «تم التوصيل»
+↕ s-button[button] @-51515 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-51515 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-51416 «منذ 6 أشهر - #264309044 جابر الجابر 𝟣,𝟦𝟢𝟢.𝟢𝟢 توصيل إصدار البوليص»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-51323 «إصدار البوليصة»
+↕ s-button[button] @-51323 «تم التوصيل»
+↕ s-button[button] @-51323 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-51323 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-51261 «منذ 6 أشهر - #264308818 --- --- --- إصدار البوليصة مسودة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] ⛔ @-51170 «إصدار البوليصة»
+↕ s-button[button] @-51170 «مسودة»
+↕ s-button[button] @-51170 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-51170 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-51108 «+3 منذ 6 أشهر - #264151564 جابر الجابر 𝟥,𝟪𝟦𝟦.𝟩𝟢 توصيل إصدار البو»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-51015 «إصدار البوليصة»
+↕ s-button[button] @-51015 «تم التوصيل»
+↕ s-button[button] @-51015 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-51015 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-50916 «منذ 6 أشهر - #264059594 أسامة الحميد 𝟤𝟪.𝟢𝟢 توصيل طباعة بوليصة الشح»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-50823 «طباعة بوليصة الشحن»
+↕ s-button[button] @-50823 «تم التوصيل»
+↕ s-button[button] @-50823 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-50823 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-50761 «منذ 6 أشهر - #264058958 يوسف السحيمي 𝟫𝟢𝟢.𝟢𝟢 توصيل طباعة بوليصة ال»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-2091823593 @0 «»
+↕ s-icon @-50697 «يوسف السحيمي» aria=«يوسف السحيمي»
+↕ s-button[button] @-50668 «طباعة بوليصة الشحن»
+↕ s-button[button] @-50668 «تم التوصيل»
+↕ s-button[button] @-50668 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-50668 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-50569 «منذ 6 أشهر - #263462327 روان العتيبي 𝟣𝟤𝟧.𝟢𝟢 توصيل طباعة بوليصة ال»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-50476 «طباعة بوليصة الشحن»
+↕ s-button[button] @-50476 «تم التوصيل»
+↕ s-button[button] @-50476 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-50476 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-50377 «منذ 6 أشهر - #263229862 محمد الناصر 𝟣𝟪𝟨.𝟣𝟦 توصيل طباعة بوليصة الش»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-50284 «طباعة بوليصة الشحن»
+↕ s-button[button] @-50284 «تم التوصيل»
+↕ s-button[button] @-50284 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-50284 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-50185 «منذ 6 أشهر - #263003094 Mona Al dyab 𝟣𝟢𝟪.𝟣𝟪 توصيل طباعة بوليصة ال»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-2104182385 @0 «»
+↕ s-icon @-50121 «Mona Al dyab» aria=«Mona Al dyab»
+↕ s-button[button] @-50092 «طباعة بوليصة الشحن»
+↕ s-button[button] @-50092 «تم التوصيل»
+↕ s-button[button] @-50092 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-50092 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-50030 «منذ 6 أشهر - #262981286 Fahad Alharthi 𝟣𝟫𝟩.𝟧𝟨 توصيل طباعة بوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1001118465 @0 «»
+↕ s-icon @-49966 «Fahad Alharthi» aria=«Fahad Alharthi»
+↕ s-button[button] @-49937 «طباعة بوليصة الشحن»
+↕ s-button[button] @-49937 «تم التوصيل»
+↕ s-button[button] @-49937 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-49937 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-49876 «منذ 6 أشهر - #262968617 أفراح المسلم 𝟣𝟢𝟪.𝟣𝟪 توصيل طباعة بوليصة ال»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-49783 «طباعة بوليصة الشحن»
+↕ s-button[button] @-49783 «تم التوصيل»
+↕ s-button[button] @-49783 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-49783 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-49721 «منذ 6 أشهر - #262965583 شريفه الزهراني 𝟣𝟢𝟪.𝟣𝟪 توصيل طباعة بوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-2125172714 @0 «»
+↕ s-icon @-49657 «شريفه الزهراني» aria=«شريفه الزهراني»
+↕ s-button[button] @-49628 «طباعة بوليصة الشحن»
+↕ s-button[button] @-49628 «تم التوصيل»
+↕ s-button[button] @-49628 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-49628 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-49529 «منذ 6 أشهر - #262948912 Haifa Althukair 𝟣𝟣𝟨.𝟥𝟪 توصيل طباعة بوليصة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-435490699 @0 «»
+↕ s-icon @-49465 «Haifa Althukair» aria=«Haifa Althukair»
+↕ s-button[button] @-49436 «طباعة بوليصة الشحن»
+↕ s-button[button] @-49436 «تم التوصيل»
+↕ s-button[button] @-49436 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-49436 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-49374 «منذ 6 أشهر - #262936142 بدر الغامدي 𝟣𝟣𝟨.𝟥𝟪 توصيل طباعة بوليصة الش»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-49281 «طباعة بوليصة الشحن»
+↕ s-button[button] @-49281 «تم التوصيل»
+↕ s-button[button] @-49281 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-49281 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-49182 «+1 منذ 6 أشهر - #260137571 جابر الجابر 𝟤,𝟧𝟥𝟨.𝟢𝟢 توصيل إصدار البو»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-49089 «إصدار البوليصة»
+↕ s-button[button] @-49089 «تم التوصيل»
+↕ s-button[button] @-49089 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-49089 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-48990 «منذ 7 أشهر - #261507073 مكيه محمد 𝟣𝟤𝟨.𝟢𝟢 توصيل طباعة بوليصة الشحن»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-48897 «طباعة بوليصة الشحن»
+↕ s-button[button] @-48897 «تم التوصيل»
+↕ s-button[button] @-48897 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-48897 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-48798 «منذ 7 أشهر - #260296760 هناء حافظ 𝟣𝟢𝟤.𝟢𝟢 توصيل طباعة بوليصة الشحن»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-48705 «طباعة بوليصة الشحن»
+↕ s-button[button] @-48705 «جاري التوصيل»
+↕ s-button[button] @-48705 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-48705 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-48606 «منذ 7 أشهر - #260135568 أحمد الزهراني 𝟤𝟥𝟪.𝟢𝟧 توصيل إصدار البوليصة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-48513 «إصدار البوليصة»
+↕ s-button[button] @-48513 «ملغي»
+↕ s-button[button] @-48513 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-48513 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-48414 «منذ 7 أشهر - #259506952 عبدالله علي 𝟣𝟤𝟨.𝟢𝟢 توصيل طباعة بوليصة الش»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-48321 «طباعة بوليصة الشحن»
+↕ s-button[button] @-48321 «تم التوصيل»
+↕ s-button[button] @-48321 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-48321 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-48221 «منذ 7 أشهر - #259292295 اماني فطاني 𝟣𝟤𝟨.𝟢𝟢 توصيل طباعة بوليصة الش»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-48129 «طباعة بوليصة الشحن»
+↕ s-button[button] @-48129 «تم التوصيل»
+↕ s-button[button] @-48129 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-48129 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-48029 «منذ 7 أشهر - #259240409 تركي متولي‬‎ 𝟤𝟤𝟦.𝟢𝟢 توصيل طباعة بوليصة ال»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-47937 «طباعة بوليصة الشحن»
+↕ s-button[button] @-47937 «تم التوصيل»
+↕ s-button[button] @-47937 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-47937 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-47875 «منذ 7 أشهر - #259130147 يوسف المديفر 𝟣𝟦,𝟤𝟢𝟢.𝟢𝟢 توصيل إصدار البو»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1829417350 @0 «»
+↕ s-icon @-47811 «يوسف المديفر» aria=«يوسف المديفر»
+↕ s-button[button] @-47782 «إصدار البوليصة»
+↕ s-button[button] @-47782 «تم التوصيل»
+↕ s-button[button] @-47782 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-47782 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-47720 «منذ 7 أشهر - #259129289 جابر الجابر 𝟣𝟫,𝟫𝟨𝟧.𝟢𝟢 توصيل إصدار البول»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-47627 «إصدار البوليصة»
+↕ s-button[button] @-47627 «تم التوصيل»
+↕ s-button[button] @-47627 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-47627 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-47566 «منذ 7 أشهر - #259128972 عبدالله موفي 𝟦,𝟦𝟢𝟢.𝟢𝟢 توصيل إصدار البولي»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-47473 «إصدار البوليصة»
+↕ s-button[button] @-47473 «تم التوصيل»
+↕ s-button[button] @-47473 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-47473 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-47411 «منذ 7 أشهر - #259126751 جابر الجابر 𝟣𝟥,𝟥𝟨𝟨.𝟢𝟢 توصيل إصدار البول»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-47318 «إصدار البوليصة»
+↕ s-button[button] @-47318 «تم التوصيل»
+↕ s-button[button] @-47318 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-47318 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-47256 «منذ 7 أشهر - #259126413 ahmad ahmad 𝟩𝟨.𝟢𝟢 توصيل طباعة بوليصة الشحن»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-980981288 @0 «»
+↕ s-icon @-47193 «ahmad ahmad» aria=«ahmad ahmad»
+↕ s-button[button] @-47164 «طباعة بوليصة الشحن»
+↕ s-button[button] @-47164 «تم التوصيل»
+↕ s-button[button] @-47164 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-47164 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-47064 «منذ 7 أشهر - #259008611 سعيد السلمي 𝟣𝟧,𝟢𝟢𝟢.𝟢𝟢 توصيل إصدار البول»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-339107014 @0 «»
+↕ s-icon @-47000 «سعيد السلمي» aria=«سعيد السلمي»
+↕ s-button[button] @-46971 «إصدار البوليصة»
+↕ s-button[button] @-46971 «تم التوصيل»
+↕ s-button[button] @-46971 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-46971 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-46872 «منذ 7 أشهر - #258267427 مشعل مشعل 𝟤𝟣𝟩.𝟢𝟪 توصيل طباعة بوليصة الشحن»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-989981574 @0 «»
+↕ s-icon @-46808 «مشعل مشعل» aria=«مشعل مشعل»
+↕ s-button[button] @-46779 «طباعة بوليصة الشحن»
+↕ s-button[button] @-46779 «تم التوصيل»
+↕ s-button[button] @-46779 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-46779 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-46680 «منذ 7 أشهر - #258128052 نوف فيصل 𝟤𝟤𝟩.𝟨𝟦 طباعة بوليصة الشحن تم الت»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] ⛔ @-46587 «طباعة بوليصة الشحن»
+↕ s-button[button] @-46587 «تم التوصيل»
+↕ s-button[button] @-46587 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-46587 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-46488 «منذ 7 أشهر - #257422455 حياة الغامدي 𝟣𝟥𝟣.𝟨𝟦 توصيل طباعة بوليصة ال»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-46395 «طباعة بوليصة الشحن»
+↕ s-button[button] @-46395 «تم التوصيل»
+↕ s-button[button] @-46395 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-46395 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-46296 «منذ 7 أشهر - #256926648 Roaya Alghamdi 𝟤𝟢𝟫.𝟤𝟪 توصيل طباعة بوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-61762579 @0 «»
+↕ s-icon @-46232 «Roaya Alghamdi» aria=«Roaya Alghamdi»
+↕ s-button[button] @-46203 «طباعة بوليصة الشحن»
+↕ s-button[button] @-46203 «تم التوصيل»
+↕ s-button[button] @-46203 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-46203 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-46141 «منذ 7 أشهر - #256887415 تركي السليم عند الاستلام توصيل طباعة بوليصة ال»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-46050 «طباعة بوليصة الشحن»
+↕ s-button[button] @-46050 «تم التوصيل»
+↕ s-button[button] @-46050 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-46050 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-45950 «منذ 7 أشهر - #256710175 بدور الحربي 𝟣𝟤𝟤.𝟢𝟦 توصيل طباعة بوليصة الش»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-45858 «طباعة بوليصة الشحن»
+↕ s-button[button] @-45858 «تم التوصيل»
+↕ s-button[button] @-45858 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-45858 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-45758 «منذ 7 أشهر - #256142426 امل عسيري 𝟣𝟤𝟤.𝟢𝟦 توصيل طباعة بوليصة الشحن»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-45665 «طباعة بوليصة الشحن»
+↕ s-button[button] @-45665 «تم التوصيل»
+↕ s-button[button] @-45665 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-45665 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-45566 «منذ 8 أشهر - #253026177 نواف المطرفي 𝟣𝟥𝟣.𝟨𝟦 توصيل إصدار البوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-45473 «إصدار البوليصة»
+↕ s-button[button] @-45473 «تم التوصيل»
+↕ s-button[button] @-45473 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-45473 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-45374 «+1 منذ 8 أشهر - #252814574 لمياء الشريف 𝟤𝟤𝟪.𝟦𝟪 توصيل إصدار البولي»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-45281 «إصدار البوليصة»
+↕ s-button[button] @-45281 «تم التوصيل»
+↕ s-button[button] @-45281 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-45281 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-45219 «+2 منذ 8 أشهر - #252764069 عيضه العليان 𝟣,𝟩𝟤𝟫.𝟢𝟢 توصيل إصدار الب»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-45127 «إصدار البوليصة»
+↕ s-button[button] @-45127 «ملغي»
+↕ s-button[button] @-45127 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-45127 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-45065 «منذ 8 أشهر - #252753176 محمد الحبيب 𝟣,𝟤𝟢𝟪.𝟢𝟢 توصيل طباعة بوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1453439667 @0 «»
+↕ s-icon @-45001 «محمد الحبيب» aria=«محمد الحبيب»
+↕ s-button[button] @-44972 «طباعة بوليصة الشحن»
+↕ s-button[button] @-44972 «تم التوصيل»
+↕ s-button[button] @-44972 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-44972 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-44910 «منذ 8 أشهر - #252644041 مكارم العود 𝟣𝟤,𝟣𝟪𝟢.𝟢𝟢 توصيل إصدار البول»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-44817 «إصدار البوليصة»
+↕ s-button[button] @-44817 «تم التوصيل»
+↕ s-button[button] @-44817 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-44817 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-44718 «منذ 8 أشهر - #252041247 صالح حمد المقبل 𝟩𝟦𝟧.𝟢𝟢 توصيل طباعة بوليصة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1431593146 @0 «»
+↕ s-icon @-44654 «صالح حمد المقبل» aria=«صالح حمد المقبل»
+↕ s-button[button] @-44625 «طباعة بوليصة الشحن»
+↕ s-button[button] @-44625 «تم التوصيل»
+↕ s-button[button] @-44625 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-44625 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-44563 «منذ 8 أشهر - #251995717 سعيد السلمي 𝟣,𝟥𝟤𝟧.𝟢𝟢 توصيل إصدار البوليص»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-929217760 @0 «»
+↕ s-icon @-44500 «سعيد السلمي» aria=«سعيد السلمي»
+↕ s-button[button] @-44471 «إصدار البوليصة»
+↕ s-button[button] @-44471 «تم التوصيل»
+↕ s-button[button] @-44471 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-44471 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-44371 «منذ 8 أشهر - #251767356 مؤسسة وابل العود رقم ضريبي 314681465800003 𝟧,»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1924338079 @0 «»
+↕ s-icon @-44308 «مؤسسة وابل العود رقم ضريبي 314681465800003» aria=«مؤسسة وابل العود رقم ضريبي 3146814658000»
+↕ s-button[button] @-44278 «إصدار البوليصة»
+↕ s-button[button] @-44278 «تم التوصيل»
+↕ s-button[button] @-44278 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-44278 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-44179 «منذ 8 أشهر - #250434763 منصور السرحاني 𝟤𝟪.𝟢𝟢 توصيل طباعة بوليصة ال»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1884997742 @0 «»
+↕ s-icon @-44115 «منصور السرحاني» aria=«منصور السرحاني»
+↕ s-button[button] @-44086 «طباعة بوليصة الشحن»
+↕ s-button[button] @-44086 «تم التوصيل»
+↕ s-button[button] @-44086 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-44086 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-43987 «منذ 8 أشهر - #250659282 رحاب 𝟣𝟣𝟩.𝟤𝟫 توصيل طباعة بوليصة الشحن تم ا»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-43894 «طباعة بوليصة الشحن»
+↕ s-button[button] @-43894 «تم التوصيل»
+↕ s-button[button] @-43894 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-43894 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-43795 «منذ 8 أشهر - #250429773 مؤسسة وابل العود رقم ضريبي 314681465800003 𝟣�»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1139317224 @0 «»
+↕ s-icon @-43731 «مؤسسة وابل العود رقم ضريبي 314681465800003» aria=«مؤسسة وابل العود رقم ضريبي 3146814658000»
+↕ s-button[button] @-43702 «إصدار البوليصة»
+↕ s-button[button] @-43702 «تم التوصيل»
+↕ s-button[button] @-43702 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-43702 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-43603 «منذ 8 أشهر - #250400159 عبدالله السالمي عند الاستلام توصيل طباعة بوليص»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1174469434 @0 «»
+↕ s-icon @-43540 «عبدالله السالمي» aria=«عبدالله السالمي»
+↕ s-button[button] @-43511 «طباعة بوليصة الشحن»
+↕ s-button[button] @-43511 «تم التوصيل»
+↕ s-button[button] @-43511 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-43511 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-43412 «منذ 9 أشهر - #249693290 مصعب الشقيران 𝟣,𝟨𝟢𝟢.𝟢𝟢 توصيل طباعة بوليص»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1661753805 @0 «»
+↕ s-icon @-43348 «مصعب الشقيران» aria=«مصعب الشقيران»
+↕ s-button[button] @-43319 «طباعة بوليصة الشحن»
+↕ s-button[button] @-43319 «تم التوصيل»
+↕ s-button[button] @-43319 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-43319 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-43257 «منذ 9 أشهر - #249691676 عبدالله موفي 𝟥𝟩𝟢.𝟢𝟢 توصيل طباعة بوليصة ال»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-43165 «طباعة بوليصة الشحن»
+↕ s-button[button] @-43165 «تم التوصيل»
+↕ s-button[button] @-43165 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-43165 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-43065 «منذ 9 أشهر - #248882670 لؤي المسلم 𝟣𝟤𝟤.𝟢𝟦 توصيل طباعة بوليصة الشح»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-42972 «طباعة بوليصة الشحن»
+↕ s-button[button] @-42972 «تم التوصيل»
+↕ s-button[button] @-42972 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-42972 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-42911 «منذ 9 أشهر - #248880846 ود صبان 𝟤𝟥𝟢.𝟨𝟫 توصيل إصدار البوليصة تم ال»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-42818 «إصدار البوليصة»
+↕ s-button[button] @-42818 «تم التوصيل»
+↕ s-button[button] @-42818 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-42818 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-42756 «منذ 9 أشهر - #248878014 نجلاء صبان 𝟣𝟫𝟢.𝟦𝟥 توصيل إصدار البوليصة تم»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-42663 «إصدار البوليصة»
+↕ s-button[button] @-42663 «تم التوصيل»
+↕ s-button[button] @-42663 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-42663 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-42564 «منذ 9 أشهر - #248071691 عفاف الحربي 𝟣𝟤𝟫.𝟫𝟧 توصيل إصدار البوليصة ت»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-42471 «إصدار البوليصة»
+↕ s-button[button] @-42471 «تم التوصيل»
+↕ s-button[button] @-42471 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-42471 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-42409 «منذ 9 أشهر - #248013511 فهد المولد 𝟣𝟨𝟢.𝟩𝟢 توصيل إصدار البوليصة تم»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-42317 «إصدار البوليصة»
+↕ s-button[button] @-42317 «تم التوصيل»
+↕ s-button[button] @-42317 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-42317 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-42255 «منذ 9 أشهر - #247942330 منى يحيى 𝟤𝟣𝟩.𝟢𝟪 توصيل طباعة بوليصة الشحن »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-42162 «طباعة بوليصة الشحن»
+↕ s-button[button] @-42162 «تم التوصيل»
+↕ s-button[button] @-42162 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-42162 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-42100 «منذ 9 أشهر - #247941516 ريم عاسل 𝟥𝟩𝟪.𝟦𝟢 توصيل إصدار البوليصة تم ا»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-42007 «إصدار البوليصة»
+↕ s-button[button] @-42007 «تم التوصيل»
+↕ s-button[button] @-42007 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-42007 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-41908 «منذ 9 أشهر - #247808845 TS9244758 . 𝟤𝟥𝟢.𝟨𝟫 توصيل إصدار البوليصة ت»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-41815 «إصدار البوليصة»
+↕ s-button[button] @-41815 «تم التوصيل»
+↕ s-button[button] @-41815 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-41815 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-41753 «منذ 9 أشهر - #247767604 ايمان العامر 𝟣𝟥𝟣.𝟨𝟦 توصيل طباعة بوليصة ال»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-41661 «طباعة بوليصة الشحن»
+↕ s-button[button] @-41661 «تم التوصيل»
+↕ s-button[button] @-41661 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-41661 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-41599 «منذ 9 أشهر - #247733744 أماني بن محفوظ 𝟤𝟧𝟧.𝟧𝟤 توصيل إصدار البوليص»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1635744331 @0 «»
+↕ s-icon @-41535 «أماني بن محفوظ» aria=«أماني بن محفوظ»
+↕ s-button[button] @-41506 «إصدار البوليصة»
+↕ s-button[button] @-41506 «تم التوصيل»
+↕ s-button[button] @-41506 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-41506 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-41444 «منذ 9 أشهر - #247724937 محمد الهاشمي 𝟤𝟤𝟧.𝟢𝟢 توصيل طباعة بوليصة ال»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1820988204 @0 «»
+↕ s-icon @-41380 «محمد الهاشمي» aria=«محمد الهاشمي»
+↕ s-button[button] @-41351 «طباعة بوليصة الشحن»
+↕ s-button[button] @-41351 «تم التوصيل»
+↕ s-button[button] @-41351 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-41351 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-41252 «+6 منذ 9 أشهر - #247331696 أم جهاد الطلوحي 𝟤𝟧𝟧.𝟢𝟢 توصيل طباعة بول»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-739253451 @0 «»
+↕ s-icon @-41188 «أم جهاد الطلوحي» aria=«أم جهاد الطلوحي»
+↕ s-button[button] @-41159 «طباعة بوليصة الشحن»
+↕ s-button[button] @-41159 «تم التوصيل»
+↕ s-button[button] @-41159 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-41159 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-41060 «+1 منذ 9 أشهر - #246940179 NNN Mobarki 𝟤𝟨𝟣.𝟦𝟢 توصيل طباعة بوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-431211190 @0 «»
+↕ s-icon @-40996 «NNN Mobarki» aria=«NNN Mobarki»
+↕ s-button[button] @-40967 «طباعة بوليصة الشحن»
+↕ s-button[button] @-40967 «تم التوصيل»
+↕ s-button[button] @-40967 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-40967 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-40905 «منذ 9 أشهر - #246854786 عبدالرحمن عبدالله 𝟩𝟢𝟧.𝟢𝟢 توصيل طباعة بولي»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1310425381 @0 «»
+↕ s-icon @-40842 «عبدالرحمن عبدالله» aria=«عبدالرحمن عبدالله»
+↕ s-button[button] @-40812 «طباعة بوليصة الشحن»
+↕ s-button[button] @-40812 «تم التوصيل»
+↕ s-button[button] @-40812 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-40812 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-40751 «منذ 9 أشهر - #246851711 عبدالله العاصمي 𝟥𝟫𝟢.𝟢𝟢 توصيل طباعة بوليصة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-503263450 @0 «»
+↕ s-icon @-40687 «عبدالله العاصمي» aria=«عبدالله العاصمي»
+↕ s-button[button] @-40658 «طباعة بوليصة الشحن»
+↕ s-button[button] @-40658 «تم التوصيل»
+↕ s-button[button] @-40658 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-40658 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-40559 «منذ 9 أشهر - #246541987 بشائر 𝟣𝟣𝟧.𝟫𝟦 توصيل طباعة بوليصة الشحن تم »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-40466 «طباعة بوليصة الشحن»
+↕ s-button[button] @-40466 «تم التوصيل»
+↕ s-button[button] @-40466 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-40466 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-40404 «+1 منذ 9 أشهر - #246496492 Nada 𝟤𝟥𝟫.𝟥𝟦 توصيل طباعة بوليصة الشحن ت»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-40311 «طباعة بوليصة الشحن»
+↕ s-button[button] @-40311 «تم التوصيل»
+↕ s-button[button] @-40311 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-40311 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-40212 «منذ 9 أشهر - #246241101 مؤسسة مشعل القريشي 𝟤𝟪.𝟢𝟢 توصيل طباعة بوليص»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-854684648 @0 «»
+↕ s-icon @-40148 «مؤسسة مشعل القريشي» aria=«مؤسسة مشعل القريشي»
+↕ s-button[button] @-40119 «طباعة بوليصة الشحن»
+↕ s-button[button] @-40119 «تم التوصيل»
+↕ s-button[button] @-40119 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-40119 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-40020 «منذ 9 أشهر - #245985398 علي السادة 𝟣𝟨𝟤.𝟩𝟢 توصيل طباعة بوليصة الشح»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-39927 «طباعة بوليصة الشحن»
+↕ s-button[button] @-39927 «تم التوصيل»
+↕ s-button[button] @-39927 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-39927 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-39865 «منذ 9 أشهر - #245902166 متعبه حواس 𝟣𝟫𝟩.𝟪𝟪 توصيل طباعة بوليصة الشح»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-39772 «طباعة بوليصة الشحن»
+↕ s-button[button] @-39772 «تم التوصيل»
+↕ s-button[button] @-39772 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-39772 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-39710 «منذ 9 أشهر - #245871702 محكد الخريف 𝟧𝟤𝟪.𝟢𝟢 توصيل طباعة بوليصة الش»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1500003825 @0 «»
+↕ s-icon @-39647 «محكد الخريف» aria=«محكد الخريف»
+↕ s-button[button] @-39618 «طباعة بوليصة الشحن»
+↕ s-button[button] @-39618 «تم التوصيل»
+↕ s-button[button] @-39618 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-39618 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-39556 «منذ 9 أشهر - #245598011 عادل هزاع 𝟣𝟤𝟩.𝟢𝟢 توصيل طباعة بوليصة الشحن»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-39463 «طباعة بوليصة الشحن»
+↕ s-button[button] @-39463 «تم التوصيل»
+↕ s-button[button] @-39463 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-39463 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-39364 «منذ 9 أشهر - #245743038 عبدالله الصفار 𝟣𝟤𝟤.𝟢𝟦 توصيل طباعة بوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1312738329 @0 «»
+↕ s-icon @-39300 «عبدالله الصفار» aria=«عبدالله الصفار»
+↕ s-button[button] @-39271 «طباعة بوليصة الشحن»
+↕ s-button[button] @-39271 «تم التوصيل»
+↕ s-button[button] @-39271 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-39271 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-39209 «منذ 9 أشهر - #245545570 أنوار النجمي 𝟨𝟤𝟪.𝟧𝟢 توصيل طباعة بوليصة ال»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-39116 «طباعة بوليصة الشحن»
+↕ s-button[button] @-39116 «تم التوصيل»
+↕ s-button[button] @-39116 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-39116 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-39054 «منذ 9 أشهر - #245486476 Waleed M 𝟣𝟤𝟤.𝟢𝟦 توصيل طباعة بوليصة الشحن »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-38962 «طباعة بوليصة الشحن»
+↕ s-button[button] @-38962 «تم التوصيل»
+↕ s-button[button] @-38962 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-38962 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-38862 «منذ 9 أشهر - #245212372 ميعاد فيصل 𝟣𝟤𝟤.𝟢𝟦 توصيل طباعة بوليصة الشح»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-38770 «طباعة بوليصة الشحن»
+↕ s-button[button] @-38770 «تم التوصيل»
+↕ s-button[button] @-38770 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-38770 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-38708 «منذ 9 أشهر - #245098594 Memo Mansouri 𝟣𝟧𝟤.𝟩𝟢 توصيل طباعة بوليصة ا»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1229290949 @0 «»
+↕ s-icon @-38644 «Memo Mansouri» aria=«Memo Mansouri»
+↕ s-button[button] @-38615 «طباعة بوليصة الشحن»
+↕ s-button[button] @-38615 «تم التوصيل»
+↕ s-button[button] @-38615 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-38615 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-38553 «+1 منذ 9 أشهر - #245098309 صالحه 𝟥𝟢𝟨.𝟩𝟤 توصيل طباعة بوليصة الشحن »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-38460 «طباعة بوليصة الشحن»
+↕ s-button[button] @-38460 «تم التوصيل»
+↕ s-button[button] @-38460 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-38460 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-38399 «منذ 9 أشهر - #245093290 ماهر حسين 𝟤,𝟢𝟫𝟤.𝟪𝟢 توصيل طباعة بوليصة ال»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-38306 «طباعة بوليصة الشحن»
+↕ s-button[button] @-38306 «تم التوصيل»
+↕ s-button[button] @-38306 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-38306 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-38244 «منذ 9 أشهر - #245086515 احلام محمد 𝟣𝟣𝟤.𝟦𝟦 توصيل طباعة بوليصة الشح»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-38151 «طباعة بوليصة الشحن»
+↕ s-button[button] @-38151 «تم التوصيل»
+↕ s-button[button] @-38151 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-38151 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-38052 «منذ 9 أشهر - #244976903 انتصار البطنين عند الاستلام توصيل طباعة بوليصة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-37960 «طباعة بوليصة الشحن»
+↕ s-button[button] @-37960 «تم التوصيل»
+↕ s-button[button] @-37960 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-37960 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-37898 «منذ 9 أشهر - #244933348 امل عسيري 𝟣𝟤𝟤.𝟢𝟦 توصيل طباعة بوليصة الشحن»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-37806 «طباعة بوليصة الشحن»
+↕ s-button[button] @-37806 «تم التوصيل»
+↕ s-button[button] @-37806 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-37806 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-37744 «منذ 9 أشهر - #244897761 بدريه الريمي 𝟣𝟤𝟤.𝟢𝟦 توصيل طباعة بوليصة ال»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @-37651 «طباعة بوليصة الشحن»
+↕ s-button[button] @-37651 «تم التوصيل»
+↕ s-button[button] @-37651 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @-37651 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @-37589 «منذ 9 أشهر - #244880574 Auwad Alnajjar 𝟤𝟧𝟣.𝟦𝟢 توصيل طباعة بوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1125442841 @0 «»
+↕ s-icon @-37526 «Auwad Alnajjar» aria=«Auwad Alnajjar»
