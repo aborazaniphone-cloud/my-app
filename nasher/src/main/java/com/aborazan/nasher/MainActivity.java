@@ -46,12 +46,14 @@ public class MainActivity extends Activity {
         head.setBackground(round(this, GREEN, 18));
         head.setPadding(dp(this, 16), dp(this, 14), dp(this, 16), dp(this, 14));
         head.addView(tv(this, "ناشر 📣", 24, WHITE, true));
-        head.addView(tv(this, "إعلانك تكتبه مرة، وينشر ويتحدث في حراج من هنا", 13, 0xFFDCE7DF, false));
+        head.addView(tv(this, "إعلانك تكتبه مرة، وينشر في حراج ومستعمل والسوق المفتوح ودوبيزل من هنا", 13, 0xFFDCE7DF, false));
         col.addView(head);
 
         col.addView(row(
                 button(this, "➕ إعلان جديد", GOLD, INK, v -> startActivity(new Intent(this, AdActivity.class))),
-                button(this, "🌐 افتح حراج", WHITE, INK, v -> startActivity(new Intent(this, HarajActivity.class)))));
+                button(this, "🌐 افتح المواقع", WHITE, INK, v -> new AlertDialog.Builder(this).setTitle("🌐 أي موقع؟")
+                        .setItems(Sites.names(), (d, w) -> startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_OPEN, Sites.ALL[w].home)))
+                        .show())));
         col.addView(row(
                 button(this, "🔄 حدّث الكل", WHITE, INK, v -> startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_REFRESH_ALL, true))),
                 button(this, "⚙️ الإعدادات", WHITE, INK, v -> settings())));

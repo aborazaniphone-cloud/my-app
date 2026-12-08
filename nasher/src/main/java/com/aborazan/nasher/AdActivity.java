@@ -171,7 +171,7 @@ public class AdActivity extends Activity {
             boolean up = haraj ? ad.posted() : url.startsWith("http");
             boolean left = !haraj && ad.sold() && up; // sold, still up there
             String txt = haraj ? ad.statusText().replace("منشور في حراج", "منشور").replaceFirst("^(\\S+)\\s*", "$1 حراج: ")
-                    : (left ? "🔴 " : up ? "🟢 " : "⚪ ") + st.name + ": " + (left ? "انباع — احذفه منه" : up ? "منشور" : "ما انشر");
+                    : (left ? "🔴 " : up ? "🟢 " : "⚪ ") + st.name + ": " + (left ? "انباع — احذفه منه" : up ? "منشور فيه" : "الإعلان مو منشور فيه");
             LinearLayout r = new LinearLayout(this);
             r.setOrientation(LinearLayout.HORIZONTAL);
             r.setGravity(android.view.Gravity.CENTER_VERTICAL);

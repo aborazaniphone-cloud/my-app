@@ -401,6 +401,15 @@ public class HarajActivity extends Activity {
 
     private void buildChips() {
         chips.removeAllViews();
+        chips.addView(chip("⬅️ رجوع لناشر", GOLD, v -> backToApp()));
+        Sites.Site here = Sites.of(web.getUrl());
+        if (here != null && here != Sites.HARAJ && !busy() && !recording) {
+            // another site: its own buttons, not Haraj's
+            chips.addView(chip("🔗 اربطه بإعلان", PALE, v -> linkHere(here)));
+            chips.addView(chip("📋 انسخ لـClaude", PALE, v -> run("NS.dump()")));
+            chips.addView(chip("🌐 المواقع", PALE, v -> pickSite()));
+            return;
+        }
         Ad a = adId == 0 ? null : Ad.get(this, adId);
         if (recording) {
             chips.addView(chip("⏹ خلصت — احفظ الخطوات (" + recSteps.size() + ")", GOLD, v -> finishTeach(null)));
@@ -420,14 +429,27 @@ public class HarajActivity extends Activity {
         chips.addView(chip("💰 اقرأ الأسعار هنا", PALE, v -> { job = "market"; run("NS.market()"); }));
         chips.addView(chip("📥 خذ إعلاناتي من الصفحة", PALE, v -> run("NS.myAds()")));
         chips.addView(chip("🏠 حراج", PALE, v -> web.loadUrl(HOME)));
-        chips.addView(chip("🌐 المواقع", PALE, v -> new AlertDialog.Builder(this).setTitle("🌐 افتح موقع")
-                .setItems(Sites.names(), (d, w) -> web.loadUrl(Sites.ALL[w].home)).show()));
-        Sites.Site here = Sites.of(web.getUrl());
-        if (here != null && here != Sites.HARAJ) chips.addView(chip("🔗 اربطه بإعلان", PALE, v -> linkHere(here)));
+        chips.addView(chip("🌐 المواقع", PALE, v -> pickSite()));
         chips.addView(chip("📋 انسخ لـClaude", PALE, v -> run("NS.dump()")));
     }
 
     private Sites.Site chipSite = Sites.HARAJ;
+
+    private void pickSite() {
+        new AlertDialog.Builder(this).setTitle("🌐 افتح موقع")
+                .setItems(Sites.names(), (d, w) -> web.loadUrl(Sites.ALL[w].home)).show();
+    }
+
+    /** «⬅️ رجوع لناشر»: back to the app's screen. While it works (refresh, publishing, search) it keeps going behind. */
+    private void backToApp() {
+        if (busy() || recording) {
+            startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+            Toast.makeText(this, "ناشر يكمّل شغله ورا — ارجع له من «🌐 افتح المواقع»", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (isTaskRoot()) startActivity(new Intent(this, MainActivity.class));
+        finish();
+    }
 
     /** 🔗 this page is one of his ads on another site: which ad? */
     private void linkHere(Sites.Site st) {
@@ -1428,8 +1450,10 @@ public class HarajActivity extends Activity {
     private void showStatus(String url, boolean done) {
         if (url == null || running) return;
         boolean login = url.contains("/login") || url.contains("/signin") || url.contains("/auth") || url.contains("/register");
-        if (login) status.setText("🔴 سجّل دخولك في حراج هنا (مرة وحدة، وتنحفظ)");
-        else status.setText(done ? "🟢 حراج" + ("publish".equals(job) ? " — نشر إعلان" : "") : "⏳ يفتح…");
+        Sites.Site st = Sites.of(url);
+        String name = st == null ? "موقع ثاني" : st.name;
+        if (login) status.setText("🔴 سجّل دخولك في " + name + " هنا (مرة وحدة، وتنحفظ)");
+        else status.setText(done ? "🟢 " + name + ("publish".equals(job) ? " — نشر إعلان" : "") : "⏳ يفتح " + name + "…");
     }
 
     private void note(String s) {
