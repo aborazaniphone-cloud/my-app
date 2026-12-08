@@ -41,6 +41,13 @@ public class ResultActivity extends Activity {
         row.addView(gap, new LinearLayout.LayoutParams(dp(this, 8), 1));
         row.addView(button(this, "💬 واتساب", OK, WHITE, v -> share(text)), new LinearLayout.LayoutParams(0, dp(this, 46), 1));
         col.addView(row, full(this, 46, 10));
+        // back into the app: the tools, or the home screen
+        LinearLayout nav = new LinearLayout(this);
+        nav.addView(button(this, "🧰 الأدوات", PALE, INK, v -> back(ToolsActivity.class)), new LinearLayout.LayoutParams(0, dp(this, 44), 1));
+        View gap2 = new View(this);
+        nav.addView(gap2, new LinearLayout.LayoutParams(dp(this, 8), 1));
+        nav.addView(button(this, "🏠 الرئيسية", PALE, INK, v -> back(MainActivity.class)), new LinearLayout.LayoutParams(0, dp(this, 44), 1));
+        col.addView(nav, full(this, 44, 8));
         ScrollView sv = new ScrollView(this);
         LinearLayout c = card(this);
         TextView m = tv(this, text, 15, INK, false);
@@ -50,6 +57,13 @@ public class ResultActivity extends Activity {
         col.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(col);
     }
+
+    private void back(Class<?> to) {
+        startActivity(new Intent(this, to).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        finish();
+    }
+
+    @Override public void onBackPressed() { back(ToolsActivity.class); }
 
     private void share(String text) {
         Intent s = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
