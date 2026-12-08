@@ -1,0 +1,168 @@
+URL https://s.salla.sa/orders?shipping_company_id[]=989286562
+👁 div#main @0 «الطلبات طلب جديد تعديل الطلب متاحة في باقتك حدّث المنتجات وبيانات العم»
+∅ div#header @0 «الطلبات طلب جديد»
+👁 header#header-container @0 «الطلبات طلب جديد»
+👁 h2 @23 «الطلبات»
+👁 s-button#add-new[button] @15 «طلب جديد»
+👁 button#add-new[button]{button} @15 «» ⊂shadow
+👁 div#app @75 «تعديل الطلب متاحة في باقتك حدّث المنتجات وبيانات العميل وخيارات الشحن »
+∅ div#page-header-slot @75 «»
+👁 s-panel @75 «تعديل الطلب متاحة في باقتك حدّث المنتجات وبيانات العميل وخيارات الشحن »
+👁 s-panel-head @75 «تعديل الطلب متاحة في باقتك»
+👁 s-tag @92 «متاحة في باقتك»
+👁 s-button[button] @90 «close» aria=«close»
+👁 button[button]{button} @90 «close» aria=«close» ⊂shadow
+👁 s-panel-body @135 «حدّث المنتجات وبيانات العميل وخيارات الشحن والدفع لتلبية احتياجات عميل»
+👁 s-button[button] @195 «اعرف أكثر»
+∅ s-tooltip#tooltip @0 «»
+👁 button[submit] @257 «كل الطلبات 3879»
+👁 button[submit] @257 «محذوف 4»
+👁 button[submit] @257 «بإنتظار الدفع 0»
+👁 button[submit] @257 «بإنتظار المراجعة 56»
+👁 button[submit] @257 «قيد التنفيذ 889»
+👁 button[submit] @257 «تم التنفيذ 501»
+👁 button[submit] @257 «جاري التوصيل 70»
+👁 button[submit] @257 «تم التوصيل 2250»
+👁 button[submit] @257 «تم الشحن 30»
+👁 button[submit] @257 «ملغي 70»
+👁 button[submit] @257 «مسترجع 9»
+👁 button[submit] @257 «قيد الإسترجاع 0»
+👁 button[submit] @257 «طلب عرض سعر 0»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+👁 s-input#resource-search[search] @323 «ابحث»
+👁 input#resource-search[search] @324 «ابحث» ⊂shadow
+👁 s-tag @383 «شركة الشحن: أرامكس»
+👁 s-button[button] @383 «إلغاء»
+👁 s-panel @429 «الأحد 6 ديسمبر 2026 منذ 2 أيام - #304597887 Ahmed Yahya 𝟦𝟧𝟣.𝟧𝟢 تو»
+👁 s-panel-body @489 «الأحد 6 ديسمبر 2026 منذ 2 أيام - #304597887 Ahmed Yahya 𝟦𝟧𝟣.𝟧𝟢 تو»
+👁 li{button} @526 «منذ 2 أيام - #304597887 Ahmed Yahya 𝟦𝟧𝟣.𝟧𝟢 توصيل طباعة بوليصة الش»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1394810330 @0 «»
+👁 s-icon @590 «Ahmed Yahya» aria=«Ahmed Yahya»
+👁 s-button[button] @619 «طباعة بوليصة الشحن»
+👁 s-button[button] @619 «جاري التوصيل»
+👁 s-button[button] @619 «إجراءات الطلب» aria=«إجراءات الطلب»
+👁 button[button]{button} @619 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @719 «منذ 3 أيام - #304343480 Ahmad 𝟥𝟪𝟥.𝟧𝟢 توصيل طباعة بوليصة الشحن تم »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @811 «طباعة بوليصة الشحن»
+↕ s-button[button] @811 «تم التوصيل»
+↕ s-button[button] @811 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @811 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @911 «منذ 4 أيام - #304152380 سعود العنزي 𝟥𝟩𝟫.𝟢𝟢 توصيل طباعة بوليصة الش»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @1003 «طباعة بوليصة الشحن»
+↕ s-button[button] @1003 «جاري التوصيل»
+↕ s-button[button] @1003 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @1003 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @1103 «منذ 5 أيام - #303941208 Mohsin Makki 𝟩𝟢𝟢.𝟢𝟢 توصيل طباعة بوليصة ال»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1718249971 @0 «»
+↕ s-icon @1167 «Mohsin Makki» aria=«Mohsin Makki»
+↕ s-button[button] @1196 «طباعة بوليصة الشحن»
+↕ s-button[button] @1196 «جاري التوصيل»
+↕ s-button[button] @1196 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @1196 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @1257 «منذ 5 أيام - #303938048 Ahmed Lawri 𝟥𝟪𝟥.𝟧𝟢 توصيل طباعة بوليصة الش»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1822215771 @0 «»
+↕ s-icon @1321 «Ahmed Lawri» aria=«Ahmed Lawri»
+↕ s-button[button] @1350 «طباعة بوليصة الشحن»
+↕ s-button[button] @1350 «جاري التوصيل»
+↕ s-button[button] @1350 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @1350 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @1412 «منذ 5 أيام - #303842662 Salem Almarri 𝟩𝟢𝟢.𝟢𝟢 توصيل طباعة بوليصة ا»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-201170113 @0 «»
+↕ s-icon @1476 «Salem Almarri» aria=«Salem Almarri»
+↕ s-button[button] @1505 «طباعة بوليصة الشحن»
+↕ s-button[button] @1505 «تم التوصيل»
+↕ s-button[button] @1505 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @1505 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @1567 «منذ 6 أيام - #303838983 Abdulaziz saleh 𝟩𝟢𝟢.𝟢𝟢 توصيل طباعة بوليصة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-258222498 @0 «»
+↕ s-icon @1630 «Abdulaziz saleh» aria=«Abdulaziz saleh»
+↕ s-button[button] @1659 «طباعة بوليصة الشحن»
+↕ s-button[button] @1659 «جاري التوصيل»
+↕ s-button[button] @1659 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @1659 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @1721 «منذ 6 أيام - #303838875 Ahmed Alkaabi 𝟩𝟢𝟢.𝟢𝟢 توصيل طباعة بوليصة ا»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1729300030 @0 «»
+↕ s-icon @1785 «Ahmed Alkaabi» aria=«Ahmed Alkaabi»
+↕ s-button[button] @1814 «طباعة بوليصة الشحن»
+↕ s-button[button] @1814 «جاري التوصيل»
+↕ s-button[button] @1814 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @1814 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @1876 «منذ 6 أيام - #303838551 Abdulla Al Mahmoud 𝟩𝟢𝟢.𝟢𝟢 توصيل طباعة بول»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1847122930 @0 «»
+↕ s-icon @1940 «Abdulla Al Mahmoud» aria=«Abdulla Al Mahmoud»
+↕ s-button[button] @1969 «طباعة بوليصة الشحن»
+↕ s-button[button] @1969 «تم التنفيذ»
+↕ s-button[button] @1969 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @1969 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @2031 «منذ 6 أيام - #303838426 Hatem Mrayyan 𝟩𝟢𝟢.𝟢𝟢 توصيل طباعة بوليصة ا»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1245231485 @0 «»
+↕ s-icon @2094 «Hatem Mrayyan» aria=«Hatem Mrayyan»
+↕ s-button[button] @2123 «طباعة بوليصة الشحن»
+↕ s-button[button] @2123 «جاري التوصيل»
+↕ s-button[button] @2123 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @2123 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @2185 «منذ 6 أيام - #303837541 Ibrahim Aljasmi 𝟩𝟢𝟢.𝟢𝟢 توصيل طباعة بوليصة»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1351385536 @0 «»
+↕ s-icon @2249 «Ibrahim Aljasmi» aria=«Ibrahim Aljasmi»
+↕ s-button[button] @2278 «طباعة بوليصة الشحن»
+↕ s-button[button] @2278 «جاري التوصيل»
+↕ s-button[button] @2278 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @2278 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @2340 «منذ 6 أيام - #303837427 صالح المري 𝟩𝟢𝟢.𝟢𝟢 توصيل طباعة بوليصة الشح»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @2433 «طباعة بوليصة الشحن»
+↕ s-button[button] @2433 «جاري التوصيل»
+↕ s-button[button] @2433 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @2433 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @2494 «منذ 6 أيام - #303837279 Faisal AlGhaithi 𝟩𝟢𝟢.𝟢𝟢 توصيل طباعة بوليص»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1183766778 @0 «»
+↕ s-icon @2558 «Faisal AlGhaithi» aria=«Faisal AlGhaithi»
+↕ s-button[button] @2587 «طباعة بوليصة الشحن»
+↕ s-button[button] @2587 «جاري التوصيل»
+↕ s-button[button] @2587 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @2587 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @2649 «منذ 6 أيام - #303836822 ALI Alqahtani 𝟩𝟢𝟢.𝟢𝟢 توصيل طباعة بوليصة ا»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-448885553 @0 «»
+↕ s-icon @2713 «ALI Alqahtani» aria=«ALI Alqahtani»
+↕ s-button[button] @2742 «طباعة بوليصة الشحن»
+↕ s-button[button] @2742 «تم التوصيل»
+↕ s-button[button] @2742 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @2742 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @2804 «منذ 6 أيام - #303836694 Khaled Alhammadi 𝟩𝟢𝟢.𝟢𝟢 توصيل طباعة بوليص»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-156431281 @0 «»
+↕ s-icon @2867 «Khaled Alhammadi» aria=«Khaled Alhammadi»
+↕ s-button[button] @2896 «طباعة بوليصة الشحن»
+↕ s-button[button] @2896 «تم التوصيل»
+↕ s-button[button] @2896 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @2896 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+∅ div#navigation-rail @0 «»
+∅ div#chat @0 «»
+∅ aside#sidebar @0 «»
+👁 footer#bottom-bar-container @535 «الرئيسية الطلبات المنتجات التقارير»
+👁 s-click-outside @550 «الرئيسية الطلبات المنتجات التقارير»
+👁 nav#nav-tabs @550 «الرئيسية الطلبات المنتجات التقارير»
+👁 a @555 «الرئيسية»
+👁 a @555 «الطلبات»
+👁 a @555 «المنتجات»
+👁 a @555 «التقارير»
+∅ div#fab-container @535 «»
+∅ div#root @0 «»
+👁 iframe#intercom-frame @0 «»
+∅ div#intercom-tooltips-container @3093 «»
+∅ div#intercom-css-container @3093 «»
+∅ div#intercom-container @3093 «»
+∅ div#intercom-modal-container @3093 «»
