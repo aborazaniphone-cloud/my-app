@@ -38,6 +38,47 @@ public class RemoteActivity extends Activity {
 
     private void say(String s) { out.append(s).append('\n'); }
 
+    /** does this command need Salla's screen (an order, international orders, a label)? */
+    static boolean needsScreen(String all) {
+        for (String raw : all.split("\n")) {
+            String l = raw.trim();
+            if (l.isEmpty()) continue;
+            if (!l.startsWith("#")) return true;
+            if (l.matches("#\\s*(دولي|بوليصة_رقم)\\s*:.*")) return true;
+        }
+        return false;
+    }
+
+    /** state / settings / store switch: done right here, nothing opens on his screen (main thread) */
+    static void quiet(Context c, String id, String all) {
+        StringBuilder o = new StringBuilder();
+        if (!License.allowed(c)) o.append("⛔ الجهاز غير مفعّل\n");
+        else {
+            String store = null; List<String> sets = new ArrayList<>(); boolean any = false;
+            for (String raw : all.split("\n")) {
+                String l = raw.trim();
+                if (!l.startsWith("#")) continue;
+                String k = l.substring(1).trim(), v = "";
+                int i = k.indexOf(':');
+                if (i >= 0) { v = k.substring(i + 1).trim(); k = k.substring(0, i).trim(); }
+                if ("متجر".equals(k)) store = v;
+                else if ("إعداد".equals(k) || "اعداد".equals(k)) sets.add(v);
+                else if ("حالة".equals(k)) any = true;
+                else o.append("⚠️ أمر ما أعرفه: #").append(k).append('\n');
+            }
+            if (store != null && !store.isEmpty()) {
+                String sid = storeId(c, store);
+                if (sid == null) o.append("⛔ ما فيه متجر باسم «").append(store).append("» — المتاجر: ").append(storeNames(c)).append('\n');
+                else if (sid.equals(Stores.active(c))) o.append("🏪 المتجر «").append(Stores.activeName(c)).append("»\n");
+                else if (SallaWebActivity.busy()) o.append("⛔ فيه شغل شغّال الحين على «").append(Stores.activeName(c)).append("» — ما بدّلت\n");
+                else { Stores.switchTo(c, sid); o.append("🏪 بدّلت إلى «").append(Stores.activeName(c)).append("»\n"); }
+            }
+            for (String s : sets) o.append(set(c, s)).append('\n');
+            if (store == null && sets.isEmpty() && !any) o.append("⚠️ ما فيه شي أسويه\n");
+        }
+        Inbox.reply(id, (o.toString().trim() + "\n\n" + status(c)).trim());
+    }
+
     private void done() {
         Inbox.reply(id, out.toString().trim() + "\n\n" + status(this));
         finish();
@@ -73,8 +114,8 @@ public class RemoteActivity extends Activity {
         String back = null;
         boolean switched = false;
         if (store != null && !store.isEmpty()) {
-            String sid = storeId(store);
-            if (sid == null) { say("⛔ ما فيه متجر باسم «" + store + "» — المتاجر: " + storeNames()); done(); return; }
+            String sid = storeId(this, store);
+            if (sid == null) { say("⛔ ما فيه متجر باسم «" + store + "» — المتاجر: " + storeNames(this)); done(); return; }
             if (!sid.equals(Stores.active(this))) {
                 if (SallaWebActivity.busy()) { say("⛔ فيه شغل شغّال الحين على «" + Stores.activeName(this) + "» — ما بدّلت"); done(); return; }
                 if (work) back = Stores.active(this);
@@ -83,7 +124,7 @@ public class RemoteActivity extends Activity {
                 say("🏪 بدّلت إلى «" + Stores.activeName(this) + "»" + (work ? " (وأرجع بعد ما يخلص)" : ""));
             } else say("🏪 المتجر «" + Stores.activeName(this) + "»");
         }
-        for (String s : sets) say(set(s)); // after the switch: on the store the command is for
+        for (String s : sets) say(set(this, s)); // after the switch: on the store the command is for
 
         if (!work) { if (sets.isEmpty() && store == null && !wantStatus) say("⚠️ ما فيه شي أسويه"); done(); return; }
         final String fBack = back, fCourier = courier, fLabelNo = labelNo;
@@ -121,9 +162,9 @@ public class RemoteActivity extends Activity {
     }
 
     // ---------- stores
-    private String storeId(String name) {
+    static String storeId(Context c, String name) {
         String want = Order.norm(name);
-        JSONArray a = Stores.all(this);
+        JSONArray a = Stores.all(c);
         for (int i = 0; i < a.length(); i++) {
             JSONObject s = a.optJSONObject(i); if (s == null) continue;
             String n = Order.norm(s.optString("name"));
@@ -131,8 +172,8 @@ public class RemoteActivity extends Activity {
         }
         return null;
     }
-    private String storeNames() {
-        JSONArray a = Stores.all(this); List<String> n = new ArrayList<>();
+    static String storeNames(Context c) {
+        JSONArray a = Stores.all(c); List<String> n = new ArrayList<>();
         for (int i = 0; i < a.length(); i++) { JSONObject s = a.optJSONObject(i); if (s != null) n.add(s.optString("name")); }
         return String.join("، ", n);
     }
@@ -146,7 +187,7 @@ public class RemoteActivity extends Activity {
     }
     private static boolean hidden(String k) { return "orders".equals(k); }
 
-    private String set(String line) {
+    static String set(Context c, String line) {
         int eq = line.indexOf('=');
         if (eq <= 0) return "⛔ الإعداد لازم يكون «المفتاح = القيمة»: " + line;
         String key = line.substring(0, eq).trim(), val = line.substring(eq + 1).trim();
@@ -154,7 +195,7 @@ public class RemoteActivity extends Activity {
         int dot = key.indexOf('.');
         if (dot > 0 && key.substring(0, dot).matches("support|follow|report|store")) { which = key.substring(0, dot); key = key.substring(dot + 1); }
         if (hidden(key)) return "⛔ «" + key + "» ما ينعدل من هنا";
-        SharedPreferences p = file(this, which);
+        SharedPreferences p = file(c, which);
         Object old = p.getAll().get(key);
         SharedPreferences.Editor e = p.edit();
         try {

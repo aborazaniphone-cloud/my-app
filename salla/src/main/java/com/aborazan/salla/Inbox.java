@@ -98,7 +98,9 @@ final class Inbox {
             License.Resp t = License.http("GET", BASE + "inbox/" + code + "/" + n + REF, License.token(app), "application/vnd.github.raw", null);
             if (t.code != 200) { reply(id, "⛔ ما قدرت أقرأ الرسالة (" + t.code + ")"); continue; }
             String text = t.body;
-            H.post(() -> app.startActivity(new Intent(app, RemoteActivity.class).putExtra("id", id).putExtra("text", text)
+            // state / settings / a store switch: in the background, nothing opens; only real work needs Salla's screen
+            if (!RemoteActivity.needsScreen(text)) H.post(() -> RemoteActivity.quiet(app, id, text));
+            else H.post(() -> app.startActivity(new Intent(app, RemoteActivity.class).putExtra("id", id).putExtra("text", text)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
             return; // one per look
         }
