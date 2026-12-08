@@ -55,7 +55,9 @@ public class MainActivity extends Activity {
         col.addView(row(
                 button(this, "🔄 حدّث الكل", WHITE, INK, v -> startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_REFRESH_ALL, true))),
                 button(this, "⚙️ الإعدادات", WHITE, INK, v -> settings())));
-        col.addView(button(this, "🛒 دوّر بايعين", GOLD, INK, v -> startActivity(new Intent(this, BuyActivity.class))), full(this, 48, 8));
+        col.addView(row(
+                button(this, "🛒 دوّر بايعين", GOLD, INK, v -> startActivity(new Intent(this, BuyActivity.class))),
+                button(this, "🧮 عمولة حراج", WHITE, INK, v -> fees())));
         col.addView(row(
                 button(this, "⬆️ تحديث التطبيق", WHITE, INK, v -> updateNow()),
                 button(this, "ℹ️ نسختك " + Updater.myName(this), PALE, MUTED, v -> updateNow())));
@@ -75,6 +77,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        Drops.check(this);
         fillList();
         Updater.check(this, (code, name) -> {
             if (code > Updater.myCode(this)) { latest = code; latestName = name; fillList(); }
@@ -233,6 +236,39 @@ public class MainActivity extends Activity {
         for (Ad a : live) { a.slot = i++ % n; a.save(this); }
     }
 
+    // ------------------------------------------------------------------ 🧮 Haraj's 1%
+
+    private void fees() {
+        List<Ad> due = new java.util.ArrayList<>(), paid = new java.util.ArrayList<>();
+        for (Ad a : Ad.all(this)) if (a.sold()) (a.feePaid ? paid : due).add(a);
+        double total = 0;
+        StringBuilder b = new StringBuilder();
+        for (Ad a : due) {
+            double f = Drops.fee(a);
+            total += f;
+            long p = Drops.money(a.soldPrice.isEmpty() ? a.price : a.soldPrice);
+            b.append("• ").append(a.title).append("\n   ")
+                    .append(p > 0 ? String.format(java.util.Locale.US, "بعته بـ %,d ← العمولة %,.2f ريال", p, f) : "ما كتبت بكم بعته")
+                    .append("\n");
+        }
+        final double sum = total;
+        String head = due.isEmpty() ? "ما عليك عمولة ✅" : String.format(java.util.Locale.US, "عليك %,.2f ريال من %d بيعة", total, due.size());
+        String foot = "\n\nعمولة حراج ١٪ من سعر البيع، والعقار ما عليه عمولة."
+                + (total > 0 && total < 20 ? "\nحراج يقول: إذا أقل من ٢٠ ريال تبرّع فيها لجمعية خيرية رسمية بالنيابة عن حراج." : "")
+                + (paid.isEmpty() ? "" : "\n\n✅ مدفوعة من قبل: " + paid.size());
+        AlertDialog.Builder d = new AlertDialog.Builder(this).setTitle("🧮 " + head)
+                .setMessage((b.length() == 0 ? "علّم الإعلان «✅ انباع» واكتب بكم بعته، وأحسب لك العمولة هنا." : b.toString().trim()) + foot)
+                .setPositiveButton("تمام", null);
+        if (!due.isEmpty()) {
+            d.setNeutralButton("💳 ادفع في حراج", (x, w) -> startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_OPEN, "https://haraj.com.sa/payment")));
+            d.setNegativeButton("✅ دفعتها", (x, w) -> new AlertDialog.Builder(this).setTitle("✅ دفعت العمولة؟")
+                    .setMessage(String.format(java.util.Locale.US, "أعلّم %d بيعة إنها مدفوعة (%,.2f ريال)؟", due.size(), sum))
+                    .setPositiveButton("إيه دفعتها", (y, z) -> { for (Ad a : due) { a.feePaid = true; a.save(this); } Toast.makeText(this, "✅ علّمتها مدفوعة", Toast.LENGTH_SHORT).show(); })
+                    .setNegativeButton("لا", null).show());
+        }
+        d.show();
+    }
+
     private void settings() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -297,6 +333,32 @@ public class MainActivity extends Activity {
         auto.setChecked(Prefs.autoPublish(this));
         auto.setPadding(0, dp(this, 16), 0, 0);
         box.addView(auto);
+        // 💸 suggest a lower price (never by itself)
+        box.addView(tv(this, "\n💸 اقترح تخفيض", 14, INK, true));
+        box.addView(tv(this, "إذا الإعلان ما انباع بعد المدة، يجيك تنبيه «أنزّل السعر؟» وأنت تختار ✅ وافق أو ❌ لا. ما يغيّر شي بدون موافقتك، وما ينزل تحت «أقل سعر» اللي تكتبه في الإعلان.", 12, MUTED, false));
+        Switch drop = new Switch(this);
+        drop.setText("💸 شغّل اقتراح التخفيض");
+        drop.setChecked(Prefs.dropOn(this));
+        drop.setPadding(0, dp(this, 8), 0, 0);
+        box.addView(drop);
+        final int[] df = {Prefs.dropDays(this), Prefs.dropPct(this)};
+        TextView dd = button(this, "", PALE, INK, null), dpc = button(this, "", PALE, INK, null);
+        Runnable showDrop = () -> { dd.setText("بعد كم يوم بدون بيع: " + df[0]); dpc.setText("كم أنزّل كل مرة: " + df[1] + "٪"); };
+        showDrop.run();
+        dd.setOnClickListener(v -> {
+            final int[] o = {3, 5, 7, 10, 14, 21, 30};
+            String[] n = new String[o.length];
+            for (int i = 0; i < o.length; i++) n[i] = o[i] + " يوم";
+            new AlertDialog.Builder(this).setTitle("بعد كم يوم؟").setItems(n, (d, w) -> { df[0] = o[w]; showDrop.run(); }).show();
+        });
+        dpc.setOnClickListener(v -> {
+            final int[] o = {2, 3, 5, 7, 10, 15};
+            String[] n = new String[o.length];
+            for (int i = 0; i < o.length; i++) n[i] = o[i] + "٪";
+            new AlertDialog.Builder(this).setTitle("كم النسبة؟").setItems(n, (d, w) -> { df[1] = o[w]; showDrop.run(); }).show();
+        });
+        box.addView(dd, full(this, 42, 6));
+        box.addView(dpc, full(this, 42, 6));
         int nSteps = Recipes.names(this).size();
         box.addView(button(this, "🧭 خطوات النشر المحفوظة (" + nSteps + ")", PALE, INK, v -> manageSteps()), full(this, 44, 12));
         ScrollView sv = new ScrollView(this);
@@ -313,6 +375,7 @@ public class MainActivity extends Activity {
                     if (oldRounds != rf[0]) spreadRounds();
                     Prefs.pubHour(this, ph[0]);
                     Prefs.autoPublish(this, auto.isChecked());
+                    Prefs.drop(this, drop.isChecked(), df[0], df[1]);
                     if (self.isChecked() && Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this)) {
                         new AlertDialog.Builder(this).setTitle("🤖 يشتغل لحاله")
                                 .setMessage("عشان يفتح حراج بنفسه وقت الدورة، أندرويد يطلب إذن «الظهور فوق التطبيقات» لـ«ناشر».\n\nفعّله في الصفحة الجاية، وارجع.")
@@ -321,7 +384,7 @@ public class MainActivity extends Activity {
                                 })
                                 .setNegativeButton("بعدين", null).show();
                     }
-                    if ((on.isChecked() || !Ad.queue(this).isEmpty()) && Build.VERSION.SDK_INT >= 33
+                    if ((on.isChecked() || drop.isChecked() || !Ad.queue(this).isEmpty()) && Build.VERSION.SDK_INT >= 33
                             && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
                         requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
                     Reminder.schedule(this);

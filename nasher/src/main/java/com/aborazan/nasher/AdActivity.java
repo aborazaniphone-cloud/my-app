@@ -33,7 +33,7 @@ import static com.aborazan.nasher.Ui.*;
 public class AdActivity extends Activity {
     private static final int MAX_PHOTOS = 10;
     private Ad ad;
-    private EditText words, extra, price, city, category, title, body, link;
+    private EditText words, extra, price, city, category, title, body, link, floor;
     private LinearLayout photos;
     private TextView state;
     private android.widget.Button steps, queueBtn, videoBtn;
@@ -76,6 +76,10 @@ public class AdActivity extends Activity {
         r1.addView(city, new LinearLayout.LayoutParams(0, -2, 1));
         r1.setLayoutParams(wrap(6));
         c1.addView(r1);
+        floor = input(this, ad.floor, "💸 أقل سعر تقبله (اختياري، للتخفيض)", false);
+        floor.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        floor.setLayoutParams(wrap(6));
+        c1.addView(floor);
         LinearLayout r2 = new LinearLayout(this);
         r2.setOrientation(LinearLayout.HORIZONTAL);
         r2.setLayoutParams(wrap(8));
@@ -169,7 +173,10 @@ public class AdActivity extends Activity {
     private boolean save(boolean say) {
         ad.title = title.getText().toString().trim();
         ad.body = body.getText().toString().trim();
-        ad.price = price.getText().toString().trim();
+        String newPrice = price.getText().toString().trim();
+        if (!newPrice.equals(ad.price) && ad.posted()) { ad.priceAt = System.currentTimeMillis(); ad.dropAskedAt = 0; }
+        ad.price = newPrice;
+        ad.floor = floor.getText().toString().trim();
         ad.city = city.getText().toString().trim();
         ad.category = category.getText().toString().trim();
         String l = link.getText().toString().trim();
@@ -347,9 +354,26 @@ public class AdActivity extends Activity {
                 .show();
     }
 
+    /** «✅ انباع»: first what it sold for (for Haraj's 1%), then delete it from Haraj or just mark it. */
     private void sold() {
         save(false);
         if (ad.sold()) { Toast.makeText(this, "مُعلّم مباع من قبل", Toast.LENGTH_SHORT).show(); return; }
+        EditText at = input(this, ad.soldPrice.isEmpty() ? ad.price : ad.soldPrice, "بكم بعته؟ (ريال)", false);
+        at.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        new AlertDialog.Builder(this).setTitle("💰 بكم بعته؟")
+                .setMessage("عشان أحسب لك عمولة حراج (١٪).")
+                .setView(at)
+                .setPositiveButton("التالي", (x, w) -> {
+                    ad.soldPrice = at.getText().toString().trim();
+                    ad.soldAt = System.currentTimeMillis();
+                    ad.feePaid = false;
+                    ad.save(this);
+                    soldNext();
+                })
+                .setNegativeButton("إلغاء", null).show();
+    }
+
+    private void soldNext() {
         AlertDialog.Builder d = new AlertDialog.Builder(this).setTitle("✅ انباع؟");
         if (ad.hasUrl()) {
             d.setMessage("أفتح الإعلان في حراج وأحذفه، وأعلّمه «مباع» هنا؟")

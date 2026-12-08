@@ -25,6 +25,14 @@ final class Ad {
     long nextAt;             // Haraj said «not before»: the earliest next refresh
     long queuedAt;           // in the publish queue since
     int slot = -1;           // its refresh round of the day (Prefs.rounds)
+    int comments = -1;       // «التعليقات (N)» at the last visit; -1 = not read yet
+    String section = "";     // the section Haraj shows it in: «مستلزمات شخصية ← عطورات ← عود وبخور»
+    String floor = "";       // 💸 the lowest price he takes (a suggested drop never goes under it)
+    long priceAt;            // 💸 when the price was last set (0 = since publishing)
+    long dropAskedAt;        // 💸 when a drop was last suggested
+    String soldPrice = "";   // 🧮 what it sold for
+    long soldAt;
+    boolean feePaid;         // 🧮 Haraj's 1% paid
     final List<String> photos = new ArrayList<>();
 
     boolean posted() { return POSTED.equals(status); }
@@ -70,7 +78,9 @@ final class Ad {
             j.put("id", id).put("title", title).put("body", body).put("price", price).put("city", city)
                     .put("category", category).put("recipe", recipe).put("video", video).put("harajUrl", harajUrl).put("status", status)
                     .put("postedAt", postedAt).put("refreshedAt", refreshedAt).put("nextAt", nextAt)
-                    .put("queuedAt", queuedAt).put("slot", slot);
+                    .put("queuedAt", queuedAt).put("slot", slot)
+                    .put("comments", comments).put("section", section).put("floor", floor).put("priceAt", priceAt)
+                    .put("dropAskedAt", dropAskedAt).put("soldPrice", soldPrice).put("soldAt", soldAt).put("feePaid", feePaid);
             JSONArray p = new JSONArray();
             for (String s : photos) p.put(s);
             j.put("photos", p);
@@ -95,6 +105,14 @@ final class Ad {
         a.nextAt = j.optLong("nextAt");
         a.queuedAt = j.optLong("queuedAt");
         a.slot = j.optInt("slot", -1);
+        a.comments = j.optInt("comments", -1);
+        a.section = j.optString("section");
+        a.floor = j.optString("floor");
+        a.priceAt = j.optLong("priceAt");
+        a.dropAskedAt = j.optLong("dropAskedAt");
+        a.soldPrice = j.optString("soldPrice");
+        a.soldAt = j.optLong("soldAt");
+        a.feePaid = j.optBoolean("feePaid");
         JSONArray p = j.optJSONArray("photos");
         if (p != null) for (int i = 0; i < p.length(); i++) {
             String s = p.optString(i);

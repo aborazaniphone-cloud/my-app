@@ -46,7 +46,8 @@ public class HarajActivity extends Activity {
     static final String EXTRA_PUBLISH = "publish", EXTRA_REFRESH_ALL = "refreshAll", EXTRA_SOLD = "sold",
             EXTRA_MARKET = "market", EXTRA_AD = "ad", EXTRA_TEACH = "teach",
             EXTRA_ROUND = "round", EXTRA_AUTO = "auto", EXTRA_VIDEO = "video",
-            EXTRA_BUY = "buy", EXTRA_BUY_COUNT = "buyCount", EXTRA_OPEN = "open";
+            EXTRA_BUY = "buy", EXTRA_BUY_COUNT = "buyCount", EXTRA_OPEN = "open",
+            EXTRA_EDIT = "edit", EXTRA_NEW_PRICE = "newPrice";
 
     private WebView web;
     private LinearLayout root;
@@ -367,11 +368,15 @@ public class HarajActivity extends Activity {
         String buy = i.getStringExtra(EXTRA_BUY), openUrl = i.getStringExtra(EXTRA_OPEN);
         int buyCount = i.getIntExtra(EXTRA_BUY_COUNT, 30);
         i.removeExtra(EXTRA_VIDEO); i.removeExtra(EXTRA_BUY); i.removeExtra(EXTRA_OPEN);
+        long edit = i.getLongExtra(EXTRA_EDIT, 0);
+        String newPrice = i.getStringExtra(EXTRA_NEW_PRICE);
+        i.removeExtra(EXTRA_EDIT); i.removeExtra(EXTRA_NEW_PRICE);
         boolean clock = i.getBooleanExtra(EXTRA_AUTO, false);
         i.removeExtra(EXTRA_PUBLISH); i.removeExtra(EXTRA_SOLD); i.removeExtra(EXTRA_TEACH); i.removeExtra(EXTRA_MARKET);
         i.removeExtra(EXTRA_REFRESH_ALL); i.removeExtra(EXTRA_ROUND); i.removeExtra(EXTRA_AUTO);
         if (clock) wake();
-        if (round >= 0) { Reminder.cancelNotice(this, 4); web.postDelayed(() -> startRound(round), 2500); }
+        if (edit != 0) startEdit(edit, newPrice);
+        else if (round >= 0) { Reminder.cancelNotice(this, 4); web.postDelayed(() -> startRound(round), 2500); }
         else if (buy != null) web.postDelayed(() -> startBuy(buy, buyCount), 800);
         else if (openUrl != null && openUrl.startsWith("http")) web.loadUrl(openUrl);
         else if (vid != 0) web.postDelayed(() -> startVideo(vid, false), 1500);
@@ -711,17 +716,119 @@ public class HarajActivity extends Activity {
             default:
                 failN++; mark = "⛔";
         }
+        noneRow = "none".equals(kind) ? noneRow + 1 : 0;
         a.save(this);
         String line = mark + " " + a.title + " — " + msg;
         report.append(line).append('\n');
         note(line);
         qi++;
+        if (noneRow >= 2 && qi < queue.size()) { pageChanged(); return; }
         if (qi < queue.size()) {
             int gap = Prefs.gap(this);
             int jitter = (int) (Math.random() * 6);
             status.setText("⏸ ينتظر " + (gap + jitter) + " ثانية قبل الإعلان الجاي…");
             web.postDelayed(nextRun, (gap + jitter) * 1000L);
         } else finishRefresh();
+    }
+
+    private int noneRow; // «ما لقيت زر تحديث» in a row
+
+    /** Two ads in a row without Haraj's «تحديث» button: Haraj changed the page (or he's signed out). Stop, don't go on blind. */
+    private void pageChanged() {
+        run("NS.dump()"); // the page's shape, copied for Claude
+        int left = queue.size() - qi;
+        String why = "⛔ وقفت التحديث: إعلانين ورا بعض ما لقيت فيهم زر «تحديث».\n"
+                + "يا إنك طالع من حسابك في حراج، يا إن حراج غيّر شكل الصفحة.\n"
+                + "باقي " + left + " إعلان ما لمستها.\n\n"
+                + "📄 نسخت لك شكل الصفحة: الصقه لـClaude عشان يصلّحه.";
+        report.append(why).append('\n');
+        noneRow = 0;
+        stopRun();
+        buildChips();
+        if (autoMode) { endAuto("⛔ التحديث وقف: حراج غيّر الصفحة أو أنت طالع من حسابك\n" + report.toString().trim(), true); return; }
+        new AlertDialog.Builder(this).setTitle("⛔ وقفت التحديث")
+                .setMessage(report.toString().trim())
+                .setPositiveButton("تمام", null).show();
+    }
+
+    // ------------------------------------------------------------------ 💸 a new price he approved: Haraj's edit page, filled in
+
+    private boolean editPending;
+
+    private void startEdit(long id, String newPrice) {
+        Ad a = Ad.get(this, id);
+        if (a == null || !a.hasUrl()) { Toast.makeText(this, "ما عندي رابط هذا الإعلان في حراج", Toast.LENGTH_LONG).show(); return; }
+        if (busy()) { Toast.makeText(this, "ناشر مشغول الحين — اضغط ✅ وافق من التنبيه بعد ما يخلص", Toast.LENGTH_LONG).show(); return; }
+        Reminder.cancelNotice(this, Drops.noticeId(a));
+        if (newPrice != null && !newPrice.isEmpty()) {
+            String old = a.price;
+            Drops.apply(a, newPrice);
+            a.save(this);
+            note("💸 السعر في ناشر: " + old + " ← " + newPrice + ". أفتح الإعلان في حراج وأعبّي السعر الجديد…");
+        }
+        adId = id; job = "edit";
+        lines.setLength(0);
+        expectAd = true; editPending = true;
+        status.setText("💸 يفتح الإعلان ويضغط «تعديل»…");
+        armTimeout(60_000, () -> { if (editPending) { editPending = false; status.setText("⚠️ صفحة التعديل ما فتحت — اضغط «تعديل» بنفسك، وبعدها «🤖 عبّي الإعلان»"); } });
+        web.loadUrl(a.harajUrl);
+    }
+
+    // ------------------------------------------------------------------ what an ad's page shows: comments, section, Haraj's notifications
+
+    private void onFacts(String json) {
+        try {
+            JSONObject f = new JSONObject(json);
+            Ad a = "refresh".equals(job) && running && qi < queue.size() ? queue.get(qi) : Ad.get(this, adId);
+            if (a == null) return;
+            // 💬 a new comment on this ad
+            int cm = f.optInt("comments", -1);
+            if (cm >= 0) {
+                if (a.comments >= 0 && cm > a.comments) {
+                    int n = cm - a.comments;
+                    Reminder.notice(this, 800 + (int) (a.id % 1000), "💬 " + (n == 1 ? "تعليق جديد" : n + " تعليقات جديدة") + " على «" + a.title + "»",
+                            "اضغط وأفتح لك الإعلان في حراج، ورد عليه بسرعة: حراج يعتبر ضعف التواصل مخالفة.",
+                            new Intent(this, HarajActivity.class).putExtra(EXTRA_OPEN, a.harajUrl).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    note("💬 " + n + " تعليق جديد على «" + a.title + "»");
+                }
+                a.comments = cm;
+            }
+            // ✅ the section it actually went up in
+            JSONArray cr = f.optJSONArray("crumbs");
+            if (cr != null && cr.length() > 0) {
+                StringBuilder b = new StringBuilder();
+                for (int i = 0; i < cr.length(); i++) {
+                    String t = cr.optString(i).trim();
+                    if (t.isEmpty() || t.equals("كل الحراج")) continue;
+                    if (b.length() > 0) b.append(" ← ");
+                    b.append(t);
+                }
+                String sec = b.toString();
+                if (!sec.isEmpty() && !sec.equals(a.section)) {
+                    a.section = sec;
+                    if (a.category.isEmpty()) a.category = sec;
+                    String looks = Checker.section(Checker.norm(a.title + " " + a.body)), says = Checker.section(Checker.norm(sec));
+                    if (looks != null && says != null && !looks.equals(says)) {
+                        Reminder.notice(this, 900 + (int) (a.id % 1000), "⚠️ «" + a.title + "» نازل في قسم غلط",
+                                "حراج حاطه في «" + sec + "»، والإعلان شكله " + looks + ". العرض في قسم خطأ مخالفة: افتحه وعدّل القسم.",
+                                new Intent(this, HarajActivity.class).putExtra(EXTRA_OPEN, a.harajUrl).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                        note("⚠️ «" + a.title + "» في «" + sec + "» — شكله " + looks);
+                    } else note("✅ القسم: " + sec);
+                }
+            }
+            a.save(this);
+            // 🔔 Haraj's notifications (comments, messages, …) went up since last time
+            int nt = f.optInt("notes", -1), last = Prefs.notes(this);
+            if (nt >= 0) {
+                if (last >= 0 && nt > last) {
+                    String url = f.optString("notesUrl");
+                    Reminder.notice(this, 9, "🔔 عندك " + nt + " إشعار في حراج",
+                            "جاك " + (nt - last) + " جديد من آخر مرة. اضغط وأفتحها لك.",
+                            new Intent(this, HarajActivity.class).putExtra(EXTRA_OPEN, url.startsWith("http") ? url : HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                }
+                Prefs.notes(this, nt);
+            }
+        } catch (Exception e) { note("⛔ " + e); }
     }
 
     /** «بعد 5 ساعات و 20 دقيقة» → that long; nothing readable → 2 hours. */
@@ -743,6 +850,7 @@ public class HarajActivity extends Activity {
     private void finishRefresh() {
         stopRun();
         Prefs.lastRefreshAll(this, System.currentTimeMillis());
+        Drops.check(this);
         status.setText("🔄 خلص التحديث");
         String title = "🔄 خلص: ✅ " + okN + "  ⏳ " + waitN + "  ⛔ " + failN;
         buildChips();
@@ -1273,6 +1381,13 @@ public class HarajActivity extends Activity {
             web.postDelayed(() -> run("NS.market()"), 2500);
             return;
         }
+        if ("edit".equals(job)) {
+            Ad ea = Ad.get(this, adId);
+            if (ea == null) return;
+            if (expectAd && Ad.isAdUrl(url)) { expectAd = false; web.postDelayed(() -> run("NS.edit(" + adJson(ea) + ")"), 2500); }
+            else if (editPending && !Ad.isAdUrl(url)) web.postDelayed(() -> { if (editPending) run("NS.fill(" + adJson(ea) + ")"); }, 2500);
+            return;
+        }
         if (expectAd && Ad.isAdUrl(url)) {
             expectAd = false;
             if ("refresh".equals(job) && running) {
@@ -1323,7 +1438,24 @@ public class HarajActivity extends Activity {
         @JavascriptInterface public void toast(String s) { runOnUiThread(() -> Toast.makeText(HarajActivity.this, s, Toast.LENGTH_SHORT).show()); }
         @JavascriptInterface public void page(String s) { runOnUiThread(() -> { copy("شكل الصفحة", s); note("📄 نسخت شكل الصفحة — الصقه في المحادثة"); }); }
         @JavascriptInterface public void filled(int n, String msg) {
-            runOnUiThread(() -> { status.setText(n > 0 ? "✅ عبّيت — كمّل أنت واضغط نشر" : "⚠️ ما لقيت الخانات"); });
+            runOnUiThread(() -> {
+                if ("edit".equals(job)) {
+                    editPending = false;
+                    cancelTimeout();
+                    status.setText(n > 0 ? "✅ عبّيت السعر الجديد — راجعه واضغط حفظ في حراج" : "⚠️ ما لقيت خانة السعر — عدّله بنفسك");
+                    note(n > 0 ? "💸 راجع السعر واضغط زر الحفظ في حراج بنفسك" : "⚠️ " + msg);
+                    job = "";
+                    return;
+                }
+                status.setText(n > 0 ? "✅ عبّيت — كمّل أنت واضغط نشر" : "⚠️ ما لقيت الخانات");
+            });
+        }
+        @JavascriptInterface public void facts(String json) { runOnUiThread(() -> onFacts(json)); }
+        @JavascriptInterface public void editOpened(boolean ok, String msg) {
+            runOnUiThread(() -> {
+                note((ok ? "✏️ " : "⚠️ ") + msg);
+                if (!ok) { editPending = false; cancelTimeout(); status.setText("⚠️ " + msg); }
+            });
         }
         @JavascriptInterface public void addOpened(boolean ok) { runOnUiThread(() -> { if (ok) note("➡️ إذا طلب منك القسم اختره، وبعدها «🤖 عبّي الإعلان»"); }); }
         @JavascriptInterface public void refreshed(String kind, String msg) { runOnUiThread(() -> refreshResult(kind, msg)); }
@@ -1356,6 +1488,7 @@ public class HarajActivity extends Activity {
         @JavascriptInterface public void market(String json) { runOnUiThread(() -> showMarket(json)); }
         @JavascriptInterface public void myAds(String json) { runOnUiThread(() -> takeMyAds(json)); }
         @JavascriptInterface public int photoCount() {
+            if ("edit".equals(job)) return 0; // editing a price: its photos are already there
             Ad a = adId == 0 ? null : Ad.get(HarajActivity.this, adId);
             return a == null ? 0 : a.photos.size();
         }

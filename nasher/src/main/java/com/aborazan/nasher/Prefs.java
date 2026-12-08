@@ -68,4 +68,19 @@ final class Prefs {
         long last = lastPublish(c);
         return last == 0 ? 0 : last + pubGapHours(c) * HOUR;
     }
+
+    // ------------------------------------------------------------------ 💸 suggest a lower price (never by itself)
+
+    /** Off unless he turns it on: an unsold ad gets a suggested drop he approves or declines. */
+    static boolean dropOn(Context c) { return sp(c).getBoolean("dropOn", false); }
+    static int dropDays(Context c) { return Math.max(1, sp(c).getInt("dropDays", 7)); }
+    static int dropPct(Context c) { return Math.max(1, Math.min(30, sp(c).getInt("dropPct", 5))); }
+    static void drop(Context c, boolean on, int days, int pct) {
+        sp(c).edit().putBoolean("dropOn", on).putInt("dropDays", Math.max(1, days)).putInt("dropPct", Math.max(1, Math.min(30, pct))).apply();
+    }
+
+    // ------------------------------------------------------------------ 🔔 Haraj's notifications count at the last visit
+
+    static int notes(Context c) { return sp(c).getInt("notes", -1); }
+    static void notes(Context c, int n) { sp(c).edit().putInt("notes", n).apply(); }
 }

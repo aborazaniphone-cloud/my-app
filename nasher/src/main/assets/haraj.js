@@ -268,8 +268,56 @@
     var m = t.match(/[^\n]{0,60}(لا يمكن|لايمكن|يمكنك التحديث|بعد مرور|متبقي|انتظر|غير مسموح|تجاوزت)[^\n]{0,60}/);
     return m ? 'wait:' + clean(m[0]) : '';
   }
+  // what an ad's page shows: «التعليقات (N)», the section path, the «N الإشعارات» link
+  function facts() {
+    try {
+      var t = digits(pageText());
+      var m = t.match(/التعليقات\s*\(\s*(\d+)\s*\)/);
+      var notes = -1, notesUrl = '';
+      Array.prototype.forEach.call(document.querySelectorAll('a'), function (a) {
+        var l = digits(label(a));
+        if (notes < 0 && l.length <= 25 && /الإشعارات|الاشعارات|التنبيهات/.test(l)) {
+          var n = l.match(/\d+/);
+          notes = n ? +n[0] : 0;
+          notesUrl = a.href || '';
+        }
+      });
+      // the path before the title: «كل الحراج › مستلزمات شخصية › عطورات › عود وبخور»
+      var crumbs = [], as = Array.prototype.slice.call(document.querySelectorAll('a')), h1 = document.querySelector('h1');
+      var i0 = -1;
+      for (var i = 0; i < as.length; i++) if (label(as[i]) == 'كل الحراج') { i0 = i; break; }
+      if (i0 >= 0 && h1) {
+        for (var j = i0 + 1; j < as.length && crumbs.length < 6; j++) {
+          if (!(as[j].compareDocumentPosition(h1) & Node.DOCUMENT_POSITION_FOLLOWING)) break; // past the title
+          var x = label(as[j]);
+          if (x && x.length <= 40) crumbs.push(x);
+        }
+      }
+      Nasher.facts(JSON.stringify({ comments: m ? +m[1] : -1, notes: notes, notesUrl: notesUrl, crumbs: crumbs }));
+    } catch (e) { L('facts: ' + e); }
+  }
+
+  // 💸 a new price he approved: the ad's «تعديل», then its fields filled in (he presses save himself)
+  async function edit(ad) {
+    try {
+      facts();
+      var b = await until(function () { return clicks(/^(تعديل|تعديل الإعلان|تعديل الاعلان|تعديل العرض)$/, 20)[0]; }, 8000);
+      if (!b) {
+        var more = clicks(/^(⋮|⋯|…|\.\.\.|خيارات|المزيد|خيارات إضافية|إدارة الإعلان|ادارة الاعلان)$/, 20)[0];
+        if (more) { await press(more, 'فتح الخيارات'); await sleep(800); b = clicks(/^(تعديل|تعديل الإعلان|تعديل الاعلان)$/, 20)[0]; }
+      }
+      if (!b) { Nasher.editOpened(false, 'ما لقيت زر «تعديل» في صفحة الإعلان (تأكد إنك داخل بحسابك)'); return; }
+      await press(b, 'ضغط «' + label(b) + '»');
+      Nasher.editOpened(true, 'فتحت صفحة التعديل');
+      // a page that changes in place: fill it here (a full new page is filled from the app)
+      var f = await until(function () { return field('price'); }, 9000);
+      if (f) { await sleep(800); await fill(ad); }
+    } catch (e) { Nasher.editOpened(false, String(e)); }
+  }
+
   async function refresh() {
     try {
+      facts();
       var before = verdict(/تم التحديث|تم تحديث|تم رفع/);
       var b = await until(function () { return clicks(/تحديث|حدّث الإعلان|حدث الإعلان|رفع الإعلان/, 25)[0]; }, 8000);
       if (!b) {
@@ -723,5 +771,5 @@
     } catch (e) { Nasher.adRead(JSON.stringify({ error: String(e), url: url })); }
   }
 
-  window.NS = { collectAds: collectAds, moreAds: moreAds, searchBox: searchBox, readAd: readAd, addVideo: addVideo, tickPledge: tickPledge, fill: fill, startAdd: startAdd, put: put, refresh: refresh, remove: remove, market: market, myAds: myAds, dump: dump, rec: rec, play: play };
+  window.NS = { collectAds: collectAds, moreAds: moreAds, searchBox: searchBox, readAd: readAd, addVideo: addVideo, tickPledge: tickPledge, fill: fill, startAdd: startAdd, put: put, refresh: refresh, edit: edit, facts: facts, remove: remove, market: market, myAds: myAds, dump: dump, rec: rec, play: play };
 })();

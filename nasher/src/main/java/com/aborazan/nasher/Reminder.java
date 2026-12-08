@@ -22,14 +22,16 @@ import java.util.List;
  * otherwise it sends a notice, and the work starts when he taps it.
  */
 public class Reminder extends BroadcastReceiver {
-    static final String ROUND = "com.aborazan.nasher.ROUND", PUBLISH = "com.aborazan.nasher.PUBLISH";
+    static final String ROUND = "com.aborazan.nasher.ROUND", PUBLISH = "com.aborazan.nasher.PUBLISH", NO = "com.aborazan.nasher.NO";
     private static final String OLD = "com.aborazan.nasher.REMIND";
     private static final String CH = "remind";
 
     @Override public void onReceive(Context c, Intent i) {
         String a = i == null ? null : i.getAction();
+        if (NO.equals(a)) { cancelNotice(c, i.getIntExtra("notice", 0)); return; } // ❌ لا: nothing changes
         if (ROUND.equals(a)) round(c, i.getIntExtra("round", 0));
         else if (PUBLISH.equals(a)) publish(c);
+        Drops.check(c);
         schedule(c); // the next ones (also after a restart)
     }
 
@@ -139,6 +141,27 @@ public class Reminder extends BroadcastReceiver {
                 .setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))
                 .setContentIntent(pi)
+                .setAutoCancel(true);
+        try { nm.notify(id, b.build()); } catch (SecurityException ignored) {}
+    }
+
+    /** A notice with ✅ وافق (opens «yes») and ❌ لا (just closes it). */
+    static void ask(Context c, int id, String title, String text, Intent yes) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CH) == null)
+            nm.createNotificationChannel(new NotificationChannel(CH, "ناشر: التحديث والنشر", NotificationManager.IMPORTANCE_DEFAULT));
+        PendingIntent ok = PendingIntent.getActivity(c, 100 + id, yes, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent no = pi(c, 5000 + id, new Intent(c, Reminder.class).setAction(NO).putExtra("notice", id));
+        PendingIntent open = PendingIntent.getActivity(c, 3000 + id, new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CH) : new Notification.Builder(c);
+        b.setSmallIcon(android.R.drawable.ic_popup_sync)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(new Notification.BigTextStyle().bigText(text))
+                .setContentIntent(open)
+                .addAction(new Notification.Action.Builder((android.graphics.drawable.Icon) null, "✅ وافق", ok).build())
+                .addAction(new Notification.Action.Builder((android.graphics.drawable.Icon) null, "❌ لا", no).build())
                 .setAutoCancel(true);
         try { nm.notify(id, b.build()); } catch (SecurityException ignored) {}
     }
