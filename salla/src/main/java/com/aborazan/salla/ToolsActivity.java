@@ -126,6 +126,23 @@ public class ToolsActivity extends Activity {
         }), full(this, 46, 8));
         col.addView(c3);
 
+        // 📊 numbers
+        LinearLayout c7 = card(this);
+        c7.addView(tv(this, "📊 أرقام وإحصائيات", 16, INK, true));
+        Spinner kind = spinner(Stats.KIND_NAMES);
+        c7.addView(kind, full(this, 48, 4));
+        Spinner per = spinner(Stats.PERIOD_NAMES);
+        c7.addView(tv(this, "الفترة", 13, MUTED, false));
+        c7.addView(per, full(this, 48, 4));
+        EditText n7 = number("100");
+        c7.addView(tv(this, "العدد (لو اخترت «آخر عدد» — أقصى شي 300)", 13, MUTED, false));
+        c7.addView(n7, full(this, 48, 4));
+        c7.addView(button(this, "📊 احسب", TEAL, WHITE, v -> {
+            int cnt; try { cnt = Math.max(1, Math.min(300, Integer.parseInt(n7.getText().toString().trim()))); } catch (Exception x) { cnt = 100; }
+            go(statsIntent(this, Stats.KINDS[kind.getSelectedItemPosition()], Stats.PERIODS[per.getSelectedItemPosition()], cnt, null), "📊 يحسب");
+        }), full(this, 48, 8));
+        col.addView(c7);
+
         // 📦 the store's products, kept on the phone
         LinearLayout c6 = card(this);
         c6.addView(tv(this, "📦 منتجاتي", 16, INK, true));
@@ -235,6 +252,22 @@ public class ToolsActivity extends Activity {
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
 
     private Intent run() { return runIntent(this); }
+    /** 📊 a number from the orders list (or 🚚 the stuck shipments, tracked). */
+    static Intent statsIntent(android.content.Context c, String kind, String period, int count, String courierName) {
+        Intent i = runIntent(c).putExtra("listStatus", "الكل");
+        if ("stuck".equals(kind)) {
+            i.putExtra("listMaxAge", 30).putExtra("listLabels", true).putExtra("listThenTrack", true).putExtra("trackMinAge", 3);
+        } else {
+            JSONObject spec = new JSONObject();
+            try { spec.put("kind", kind).put("period", period).put("count", count); } catch (Exception ignored) {}
+            int ma = Stats.maxAge(kind, period);
+            i.putExtra("listStats", spec.toString()).putExtra("listMaxAge", ma);
+            if (ma < 0) i.putExtra("listLimit", Math.max(1, Math.min(300, count)));
+        }
+        String pg = pageFor(c, courierName); if (pg != null) i.putExtra("listPage", pg);
+        return i;
+    }
+
     static Intent runIntent(android.content.Context c) {
         return new Intent(c, SallaWebActivity.class).putExtra("tools", true)
                 .putExtra("bg", Order.prefs(c).getBoolean("floatOn", true) && Bubble.on())

@@ -282,10 +282,15 @@ public class SallaWebActivity extends Activity {
             String page = i.getStringExtra("listPage"); i.removeExtra("listPage");
             int lim = i.getIntExtra("listLimit", 0); i.removeExtra("listLimit");
             boolean labels = i.getBooleanExtra("listLabels", false); i.removeExtra("listLabels");
+            String st0 = i.getStringExtra("listStats"); i.removeExtra("listStats");
+            statsSpec = st0;
+            int maxAge = i.getIntExtra("listMaxAge", -1); i.removeExtra("listMaxAge");
+            trackMinAge = i.getIntExtra("trackMinAge", -1); i.removeExtra("trackMinAge");
+            if (maxAge >= 0 && lim <= 0) lim = 300;
             orderId = 0;
             String crName = page != null && page.startsWith("name:") ? page.substring(5) : "";
             if (!crName.isEmpty()) page = null; // picked by name in Salla's own filter
-            pending = "SP.listStatus(" + org.json.JSONObject.quote(lst) + "," + lim + "," + labels + "," + org.json.JSONObject.quote(crName) + ")";
+            pending = "SP.listStatus(" + org.json.JSONObject.quote(lst) + "," + lim + "," + labels + "," + org.json.JSONObject.quote(crName) + "," + maxAge + ")";
             startRun();
             newRunLog();
             note("📋 قائمة «" + lst + "»" + (lim > 0 ? " — " + lim : "") + (labels ? " (اللي لها بوليصة)" : "") + " — 🏪 " + Stores.activeName(this));
@@ -1620,6 +1625,8 @@ public class SallaWebActivity extends Activity {
     private String listPageUsed;
     private final java.util.Map<String, String> trackNames = new java.util.HashMap<>();
 
+    private String statsSpec;
+    private int trackMinAge = -1;
     private void listDone(String json) {
         endRun();
         Bubble.progress(100, "القائمة");
@@ -1639,7 +1646,14 @@ public class SallaWebActivity extends Activity {
                 listThenTrack = false;
                 trackNames.clear();
                 org.json.JSONArray nos = new org.json.JSONArray();
-                for (String r : rl) { String[] f = Fmt.row(r); if (!f[0].isEmpty()) { nos.put(f[0]); trackNames.put(f[0], f[1]); } }
+                for (String r : rl) {
+                    String[] f = Fmt.row(r);
+                    if (f[0].isEmpty()) continue;
+                    // 🚚 «شحنات متعطلة»: only «جاري التوصيل» older than trackMinAge days
+                    if (trackMinAge >= 0 && (!f[3].contains("جاري التوصيل") || Stats.ageDays(f[4].isEmpty() ? r : f[4]) <= trackMinAge || nos.length() >= 40)) continue;
+                    nos.put(f[0]); trackNames.put(f[0], f[1]);
+                }
+                trackMinAge = -1;
                 note("📋 " + nos.length() + " طلب لها بوليصة — أتتبعها");
                 if (nos.length() == 0) {
                     if (toolsRun) { toolsRun = false; ResultActivity.show(this, "🔎 التتبع", "ما لقيت طلبات لها بوليصة" + (j.optString("err").isEmpty() ? "" : "\n⛔ " + j.optString("err"))); }
@@ -1650,6 +1664,16 @@ public class SallaWebActivity extends Activity {
                 startRun();
                 aborted = false; pageRetried = false;
                 web.loadUrl(HOME);
+                return;
+            }
+            if (statsSpec != null) {
+                // 📊 numbers from the list, not the list itself
+                String res;
+                try { res = Stats.make(Stores.activeName(this), new org.json.JSONObject(statsSpec), rl); } catch (Exception e) { res = "⛔ " + e; }
+                statsSpec = null;
+                if (!j.optString("err").isEmpty()) res += "\n\n⛔ " + j.optString("err");
+                note(res);
+                if (toolsRun) { toolsRun = false; ResultActivity.show(this, "📊 الأرقام", res); }
                 return;
             }
             if (toolsRun) {

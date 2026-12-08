@@ -2637,7 +2637,19 @@
   }
 
   // «قائمة: <حالة>» (from the Claude chat): the orders page, that status tab, scrolled to the end; read only
-  async function listStatus(st, limit, labelsOnly, courierName) {
+  // Salla's «منذ …» in days (0 = minutes/hours)
+  function ageDays(s) {
+    var m = digits(String(s || '')).match(/منذ\s*(\d+)?\s*(ثانية|ثوان|دقيقة|دقيقتين|دقائق|ساعة|ساعتين|ساعات|يومين|يوم|أيام|ايام|أسبوعين|أسبوع|أسابيع|اسبوع|شهرين|شهر|أشهر|اشهر|سنتين|سنة|سنوات|عامين|عام|أعوام|اعوام)/);
+    if (!m) return 9999;
+    var n = m[1] ? +m[1] : 1, u = m[2];
+    if (/ثان|ثوان|دقي|ساع/.test(u)) return 0;
+    if (u == 'يومين') return 2; if (/يوم|أيام|ايام/.test(u)) return n;
+    if (u == 'أسبوعين') return 14; if (/سبوع|سابيع/.test(u)) return n * 7;
+    if (u == 'شهرين') return 60; if (/شهر|أشهر|اشهر/.test(u)) return n * 30;
+    if (/سنتين|عامين/.test(u)) return 730; return n * 365;
+  }
+  async function listStatus(st, limit, labelsOnly, courierName, maxAge) {
+    if (maxAge == null) maxAge = -1;
     keepT0 = true; T0 = Date.now(); window.__abort = 0;
     limit = +limit || 50; // never the whole store: 50 unless asked
     var out = { status: st || 'الكل', count: '', rows: [], err: '', filter: '' };
@@ -2681,6 +2693,8 @@
       for (var r = 0; r < 40 && still < 3; r++) {
         var cur = rows().length;
         if (wanted().length >= limit) break;
+        // a period asked («اليوم» / «هالأسبوع»): down only till the orders get older than it
+        if (maxAge >= 0) { var lr = rows().pop(); if (lr && ageDays(lr.innerText) > maxAge) break; }
         if (out.count && cur >= +out.count) break;
         if (cur == n) still++; else { still = 0; n = cur; }
         var last = rows().pop(); if (last) { try { last.scrollIntoView({ block: 'end' }); } catch (e) {} }

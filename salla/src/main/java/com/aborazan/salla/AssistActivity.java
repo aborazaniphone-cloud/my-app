@@ -183,6 +183,9 @@ public class AssistActivity extends Activity {
             case "track": d.append("🔎 تتبع طلبات معيّنة"); break;
             case "label": d.append("🏷 بوليصة طلب"); break;
             case "delete": d.append("🗑 حذف طلبات (نهائي)"); break;
+            case "stats": d.append("📊 ").append(Stats.kindName(j.optString("kind")));
+                if (!"stuck".equals(j.optString("kind"))) d.append("\n🗓 ").append(Stats.periodName(j.optString("period", "count"), statCount(j)));
+                break;
             default: d.append(act);
         }
         if (act.equals("list") || act.equals("track_last")) {
@@ -213,6 +216,15 @@ public class AssistActivity extends Activity {
                 i.putExtra("listStatus", "الكل").putExtra("listLimit", count(plan)).putExtra("listLabels", true).putExtra("listThenTrack", true);
                 String pg = ToolsActivity.pageFor(this, courier(plan)); if (pg != null) i.putExtra("listPage", pg);
                 break;
+            }
+            case "stats": {
+                String k = plan.optString("kind");
+                if (java.util.Arrays.asList(Stats.KINDS).indexOf(k) < 0) { toast("حساب ما أعرفه"); return; }
+                String per = plan.optString("period", "count");
+                if (java.util.Arrays.asList(Stats.PERIODS).indexOf(per) < 0) per = "count";
+                startActivity(ToolsActivity.statsIntent(this, k, per, statCount(plan), courier(plan)));
+                done();
+                return;
             }
             case "track":
                 if (n.length() == 0) { toast("ما فيه أرقام"); return; }
@@ -251,6 +263,7 @@ public class AssistActivity extends Activity {
         for (String x : ToolsActivity.STATUSES) if (x.equals(s)) return s;
         return "الكل";
     }
+    private static int statCount(JSONObject j) { return Math.max(1, Math.min(300, j.optInt("count", 100))); }
     private static int count(JSONObject j) { return Math.max(1, Math.min(100, j.optInt("count", 20))); }
     private String courier(JSONObject j) {
         String c = j.optString("courier");
@@ -269,7 +282,7 @@ public class AssistActivity extends Activity {
         StringBuilder c = new StringBuilder();
         for (int i = 1; i < cr.length; i++) c.append(i > 1 ? ", " : "").append(cr[i]);
         return "You turn a Saudi Salla merchant's Arabic request into ONE command for his order app. Reply with ONE JSON object only, no other text.\n"
-                + "Fields: action, status, courier, count, labels_only, nos, say.\n"
+                + "Fields: action, status, courier, count, labels_only, nos, kind, period, say.\n"
                 + "action is one of:\n"
                 + "- \"list\": list orders. status = one of: " + String.join(" | ", ToolsActivity.STATUSES) + " (default الكل). count 1-100 (default 20). labels_only true if he wants only orders that have a shipping label/بوليصة. courier optional. list gives order number, name, amount and status only.\n"
                 + "- \"track_last\": the latest N orders that have a label, WITH each one's tracking/waybill number (رقم البوليصة / أرقام البوليصات / رقم التتبع / رقم الشحنة) and where the shipment is now. count (default 20), courier optional.\n"
@@ -277,6 +290,7 @@ public class AssistActivity extends Activity {
                 + "- \"track\": track specific order numbers in nos.\n"
                 + "- \"label\": issue/print the shipping label of one order number (nos with one number).\n"
                 + "- \"delete\": delete specific order numbers in nos (only if he clearly asks to delete/حذف/امسح with numbers).\n"
+                + "- \"stats\": numbers computed from the orders list. kind = total (إجمالي/كم بعنا/المبيعات) | avg (متوسط) | minmax (أكبر/أصغر طلب) | compare (مقارنة اليوم بأمس → period today; الأسبوع بالأسبوع → period week) | by_status (كم طلب في كل حالة) | to_ship (وش لازم أشحن / الطلبات اللي تنتظر بوليصة) | late (طلبات متأخرة) | top_customers (أفضل/أكثر العملاء) | repeat (عملاء طلبوا أكثر من مرة) | stuck (شحنات متعطلة/واقفة). period = today | yesterday | week (هالأسبوع/آخر 7 أيام) | last_week | month (هالشهر/آخر 30 يوم) | count (آخر N طلب, with count 1-300; default when no period is said, count 100). courier optional.\n"
                 + "- \"none\": anything else or unclear; then say explains briefly what you can do.\n"
                 + "courier must be exactly one of these names or \"\": " + (c.length() == 0 ? "(none known)" : c) + ". Map سمسا/smsa, ارامكس/aramex, مندوب etc. to the closest name.\n"
                 + "nos: array of order number strings (digits only). Never invent numbers; if a needed number is missing use action none.\n"
