@@ -6,7 +6,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.media.AudioAttributes;
 import android.media.AudioManager;
+import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -59,6 +61,8 @@ public class MainActivity extends Activity {
     private PermissionRequest pendingWebMic;
     private final Handler h = new Handler(Looper.getMainLooper());
     private TextToSpeech tts;
+    private MediaPlayer mp;
+    private String mpId;
     private boolean ttsOk = false, ttsWarned = false;
 
     @Override
@@ -191,6 +195,12 @@ public class MainActivity extends Activity {
                 }
             }).start();
         }
+
+        /** «لقّني»: plays [fromMs, toMs] of a reciter's surah file. Answers window.__audio(id, start|end|error, msg). */
+        @JavascriptInterface public void playAudio(String url, int fromMs, int toMs, String id) {
+            h.post(() -> play(url, fromMs, toMs, id));
+        }
+        @JavascriptInterface public void stopAudio() { h.post(() -> stopPlayer(null)); }
 
         /** «نسخ السجل» */
         @JavascriptInterface public void copy(String text) {
@@ -336,6 +346,85 @@ public class MainActivity extends Activity {
         return (r == null || r.isEmpty() || r.get(0) == null) ? "" : r.get(0);
     }
 
+    /* ---------- the reciter's voice: Android's MediaPlayer (seeks inside a large remote MP3) ---------- */
+
+    private final Runnable watch = new Runnable() {
+        @Override public void run() {
+            if (mp == null) return;
+            try {
+                // end at the clip's end time; a brief buffering pause is not the end
+                if (mp.getCurrentPosition() >= mpEnd || android.os.SystemClock.uptimeMillis() > mpDeadline) { stopPlayer("end"); return; }
+            } catch (Exception e) { stopPlayer("end"); return; }
+            h.postDelayed(this, 40);
+        }
+    };
+    private int mpEnd;
+    private long mpDeadline;
+
+    private void play(String url, int fromMs, int toMs, String id) {
+        stopPlayer(null);
+        if (url == null || !url.startsWith("https://") || !Uri.parse(url).getHost().endsWith("quranicaudio.com")) {
+            audioEvent(id, "error", "blocked url");
+            return;
+        }
+        mpId = id;
+        mpEnd = toMs;
+        MediaPlayer p = new MediaPlayer();
+        mp = p;
+        try {
+            p.setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+            p.setDataSource(url);
+            p.setOnPreparedListener(x -> {
+                if (mp != x) return;
+                audioEvent(id, "prepared", "duration " + x.getDuration());
+                if (fromMs > 0) {
+                    if (Build.VERSION.SDK_INT >= 26) x.seekTo(fromMs, MediaPlayer.SEEK_CLOSEST);
+                    else x.seekTo(fromMs);
+                } else go(x, id);
+            });
+            p.setOnSeekCompleteListener(x -> { if (mp == x && !x.isPlaying()) go(x, id); });
+            p.setOnCompletionListener(x -> { if (mp == x) stopPlayer("end"); });
+            p.setOnErrorListener((x, what, extra) -> {
+                if (mp == x) { mp = null; String i = mpId; mpId = null; x.release(); audioEvent(i, "error", "player " + what + "/" + extra); }
+                return true;
+            });
+            p.prepareAsync();
+        } catch (Exception e) {
+            mp = null; mpId = null; p.release();
+            audioEvent(id, "error", String.valueOf(e.getMessage()));
+        }
+    }
+
+    private void go(MediaPlayer x, String id) {
+        x.start();
+        mpDeadline = android.os.SystemClock.uptimeMillis() + Math.max(0, mpEnd - x.getCurrentPosition()) + 20000;
+        audioEvent(id, "start", "at " + x.getCurrentPosition());
+        h.removeCallbacks(watch);
+        h.postDelayed(watch, 40);
+    }
+
+    /** why: "end" tells the page the clip finished; null stops quietly */
+    private void stopPlayer(String why) {
+        h.removeCallbacks(watch);
+        MediaPlayer p = mp;
+        String id = mpId;
+        mp = null; mpId = null;
+        if (p != null) {
+            try { if (p.isPlaying()) p.stop(); } catch (Exception ignored) { }
+            p.release();
+        }
+        if (why != null && id != null) audioEvent(id, why, null);
+    }
+
+    private void audioEvent(String id, String st, String msg) {
+        if (id == null) return;
+        String js = "window.__audio&&window.__audio(" + JSONObject.quote(id) + "," + JSONObject.quote(st) + ","
+                + (msg == null ? "null" : JSONObject.quote(msg)) + ")";
+        web.post(() -> web.evaluateJavascript(js, null));
+    }
+
     private void answer(String id, boolean ok, String text) {
         String js = "window.__fetched&&window.__fetched(" + JSONObject.quote(id) + "," + ok + "," + JSONObject.quote(text) + ")";
         web.post(() -> web.evaluateJavascript(js, null));
@@ -373,6 +462,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         mute(false);
+        stopPlayer(null);
         if (tts != null) tts.shutdown();
         if (sr != null) sr.destroy();
         if (web != null) web.destroy();

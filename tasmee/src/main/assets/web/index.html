@@ -119,8 +119,10 @@ button{cursor:pointer}
 .ty .row{display:flex;gap:8px}
 .diff{font-family:"IBM Plex Sans Arabic",sans-serif;font-size:15px;line-height:1.9;padding:6px 2px}
 .diff .x{color:var(--err);text-decoration:line-through}.diff .m{color:var(--err);border-bottom:2px dashed var(--err)}.diff .k{color:var(--mute)}
-.dock .tq{flex:1 1 0;max-width:30%;border-color:var(--teal);color:var(--teal);font-weight:700}
-.dock .mic{flex:2 1 60%;background:var(--gold);color:#1b1407;border-color:var(--gold);font-weight:700;display:none}
+.dock .tq{flex:1 1 30%;border-color:var(--teal);color:var(--teal);font-weight:700}
+.dock .brk{flex:0 0 100%;height:0}
+.dock .in button{min-width:0;line-height:1.25;padding:4px 6px}
+.dock .mic{flex:2 1 60%;font-size:17px;background:var(--gold);color:#1b1407;border-color:var(--gold);font-weight:700;display:none}
 .dock .mic.on{background:var(--err);border-color:var(--err);color:#fff;animation:pulse 1.6s infinite}
 @keyframes pulse{50%{opacity:.8}}
 .live{width:100%;min-height:1.4em;text-align:center;font-size:14px;color:var(--mute);display:none}
@@ -133,6 +135,7 @@ button{cursor:pointer}
     <div class="live" id="live" aria-live="polite"></div>
     <button class="mic" id="bMic">سمّع بصوتك</button>
     <button class="tq" id="bTq" hidden>لقّني</button>
+    <div class="brk"></div>
     <button class="main" id="bWord">الكلمة التالية</button>
     <button id="bAya">أكمل الآية</button>
     <button class="bad" id="bErr">أخطأت</button>
@@ -257,7 +260,7 @@ $('bErr').onclick=()=>mark(cur(),3);
 $('bUndo').onclick=undo;
 $('bReset').onclick=start;$('tReset').onclick=start;
 $('mus').addEventListener('click',e=>{const el=e.target.closest('.w');if(!el||sel.m==='type')return;const i=+el.dataset.i,w=W[i];
-  if(w.st===0){mark(i,2);if(NAT&&NAT.fetchText)talqeen(i,false)}
+  if(w.st===0){mark(i,2);if(NAT&&NAT.playAudio)talqeen(i,false)}
   else if(w.st===4)mark(i,3);
   else if(w.st===3){hist.push([[i,3]]);w.st=1;unlogErr(w);paint()}
 });
@@ -477,16 +480,21 @@ function wordRange(t,w){
   const sg=v[2].filter(x=>q.includes(x[0]));if(!sg.length)return null;
   return[Math.min(...sg.map(x=>x[1])),Math.max(...sg.map(x=>x[2]))];
 }
-const AU=new Audio();AU.preload='auto';let auRAF=0,auEnd=0,auDone=null;
-function stopAudio(){cancelAnimationFrame(auRAF);try{AU.pause()}catch(e){}const d=auDone;auDone=null;if(d)d()}
+/* التشغيل في مشغّل أندرويد (يقفز داخل ملف السورة الكبير بلا تعليق)، وفي المتصفح عنصر audio */
+const AWAIT={};let aseq=0,aCur=null;
+window.__audio=(id,st,msg)=>{const a=AWAIT[id];logE('audio '+st+(msg?' '+msg:''));if(!a)return;
+  if(st==='start'){a.started=true;clearTimeout(a.t)}
+  else if(st==='end'){delete AWAIT[id];clearTimeout(a.t);a.res()}
+  else if(st==='error'){delete AWAIT[id];clearTimeout(a.t);a.rej(new Error(msg||'audio'))}};
+function stopAudio(){if(NAT&&NAT.stopAudio)try{NAT.stopAudio()}catch(e){}if(aCur){const a=AWAIT[aCur];delete AWAIT[aCur];aCur=null;if(a){clearTimeout(a.t);a.res()}}}
 function playRange(url,from,to){
+  stopAudio();
+  logE('play '+url+' '+from+'-'+to+' ms');
   return new Promise((res,rej)=>{
-    stopAudio();auDone=res;
-    const go=()=>{AU.currentTime=from/1000;auEnd=to/1000;
-      AU.play().then(()=>{const tick=()=>{if(AU.currentTime>=auEnd||AU.ended){stopAudio();return}auRAF=requestAnimationFrame(tick)};auRAF=requestAnimationFrame(tick)})
-        .catch(e=>{auDone=null;rej(e)})};
-    AU.onerror=()=>{const d=auDone;auDone=null;if(d)rej(new Error('audio load'))};
-    if(AU.src!==url){AU.src=url;AU.addEventListener('loadedmetadata',go,{once:true});AU.load()}else go();
+    const id=String(++aseq);aCur=id;
+    const a=AWAIT[id]={res,rej,started:false};
+    a.t=setTimeout(()=>{if(AWAIT[id]&&!AWAIT[id].started){delete AWAIT[id];try{NAT.stopAudio()}catch(e){}rej(new Error('timeout 15s'))}},15000);
+    NAT.playAudio(url,Math.round(from),Math.round(to),id);
   });
 }
 /* أثناء صوت القارئ يتوقف الاستماع، حتى لا يُحسب صوته تلاوةً للمستخدم، ثم يعود */
@@ -495,18 +503,19 @@ async function pauseVoice(){if(tMic){paused='t';await tStop()}else if(D&&listeni
 function resumeVoice(){const p=paused;paused=null;if(p==='t')tStart();else if(p==='g'&&D)D.start().catch(()=>{})}
 let tqBusy=false,tqLast=-1;
 async function talqeen(i,whole){
-  if(!NAT||!NAT.fetchText||tqBusy)return;
+  if(!NAT||!NAT.playAudio||tqBusy)return;
   tqBusy=true;const w=W[i];
   try{
     say('جارٍ تشغيل صوت القارئ…');
     const t=await timings(w.s);
+    logE('timings ok '+w.s+' ('+Object.keys(t.a).length+' ayat)');
     let r=whole?null:wordRange(t,w);
     if(!r&&t.a[w.a])r=[t.a[w.a][0],t.a[w.a][1]];
     if(!r)throw new Error('no timing for '+w.s+':'+w.a);
     await pauseVoice();
     say(whole?'تلقين الآية '+AR(w.a):'تلقين: «'+w.t+'»');
     await playRange(t.u,r[0],r[1]+(whole?0:150));
-  }catch(e){say('تعذّر تشغيل صوت القارئ، يحتاج إنترنت.');logE('talqeen error '+(e&&e.message))}
+  }catch(e){say('تعذّر تشغيل صوت القارئ ('+String(e&&e.message||e).slice(0,60)+'). تأكد من الإنترنت.');logE('talqeen error '+(e&&e.message))}
   tqBusy=false;
   resumeVoice();
 }
@@ -519,7 +528,7 @@ $('bTq').onclick=()=>{
     hist.push(ch);paint();tqLast=-1;talqeen(c,true);
   }else{mark(c,2);tqLast=c;talqeen(c,false)}
 };
-if(NAT&&NAT.fetchText){
+if(NAT&&NAT.fetchText&&NAT.playAudio){
   $('appopts').hidden=false;$('bTq').hidden=false;
   $('voice').checked=sel.voice!==false;
   $('voice').onchange=()=>{sel.voice=$('voice').checked;LS.set('tsm-sel',sel);if(sel.voice)speak('التنبيهات الصوتية مفعّلة')};
