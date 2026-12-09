@@ -15,6 +15,7 @@ import android.os.Looper;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
+import android.speech.tts.TextToSpeech;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
@@ -32,6 +33,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -46,8 +48,8 @@ public class MainActivity extends Activity {
     private static final String HOST = "tasmee.local";
     private static final int REQ_MIC = 1;
     private static final int REQ_WEB_MIC = 2;
-    private static final int[] BEEP_STREAMS = {
-            AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_SYSTEM, AudioManager.STREAM_MUSIC };
+    // not STREAM_MUSIC: the spoken alerts and the reciter play there
+    private static final int[] BEEP_STREAMS = { AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_SYSTEM };
 
     private WebView web;
     private SpeechRecognizer sr;
@@ -56,6 +58,8 @@ public class MainActivity extends Activity {
     private ArrayList<String> bias = new ArrayList<>();
     private PermissionRequest pendingWebMic;
     private final Handler h = new Handler(Looper.getMainLooper());
+    private TextToSpeech tts;
+    private boolean ttsOk = false, ttsWarned = false;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -119,6 +123,13 @@ public class MainActivity extends Activity {
             }
         });
         web.addJavascriptInterface(new Bridge(), "TasmeeNative");
+        // the phone's own Arabic voice, for short spoken alerts
+        tts = new TextToSpeech(this, st -> {
+            if (st != TextToSpeech.SUCCESS) return;
+            int r = tts.setLanguage(new Locale("ar", "SA"));
+            if (r < 0) r = tts.setLanguage(new Locale("ar"));
+            ttsOk = r >= 0;
+        });
         setContentView(web);
         if (saved != null) web.restoreState(saved);
         else web.loadUrl("https://" + HOST + "/index.html");
@@ -148,6 +159,47 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void stop() { h.post(MainActivity.this::end); }
         @JavascriptInterface public String version() { return Updater.myName(MainActivity.this); }
+
+        /** A short alert in the phone's Arabic voice. */
+        @JavascriptInterface public void speak(String text) {
+            h.post(() -> {
+                if (ttsOk) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "tsm");
+                else if (!ttsWarned) {
+                    ttsWarned = true;
+                    emit("error", "ما فيه صوت عربي في جوالك للتنبيهات. نزّله من إعدادات الجوال: تحويل النص إلى كلام.");
+                }
+            });
+        }
+
+        /** The reciter timings from Quran.com, fetched here (no CORS); only that API. Answer: window.__fetched(id, ok, text) */
+        @JavascriptInterface public void fetchText(String url, String id) {
+            if (url == null || !url.startsWith("https://api.qurancdn.com/")) { answer(id, false, "blocked"); return; }
+            new Thread(() -> {
+                try {
+                    java.net.HttpURLConnection k = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                    k.setConnectTimeout(15000);
+                    k.setReadTimeout(30000);
+                    k.setRequestProperty("Accept", "application/json");
+                    try (java.io.InputStream in = k.getInputStream(); java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+                        byte[] buf = new byte[16384];
+                        int n;
+                        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                        answer(id, true, out.toString("UTF-8"));
+                    } finally { k.disconnect(); }
+                } catch (Exception e) {
+                    answer(id, false, String.valueOf(e.getMessage()));
+                }
+            }).start();
+        }
+
+        /** «نسخ السجل» */
+        @JavascriptInterface public void copy(String text) {
+            h.post(() -> {
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("سجل تسميع", text));
+                android.widget.Toast.makeText(MainActivity.this, "نُسخ السجل", android.widget.Toast.LENGTH_SHORT).show();
+            });
+        }
         /** manual: the button (says "you have the latest"); otherwise the quiet check at launch */
         @JavascriptInterface public void checkUpdate(boolean manual) { h.post(() -> checkUpdate_(manual)); }
     }
@@ -284,6 +336,11 @@ public class MainActivity extends Activity {
         return (r == null || r.isEmpty() || r.get(0) == null) ? "" : r.get(0);
     }
 
+    private void answer(String id, boolean ok, String text) {
+        String js = "window.__fetched&&window.__fetched(" + JSONObject.quote(id) + "," + ok + "," + JSONObject.quote(text) + ")";
+        web.post(() -> web.evaluateJavascript(js, null));
+    }
+
     /** Sends a voice event to the page: window.__voice(type, text) */
     private void emit(String type, String text) {
         if (web == null) return;
@@ -316,6 +373,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         mute(false);
+        if (tts != null) tts.shutdown();
         if (sr != null) sr.destroy();
         if (web != null) web.destroy();
         super.onDestroy();
