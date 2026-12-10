@@ -50,6 +50,7 @@ public class MainActivity extends Activity {
     private static final String HOST = "tasmee.local";
     private static final int REQ_MIC = 1;
     private static final int REQ_WEB_MIC = 2;
+    private static final int REQ_MIC_ONCE = 3;
     // not STREAM_MUSIC: the spoken alerts and the reciter play there
     private static final int[] BEEP_STREAMS = { AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_SYSTEM };
 
@@ -202,6 +203,9 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void stopAudio() { h.post(() -> stopPlayer(null)); }
 
+        /** «انتقل إلى آية» by voice: one phrase from the phone's recognizer. Answer: window.__heard(id, ok, text) */
+        @JavascriptInterface public void listenOnce(String id) { h.post(() -> once(id)); }
+
         /** «نسخ السجل» */
         @JavascriptInterface public void copy(String text) {
             h.post(() -> {
@@ -346,6 +350,51 @@ public class MainActivity extends Activity {
         return (r == null || r.isEmpty() || r.get(0) == null) ? "" : r.get(0);
     }
 
+    /* ---------- one phrase (the verse number for «انتقل إلى آية») ---------- */
+
+    private SpeechRecognizer onceSr;
+
+    private void once(String id) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC_ONCE);
+            heard(id, false, "اسمح بالميكروفون ثم جرّب مرة ثانية");
+            return;
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) { heard(id, false, "unavailable"); return; }
+        if (onceSr != null) onceSr.destroy();
+        SpeechRecognizer r = SpeechRecognizer.createSpeechRecognizer(this);
+        onceSr = r;
+        final boolean[] done = {false};
+        r.setRecognitionListener(new RecognitionListener() {
+            private void finish(boolean ok, String t) {
+                if (done[0]) return;
+                done[0] = true;
+                heard(id, ok, t);
+                h.post(() -> { if (onceSr == r) { r.destroy(); onceSr = null; } });
+            }
+            @Override public void onResults(Bundle b) { finish(true, first(b)); }
+            @Override public void onError(int e) { finish(false, "error " + e); }
+            @Override public void onPartialResults(Bundle b) { }
+            @Override public void onReadyForSpeech(Bundle p) { }
+            @Override public void onBeginningOfSpeech() { }
+            @Override public void onRmsChanged(float v) { }
+            @Override public void onBufferReceived(byte[] b) { }
+            @Override public void onEndOfSpeech() { }
+            @Override public void onEvent(int t, Bundle p) { }
+        });
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-SA");
+        i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+        r.startListening(i);
+    }
+
+    private void heard(String id, boolean ok, String text) {
+        String js = "window.__heard&&window.__heard(" + JSONObject.quote(id) + "," + ok + "," + JSONObject.quote(text) + ")";
+        web.post(() -> web.evaluateJavascript(js, null));
+    }
+
     /* ---------- the reciter's voice: Android's MediaPlayer (seeks inside a large remote MP3) ---------- */
 
     private final Runnable watch = new Runnable() {
@@ -463,6 +512,7 @@ public class MainActivity extends Activity {
     @Override protected void onDestroy() {
         mute(false);
         stopPlayer(null);
+        if (onceSr != null) onceSr.destroy();
         if (tts != null) tts.shutdown();
         if (sr != null) sr.destroy();
         if (web != null) web.destroy();
