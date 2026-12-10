@@ -20,7 +20,7 @@ OUT = os.path.join(WEB, "mushaf", "layout.json")
 API = "https://api.quran.com/api/v4/verses/by_page/{p}?words=true&word_fields=code_v2,text_uthmani,line_number,location&per_page=50&page={k}"
 
 Q = json.load(open(os.path.join(WEB, "quran.json"), encoding="utf-8"))
-OUR = {(r[0], r[1]): r[4].split() for r in Q["a"]}
+OUR = {(r[0], r[1]): [w for w in r[4].split(" ") if w] for r in Q["a"]}  # as the app splits (a no-break space keeps ۞ on its word)
 
 ALEF = dict.fromkeys(map(ord, "أإآٱٲٳ"), "ا")
 def norm(t):
@@ -119,7 +119,7 @@ def main():
     print("examples", mism[:12])
     print("page 1", json.dumps(pages[0][:3], ensure_ascii=True)[:300])
     print("page 2 lines", [l if isinstance(l, str) else len(l) for l in pages[1]])
-    if heads != 114 or missing > 40:
+    if heads != 114 or len(mism) > 60:
         raise SystemExit("layout check failed")
 
 main()

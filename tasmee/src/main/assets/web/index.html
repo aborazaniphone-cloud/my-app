@@ -382,7 +382,8 @@ function start(){
   const qp=useMushaf()&&W.length;
   $('mus').classList.toggle('qp',!!qp);
   $('mus').innerHTML=qp?mushafHtml():h||'<div class="empty">لا توجد آيات في هذا المقطع</div>';
-  $('mus').querySelectorAll('.w').forEach(el=>W[+el.dataset.i].el=el);
+  QG=[];
+  $('mus').querySelectorAll('.w').forEach(el=>{W[+el.dataset.i].el=el;if(el.dataset.g){const g=el.dataset.g.split(',').map(Number);g.forEach(j=>W[j].el=el);QG.push([el,g])}});
   W.forEach(w=>{if(!w.el)w.el=document.createElement('span')});
   if(qp)mushafFonts();
   POS=new Map(W.map((w,i)=>[w.s+':'+w.a+':'+w.wi,i]));
@@ -409,6 +410,8 @@ function paint(){
     const hv=sel.prev?HEAT[w.k+':'+w.wi]||0:0;
     w.el.className='w'+(hid?(sel.m==='first'?' f':' h')+(w.sk?' sk':'')+(w.pk?' pk':''):' s'+w.st)+(w.el.dataset.i==c?' cur':'')+(hv?' ht'+Math.min(3,Math.ceil(hv/2)):'')+(w.out?' out':'');
   }
+  for(const[el,g]of QG){const r=g.find(j=>W[j].st===0)??g[g.length-1],w=W[r];el.dataset.i=r;
+    el.className='w'+(w.st===0?(sel.m==='first'?' f':' h')+(w.sk?' sk':''):' s'+w.st)+(g.includes(c)?' cur':'')}
   const tot=W.length,shown=W.filter(w=>w.st).length,e=W.filter(w=>w.st===3||(w.st===0&&w.sk)).length,hn=W.filter(w=>w.st===2).length,un=W.filter(w=>w.st===4).length;
   const ac=sel.m==='type'?ti:ayat.findIndex((r,ai)=>W.some(w=>w.ai===ai&&!w.st));
   $('meter').innerHTML=`<span><b>${AR(ayat.length)}</b> آية</span><span><b>${AR(shown)}</b> من ${AR(tot)} كلمة</span><span class="e"><b>${AR(e)}</b> خطأ</span><span class="h"><b>${AR(hn)}</b> تلقين</span>${un?`<span><b>${AR(un)}</b> لم تُسمع</span>`:''}`;
@@ -1252,7 +1255,7 @@ if(/[?&]test\b/.test(location.search))window.__t={newTake:()=>newTake(),finishTa
 
 
 /* ===== صفحات مصحف المدينة كما في المطبوع (خطوط QPC V2) ===== */
-let LAY=null,LAYP=null;const VP1=new Map(),VP2=new Map();
+let LAY=null,LAYP=null,QG=[];const VP1=new Map(),VP2=new Map();
 function loadLayout(){
   return LAYP||(LAYP=fetch('mushaf/layout.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(j=>{
     j.pages.forEach((pg,pi)=>pg.forEach(l=>{if(Array.isArray(l))for(const it of l){const k=it[1]+':'+it[2];if(!VP1.has(k))VP1.set(k,pi+1);VP2.set(k,pi+1)}}));
@@ -1284,6 +1287,11 @@ function qpcFont(p){
 function mushafHtml(){
   const pos=new Map(W.map((w,i)=>[w.s+':'+w.a+':'+w.wi,i])),aiOf=new Map(ayat.map((r,ai)=>[r[0]+':'+r[1],ai])),used=new Set();
   const a0=ayat[0],a1=ayat[ayat.length-1],p1=VP1.get(a0[0]+':'+a0[1])||1,p2=VP2.get(a1[0]+':'+a1[1])||p1;
+  // where Quran.com joins two of our words in one glyph («بعدما»), the glyph covers both
+  const seq=new Map(),nW=new Map();W.forEach(w=>nW.set(w.s+':'+w.a,w.wi+1));
+  for(let p=p1;p<=p2;p++)for(const l of LAY.pages[p-1]||[])if(Array.isArray(l))for(const[,s,a,wi]of l)if(wi>=0){const k=s+':'+a;if(!seq.has(k))seq.set(k,[]);const q=seq.get(k);if(q[q.length-1]!==wi)q.push(wi)}
+  const span=(k,wi)=>{const q=seq.get(k)||[],j=q.indexOf(wi);return (j>=0&&j+1<q.length?q[j+1]:nW.get(k)||wi+1)-1};
+  QG=[];
   let h='';
   for(let p=p1;p<=p2;p++){
     h+=`<div class="qpg${p<3?' c':''}" data-p="${p}"><span class="qwait">جارٍ تحميل الصفحة ${AR(p)}…</span><div class="qin">`;
@@ -1301,7 +1309,8 @@ function mushafHtml(){
         if(i==null||used.has(i)){h+=`<span>${esc(g)}</span>`;continue}
         used.add(i);let gg=g;
         while(k+1<l.length&&l[k+1][1]===s&&l[k+1][2]===a&&l[k+1][3]===wi){gg+=l[++k][0]} // two glyphs, one word of ours
-        h+=`<span class="w" data-i="${i}" data-f="${esc(first(W[i].t))}">${esc(gg)}</span>`;
+        const last=span(key,wi),g2=[];for(let x=wi+1;x<=last;x++){const j=pos.get(key+':'+x);if(j!=null&&!used.has(j)){used.add(j);g2.push(j)}}
+        h+=`<span class="w" data-i="${i}"${g2.length?' data-g="'+[i,...g2].join(',')+'"':''} data-f="${esc(first(W[i].t))}">${esc(gg)}</span>`;
       }
       h+='</div>';
     }
