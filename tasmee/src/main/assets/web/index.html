@@ -1477,9 +1477,11 @@ function fitPage(pg){
   qin.style.fontSize='100px';
   let L=[...qin.querySelectorAll('.ql:not(.qh):not(.qb):not(.cn)')];
   if(pg.classList.contains('c')||!L.length)L=[...qin.querySelectorAll('.ql:not(.qh):not(.qb)')];
-  let mx=0;
-  for(const l of L){let w=0;for(const c of l.children)w+=c.getBoundingClientRect().width;if(w>mx)mx=w}
-  qin.style.fontSize=Math.max(12,Math.min(46,Math.floor(100*avail*.985/(mx||avail)*10)/10))+'px';
+  const widest=()=>{let mx=0;for(const l of L){let w=0;for(const c of l.children)w+=c.getBoundingClientRect().width;if(w>mx)mx=w}return mx};
+  let fs=Math.max(12,Math.min(46,Math.floor(100*avail*.985/(widest()||avail)*10)/10));
+  qin.style.fontSize=fs+'px';
+  // بعض الأجهزة تقرّب عرض كل حرف إلى بكسل كامل في الأحجام الصغيرة: يُقاس السطر بالحجم الفعلي ويُصغَّر إن زاد
+  for(let k=0;k<2;k++){const mx=widest();if(mx<=avail*.992)break;fs=Math.max(12,Math.floor(fs*avail*.985/mx*10)/10);qin.style.fontSize=fs+'px'}
 }
 let fitT=0;addEventListener('resize',()=>{clearTimeout(fitT);fitT=setTimeout(()=>document.querySelectorAll('.qpg.ok').forEach(fitPage),150)});
 
