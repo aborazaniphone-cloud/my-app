@@ -13,6 +13,9 @@
    PICTURE: الصفحة نفسها، كلماتها المخفية أشرطة ملساء بطول الكلمة
    COLOUR and TYPE: حبر أزرق مخضر #0f4c5c، ذهب الإطار #b8892b، أحمر للخطأ؛ خط حفص من المجمع + IBM Plex Sans Arabic
    LAYOUT: شريط اختيار المقطع، ثم الصفحة، ثم أزرار التسميع ملتصقة أسفل الشاشة */
+@font-face{font-family:"IBM Plex Sans Arabic";src:url(fonts/plex-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"IBM Plex Sans Arabic";src:url(fonts/plex-500.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"IBM Plex Sans Arabic";src:url(fonts/plex-700.woff2) format("woff2");font-weight:700;font-display:swap}
 @font-face{font-family:Hafs;src:url(hafs.18.woff2) format("woff2");font-display:swap}
 :root{color-scheme:light dark;--bg:light-dark(#f3f1ea,#0c1719);--page:light-dark(#fffdf7,#13221f);--ink:light-dark(#14211f,#e9eee8);--mute:light-dark(#5d6b68,#9bb0aa);--teal:light-dark(#0f4c5c,#5fb3c4);--gold:light-dark(#b8892b,#d6ac55);--line:light-dark(#d9d2bf,#2a3c39);--mask:light-dark(#e4dfd0,#22332f);--err:light-dark(#c0392b,#ff7b6b);--hint:light-dark(#b8892b,#e0b25c);--ok:light-dark(#14211f,#e9eee8)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -73,6 +76,7 @@ button{cursor:pointer}
   <div class="opts" id="appopts" hidden>
     <label><input type="checkbox" id="voice"> تنبيهات صوتية</label>
     <label>صوت التلقين <select id="rec" class="rsel"></select></label>
+    <button class="clr" id="dlb" hidden>نزّل صوت السورة (للتلقين بلا إنترنت)</button>
     <button class="clr" id="logb">سجل المحرك</button>
   </div>
   <div class="logp" id="logp" hidden>
@@ -278,7 +282,7 @@ $('bUndo').onclick=undo;
 $('bReset').onclick=()=>{LS.set(progKey(),null);start()};$('tReset').onclick=start;
 $('mus').addEventListener('click',e=>{
   const nb=e.target.closest('.n');
-  if(nb&&sel.m!=='type'){const ai=+nb.dataset.ai,r=ayat[ai];if(r)askGo(ai,r);return}
+  if(nb&&sel.m!=='type'){const ai=+nb.dataset.ai,r=ayat[ai];if(r)askGo(ai);return}
   const el=e.target.closest('.w');if(!el||sel.m==='type')return;const i=+el.dataset.i,w=W[i];
   if(w.st===0){mark(i,2);if(NAT&&NAT.playAudio)talqeen(i,false)}
   else if(w.st===4)mark(i,3);
@@ -371,45 +375,80 @@ function hearUtter(text,final){
 }
 function commitUtter(){if(uch.length)hist.push(uch);uch=[]}
 
-/* ===== محرك «تلاوة» (tilawa): نموذج مُدرَّب على التلاوة، يعمل على الجهاز بعد تنزيله مرة واحدة =====
-   يُستخدم في تطبيق أندرويد. يتتبّع موضع القارئ كلمة كلمة ويكشف الأخطاء: كلمة خطأ، كلمة ناقصة، كلمة زائدة، مقطع متجاوز. */
-let POS=new Map(),useGoogle=false,tilawa=null,tSess=null,tMic=null,tBusy=false;const tErr=new Map();
+/* ===== محرك «تلاوة» (tilawa): نموذج مُدرَّب على التلاوة، داخل التطبيق، يعمل في خيط مستقل (Worker) =====
+   الميكروفون في الصفحة، وصوته (16 كيلوهرتز) يذهب للخيط؛ فلا تعلق الشاشة، وإن توقف المحرك يُعاد تشغيله. */
+let POS=new Map(),useGoogle=false,tMic=null,tBusy=false,tSid=0,tOff=null,muted=false,quietUntil=0,lagWarned=false;const tErr=new Map();
 const MERGE={'15:7':1,'27:20':4,'36:22':1}; // آيات يقسم فيها نص «تنزيل» كلمةً إلى كلمتين
 function tw2i(s,a,w){const m=MERGE[s+':'+a];let wi=w-1;if(m&&w>m)wi--;return POS.get(s+':'+a+':'+wi)}
 const ERRN={wrong_word:'كلمة خطأ',omitted_word:'نقصت كلمة',added_word:'زدت كلمة',skipped_passage:'تجاوزت مقطعًا'};
 function say(t){$('live').style.display='block';$('live').textContent=t}
-async function tilawaLoad(){
-  if(tilawa)return tilawa;
-  const TK=await import('./tilawa.bundle.js');
-  say('جارٍ تجهيز محرك التلاوة…');
-  const reference=await (await fetch('tilawa-ref-v3.json')).json();
-  tilawa=await TK.createTilawa({tier:'lite',providers:['wasm'],wasmPaths:location.origin+'/ort/',reference,
-    onProgress:p=>{if(p.stage==='model'&&!p.fromCache&&p.total)say('تنزيل نموذج التلاوة لأول مرة فقط… '+AR(Math.round(p.fraction*100))+'٪')}});
-  return tilawa;
+function keepAwake(on){if(window.TasmeeNative&&TasmeeNative.keepAwake)try{TasmeeNative.keepAwake(!!on)}catch(e){}}
+let EW=null,ewReady=null,ewSeq=1e6,MIC=null;const EWL=new Set();
+function ewSpawn(){
+  const w=EW=new Worker('tasmee-worker.js',{type:'module'});
+  w.onmessage=({data})=>{if(w===EW)EWL.forEach(f=>f(data))};
+  // توقف المحرك (نفاد الذاكرة مثلًا): لا يبقى الزر معلّقًا، ويُجهَّز محرك جديد للمرة القادمة
+  w.onerror=e=>{e.preventDefault();if(w!==EW)return;w.terminate();EW=null;ewReady=null;logE('engine crashed '+(e.message||''));[...EWL].forEach(f=>f({t:'crash'}))};
+}
+function ewWait(types,sid,ms,onOther){
+  return new Promise((res,rej)=>{let to=0;
+    const f=m=>{const mine=m.sid==null||m.sid===sid;if(mine&&types.includes(m.t)){EWL.delete(f);clearTimeout(to);res(m)}else if(mine&&onOther)onOther(m)};
+    EWL.add(f);if(ms)to=setTimeout(()=>{EWL.delete(f);rej(new Error('timeout'))},ms)});
+}
+function engineLoad(){
+  if(ewReady)return ewReady;
+  if(!EW)ewSpawn();
+  // عزل الصفحة (ترويسات التطبيق) يسمح للمحرك بأكثر من نواة
+  const sid=++ewSeq,iso=!!self.crossOriginIsolated,threads=iso?Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-1)):1;
+  const p=ewWait(['ready','loaderr','crash'],sid,180000,m=>{if(m.t==='progress')say('تجهيز محرك التلاوة… '+AR(Math.round(m.f*100))+'٪')});
+  EW.postMessage({t:'load',sid,base:location.origin+'/v2/',wasm:location.origin+'/ort/',threads});
+  ewReady=p.then(m=>{if(m.t!=='ready')throw new Error(m.msg||'engine stopped');logE('engine ready · threads '+threads+(iso?' (isolated)':''));return m});
+  ewReady.catch(e=>{ewReady=null;logE('engine load error '+(e&&e.message))});
+  return ewReady;
 }
 async function tStart(){
-  if(!W.length||tBusy)return;
+  if(!W.length||tBusy||tMic)return;
   tBusy=true;$('bMic').textContent='جارٍ التجهيز…';
-  try{await tilawaLoad()}
-  catch(e){
-    tBusy=false;useGoogle=true;micUi();
-    say('تعذّر تنزيل نموذج التلاوة (يحتاج إنترنت أول مرة). استُخدم التعرّف العام من Google بدلًا منه؛ أعد فتح التطبيق مع الإنترنت لتجربة النموذج.');
-    return;
-  }
-  const c=W.findIndex(w=>w.st===0);if(c<0){tBusy=false;micUi();return}
-  const policy={confirm:{after:'next-word'}};
+  try{MIC=MIC||await import('./tasmee-mic.js');await engineLoad()}
+  catch(e){tBusy=false;useGoogle=true;micUi();say('تعذّر تشغيل محرك التلاوة ('+String(e&&e.message||e).slice(0,60)+')؛ استُخدم التعرّف العام من Google.');return}
+  const c=cur();if(c<0){tBusy=false;micUi();return}
   const one=W.every(w=>w.s===W[c].s);
-  tSess=one?tilawa.startMemorization({surah:W[c].s,fromAyah:W[c].a,toAyah:W[W.length-1].a},policy):tilawa.startFreeRecitation(policy);
-  tErr.clear();skipAt=-1;logE('start '+(one?'memorization '+W[c].s+':'+W[c].a:'free'));
-  tSess.subscribe(onT);
-  try{tMic=await tilawa.listen(tSess)}
-  catch(e){tBusy=false;tSess=null;micUi();say(e&&e.reason==='denied'?'لم يُسمح باستخدام الميكروفون. اسمح له من إعدادات التطبيق.':'تعذّر فتح الميكروفون ('+String(e&&(e.reason||e.name||''))+': '+String(e&&e.message||e).slice(0,120)+')');return}
-  tBusy=false;listening=true;micUi();say('استمع… ابدأ القراءة');
+  const passage=one?{surah:W[c].s,fromAyah:W[c].a,toAyah:W[W.length-1].a}:null;
+  const sid=tSid=++ewSeq;
+  const st=ewWait(['started','starterr','crash'],sid,15000).catch(()=>({t:'starterr',msg:'timeout'}));
+  EW.postMessage({t:'start',sid,passage,policy:{confirm:{after:'next-word'}}});
+  const r=await st;
+  if(r.t!=='started'){tBusy=false;micUi();say('تعذّر بدء التسميع ('+(r.msg||'توقف المحرك')+')');return}
+  newTake();
+  logE('start '+(passage?'memorization '+passage.surah+':'+passage.fromAyah+'-'+passage.toAyah:'free'));
+  tOff=m=>{
+    if(m.t==='crash'){engineDied();return}
+    if(m.sid!==sid)return;
+    if(m.t==='ev')onT(m.e);
+    else if(m.t==='lag'&&m.ms>3000&&!lagWarned){lagWarned=true;logE('lag '+Math.round(m.ms)+' ms');say('المحرك متأخر عن صوتك؛ اقرأ بتمهّل قليلًا')}
+  };
+  EWL.add(tOff);
+  // أثناء صوت القارئ يسمع المحرك صمتًا (muted) فلا يضيع موضع القارئ ولا تُعاد الجلسة
+  const bridge={state:'active',pushAudio(pcm){const x=pcm.slice();if(muted)x.fill(0);if(EW)EW.postMessage({t:'audio',sid,pcm:x},[x.buffer]);return Promise.resolve([])},end(){return Promise.resolve([])}};
+  try{tMic=await MIC.startMicrophone(bridge,{})}
+  catch(e){
+    EWL.delete(tOff);tOff=null;if(EW)EW.postMessage({t:'abort',sid});tBusy=false;micUi();
+    say(e&&e.reason==='denied'?'لم يُسمح باستخدام الميكروفون. اسمح له من إعدادات التطبيق.':'تعذّر فتح الميكروفون ('+String(e&&(e.reason||e.name||''))+': '+String(e&&e.message||e).slice(0,100)+')');return;
+  }
+  tBusy=false;listening=true;micUi();keepAwake(true);say('استمع… ابدأ القراءة');
+}
+function engineDied(){
+  const m=tMic;tMic=null;if(m)m.stop().catch(()=>{});
+  if(tOff){EWL.delete(tOff);tOff=null}
+  listening=false;tBusy=false;muted=false;keepAwake(false);micUi();
+  say('توقف محرك التلاوة بشكل غير متوقع؛ اضغط «سمّع بصوتك» للمتابعة من مكانك.');
 }
 async function tStop(){
-  const m=tMic;tMic=null;listening=false;tBusy=false;micUi();
+  const m=tMic,sid=tSid;tMic=null;listening=false;tBusy=false;muted=false;micUi();keepAwake(false);
   if(m){try{await m.stop()}catch(e){}}
-  tSess=null;
+  if(EW&&sid){const done=ewWait(['ended','crash'],sid,3500).catch(()=>{if(EW)EW.postMessage({t:'abort',sid})});EW.postMessage({t:'end',sid});await done}
+  if(tOff){EWL.delete(tOff);tOff=null}
+  tSid=0;
 }
 /* القفز: إذا وصل القارئ لأبعد من كلمتين بعد أول كلمة مخفية، يتوقف الكشف عندها،
    وتُحسب خطأً واحدًا، ويُطلب منه الرجوع. لا يُكشف شيء بعد القفزة حتى يعود. */
@@ -427,6 +466,7 @@ function onSkip(c,i){
   if(to.ai!==from.ai&&head(to.ai)&&head(to.ai)===head(from.ai)){msg+=' — انتبه: انتقلت إلى آية '+AR(to.a)+' المتشابهة معها';spk+='. انتبه، آية متشابهة'}
   logE('STOP '+(small?'missing':'skip')+' at '+from.s+':'+from.a+':'+(from.wi+1)+' heard '+to.s+':'+to.a+':'+(to.wi+1));
   say(msg);hintFirst(c,'ارجع');
+  showAsk('here',msg,'تابع من هنا','سأرجع');
 }
 /* عند الخطأ: اسم أول حرف بصوت الجوال، والكلمة تبقى مخفية وحرفها الأول ظاهر.
    إن لم يتذكّرها خلال ٦ ثوانٍ (أو أخطأ فيها مرة ثانية) يقولها القارئ */
@@ -449,53 +489,115 @@ function rollback(i){
   if(ch.length)hist.push(ch);
   skipAt=i;
 }
-let lastPos='';
-function onT(e){
-  if(e.type==='position'){const o=e.observed&&e.observed[0],k=e.state+' '+(o?o.word.surah+':'+o.word.ayah+':'+o.word.word:'-');if(k!==lastPos){lastPos=k;logE('pos '+k)}}
-  else if(e.type==='checker')logE('chk '+e.errorClass+' '+e.state+' '+(e.location?e.location.surah+':'+e.location.ayah+':'+e.location.word:''));
-  if(e.type==='position'){
-    const o=e.observed&&e.observed[0];
-    if(e.state!=='locked'||!o)return;
-    const i=tw2i(o.word.surah,o.word.ayah,o.word.word);if(i==null)return;
-    const c=W.findIndex(w=>w.st===0);if(c<0||i<c)return;
-    /* قفزة 3 كلمات فأكثر: توقف. كلمة أو كلمتان لم يلتقطهما المحرك: لا توقف،
-       تنكشفان رماديتين (لم تُسمعا) ولا تُحسبان خطأً؛ يلمسهما القارئ إن كانتا خطأً منه */
-    if(i-c>=3){onSkip(c,i);return}
-    if(stuckI>=c&&stuckI<=i){clearTimeout(stuckT);stuckI=-1}
-    if(skipAt>=0){skipAt=-1;say('أحسنت، تابع');speak('أحسنت')}
+/* قواعد المتابعة (من تجربة تطبيقات مبنية على المحرك نفسه):
+   - المحرك يذكر أين بدأ دليله على الموضع (span.start). إن بدأ عند أول كلمة مخفية أو قبلها،
+     فالكلمات قُرئت والمحرك تأخر فقط: تنكشف عادية، لا رمادية ولا توقف.
+   - كلمة أو كلمتان لم يلتقطهما: لا توقف، تنكشفان رماديتين (لا تُحسبان خطأً).
+   - ثلاث فأكثر: موضع بعيد سُمع مرة قد يكون خطأ المحرك؛ كلمة ثانية هناك تؤكد القفزة ثم التوقف.
+   - في أول التسميع (قبل ٦ كلمات متتالية) القفزة البعيدة تعني أنه بدأ من موضع آخر: يُسأل «تبدأ منها؟».
+   - كلمات يتراجع عنها المحرك (withdrawn) تُخفى ثانية.
+   - كلمة يرى المحرك أنها نقصت وتجاوزها القارئ (due) تظهر رمادية فورًا، وترجع إن تبيّن أنه قرأها. */
+const SKIP_OK=2,SETTLED=6;
+let run=0,cand=null,lastOrigin='',TAKE=new Set(),owed=new Map(),askedStart=false,heldHi=-1,lastPos='';
+function newTake(){tErr.clear();owed.clear();TAKE=new Set();skipAt=-1;heldHi=-1;run=0;cand=null;lastOrigin='';askedStart=false;lagWarned=false;quietUntil=0;muted=false;hideAsk('here')}
+const wref=w=>w.s+':'+w.a+':'+(w.wi+1);
+function reveal(from,to,greyBefore){
+  const ch=[];
+  for(let j=from;j<=to;j++)if(W[j].st===0){ch.push([j,0]);if(W[j].sk){W[j].sk=false;W[j].st=3}else W[j].st=greyBefore!=null&&j<greyBefore?4:1;TAKE.add(j)}
+  if(stuckI>=from&&stuckI<=to){clearTimeout(stuckT);stuckI=-1}
+  if(ch.length){hist.push(ch);paint()}
+  return ch.length;
+}
+function onPos(e){
+  if(e.withdrawn&&e.withdrawn.length){
     const ch=[];
-    for(let j=c;j<=i;j++)if(W[j].st===0){ch.push([j,0]);if(W[j].sk){W[j].sk=false;W[j].st=3}else W[j].st=j<i?4:1}
-    if(i>c)logE('unsure '+(i-c)+' word(s) before '+W[i].s+':'+W[i].a+':'+(W[i].wi+1));
-    if(ch.length){hist.push(ch);paint()}
-  }else if(e.type==='checker'&&ERRN[e.errorClass]){
-    const i=tw2i(e.location.surah,e.location.ayah,e.location.word);if(i==null)return;
-    const c=W.findIndex(w=>w.st===0);
-    if(e.state==='confirmed'&&!tErr.has(e.id)){
-      if(W[i].st===0){
-        // a mistake on a word still hidden: only the skip point counts; words past it wait for the reciter
-        if(e.errorClass==='skipped_passage'&&c>=0&&!W[c].sk&&skipAt!==c){tErr.set(e.id,[c,'sk']);skipAt=c;say('تجاوزت. ارجع إلى آية '+AR(W[c].a));hintFirst(c,'ارجع')}
-        return;
-      }
-      if(W[i].st===4&&e.errorClass==='omitted_word')return;
-      if(e.errorClass==='added_word'){say('زدت كلمة عند «'+W[i].t+'»');buzz();return}
-      tErr.set(e.id,[i,'w']);
-      W[i].tries=(W[i].tries||0)+1;
-      if(W[i].tries>=2){
-        // أخطأ فيها مرة ثانية: القارئ يقولها
-        if(W[i].st!==3){hist.push([[i,W[i].st]]);W[i].st=3;W[i].sk=false;paint()}
-        say('«'+W[i].t+'» بصوت القارئ');reciterSays(i);
-      }else{
-        rollback(i);
-        say((e.errorClass==='omitted_word'?'نقصت كلمة':'خطأ في كلمة')+' — تذكّرها وأعدها');
-        hintFirst(i,'');
-      }
-    }else if(e.state==='resolved'&&tErr.has(e.id)){
-      const[ii,prev]=tErr.get(e.id);tErr.delete(e.id);
-      if(prev==='sk'){if(W[ii].sk){W[ii].sk=false;unlogErr(W[ii]);paint()}}
-      else if(prev!=='w'&&W[ii].st===3){W[ii].st=prev===0?1:prev;unlogErr(W[ii]);paint()}
-      say('صحّحت نفسك ✓');speak('أحسنت');
-    }
+    for(const r of e.withdrawn){const j=tw2i(r.surah,r.ayah,r.word);if(j!=null&&TAKE.has(j)&&(W[j].st===1||W[j].st===4)){ch.push([j,W[j].st]);W[j].st=0;TAKE.delete(j)}}
+    if(ch.length){hist.push(ch);logE('withdrawn '+ch.length+' word(s)');paint()}
+    if(skipAt<0){run=0;cand=null}
   }
+  const o=e.observed&&e.observed[0];
+  if(!o||e.state!=='locked')return;
+  const i=tw2i(o.word.surah,o.word.ayah,o.word.word);if(i==null)return;
+  const sp=o.span&&o.span.start,oi=sp?tw2i(sp.surah,sp.ayah,sp.word):null,okey=sp?sp.surah+':'+sp.ayah+':'+sp.word:'';
+  const fresh=!!okey&&okey!==lastOrigin;
+  const c=cur();if(c<0)return;
+  if(skipAt>=0){
+    // موقوف: يكمل حين يرجع القارئ إلى موضع التوقف (أو يبدأ دليل جديد منه)
+    const back=(i>=c-1&&i<=c+SKIP_OK)||(fresh&&oi!=null&&oi<=c&&i>=c&&i-c<=40);
+    if(!back){if(i>c+SKIP_OK)heldHi=i;return}
+    skipAt=-1;heldHi=-1;cand=null;hideAsk('here');say('أحسنت، تابع');speak('أحسنت');
+  }
+  if(i<c){if(okey)lastOrigin=okey;return} // يعيد ما قرأه: لا شيء
+  const d=i-c,caught=d>0&&fresh&&oi!=null&&oi<=c&&d<=40;
+  if(d<=SKIP_OK||caught){
+    cand=null;
+    const g=d===0||caught?null:(oi!=null&&oi>c&&oi<=i?oi:i);
+    if(g!=null)logE('unsure '+(g-c)+' word(s) before '+wref(W[g]));
+    else if(caught)logE('caught up '+d+' word(s) to '+wref(W[i]));
+    run+=reveal(c,i,g);
+    if(okey)lastOrigin=okey;
+    return;
+  }
+  // ثلاث كلمات فأكثر بعد موضعه: كلمة ثانية هناك تؤكد القفزة
+  if(!(cand!=null&&i!==cand&&i>=cand-1&&i<=cand+4)){cand=i;return}
+  cand=null;
+  if(run<SETTLED){
+    if(!askedStart){askedStart=true;logE('far first lock at '+wref(W[i])+': ask to start there');askStart(W[i].ai)}
+    return;
+  }
+  onSkip(c,i);heldHi=i;
+}
+function onChk(e){
+  if(!ERRN[e.errorClass])return;
+  const i=tw2i(e.location.surah,e.location.ayah,e.location.word);if(i==null)return;
+  const c=cur();
+  if(e.state==='suspected'){
+    if(e.due&&W[i].st===1&&!owed.has(e.id)){owed.set(e.id,i);hist.push([[i,1]]);W[i].st=4;paint();logE('owed '+wref(W[i]))}
+    return;
+  }
+  const ow=owed.get(e.id);
+  if(ow!=null){owed.delete(e.id);if(e.state!=='confirmed'&&W[ow].st===4){W[ow].st=1;paint()}}
+  if(e.state==='confirmed'){
+    if(tErr.has(e.id))return;
+    // ردة فعل المحرك بعد صوت القارئ أو على كلمة لم يصلها القارئ: ليست خطأه
+    if(Date.now()<quietUntil){logE('ignored (just after talqeen) '+e.errorClass);return}
+    if(c>=0&&i>c+6){logE('ignored (not reached) '+e.errorClass+' '+wref(W[i]));return}
+    if(W[i].st===0){
+      if(e.errorClass==='skipped_passage'&&c>=0&&!W[c].sk&&skipAt!==c){tErr.set(e.id,[c,'sk']);skipAt=c;say('تجاوزت. ارجع إلى آية '+AR(W[c].a));hintFirst(c,'ارجع')}
+      return;
+    }
+    if(W[i].st===4&&e.errorClass==='omitted_word')return; // كلمة أو كلمتان: تبقى رمادية ولا تُحسب
+    if(e.errorClass==='added_word'){say('زدت كلمة عند «'+W[i].t+'»');buzz();return}
+    tErr.set(e.id,[i,'w']);
+    W[i].tries=(W[i].tries||0)+1;
+    if(W[i].tries>=2){
+      if(W[i].st!==3){hist.push([[i,W[i].st]]);W[i].st=3;W[i].sk=false;paint()}
+      say('«'+W[i].t+'» بصوت القارئ');reciterSays(i);
+    }else{
+      rollback(i);
+      say((e.errorClass==='omitted_word'?'نقصت كلمة':'خطأ في كلمة')+' — تذكّرها وأعدها');
+      hintFirst(i,'');
+    }
+  }else if((e.state==='resolved'||e.state==='uncertain')&&tErr.has(e.id)){
+    const[ii,prev]=tErr.get(e.id);tErr.delete(e.id);
+    if(prev==='sk'){if(W[ii].sk){W[ii].sk=false;unlogErr(W[ii]);paint()}}
+    else if(prev!=='w'&&W[ii].st===3){W[ii].st=prev===0?1:prev;unlogErr(W[ii]);paint()}
+    if(e.state==='resolved'){say('صحّحت نفسك ✓');speak('أحسنت')}
+  }
+}
+function onT(e){
+  if(e.type==='position'){const o=e.observed&&e.observed[0],k=e.state+' '+(o?o.word.surah+':'+o.word.ayah+':'+o.word.word+(o.span&&o.span.start?' from '+o.span.start.surah+':'+o.span.start.ayah+':'+o.span.start.word:''):'-');if(k!==lastPos){lastPos=k;logE('pos '+k)}onPos(e)}
+  else if(e.type==='checker'){logE('chk '+e.errorClass+' '+e.state+(e.due?' due':'')+' '+(e.location?e.location.surah+':'+e.location.ayah+':'+e.location.word:''));onChk(e)}
+}
+/* «تابع من هنا»: قصد القارئ الانتقال؛ أول كلمة تجاوزها تبقى خطأً، والباقي رمادي، والمتابعة من حيث هو */
+function goHere(){
+  const c=skipAt,hi=heldHi;
+  if(c<0||hi<0){hideAsk('here');return}
+  const ch=[];
+  for(let j=c;j<hi;j++)if(W[j].st===0){ch.push([j,0]);if(W[j].sk){W[j].sk=false;W[j].st=3}else W[j].st=4;TAKE.add(j)}
+  if(ch.length)hist.push(ch);
+  skipAt=-1;heldHi=-1;cand=null;run=SETTLED;lastOrigin='';clearTimeout(stuckT);stuckI=-1;
+  logE('go on from here '+wref(W[hi]));say('تابع من حيث أنت');paint();
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&(listening||tBusy))stopVoice()});
 function stopVoice(){if(tMic||tBusy)tStop();else if(D&&listening)D.stop().catch(()=>{})}
@@ -548,9 +650,29 @@ function playRange(url,from,to){
 }
 /* أثناء صوت القارئ يتوقف الاستماع، حتى لا يُحسب صوته تلاوةً للمستخدم، ثم يعود */
 let paused=null;
-async function pauseVoice(){if(tMic){paused='t';await tStop()}else if(D&&listening){paused='g';await D.stop().catch(()=>{})}}
-function resumeVoice(){const p=paused;paused=null;if(p==='t')tStart();else if(p==='g'&&D)D.start().catch(()=>{})}
+// أثناء صوت القارئ: المحرك يسمع صمتًا ويحتفظ بالموضع؛ ثم مهلة قصيرة تُتجاهل فيها ردة فعله
+async function pauseVoice(){if(tMic){paused='m';muted=true}else if(D&&listening){paused='g';await D.stop().catch(()=>{})}}
+function resumeVoice(){const p=paused;paused=null;if(p==='m'){muted=false;quietUntil=Date.now()+1500}else if(p==='g'&&D)D.start().catch(()=>{})}
 let tqBusy=false,tqLast=-1;
+/* صوت السورة على الجوال: التلقين بلا إنترنت (ملف السورة كاملًا بصوت القارئ المختار) */
+const DLW={};let dlSeq=0;
+window.__dl=(id,st,v)=>{const f=DLW[id];if(f)f(st,v)};
+async function dlSurah(){
+  const c=cur(),w=W[c<0?0:c];if(!w||!NAT||!NAT.audioDownload)return;
+  const b=$('dlb'),name=names[w.s-1];
+  try{
+    const t=await timings(w.s);
+    if(NAT.audioSaved(t.u)){say('صوت سورة '+name+' محفوظ في جوالك ✓');return}
+    const id=String(++dlSeq);b.disabled=true;
+    DLW[id]=(st,v)=>{
+      if(st==='progress'){say('تنزيل صوت سورة '+name+'… '+AR(v)+'٪');return}
+      delete DLW[id];b.disabled=false;
+      if(st==='done'){say('حُفظ صوت سورة '+name+'؛ التلقين يعمل الآن بلا إنترنت');logE('audio saved '+w.s+' ('+Math.round(+v/1048576)+' MB)')}
+      else{say('تعذّر التنزيل ('+v+')، تأكد من الإنترنت');logE('audio download error '+v)}
+    };
+    NAT.audioDownload(t.u,id);
+  }catch(e){say('تعذّر جلب رابط صوت القارئ، تأكد من الإنترنت.')}
+}
 async function talqeen(i,whole){
   if(!NAT||!NAT.playAudio||tqBusy)return;
   tqBusy=true;const w=W[i];
@@ -583,19 +705,21 @@ if(NAT&&NAT.fetchText&&NAT.playAudio){
   $('voice').onchange=()=>{sel.voice=$('voice').checked;LS.set('tsm-sel',sel);if(sel.voice)speak('التنبيهات الصوتية مفعّلة')};
   $('rec').innerHTML=RECITERS.map(([id,n])=>'<option value="'+id+'"'+(id===(sel.rec||6)?' selected':'')+'>'+esc(n)+'</option>').join('');
   $('rec').onchange=()=>{sel.rec=+$('rec').value;LS.set('tsm-sel',sel)};
+  if(NAT.audioDownload)$('dlb').hidden=false;
+  $('dlb').onclick=dlSurah;
   $('logb').onclick=()=>{$('logt').value=LOG.join('\n')||'السجل فاضي — شغّل «سمّع بصوتك» أولًا';$('logp').hidden=false};
   $('logx').onclick=()=>{$('logp').hidden=true};
   $('logc').onclick=()=>{const t=$('logt').value;if(NAT.copy)NAT.copy(t)};
 }
 /* ===== الانتقال لآية: ما قبلها يُكشف كأنه سُمِّع، وهي وما بعدها مخفي ===== */
-let askAi=-1;
-function askGo(ai,r){
-  askAi=ai;const t=ayat[ai];
-  $('askT').textContent='تبدأ من آية '+AR(t[1])+(sel.t!=='sura'?' ('+names[t[0]-1]+')':'')+'؟';
-  $('ask').hidden=false;
-}
-$('askN').onclick=()=>{$('ask').hidden=true;askAi=-1};
-$('askY').onclick=()=>{$('ask').hidden=true;if(askAi>=0)goToAi(askAi);askAi=-1};
+let askAi=-1,askMode='';
+function showAsk(mode,text,yes,no){askMode=mode;$('askT').textContent=text;$('askY').textContent=yes;$('askN').textContent=no;$('ask').hidden=false}
+function hideAsk(mode){if(!mode||askMode===mode){$('ask').hidden=true;askMode=''}}
+const ayaName=t=>'آية '+AR(t[1])+(sel.t!=='sura'?' ('+names[t[0]-1]+')':'');
+function askGo(ai){askAi=ai;showAsk('go','تبدأ من '+ayaName(ayat[ai])+'؟','نعم','لا')}
+function askStart(ai){askAi=ai;showAsk('go','بدأت من '+ayaName(ayat[ai])+' — أبدأ التسميع منها؟','نعم','لا')}
+$('askN').onclick=()=>{hideAsk();askAi=-1};
+$('askY').onclick=()=>{const m=askMode;hideAsk();if(m==='here')goHere();else if(askAi>=0)goToAi(askAi);askAi=-1};
 async function goToAi(ai){
   const ch=[];
   W.forEach((w,j)=>{
@@ -636,14 +760,16 @@ const HWAIT={};let hseq=0;
 window.__heard=(id,ok,txt)=>{const f=HWAIT[id];delete HWAIT[id];if(f)f(ok,txt)};
 $('goV').onclick=async()=>{
   if(!NAT||!NAT.listenOnce)return;
-  await pauseVoice();
+  const was=!!tMic;
+  if(was)await tStop();else await pauseVoice();
   say('قل رقم الآية…');
   const id=String(++hseq);
   HWAIT[id]=(ok,txt)=>{
     logE('heard number: '+(ok?txt:'error '+txt));
     const n=ok?arNum(txt):null;
-    if(n){$('goN').value=n;goNum(n);resumeVoice()}
-    else{say(ok?'ما فهمت الرقم: «'+txt+'»':'ما سمعت الرقم، جرّب مرة ثانية');resumeVoice()}
+    if(n){$('goN').value=n;goNum(n)}
+    else say(ok?'ما فهمت الرقم: «'+txt+'»':'ما سمعت الرقم، جرّب مرة ثانية');
+    if(was)tStart();else resumeVoice();
   };
   NAT.listenOnce(id);
 };

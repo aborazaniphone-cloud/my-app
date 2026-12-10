@@ -97,6 +97,10 @@ public class MainActivity extends Activity {
                 Map<String, String> hd = new HashMap<>();
                 hd.put("Access-Control-Allow-Origin", "*");
                 hd.put("Cache-Control", "no-cache");
+                // cross-origin isolation lets the recitation engine use several CPU cores
+                hd.put("Cross-Origin-Opener-Policy", "same-origin");
+                hd.put("Cross-Origin-Embedder-Policy", "require-corp");
+                hd.put("Cross-Origin-Resource-Policy", "same-origin");
                 r.setResponseHeaders(hd);
                 return r;
             }
@@ -147,6 +151,7 @@ public class MainActivity extends Activity {
         if (p.endsWith(".wasm")) return "application/wasm";
         if (p.endsWith(".css")) return "text/css";
         if (p.endsWith(".woff2")) return "font/woff2";
+        if (p.endsWith(".onnx")) return "application/octet-stream";
         return "application/octet-stream";
     }
 
@@ -205,6 +210,19 @@ public class MainActivity extends Activity {
 
         /** «انتقل إلى آية» by voice: one phrase from the phone's recognizer. Answer: window.__heard(id, ok, text) */
         @JavascriptInterface public void listenOnce(String id) { h.post(() -> once(id)); }
+
+        /** while listening: the screen must not go off (it would stop the microphone mid-recitation) */
+        @JavascriptInterface public void keepAwake(boolean on) {
+            runOnUiThread(() -> {
+                if (on) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            });
+        }
+
+        /** a reciter's surah file kept on the phone, for talqeen without internet */
+        @JavascriptInterface public boolean audioSaved(String url) { return url != null && audioFile(url).isFile(); }
+        @JavascriptInterface public void audioDownload(String url, String id) { downloadAudio(url, id); }
+        @JavascriptInterface public void audioRemove(String url) { if (url != null) audioFile(url).delete(); }
 
         /** «نسخ السجل» */
         @JavascriptInterface public void copy(String text) {
@@ -350,6 +368,62 @@ public class MainActivity extends Activity {
         return (r == null || r.isEmpty() || r.get(0) == null) ? "" : r.get(0);
     }
 
+    /* ---------- a reciter's surah file on the phone ---------- */
+
+    private static boolean audioHost(String url) {
+        if (url == null || !url.startsWith("https://")) return false;
+        String host = Uri.parse(url).getHost();
+        return host != null && host.endsWith("quranicaudio.com");
+    }
+
+    java.io.File audioFile(String url) {
+        String name;
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-1");
+            StringBuilder hex = new StringBuilder();
+            for (byte b : md.digest(url.getBytes("UTF-8"))) hex.append(String.format("%02x", b));
+            name = hex.toString();
+        } catch (Exception e) { name = String.valueOf(url.hashCode()); }
+        return new java.io.File(new java.io.File(getFilesDir(), "audio"), name + ".mp3");
+    }
+
+    private void downloadAudio(String url, String id) {
+        if (!audioHost(url)) { dl(id, "err", "blocked"); return; }
+        new Thread(() -> {
+            java.io.File out = audioFile(url), tmp = new java.io.File(out.getPath() + ".part");
+            try {
+                out.getParentFile().mkdirs();
+                java.net.HttpURLConnection k = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                k.setConnectTimeout(20000);
+                k.setReadTimeout(30000);
+                if (k.getResponseCode() != 200) throw new Exception("http " + k.getResponseCode());
+                long total = k.getContentLengthLong(), done = 0;
+                int last = -1;
+                try (java.io.InputStream in = k.getInputStream(); java.io.FileOutputStream o = new java.io.FileOutputStream(tmp)) {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        o.write(buf, 0, n);
+                        done += n;
+                        int pct = total > 0 ? (int) (done * 100 / total) : -1;
+                        if (pct != last && pct % 2 == 0) { last = pct; dl(id, "progress", String.valueOf(pct)); }
+                    }
+                } finally { k.disconnect(); }
+                if (total > 0 && done != total) throw new Exception("incomplete");
+                if (!tmp.renameTo(out)) throw new Exception("move");
+                dl(id, "done", String.valueOf(done));
+            } catch (Exception e) {
+                tmp.delete();
+                dl(id, "err", String.valueOf(e.getMessage()));
+            }
+        }).start();
+    }
+
+    private void dl(String id, String st, String v) {
+        String js = "window.__dl&&window.__dl(" + JSONObject.quote(id) + "," + JSONObject.quote(st) + "," + JSONObject.quote(v) + ")";
+        web.post(() -> web.evaluateJavascript(js, null));
+    }
+
     /* ---------- one phrase (the verse number for «انتقل إلى آية») ---------- */
 
     private SpeechRecognizer onceSr;
@@ -412,7 +486,7 @@ public class MainActivity extends Activity {
 
     private void play(String url, int fromMs, int toMs, String id) {
         stopPlayer(null);
-        if (url == null || !url.startsWith("https://") || !Uri.parse(url).getHost().endsWith("quranicaudio.com")) {
+        if (!audioHost(url)) {
             audioEvent(id, "error", "blocked url");
             return;
         }
@@ -424,7 +498,9 @@ public class MainActivity extends Activity {
             p.setAudioAttributes(new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
-            p.setDataSource(url);
+            java.io.File saved = audioFile(url);
+            if (saved.isFile()) { p.setDataSource(saved.getAbsolutePath()); audioEvent(id, "source", "saved file"); }
+            else p.setDataSource(url);
             p.setOnPreparedListener(x -> {
                 if (mp != x) return;
                 audioEvent(id, "prepared", "duration " + x.getDuration());

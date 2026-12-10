@@ -27,6 +27,21 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      # Tasmee's listening model (tilawa lite, CC BY 4.0) ships inside the APK: it works offline from the first launch.
+      # Not in git (25 MB): downloaded here and checked against the hash in @tilawa/core 2.1.0's registry.
+      - name: Tasmee listening model
+        run: |
+          d=tasmee/src/main/assets/web/v2/models/tilawa-v2-lite-c16-l128-int8/1
+          mkdir -p "$d"
+          curl -fsSL --retry 4 --retry-delay 5 -o "$d/model.onnx" https://tilawa.dev/v2/models/tilawa-v2-lite-c16-l128-int8/1/model.onnx
+          echo "46a9eb19dd20174dd7236364202f98d6f35027c6aba9e1c550d4ad69f34557af  $d/model.onnx" | sha256sum -c -
+          ls -la "$d"
+
+      # Information only: are the reciters' surah files constant bit rate (exact seeking for «لقّني»)?
+      - name: Tasmee reciter audio probe
+        continue-on-error: true
+        run: python3 tasmee/tools/probe_audio.py
+
       - name: Build APK
         run: gradle assembleDebug --no-daemon
 
