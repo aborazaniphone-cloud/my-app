@@ -51,6 +51,9 @@ public class MainActivity extends Activity {
     private static final int REQ_MIC = 1;
     private static final int REQ_WEB_MIC = 2;
     private static final int REQ_MIC_ONCE = 3;
+    private static final int REQ_BACKUP_SAVE = 10;
+    private static final int REQ_BACKUP_OPEN = 11;
+    private String backupPending;
     // not STREAM_MUSIC: the spoken alerts and the reciter play there
     private static final int[] BEEP_STREAMS = { AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_SYSTEM };
 
@@ -224,29 +227,31 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void audioDownload(String url, String id) { downloadAudio(url, id); }
         @JavascriptInterface public void audioRemove(String url) { if (url != null) { java.io.File f = audioFile(url); f.delete(); new java.io.File(f.getPath() + ".idx").delete(); } }
 
-        /* ElevenLabs: the key and the voice stay on the phone (never in the page or the APK) */
-        @JavascriptInterface public String elState() {
-            android.content.SharedPreferences p = el();
-            try {
-                return new JSONObject().put("ready", !p.getString("key", "").isEmpty() && !p.getString("voice", "").isEmpty())
-                        .put("key", !p.getString("key", "").isEmpty()).put("voice", p.getString("voice", ""))
-                        .put("name", p.getString("name", "")).put("model", p.getString("model", EL_MODEL)).toString();
-            } catch (Exception e) { return "{}"; }
+        /** share a summary as text (WhatsApp, Telegram…) */
+        @JavascriptInterface public void share(String text) {
+            runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+                try { startActivity(Intent.createChooser(i, "مشاركة")); } catch (Exception ignored) { }
+            });
         }
-        @JavascriptInterface public void elSetKey(String k) { el().edit().putString("key", k == null ? "" : k.trim()).apply(); }
-        @JavascriptInterface public void elSetVoice(String id, String name) { el().edit().putString("voice", id == null ? "" : id).putString("name", name == null ? "" : name).apply(); }
-        /** the voices of the user's account: window.__el(cb, "voices", json) or "error" */
-        @JavascriptInterface public void elVoices(String cb) {
-            new Thread(() -> {
-                try { elEvent(cb, "voices", elGet("https://api.elevenlabs.io/v1/voices")); }
-                catch (Exception e) { elEvent(cb, "error", String.valueOf(e.getMessage())); }
-            }).start();
+
+        /** «نسخة احتياطية»: the system's file picker saves / opens it (no storage permission needed) */
+        @JavascriptInterface public void backupSave(String name, String json) {
+            runOnUiThread(() -> {
+                backupPending = json;
+                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("application/json").putExtra(Intent.EXTRA_TITLE, name);
+                try { startActivityForResult(i, REQ_BACKUP_SAVE); }
+                catch (Exception e) { backupPending = null; js("window.__backupSaved&&window.__backupSaved(false," + JSONObject.quote(String.valueOf(e.getMessage())) + ")"); }
+            });
         }
-        /** say these phrases in order (each generated once, then from the phone): "start", then "end" or "error" */
-        @JavascriptInterface public void elSay(String partsJson, String cb) { elSpeak(partsJson, cb); }
-        /** generate and keep these phrases without playing them: "progress" n/total, then "done" or "error" */
-        @JavascriptInterface public void elPrepare(String partsJson, String cb) { elMake(partsJson, cb); }
-        @JavascriptInterface public void elStop() { h.post(() -> elHalt()); }
+        @JavascriptInterface public void backupOpen() {
+            runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/json", "text/plain", "application/octet-stream"});
+                try { startActivityForResult(i, REQ_BACKUP_OPEN); } catch (Exception ignored) { }
+            });
+        }
 
         /** «نسخ السجل» */
         @JavascriptInterface public void copy(String text) {
@@ -448,167 +453,6 @@ public class MainActivity extends Activity {
         web.post(() -> web.evaluateJavascript(js, null));
     }
 
-    /* ---------- ElevenLabs: every spoken word and alert in the user's chosen voice ---------- */
-
-    static final String EL_MODEL = "eleven_v3";
-    android.content.SharedPreferences el() { return getSharedPreferences("elevenlabs", MODE_PRIVATE); }
-
-    private String elGet(String url) throws Exception {
-        java.net.HttpURLConnection k = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
-        k.setConnectTimeout(15000); k.setReadTimeout(30000);
-        k.setRequestProperty("xi-api-key", el().getString("key", ""));
-        int code = k.getResponseCode();
-        String body = readAll(code < 400 ? k.getInputStream() : k.getErrorStream());
-        k.disconnect();
-        if (code != 200) throw new Exception(elError(code, body));
-        return body;
-    }
-
-    private static String readAll(java.io.InputStream in) throws java.io.IOException {
-        if (in == null) return "";
-        try (java.io.InputStream i = in; java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream()) {
-            byte[] b = new byte[16384]; int n;
-            while ((n = i.read(b)) > 0) o.write(b, 0, n);
-            return o.toString("UTF-8");
-        }
-    }
-
-    /** a short reason a person can act on */
-    private static String elError(int code, String body) {
-        String b = body == null ? "" : body;
-        if (code == 401 && b.contains("quota")) return "انتهى رصيد ElevenLabs";
-        if (code == 401) return "مفتاح ElevenLabs غير صحيح";
-        if (code == 402 || b.contains("quota")) return "انتهى رصيد ElevenLabs";
-        if (code == 404) return "الصوت المختار غير موجود في حسابك";
-        if (code == 429) return "طلبات كثيرة، جرّب بعد قليل";
-        return "ElevenLabs " + code + " " + (b.length() > 120 ? b.substring(0, 120) : b);
-    }
-
-    java.io.File elFile(String text) {
-        android.content.SharedPreferences p = el();
-        String key = p.getString("voice", "") + "|" + p.getString("model", EL_MODEL) + "|" + text;
-        String name;
-        try {
-            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-1");
-            StringBuilder hex = new StringBuilder();
-            for (byte b : md.digest(key.getBytes("UTF-8"))) hex.append(String.format("%02x", b));
-            name = hex.toString();
-        } catch (Exception e) { name = String.valueOf(key.hashCode()); }
-        return new java.io.File(new java.io.File(getFilesDir(), "el"), name + ".mp3");
-    }
-
-    /** the phrase's file, generated now if needed (on a background thread) */
-    private java.io.File elEnsure(String text) throws Exception {
-        java.io.File f = elFile(text);
-        if (f.isFile() && f.length() > 0) return f;
-        android.content.SharedPreferences p = el();
-        String voice = p.getString("voice", ""), key = p.getString("key", "");
-        if (key.isEmpty() || voice.isEmpty()) throw new Exception("ElevenLabs غير مضبوط");
-        String model = p.getString("model", EL_MODEL);
-        for (int attempt = 0; attempt < 2; attempt++) {
-            java.net.HttpURLConnection k = (java.net.HttpURLConnection) new java.net.URL(
-                    "https://api.elevenlabs.io/v1/text-to-speech/" + Uri.encode(voice) + "?output_format=mp3_44100_128").openConnection();
-            k.setConnectTimeout(15000); k.setReadTimeout(30000);
-            k.setRequestMethod("POST"); k.setDoOutput(true);
-            k.setRequestProperty("xi-api-key", key);
-            k.setRequestProperty("Content-Type", "application/json");
-            k.setRequestProperty("Accept", "audio/mpeg");
-            byte[] body = new JSONObject().put("text", text).put("model_id", model).toString().getBytes("UTF-8");
-            try (java.io.OutputStream o = k.getOutputStream()) { o.write(body); }
-            int code = k.getResponseCode();
-            if (code == 200) {
-                f.getParentFile().mkdirs();
-                java.io.File tmp = new java.io.File(f.getPath() + ".part");
-                try (java.io.InputStream in = k.getInputStream(); java.io.FileOutputStream o = new java.io.FileOutputStream(tmp)) {
-                    byte[] b = new byte[16384]; int n;
-                    while ((n = in.read(b)) > 0) o.write(b, 0, n);
-                } finally { k.disconnect(); }
-                if (!tmp.renameTo(f)) throw new Exception("move");
-                return f;
-            }
-            String err = readAll(k.getErrorStream());
-            k.disconnect();
-            // an account without the newest model: fall back to multilingual v2 once, and keep that choice
-            if (attempt == 0 && (code == 400 || code == 422) && err.contains("model") && !"eleven_multilingual_v2".equals(model)) {
-                model = "eleven_multilingual_v2";
-                p.edit().putString("model", model).apply();
-                f = elFile(text);
-                if (f.isFile() && f.length() > 0) return f;
-                continue;
-            }
-            throw new Exception(elError(code, err));
-        }
-        throw new Exception("ElevenLabs");
-    }
-
-    private static java.util.List<String> parts(String json) {
-        java.util.List<String> l = new java.util.ArrayList<>();
-        try { org.json.JSONArray a = new org.json.JSONArray(json); for (int i = 0; i < a.length(); i++) { String t = a.getString(i).trim(); if (!t.isEmpty()) l.add(t); } }
-        catch (Exception ignored) { }
-        return l;
-    }
-
-    private MediaPlayer elMp;
-    private String elCb;
-    private java.util.List<java.io.File> elQueue;
-
-    private void elSpeak(String partsJson, String cb) {
-        java.util.List<String> list = parts(partsJson);
-        new Thread(() -> {
-            java.util.List<java.io.File> files = new java.util.ArrayList<>();
-            try { for (String t : list) files.add(elEnsure(t)); }
-            catch (Exception e) { elEvent(cb, "error", String.valueOf(e.getMessage())); return; }
-            h.post(() -> {
-                elHalt();               // a newer phrase replaces the one playing (its caller hears "end")
-                elCb = cb; elQueue = files;
-                elEvent(cb, "start", null);
-                elNext();
-            });
-        }).start();
-    }
-
-    private void elNext() {
-        if (elQueue == null || elQueue.isEmpty()) { String c = elCb; elCb = null; elRelease(); elEvent(c, "end", null); return; }
-        java.io.File f = elQueue.remove(0);
-        elRelease();
-        MediaPlayer p = new MediaPlayer();
-        elMp = p;
-        try {
-            p.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
-            p.setDataSource(f.getAbsolutePath());
-            p.setOnCompletionListener(x -> { if (elMp == x) elNext(); });
-            p.setOnErrorListener((x, w, e) -> { if (elMp == x) { f.delete(); String c = elCb; elCb = null; elQueue = null; elRelease(); elEvent(c, "error", "player " + w); } return true; });
-            p.setOnPreparedListener(MediaPlayer::start);
-            p.prepareAsync();
-        } catch (Exception e) {
-            String c = elCb; elCb = null; elQueue = null; elRelease(); elEvent(c, "error", String.valueOf(e.getMessage()));
-        }
-    }
-
-    private void elRelease() { MediaPlayer p = elMp; elMp = null; if (p != null) { try { p.stop(); } catch (Exception ignored) { } p.release(); } }
-
-    private void elHalt() {
-        String c = elCb; elCb = null; elQueue = null;
-        elRelease();
-        if (c != null) elEvent(c, "end", null);
-    }
-
-    private void elMake(String partsJson, String cb) {
-        java.util.List<String> list = parts(partsJson);
-        new Thread(() -> {
-            int i = 0;
-            try { for (String t : list) { elEnsure(t); elEvent(cb, "progress", (++i) + "/" + list.size()); } elEvent(cb, "done", null); }
-            catch (Exception e) { elEvent(cb, "error", String.valueOf(e.getMessage())); }
-        }).start();
-    }
-
-    private void elEvent(String cb, String st, String msg) {
-        if (cb == null) return;
-        String js = "window.__el&&window.__el(" + JSONObject.quote(cb) + "," + JSONObject.quote(st) + "," + (msg == null ? "null" : JSONObject.quote(msg)) + ")";
-        web.post(() -> web.evaluateJavascript(js, null));
-    }
-
     /* ---------- one phrase (the verse number for «انتقل إلى آية») ---------- */
 
     private SpeechRecognizer onceSr;
@@ -786,6 +630,45 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void js(String code) { web.post(() -> web.evaluateJavascript(code, null)); }
+
+    private static String readAll(java.io.InputStream in) throws java.io.IOException {
+        if (in == null) return "";
+        try (java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream()) {
+            byte[] b = new byte[16384]; int n;
+            while ((n = in.read(b)) > 0) o.write(b, 0, n);
+            return o.toString("UTF-8");
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int code, int result, Intent data) {
+        super.onActivityResult(code, result, data);
+        Uri u = data == null ? null : data.getData();
+        if (code == REQ_BACKUP_SAVE) {
+            String json = backupPending;
+            backupPending = null;
+            if (result != RESULT_OK || u == null || json == null) { js("window.__backupSaved&&window.__backupSaved(false,null)"); return; }
+            new Thread(() -> {
+                try (java.io.OutputStream o = getContentResolver().openOutputStream(u, "wt")) {
+                    o.write(json.getBytes("UTF-8"));
+                    js("window.__backupSaved&&window.__backupSaved(true,null)");
+                } catch (Exception e) {
+                    js("window.__backupSaved&&window.__backupSaved(false," + JSONObject.quote(String.valueOf(e.getMessage())) + ")");
+                }
+            }).start();
+        } else if (code == REQ_BACKUP_OPEN) {
+            if (result != RESULT_OK || u == null) return;
+            new Thread(() -> {
+                try (java.io.InputStream in = getContentResolver().openInputStream(u)) {
+                    String text = readAll(in);
+                    if (text.length() > 20_000_000) throw new Exception("too large");
+                    js("window.__restore&&window.__restore(" + JSONObject.quote(text) + ")");
+                } catch (Exception ignored) { }
+            }).start();
+        }
+    }
+
     @Override protected void onPause() { super.onPause(); if (want) end(); }
 
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
@@ -793,7 +676,6 @@ public class MainActivity extends Activity {
     @Override protected void onDestroy() {
         mute(false);
         stopPlayer(null);
-        elRelease();
         if (onceSr != null) onceSr.destroy();
         if (tts != null) tts.shutdown();
         if (sr != null) sr.destroy();
