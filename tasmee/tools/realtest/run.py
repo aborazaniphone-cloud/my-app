@@ -262,7 +262,7 @@ def verdict(name, r):
 def page_shots(pw):
     """The printed pages with their real fonts, all revealed: what only a screenshot can check."""
     b = pw.chromium.launch()
-    for name, p1, p2, hide in (("page-1", 1, 1, False), ("page-2", 2, 2, False), ("page-50", 50, 50, False), ("page-562", 562, 562, False), ("page-604", 604, 604, False), ("page-562-hidden", 562, 562, True)):
+    for name, p1, p2, hide in (("page-1", 1, 1, False), ("page-2", 2, 2, False), ("page-50", 50, 50, False), ("page-255", 255, 255, False), ("page-604", 604, 604, False), ("page-562-hidden", 562, 562, True)):
         ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, timezone_id="Asia/Riyadh", locale="ar-SA")
         pg = ctx.new_page()
         pg.add_init_script(init_script({"t": "page", "s": 1, "a1": 1, "a2": 7, "p1": p1, "p2": p2, "j": 30, "m": "hide", "cue": False, "prev": False, "view": "mushaf"}))

@@ -103,6 +103,7 @@ public class MainActivity extends Activity {
     private MediaPlayer mp;
     private String mpId;
     private boolean ttsOk = false, ttsWarned = false;
+    private boolean rendererGone = false;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -150,6 +151,14 @@ public class MainActivity extends Activity {
                 return r;
             }
 
+            /** The page's process was killed (usually for memory while the model loads): rebuild the page, don't crash. */
+            @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                rendererGone = true;
+                recreate();
+                return true;
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
@@ -184,9 +193,9 @@ public class MainActivity extends Activity {
             if (r < 0) r = tts.setLanguage(new Locale("ar"));
             ttsOk = r >= 0;
         });
+        web.setOverScrollMode(android.view.View.OVER_SCROLL_NEVER);
         setContentView(web);
-        if (saved != null) web.restoreState(saved);
-        else web.loadUrl("https://" + HOST + "/index.html");
+        if (saved == null || web.restoreState(saved) == null) web.loadUrl("https://" + HOST + "/index.html");
     }
 
     /** Status and navigation bar colours, and whether their icons are dark (for light backgrounds). */
@@ -748,7 +757,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onPause() { super.onPause(); if (want) end(); }
 
-    @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
+    @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); if (!rendererGone) web.saveState(out); }
 
     @Override protected void onDestroy() {
         mute(false);

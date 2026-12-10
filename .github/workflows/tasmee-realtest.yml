@@ -12,6 +12,7 @@ on:
     paths:
       - 'tasmee/src/main/assets/web/**'
       - 'tasmee/tools/realtest/**'
+      - 'tasmee/tools/uitest/**'
       - 'tasmee/tools/build_layout.py'
       - '.github/workflows/tasmee-realtest.yml'
 
@@ -45,6 +46,10 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
           pip install -q playwright
           python -m playwright install --with-deps chromium >/dev/null
+
+      # every tracking rule and screen, with a simulated engine: seconds, no audio
+      - name: Interface tests
+        run: python3 tasmee/tools/uitest/run.py
 
       - name: Real-recitation test
         env:
