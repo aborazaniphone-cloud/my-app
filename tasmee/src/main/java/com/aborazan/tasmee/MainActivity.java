@@ -222,7 +222,7 @@ public class MainActivity extends Activity {
         /** a reciter's surah file kept on the phone, for talqeen without internet */
         @JavascriptInterface public boolean audioSaved(String url) { return url != null && audioFile(url).isFile(); }
         @JavascriptInterface public void audioDownload(String url, String id) { downloadAudio(url, id); }
-        @JavascriptInterface public void audioRemove(String url) { if (url != null) audioFile(url).delete(); }
+        @JavascriptInterface public void audioRemove(String url) { if (url != null) { java.io.File f = audioFile(url); f.delete(); new java.io.File(f.getPath() + ".idx").delete(); } }
 
         /** «نسخ السجل» */
         @JavascriptInterface public void copy(String text) {
@@ -476,12 +476,13 @@ public class MainActivity extends Activity {
             if (mp == null) return;
             try {
                 // end at the clip's end time; a brief buffering pause is not the end
-                if (mp.getCurrentPosition() >= mpEnd || android.os.SystemClock.uptimeMillis() > mpDeadline) { stopPlayer("end"); return; }
+                if (mp.getCurrentPosition() + mpBase >= mpEnd || android.os.SystemClock.uptimeMillis() > mpDeadline) { stopPlayer("end"); return; }
             } catch (Exception e) { stopPlayer("end"); return; }
             h.postDelayed(this, 40);
         }
     };
     private int mpEnd;
+    private int mpBase; // when playing from a frame of a saved file: that frame's time in the surah
     private long mpDeadline;
 
     private void play(String url, int fromMs, int toMs, String id) {
@@ -492,21 +493,40 @@ public class MainActivity extends Activity {
         }
         mpId = id;
         mpEnd = toMs;
+        java.io.File saved = audioFile(url);
+        if (!saved.isFile()) { startPlayer(url, null, 0, 0, fromMs, id); return; }
+        // a saved file: start at the exact byte of the frame holding fromMs (variable bit rate files seek only roughly)
+        new Thread(() -> {
+            Mp3Index m = Mp3Index.of(saved);
+            h.post(() -> {
+                if (!id.equals(mpId)) return; // stopped or replaced meanwhile
+                if (m == null) { startPlayer(url, null, 0, 0, fromMs, id); return; }
+                int k = m.frameAt(fromMs);
+                startPlayer(null, saved, m.offsets[k], Math.round(k * m.frameMs), 0, id);
+            });
+        }).start();
+    }
+
+    private void startPlayer(String url, java.io.File file, long offset, int base, int seekMs, String id) {
         MediaPlayer p = new MediaPlayer();
         mp = p;
+        mpBase = base;
         try {
             p.setAudioAttributes(new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
-            java.io.File saved = audioFile(url);
-            if (saved.isFile()) { p.setDataSource(saved.getAbsolutePath()); audioEvent(id, "source", "saved file"); }
-            else p.setDataSource(url);
+            if (file != null) {
+                try (java.io.FileInputStream in = new java.io.FileInputStream(file)) {
+                    p.setDataSource(in.getFD(), offset, file.length() - offset);
+                }
+                audioEvent(id, "source", "saved file from byte " + offset + " (" + base + " ms)");
+            } else p.setDataSource(url);
             p.setOnPreparedListener(x -> {
                 if (mp != x) return;
-                audioEvent(id, "prepared", "duration " + x.getDuration());
-                if (fromMs > 0) {
-                    if (Build.VERSION.SDK_INT >= 26) x.seekTo(fromMs, MediaPlayer.SEEK_CLOSEST);
-                    else x.seekTo(fromMs);
+                audioEvent(id, "prepared", null);
+                if (seekMs > 0) {
+                    if (Build.VERSION.SDK_INT >= 26) x.seekTo(seekMs, MediaPlayer.SEEK_CLOSEST);
+                    else x.seekTo(seekMs);
                 } else go(x, id);
             });
             p.setOnSeekCompleteListener(x -> { if (mp == x && !x.isPlaying()) go(x, id); });
@@ -524,7 +544,7 @@ public class MainActivity extends Activity {
 
     private void go(MediaPlayer x, String id) {
         x.start();
-        mpDeadline = android.os.SystemClock.uptimeMillis() + Math.max(0, mpEnd - x.getCurrentPosition()) + 20000;
+        mpDeadline = android.os.SystemClock.uptimeMillis() + Math.max(0, mpEnd - mpBase - x.getCurrentPosition()) + 20000;
         audioEvent(id, "start", "at " + x.getCurrentPosition());
         h.removeCallbacks(watch);
         h.postDelayed(watch, 40);

@@ -606,13 +606,16 @@ function stopVoice(){if(tMic||tBusy)tStop();else if(D&&listening)D.stop().catch(
 const NAT=window.TasmeeNative||null;
 function speak(t){if(sel.voice!==false&&NAT&&NAT.speak){try{NAT.speak(t)}catch(e){}}}
 const LOG=[];function logE(t){LOG.push(new Date().toTimeString().slice(0,8)+' '+t);if(LOG.length>500)LOG.shift()}
-const RECITERS=[[6,'الحصري (مرتّل)'],[12,'الحصري (المعلّم)'],[9,'المنشاوي (مرتّل)'],[7,'العفاسي'],[2,'عبد الباسط (مرتّل)'],[3,'السديس'],[10,'الشريم'],[97,'ياسر الدوسري'],[4,'أبو بكر الشاطري']];
+/* ملفات القرّاء: ثابتة المعدّل (القفز فيها دقيق) إلا الحصري المرتّل وعبد الباسط (متغيّرة المعدّل: تحتاج حفظ السورة
+   في الجوال، فيُفهرس التطبيق إطاراتها ويبدأ من البايت الصحيح). فحص البناء على GitHub، ديسمبر ٢٠٢٦ */
+const RECITERS=[[12,'الحصري (المعلّم) — الأوضح للتلقين'],[9,'المنشاوي (مرتّل)'],[7,'العفاسي'],[3,'السديس'],[10,'الشريم'],[97,'ياسر الدوسري'],[4,'أبو بكر الشاطري'],[6,'الحصري (مرتّل) — يحتاج تنزيل السورة'],[2,'عبد الباسط (مرتّل) — يحتاج تنزيل السورة']];
+const VBR=new Set([6,2]),recId=()=>sel.rec||12,recName=()=>((RECITERS.find(r=>r[0]===recId())||[0,''])[1]).split(' — ')[0];
 /* توقيت كل كلمة من Quran.com: ملف السورة، وبداية ونهاية كل آية وكل كلمة فيه */
 const TIM={},FWAIT={};let fseq=0;
 window.__fetched=(id,ok,txt)=>{const f=FWAIT[id];delete FWAIT[id];if(f)f(ok,txt)};
 function nfetch(url){return new Promise((res,rej)=>{const id=String(++fseq);FWAIT[id]=(ok,t)=>ok?res(t):rej(new Error(t));NAT.fetchText(url,id)})}
 async function timings(s){
-  const r=sel.rec||6,k='tsm-tim-'+r+'-'+s;
+  const r=recId(),k='tsm-tim-'+r+'-'+s;
   if(TIM[k])return TIM[k];
   let v=LS.get(k,null);
   if(!v||!v.u){
@@ -680,6 +683,11 @@ async function talqeen(i,whole){
     say('جارٍ تشغيل صوت القارئ…');
     const t=await timings(w.s);
     logE('timings ok '+w.s+' ('+Object.keys(t.a).length+' ayat)');
+    if(VBR.has(recId())&&NAT.audioSaved&&!NAT.audioSaved(t.u)){
+      tqBusy=false;
+      showAsk('dl','صوت '+recName()+' يحتاج حفظ سورة '+names[w.s-1]+' في الجوال ليكون التلقين دقيقًا. أنزّلها؟','نزّل','لا');
+      return;
+    }
     let r=whole?null:wordRange(t,w);
     if(!r&&t.a[w.a])r=[t.a[w.a][0],t.a[w.a][1]];
     if(!r)throw new Error('no timing for '+w.s+':'+w.a);
@@ -703,7 +711,7 @@ if(NAT&&NAT.fetchText&&NAT.playAudio){
   $('appopts').hidden=false;$('bTq').hidden=false;if(NAT.listenOnce)$('goV').hidden=false;
   $('voice').checked=sel.voice!==false;
   $('voice').onchange=()=>{sel.voice=$('voice').checked;LS.set('tsm-sel',sel);if(sel.voice)speak('التنبيهات الصوتية مفعّلة')};
-  $('rec').innerHTML=RECITERS.map(([id,n])=>'<option value="'+id+'"'+(id===(sel.rec||6)?' selected':'')+'>'+esc(n)+'</option>').join('');
+  $('rec').innerHTML=RECITERS.map(([id,n])=>'<option value="'+id+'"'+(id===recId()?' selected':'')+'>'+esc(n)+'</option>').join('');
   $('rec').onchange=()=>{sel.rec=+$('rec').value;LS.set('tsm-sel',sel)};
   if(NAT.audioDownload)$('dlb').hidden=false;
   $('dlb').onclick=dlSurah;
@@ -719,7 +727,7 @@ const ayaName=t=>'آية '+AR(t[1])+(sel.t!=='sura'?' ('+names[t[0]-1]+')':'');
 function askGo(ai){askAi=ai;showAsk('go','تبدأ من '+ayaName(ayat[ai])+'؟','نعم','لا')}
 function askStart(ai){askAi=ai;showAsk('go','بدأت من '+ayaName(ayat[ai])+' — أبدأ التسميع منها؟','نعم','لا')}
 $('askN').onclick=()=>{hideAsk();askAi=-1};
-$('askY').onclick=()=>{const m=askMode;hideAsk();if(m==='here')goHere();else if(askAi>=0)goToAi(askAi);askAi=-1};
+$('askY').onclick=()=>{const m=askMode;hideAsk();if(m==='here')goHere();else if(m==='dl')dlSurah();else if(askAi>=0)goToAi(askAi);askAi=-1};
 async function goToAi(ai){
   const ch=[];
   W.forEach((w,j)=>{
