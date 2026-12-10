@@ -37,6 +37,18 @@ jobs:
           echo "46a9eb19dd20174dd7236364202f98d6f35027c6aba9e1c550d4ad69f34557af  $d/model.onnx" | sha256sum -c -
           ls -la "$d"
 
+      # Printed Madinah mushaf: line-by-line layout of the 604 pages (QPC V2 glyphs) from the Quran.com API.
+      # Built once and cached; rebuilt only when the script changes.
+      - name: Tasmee mushaf layout cache
+        id: lay
+        uses: actions/cache@v4
+        with:
+          path: tasmee/src/main/assets/web/mushaf/layout.json
+          key: tasmee-layout-${{ hashFiles('tasmee/tools/build_layout.py', 'tasmee/src/main/assets/web/quran.json') }}
+      - name: Tasmee mushaf layout
+        if: steps.lay.outputs.cache-hit != 'true'
+        run: python3 tasmee/tools/build_layout.py
+
       # Information only: are the reciters' surah files constant bit rate (exact seeking for «لقّني»)?
       - name: Tasmee reciter audio probe
         continue-on-error: true

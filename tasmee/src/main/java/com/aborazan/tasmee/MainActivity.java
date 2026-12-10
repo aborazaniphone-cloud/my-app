@@ -48,6 +48,41 @@ import java.util.Map;
  */
 public class MainActivity extends Activity {
     private static final String HOST = "tasmee.local";
+    private static final java.util.regex.Pattern QPC_PATH = java.util.regex.Pattern.compile("/qpc/p(\\d{1,3})\\.woff2");
+    private static final String QPC_URL = "https://verses.quran.foundation/fonts/quran/hafs/v2/woff2/p%d.woff2";
+    private volatile boolean qpcRunning;
+
+    private java.io.File qpcFile(int page) {
+        java.io.File d = new java.io.File(getFilesDir(), "qpc");
+        d.mkdirs();
+        return new java.io.File(d, "p" + page + ".woff2");
+    }
+
+    /** one page font: from the phone, or fetched once and kept */
+    private synchronized java.io.File qpcFetch(int page) throws IOException {
+        if (page < 1 || page > 604) throw new IOException("page");
+        java.io.File f = qpcFile(page);
+        if (f.length() > 1000) return f;
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(String.format(java.util.Locale.ROOT, QPC_URL, page)).openConnection();
+        c.setConnectTimeout(15000); c.setReadTimeout(30000);
+        try {
+            if (c.getResponseCode() != 200) throw new IOException("HTTP " + c.getResponseCode());
+            java.io.File tmp = new java.io.File(f.getPath() + ".part");
+            try (InputStream in = c.getInputStream(); java.io.FileOutputStream out = new java.io.FileOutputStream(tmp)) {
+                byte[] b = new byte[16384]; int n;
+                while ((n = in.read(b)) > 0) out.write(b, 0, n);
+            }
+            if (tmp.length() < 1000 || !tmp.renameTo(f)) { tmp.delete(); throw new IOException("short"); }
+        } finally { c.disconnect(); }
+        return f;
+    }
+    private InputStream qpcStream(int page) throws IOException { return new java.io.FileInputStream(qpcFetch(page)); }
+    private int qpcSaved() {
+        String[] l = new java.io.File(getFilesDir(), "qpc").list();
+        int n = 0;
+        if (l != null) for (String x : l) if (x.endsWith(".woff2")) n++;
+        return n;
+    }
     private static final int REQ_MIC = 1;
     private static final int REQ_WEB_MIC = 2;
     private static final int REQ_MIC_ONCE = 3;
@@ -91,7 +126,9 @@ public class MainActivity extends Activity {
                 boolean text = mime.startsWith("text") || mime.endsWith("json");
                 WebResourceResponse r;
                 try {
-                    InputStream in = getAssets().open("web" + p);
+                    // printed-mushaf page fonts: kept on the phone after the first fetch
+                    java.util.regex.Matcher qm = QPC_PATH.matcher(p);
+                    InputStream in = qm.matches() ? qpcStream(Integer.parseInt(qm.group(1))) : getAssets().open("web" + p);
                     r = new WebResourceResponse(mime, text ? "utf-8" : null, in);
                 } catch (IOException e) {
                     r = new WebResourceResponse("text/plain", "utf-8", 404, "Not Found",
@@ -225,6 +262,21 @@ public class MainActivity extends Activity {
         /** a reciter's surah file kept on the phone, for talqeen without internet */
         @JavascriptInterface public boolean audioSaved(String url) { return url != null && audioFile(url).isFile(); }
         @JavascriptInterface public void audioDownload(String url, String id) { downloadAudio(url, id); }
+
+        /** printed mushaf: how many page fonts are on the phone, and fetch all of them */
+        @JavascriptInterface public int qpcCount() { return qpcSaved(); }
+        @JavascriptInterface public void qpcAll() {
+            if (qpcRunning) return;
+            qpcRunning = true;
+            new Thread(() -> {
+                int ok = 0, fail = 0;
+                for (int p = 1; p <= 604; p++) {
+                    try { qpcFetch(p); ok++; } catch (Exception e) { fail++; }
+                    if (p % 8 == 0 || p == 604) js("window.__qpc&&window.__qpc(" + ok + "," + fail + ")");
+                }
+                qpcRunning = false;
+            }).start();
+        }
         @JavascriptInterface public void audioRemove(String url) { if (url != null) { java.io.File f = audioFile(url); f.delete(); new java.io.File(f.getPath() + ".idx").delete(); } }
 
         /** share a summary as text (WhatsApp, Telegram…) */
