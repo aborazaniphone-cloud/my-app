@@ -133,9 +133,9 @@ async def flow(p, view):
     check('back closes the sheet',await pg.evaluate("document.getElementById('sheet').hidden") and await pg.evaluate("__t.view()")=='read')
     await pg.go_back(); await pg.wait_for_timeout(200)
     check('back goes home',await pg.evaluate("__t.view()")=='home' and await pg.evaluate("__t.layers()")==[], await pg.evaluate("__t.layers()"))
-    check('home resume row',True,(await pg.text_content('#hResumeT'))+' | '+(await pg.text_content('#hResumeS')))
-    # --- back in the reading view, «سمّع بصوتك» goes on as open-ended reading: it follows the reader and adds pages
-    await pg.click('#hResume'); await pg.wait_for_timeout(250)
+    check('the home row still offers the chosen passage','الفَاتِحة' in await pg.text_content('#hResumeS'),(await pg.text_content('#hResumeT'))+' | '+(await pg.text_content('#hResumeS')))
+    # --- in the reading view, «سمّع بصوتك» goes on as open-ended reading: it follows the reader and adds pages
+    await pg.evaluate("__t.enterRead()"); await pg.wait_for_timeout(250)
     check('free reading label','قراءة حرة' in await pg.text_content('#pasS'), await pg.text_content('#pasS'))
     await pg.evaluate("__t.fake(false)")
     check('goes on open-ended',await pg.evaluate("__t.any()")=='follow')
@@ -145,8 +145,10 @@ async def flow(p, view):
     check('a new start further down is followed',await pg.evaluate("S(36,9,4)")=='ok' and not (await pg.evaluate("__t.ask()"))['shown'] and await pg.evaluate("S(36,8,1)")=='ok',[await pg.evaluate("S(36,9,4)"),await pg.evaluate("__t.ask()")])
     await pg.evaluate("__t.stop()"); await pg.wait_for_timeout(250)
     check('its own summary','يسٓ ٩' in await pg.text_content('#shB'),(await pg.text_content('#shB'))[:70])
-    await pg.click('#shX'); await pg.click('#pasBtn'); await pg.click('#tabs [data-t=sura]'); await pg.click('#go'); await pg.wait_for_timeout(250)
-    check('choosing a passage ends free reading','قراءة حرة' not in await pg.text_content('#pasS') and not (await pg.evaluate("__t.sel()")).get('any'),await pg.text_content('#pasS'))
+    await pg.click('#shX'); await pg.click('#bHome'); await pg.wait_for_timeout(200)
+    await pg.click('#hResume'); await pg.wait_for_timeout(250)
+    s=await pg.evaluate("__t.sel()")
+    check('the home row returns to the chosen passage',s['t']=='sura' and s['s']==1 and not s.get('any') and 'قراءة حرة' not in await pg.text_content('#pasS'),(await pg.text_content('#pasT'))+' / '+(await pg.text_content('#pasS')))
     check('no page errors',not pg.errs,pg.errs)
     await pg.b.close()
     if view!='text': return
