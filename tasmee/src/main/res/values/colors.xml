@@ -1,3 +1,5 @@
 <resources>
-    <color name="icon_bg">#0F4C5C</color>
+    <color name="icon_bg">#1B5E52</color>
+    <!-- the page's own background: the window takes it before the page paints -->
+    <color name="app_bg">#F2F5F1</color>
 </resources>

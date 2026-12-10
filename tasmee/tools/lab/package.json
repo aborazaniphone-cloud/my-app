@@ -1,0 +1,9 @@
+{
+  "name": "tasmee-lab",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@tilawa/core": "2.1.0",
+    "onnxruntime-node": "^1.20.0"
+  }
+}

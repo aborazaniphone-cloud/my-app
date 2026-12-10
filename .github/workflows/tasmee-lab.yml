@@ -1,0 +1,28 @@
+name: Tasmee lab
+
+# Run by hand: prints how the listening engine behaves on real recitations from many starting points
+# (tasmee/tools/lab/lab.mjs). The rules of «اقرأ من أي موضع» were designed on this output.
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Case name prefixes, comma separated (empty = all)'
+        required: false
+
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          cd tasmee/tools/lab && npm install --no-audit --no-fund --silent
+      - name: Lab
+        env:
+          LAB_ONLY: ${{ github.event.inputs.only }}
+        run: cd tasmee/tools/lab && node lab.mjs

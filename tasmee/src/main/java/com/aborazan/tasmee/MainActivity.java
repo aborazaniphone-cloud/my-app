@@ -103,13 +103,19 @@ public class MainActivity extends Activity {
     private MediaPlayer mp;
     private String mpId;
     private boolean ttsOk = false, ttsWarned = false;
+    private boolean rendererGone = false;
 
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        getWindow().setStatusBarColor(Color.parseColor("#0F4C5C"));
+        // the system bars and the first frame take the app's own background (light or dark), so nothing flashes
+        boolean night = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        int bg = getColor(R.color.app_bg);
+        applyBars(bg, bg, !night, !night);
 
         web = new WebView(this);
+        web.setBackgroundColor(bg);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -143,6 +149,14 @@ public class MainActivity extends Activity {
                 hd.put("Cross-Origin-Resource-Policy", "same-origin");
                 r.setResponseHeaders(hd);
                 return r;
+            }
+
+            /** The page's process was killed (usually for memory while the model loads): rebuild the page, don't crash. */
+            @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                rendererGone = true;
+                recreate();
+                return true;
             }
 
             @Override
@@ -179,9 +193,22 @@ public class MainActivity extends Activity {
             if (r < 0) r = tts.setLanguage(new Locale("ar"));
             ttsOk = r >= 0;
         });
+        web.setOverScrollMode(android.view.View.OVER_SCROLL_NEVER);
         setContentView(web);
-        if (saved != null) web.restoreState(saved);
-        else web.loadUrl("https://" + HOST + "/index.html");
+        if (saved == null || web.restoreState(saved) == null) web.loadUrl("https://" + HOST + "/index.html");
+    }
+
+    /** Status and navigation bar colours, and whether their icons are dark (for light backgrounds). */
+    @SuppressWarnings("deprecation")
+    private void applyBars(int top, int bottom, boolean darkTopIcons, boolean darkBottomIcons) {
+        android.view.Window w = getWindow();
+        w.setStatusBarColor(top);
+        w.setNavigationBarColor(bottom);
+        android.view.View d = w.getDecorView();
+        int f = d.getSystemUiVisibility();
+        f = darkTopIcons ? f | android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : f & ~android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        f = darkBottomIcons ? f | android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : f & ~android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        d.setSystemUiVisibility(f);
     }
 
     private static String mime(String p) {
@@ -250,6 +277,13 @@ public class MainActivity extends Activity {
 
         /** «انتقل إلى آية» by voice: one phrase from the phone's recognizer. Answer: window.__heard(id, ok, text) */
         @JavascriptInterface public void listenOnce(String id) { h.post(() -> once(id)); }
+
+        /** the page's colours for the system bars: the home screen's sky reaches the top of the screen */
+        @JavascriptInterface public void bars(String top, String bottom, boolean darkTopIcons, boolean darkBottomIcons) {
+            final int t, b;
+            try { t = Color.parseColor(top); b = Color.parseColor(bottom); } catch (Exception e) { return; }
+            runOnUiThread(() -> applyBars(t, b, darkTopIcons, darkBottomIcons));
+        }
 
         /** while listening: the screen must not go off (it would stop the microphone mid-recitation) */
         @JavascriptInterface public void keepAwake(boolean on) {
@@ -723,7 +757,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onPause() { super.onPause(); if (want) end(); }
 
-    @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
+    @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); if (!rendererGone) web.saveState(out); }
 
     @Override protected void onDestroy() {
         mute(false);
