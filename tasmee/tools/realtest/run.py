@@ -15,7 +15,7 @@ A chosen passage (the reading view's microphone):
   any-mid      67:3–5, starting in the middle of the surah → page 562 opens, the take starts at 67:3, all revealed
   any-wrong    67:1–5 with a wrong word                    → the mistake is flagged, and the reader's own voice is kept for it
   any-next     67:28–30 then surah 68 with its basmala     → reading goes on into the next surah
-  any-turn     67:11–14                                    → the next page (563) is added before the reader reaches it
+  any-turn     67:11–14, the engine warmed up beforehand   → listening starts at once; the next page (563) is added before the reader reaches it
   any-move     67:1–3, a pause, then 36:1–6                → the app follows to Yasin; the first part is saved as its own session
   any-similar  surah 61 from its start (61:1 = 59:1)       → the app says the opening is shared, then opens surah 61
 
@@ -137,10 +137,10 @@ class H(http.server.SimpleHTTPRequestHandler):
                       ".wasm": "application/wasm", ".json": "application/json", ".onnx": "application/octet-stream", ".woff2": "font/woff2"}
 
 
-def init_script(sel):
-    return """window.__nat=[];window.TasmeeNative={start(){},stop(){},version(){return 'test'},checkUpdate(){},speak(t){__nat.push('speak '+t)},fetchText(){},playAudio(){},stopAudio(){},
+def init_script(sel, extra=""):
+    return extra + """window.__nat=[];window.TasmeeNative={start(){},stop(){},version(){return 'test'},checkUpdate(){},speak(t){__nat.push('speak '+t)},fetchText(){},playAudio(){},stopAudio(){},
 copy(){},listenOnce(){},keepAwake(){},share(){},audioSaved(){return false},audioDownload(){},qpcCount(){return 0},qpcAll(){},bars(){}};
-localStorage.clear();localStorage.setItem('tsm-sel',JSON.stringify(%s));""" % json.dumps(sel)
+localStorage.clear();localStorage.setItem('tsm-sel',JSON.stringify(%s));""" % json.dumps(sel) + ("localStorage.setItem('tsm-voice','1');" if extra == "" and sel.get("warm") else "")
 
 
 def emit_image(name, data):
@@ -159,6 +159,8 @@ def run_case(pw, name, wav, secs):
     anymode = name.startswith("any-")
     mushaf = HAS_LAYOUT and name in ("any-mid", "any-turn", "clean")
     sel = {"t": "sura", "s": 1 if anymode else 67, "a1": 1, "a2": 7 if anymode else 5, "p1": 1, "p2": 1, "j": 29, "m": "hide", "cue": False, "prev": False, "view": "mushaf" if mushaf else "text"}
+    warm = name == "any-turn"  # as on a phone that has used the voice before: the engine is made ready in the background
+    if warm: sel["warm"] = 1
     b = pw.chromium.launch(args=["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
                                  f"--use-file-for-fake-audio-capture={wav}%noloop", "--autoplay-policy=no-user-gesture-required"])
     ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, timezone_id="Asia/Riyadh", locale="ar-SA")
@@ -168,6 +170,7 @@ def run_case(pw, name, wav, secs):
     pg.add_init_script(init_script(sel))
     pg.goto(f"http://127.0.0.1:{PORT}/index.html?test")
     pg.wait_for_function("window.__t&&!document.getElementById('hRows').hidden", timeout=60000)
+    if warm: pg.wait_for_function("__t.log().some(l=>l.includes('engine prewarmed'))", timeout=180000)
     t0 = time.time()
     if anymode:
         pg.click("#hMic")
@@ -246,6 +249,7 @@ def verdict(name, r):
             need(read(67, 30) and all(read(68, a) for a in (1, 2, 3, 4)), "did not read on into surah 68")
             need(len(errs) <= 1, "mistakes on a clean recitation")
         elif name == "any-turn":
+            need(any("engine prewarmed" in l for l in r["log"]) and r["ready_s"] < 4, f"the engine was not ready beforehand (start took {r['ready_s']} s)")
             need(sel["p2"] >= PAGE[(67, 13)], f"the next page was not added {sel}")
             need(all(read(67, a) for a in (11, 12, 13, 14)) and len(errs) <= 1, "67:11–14 not all revealed")
         elif name == "any-move":

@@ -44,7 +44,7 @@ body[data-sky=dhuhr]{--s1:light-dark(#B4DCF0,#133545);--s2:light-dark(#D5ECF3,#1
 body[data-sky=asr]{--s1:light-dark(#EBD3A0,#3B301A);--s2:light-dark(#F1E0BA,#2A271B);--s3:light-dark(#F4EBD6,#1A201A);--s4:light-dark(#F3F2E6,#101815);--sky-ink:light-dark(#2A2A1E,#F1EEE3)}
 body[data-sky=maghrib]{--s1:light-dark(#2B2652,#1B1836);--s2:light-dark(#6A4273,#43274A);--s3:light-dark(#C46A6E,#743C44);--s4:light-dark(#F4B274,#86583A);--sky-ink:#FBF7EC;--stars:.3;--glow:light-dark(#FBD39A,#93643C)}
 body[data-sky=layl]{--s1:light-dark(#0C1828,#070E1A);--s2:light-dark(#14293F,#0C1A2A);--s3:light-dark(#234A60,#102530);--s4:light-dark(#8FB3B8,#10201F);--sky-ink:#F4F1E6;--stars:.9}
-.home{min-height:100dvh;display:flex;flex-direction:column}
+.home{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
 .h-sky{position:relative;flex:1 1 auto;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 16px) 22px 92px;color:var(--sky-ink);
   background:linear-gradient(180deg,transparent 80%,var(--air)),radial-gradient(80% 26% at 50% 84%,var(--glow),transparent 75%),linear-gradient(180deg,var(--s1),var(--s2) 36%,var(--s3) 62%,var(--s4) 82%,var(--s4))}
 .h-sky::before{content:"";position:absolute;inset:0 0 38% 0;opacity:var(--stars);pointer-events:none;background-image:
@@ -59,7 +59,7 @@ body[data-sky=layl]{--s1:light-dark(#0C1828,#070E1A);--s2:light-dark(#14293F,#0C
 .h-top .icon:active{background:color-mix(in srgb,var(--sky-ink) 14%,transparent)}
 .moon{position:absolute;top:calc(env(safe-area-inset-top) + 96px);inset-inline-end:30px;width:30px;height:30px;opacity:.92}
 .moon circle{fill:#fff;opacity:.1}.moon path{fill:#F6EFD8}
-.h-aya{position:relative;margin:auto 0;padding:18px 2px 8px;text-align:center}
+.h-aya{position:relative;width:100%;max-width:640px;margin:auto;padding:18px 2px 8px;text-align:center}
 .h-aya blockquote{margin:0;font-family:Hafs,serif;font-size:clamp(25px,7.2vw,33px);line-height:2.05;text-wrap:balance}
 .h-aya figcaption{margin-top:4px;font-size:13.5px;opacity:.78}
 .h-ground{position:relative;display:flex;flex-direction:column;align-items:center;padding:0 22px calc(env(safe-area-inset-bottom) + 12px);margin-top:-66px;text-align:center}
@@ -73,7 +73,7 @@ body[data-sky=layl]{--s1:light-dark(#0C1828,#070E1A);--s2:light-dark(#14293F,#0C
 @keyframes breath{0%{transform:scale(1);opacity:.5}75%,100%{transform:scale(1.34);opacity:0}}
 .h-title{display:block;margin-top:20px;font-size:21px;font-weight:700;color:var(--green);line-height:1.4}
 .h-sub{margin:2px 0 0;max-width:30ch;min-height:3.2em;font-size:14.5px;color:var(--mute);text-wrap:balance}
-.h-rows{align-self:stretch;margin-top:10px;text-align:start}
+.h-rows{align-self:center;width:100%;max-width:560px;margin-top:10px;text-align:start}
 .h-row{display:flex;align-items:center;gap:12px;width:100%;min-height:66px;padding:9px 2px;border:0;border-top:1px solid var(--line);background:none;text-align:start}
 .h-row span{flex:1}
 .h-row b{display:block;font-size:16px;font-weight:500;line-height:1.5}
@@ -355,7 +355,6 @@ body[data-seek=found] .h-title{font-family:Hafs,serif;font-size:30px;font-weight
   </section>
 </div></div>
 
-<div hidden><button id="fPlan"></button><button id="fSim"></button><button id="fDay"></button></div>
 <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true"><div class="sh-in"><div class="sh-top"><b id="shT"></b><button id="shX">إغلاق</button></div><div id="shB"></div></div></div>
 
 <script>
@@ -495,7 +494,7 @@ function paint(){
   if(c>=0&&c!==lastCur&&view==='read'){lastCur=c;W[c].el.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
 }
 function mark(i,st){if(i<0)return;hist.push([[i,W[i].st]]);if(W[i].sk&&st){W[i].sk=false;W[i].st=3;paint();return}W[i].st=st;if(st===3||st===2)logErr(W[i]);paint()}
-function logErr(w){const k=w.k+':'+w.wi;errs[k]=(errs[k]||0)+1;LS.set('tsm-err',errs);heatAdd(k,2);clipFor(w)}
+function logErr(w){const k=w.k+':'+w.wi;errs[k]=(errs[k]||0)+1;LS.set('tsm-err',errs);heatAdd(k,2)}
 function unlogErr(w){const k=w.k+':'+w.wi;if(errs[k]>1)errs[k]--;else delete errs[k];LS.set('tsm-err',errs);heatAdd(k,-2)}
 function nextAya(){const c=cur();if(c<0)return;const a=W[c].ai,ch=[];W.forEach((w,i)=>{if(w.ai===a&&!w.st){ch.push([i,0]);w.st=1}});hist.push(ch);paint()}
 function undo(){const h=hist.pop();if(!h)return;h.forEach(([i,s])=>W[i].st=s);paint()}
@@ -636,8 +635,9 @@ function engineLoad(quiet){
 /* any: «اقرأ من أي موضع» — جلسة حرة يبحث فيها المحرك في المصحف كله، وأول موضع يثبت عليه يُفتح */
 async function tStart(opt){
   // follow: المقطع فُتح بـ«اقرأ من أي موضع»، فزر «سمّع بصوتك» يكمل قراءة حرة مفتوحة (تتبع القارئ وتضيف الصفحات)
-  const any=!!(opt&&opt.any),follow=!any&&!!sel.any&&sel.t==='page';
+  let any=!!(opt&&opt.any);const follow=!any&&!!sel.any&&sel.t==='page';
   if(tBusy||tMic||(!any&&!W.length))return;
+  if(follow&&cur()<0)any=true; // صفحات القراءة الحرة كلها مقروءة: يُبحث عن الموضع من جديد
   tBusy=true;
   const gen=++tGen; // إن أُلغي البدء (إيقاف أثناء التجهيز) لا يكمل ما بعد الانتظار
   if(any){ANY={phase:'load',buf:[],amb:0,hint:false};seekUi('load');if(view==='read')say('لحظة… أجهّز محرك التلاوة')}
@@ -652,7 +652,7 @@ async function tStart(opt){
   if(gen!==tGen)return;
   let passage=null;
   if(!any){
-    const c=cur();if(c<0){tBusy=false;micUi();return}
+    const c=cur();if(c<0){tBusy=false;micUi();say('أتممت هذا المقطع. «من البداية» في زر ⋯ يعيده، أو اختر غيره من أعلى الصفحة');return}
     const one=!follow&&W.every(w=>w.s===W[c].s);
     passage=one?{surah:W[c].s,fromAyah:W[c].a,toAyah:W[W.length-1].a}:null;
   }
@@ -730,6 +730,7 @@ const LN={'ا':'ألف','أ':'ألف','إ':'ألف','آ':'ألف','ٱ':'ألف',
 let stuckT=0,stuckI=-1;
 function hintFirst(i,pre,extra){
   const w=W[i];if(!w)return;
+  clipFor(w); // صوت القارئ نفسه قبيل الخطأ، لملخص التسميع
   if(!w.sk){w.sk=true;logErr(w)}
   const L=first(w.t),nm=LN[L]||L;
   voice([extra,pre,nm]);buzz();paint();
@@ -896,13 +897,6 @@ async function timings(s){
     LS.set(k,v);
   }
   return TIM[k]=v;
-}
-function wordRange(t,w){
-  const v=t.a[w.a];if(!v)return null;
-  const m=MERGE[w.s+':'+w.a];let q=[w.wi+1];
-  if(m){if(w.wi+1===m)q=[m,m+1];else if(w.wi+1>m)q=[w.wi+2]}
-  const sg=v[2].filter(x=>q.includes(x[0]));if(!sg.length)return null;
-  return[Math.min(...sg.map(x=>x[1])),Math.max(...sg.map(x=>x[2]))];
 }
 /* التشغيل في مشغّل أندرويد (يقفز داخل ملف السورة الكبير بلا تعليق)، وفي المتصفح عنصر audio */
 const AWAIT={};let aseq=0,aCur=null;
@@ -1118,7 +1112,7 @@ function showSummary(r,clips){
   const html=`<p class="big">${head}</p><p class="note">${esc(r.p)}، الساعة ${esc(AR(r.at))}</p>
   <div class="stats"><div><b>${mmss(r.ms)}</b>المدة</div><div><b>${AR(r.ayat)}</b>آية</div><div><b>${AR(r.hint)}</b>تلقين</div></div>
   ${r.mist.length?'<h3>مواضع الخطأ</h3><ul class="ml">'+r.mist.map(m=>`<li><span class="q">${esc(m.t)}</span><small>${esc(m.n)}</small>${clips&&clips.has(m.r)?`<button class="pl" data-clip="${m.r}">اسمع قراءتك</button>`:''}</li>`).join('')+'</ul>'+(clips&&clips.size?'<p class="note">«اسمع قراءتك» يعيد صوتك أنت في الثواني التي سبقت الخطأ. الصوت لا يُحفظ ولا يخرج من جوالك.</p>':''):''}
-  ${r.grey?`<p class="note">${AR(r.grey)} كلمة لم يلتقطها الميكروفون (رمادية في الصفحة): المسها إن كانت خطأً منك.</p>`:''}
+  ${r.grey?`<p class="note">${r.grey===1?'كلمة واحدة لم يلتقطها':r.grey===2?'كلمتان لم يلتقطهما':AR(r.grey)+(r.grey<=10?' كلمات':' كلمة')+' لم يلتقطها'} الميكروفون (رمادية في الصفحة): المسها إن كانت خطأً منك.</p>`:''}
   <div class="row"><button class="main" id="smShare">مشاركة</button><button id="smDay">أخطاء اليوم</button></div>`;
   sheet('ملخص التسميع',html);
   $('smShare').onclick=()=>share(summaryText(r));
@@ -1136,7 +1130,6 @@ function showDay(){
   sheet('أخطاء اليوم',html);
   $('dyShare').onclick=()=>share('تسميع اليوم '+d+' — '+AR(S.length)+' جلسة، '+AR(tot.err)+' خطأ'+(all.length?'\n'+all.map(m=>'• '+m.t+' ('+m.n+')').join('\n'):'')+'\n— تطبيق تسميع');
 }
-$('fDay').onclick=showDay;
 
 /* ---------- المتشابهات: ما انتقلت إليه أنت، ومتشابهات السورة ---------- */
 const nAya=(s,a)=>Q.a.find(r=>r[0]===s&&r[1]===a);
@@ -1204,7 +1197,6 @@ function quiz(pairs){
   };
   one();
 }
-$('fSim').onclick=showSim;
 
 /* ---------- النسخة الاحتياطية: كل ما حفظه التطبيق في ملف تختار مكانه ---------- */
 const BAK_SKIP=/^tsm-(tim|aya)-/;
@@ -1319,7 +1311,6 @@ function planDone(){
   markTask(k,e);
   say((k==='new'?'تمّ الجديد':k==='recent'?'تمّ القريب':'تمّت المراجعة')+' ✓ — خطة اليوم');
 }
-$('fPlan').onclick=showPlan;
 
 /* ---------- الحفظ بالربط: الصفحة الجديدة مقاطع بطول سطرين تقريبًا ----------
    لكل مقطع: اقرأه ٣ مرات وأنت تنظر، ثم سمّعه من حفظك، ثم اربطه بما قبله (سمّع من أول الصفحة). */
@@ -1642,7 +1633,6 @@ let noteT=0;
 function homeNote(t){if(view!=='home')return;$('hSub').textContent=t;clearTimeout(noteT);noteT=setTimeout(()=>{if(!document.body.dataset.seek)$('hSub').textContent=NAT?HSUB:'اختر سورة أو صفحات وسمّعها من حفظك'},8000)}
 $('hResume').onclick=()=>enterRead();
 $('hPlan').onclick=()=>showMine('plan');
-$('fPlan').onclick=showPlan;
 setInterval(()=>{if(view==='home'&&!document.hidden&&!document.body.dataset.seek)home()},300000);
 
 /* ===== «اقرأ من أي موضع» =====
@@ -1793,19 +1783,16 @@ function extendPage(){
 
 /* ===== «اسمع قراءتك»: آخر ثوانٍ من صوت القارئ نفسه، في الذاكرة فقط =====
    عند كل خطأ تُؤخذ الثواني السبع التي سبقته، وتُعرض في ملخص التسميع ثم تُنسى. */
-const REC={ch:[],n:0};
+const REC={b:null,i:0,n:0}; // حلقة بعشر ثوانٍ (16 ك.هـ)، تُكتب فيها كل عينة ولا يُحجز شيء أثناء القراءة
 function recPush(pcm){
-  const x=new Int16Array(pcm.length);
-  for(let i=0;i<pcm.length;i++){const v=pcm[i];x[i]=v>=1?32767:v<=-1?-32768:v*32767}
-  REC.ch.push(x);REC.n+=x.length;
-  while(REC.ch.length>1&&REC.n-REC.ch[0].length>=160000)REC.n-=REC.ch.shift().length; // عشر ثوانٍ
+  const b=REC.b||(REC.b=new Int16Array(160000)),L=b.length;let i=REC.i;
+  for(let k=0;k<pcm.length;k++){const v=pcm[k];b[i]=v>=1?32767:v<=-1?-32768:v*32767;if(++i===L)i=0}
+  REC.i=i;REC.n=Math.min(L,REC.n+pcm.length);
 }
 function recClip(sec){
-  const need=16000*sec;let n=0,k=REC.ch.length;
-  while(k>0&&n<need){k--;n+=REC.ch[k].length}
-  const all=new Int16Array(n);let o=0;
-  for(let j=k;j<REC.ch.length;j++){all.set(REC.ch[j],o);o+=REC.ch[j].length}
-  return n>need?all.slice(n-need):all;
+  const b=REC.b,L=b.length,n=Math.min(REC.n,16000*sec),out=new Int16Array(n);let s=(REC.i-n+L)%L;
+  for(let k=0;k<n;k++){out[k]=b[s];if(++s===L)s=0}
+  return out;
 }
 function clipFor(w){
   if(!tMic||!TK||REC.n<16000)return;
@@ -1878,7 +1865,7 @@ drawPick();home();
     Q=qj;names=Q.names;ROW=new Map(Q.a.map(r=>[r[0]+':'+r[1],r]));
     drawPick();pasUi();home();
     // من سمّع بصوته من قبل: المحرك يُجهَّز في الخلفية، فيبدأ الاستماع فور اللمس
-    if(NAT&&LS.get('tsm-voice',0))setTimeout(prewarm,900);
+    if(NAT&&(LS.get('tsm-voice',0)||LS.get('tsm-sess',[]).length))setTimeout(prewarm,900);
   }catch(e){$('load').textContent='تعذّر تحميل نص المصحف، أعد فتح التطبيق.';$('hSub').textContent='تعذّر تحميل نص المصحف، أعد فتح التطبيق.'}
 })();
 }
