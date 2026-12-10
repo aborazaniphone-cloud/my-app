@@ -183,7 +183,7 @@ public class MainActivity extends Activity {
 
         /** The reciter timings from Quran.com, fetched here (no CORS); only that API. Answer: window.__fetched(id, ok, text) */
         @JavascriptInterface public void fetchText(String url, String id) {
-            if (url == null || !url.startsWith("https://api.qurancdn.com/")) { answer(id, false, "blocked"); return; }
+            if (url == null || !(url.startsWith("https://api.qurancdn.com/") || url.startsWith("https://api.quran.com/"))) { answer(id, false, "blocked"); return; }
             new Thread(() -> {
                 try {
                     java.net.HttpURLConnection k = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
@@ -223,6 +223,30 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean audioSaved(String url) { return url != null && audioFile(url).isFile(); }
         @JavascriptInterface public void audioDownload(String url, String id) { downloadAudio(url, id); }
         @JavascriptInterface public void audioRemove(String url) { if (url != null) { java.io.File f = audioFile(url); f.delete(); new java.io.File(f.getPath() + ".idx").delete(); } }
+
+        /* ElevenLabs: the key and the voice stay on the phone (never in the page or the APK) */
+        @JavascriptInterface public String elState() {
+            android.content.SharedPreferences p = el();
+            try {
+                return new JSONObject().put("ready", !p.getString("key", "").isEmpty() && !p.getString("voice", "").isEmpty())
+                        .put("key", !p.getString("key", "").isEmpty()).put("voice", p.getString("voice", ""))
+                        .put("name", p.getString("name", "")).put("model", p.getString("model", EL_MODEL)).toString();
+            } catch (Exception e) { return "{}"; }
+        }
+        @JavascriptInterface public void elSetKey(String k) { el().edit().putString("key", k == null ? "" : k.trim()).apply(); }
+        @JavascriptInterface public void elSetVoice(String id, String name) { el().edit().putString("voice", id == null ? "" : id).putString("name", name == null ? "" : name).apply(); }
+        /** the voices of the user's account: window.__el(cb, "voices", json) or "error" */
+        @JavascriptInterface public void elVoices(String cb) {
+            new Thread(() -> {
+                try { elEvent(cb, "voices", elGet("https://api.elevenlabs.io/v1/voices")); }
+                catch (Exception e) { elEvent(cb, "error", String.valueOf(e.getMessage())); }
+            }).start();
+        }
+        /** say these phrases in order (each generated once, then from the phone): "start", then "end" or "error" */
+        @JavascriptInterface public void elSay(String partsJson, String cb) { elSpeak(partsJson, cb); }
+        /** generate and keep these phrases without playing them: "progress" n/total, then "done" or "error" */
+        @JavascriptInterface public void elPrepare(String partsJson, String cb) { elMake(partsJson, cb); }
+        @JavascriptInterface public void elStop() { h.post(() -> elHalt()); }
 
         /** «نسخ السجل» */
         @JavascriptInterface public void copy(String text) {
@@ -373,7 +397,7 @@ public class MainActivity extends Activity {
     private static boolean audioHost(String url) {
         if (url == null || !url.startsWith("https://")) return false;
         String host = Uri.parse(url).getHost();
-        return host != null && host.endsWith("quranicaudio.com");
+        return host != null && (host.endsWith("quranicaudio.com") || host.equals("everyayah.com"));
     }
 
     java.io.File audioFile(String url) {
@@ -421,6 +445,167 @@ public class MainActivity extends Activity {
 
     private void dl(String id, String st, String v) {
         String js = "window.__dl&&window.__dl(" + JSONObject.quote(id) + "," + JSONObject.quote(st) + "," + JSONObject.quote(v) + ")";
+        web.post(() -> web.evaluateJavascript(js, null));
+    }
+
+    /* ---------- ElevenLabs: every spoken word and alert in the user's chosen voice ---------- */
+
+    static final String EL_MODEL = "eleven_v3";
+    android.content.SharedPreferences el() { return getSharedPreferences("elevenlabs", MODE_PRIVATE); }
+
+    private String elGet(String url) throws Exception {
+        java.net.HttpURLConnection k = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+        k.setConnectTimeout(15000); k.setReadTimeout(30000);
+        k.setRequestProperty("xi-api-key", el().getString("key", ""));
+        int code = k.getResponseCode();
+        String body = readAll(code < 400 ? k.getInputStream() : k.getErrorStream());
+        k.disconnect();
+        if (code != 200) throw new Exception(elError(code, body));
+        return body;
+    }
+
+    private static String readAll(java.io.InputStream in) throws java.io.IOException {
+        if (in == null) return "";
+        try (java.io.InputStream i = in; java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream()) {
+            byte[] b = new byte[16384]; int n;
+            while ((n = i.read(b)) > 0) o.write(b, 0, n);
+            return o.toString("UTF-8");
+        }
+    }
+
+    /** a short reason a person can act on */
+    private static String elError(int code, String body) {
+        String b = body == null ? "" : body;
+        if (code == 401 && b.contains("quota")) return "انتهى رصيد ElevenLabs";
+        if (code == 401) return "مفتاح ElevenLabs غير صحيح";
+        if (code == 402 || b.contains("quota")) return "انتهى رصيد ElevenLabs";
+        if (code == 404) return "الصوت المختار غير موجود في حسابك";
+        if (code == 429) return "طلبات كثيرة، جرّب بعد قليل";
+        return "ElevenLabs " + code + " " + (b.length() > 120 ? b.substring(0, 120) : b);
+    }
+
+    java.io.File elFile(String text) {
+        android.content.SharedPreferences p = el();
+        String key = p.getString("voice", "") + "|" + p.getString("model", EL_MODEL) + "|" + text;
+        String name;
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-1");
+            StringBuilder hex = new StringBuilder();
+            for (byte b : md.digest(key.getBytes("UTF-8"))) hex.append(String.format("%02x", b));
+            name = hex.toString();
+        } catch (Exception e) { name = String.valueOf(key.hashCode()); }
+        return new java.io.File(new java.io.File(getFilesDir(), "el"), name + ".mp3");
+    }
+
+    /** the phrase's file, generated now if needed (on a background thread) */
+    private java.io.File elEnsure(String text) throws Exception {
+        java.io.File f = elFile(text);
+        if (f.isFile() && f.length() > 0) return f;
+        android.content.SharedPreferences p = el();
+        String voice = p.getString("voice", ""), key = p.getString("key", "");
+        if (key.isEmpty() || voice.isEmpty()) throw new Exception("ElevenLabs غير مضبوط");
+        String model = p.getString("model", EL_MODEL);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            java.net.HttpURLConnection k = (java.net.HttpURLConnection) new java.net.URL(
+                    "https://api.elevenlabs.io/v1/text-to-speech/" + Uri.encode(voice) + "?output_format=mp3_44100_128").openConnection();
+            k.setConnectTimeout(15000); k.setReadTimeout(30000);
+            k.setRequestMethod("POST"); k.setDoOutput(true);
+            k.setRequestProperty("xi-api-key", key);
+            k.setRequestProperty("Content-Type", "application/json");
+            k.setRequestProperty("Accept", "audio/mpeg");
+            byte[] body = new JSONObject().put("text", text).put("model_id", model).toString().getBytes("UTF-8");
+            try (java.io.OutputStream o = k.getOutputStream()) { o.write(body); }
+            int code = k.getResponseCode();
+            if (code == 200) {
+                f.getParentFile().mkdirs();
+                java.io.File tmp = new java.io.File(f.getPath() + ".part");
+                try (java.io.InputStream in = k.getInputStream(); java.io.FileOutputStream o = new java.io.FileOutputStream(tmp)) {
+                    byte[] b = new byte[16384]; int n;
+                    while ((n = in.read(b)) > 0) o.write(b, 0, n);
+                } finally { k.disconnect(); }
+                if (!tmp.renameTo(f)) throw new Exception("move");
+                return f;
+            }
+            String err = readAll(k.getErrorStream());
+            k.disconnect();
+            // an account without the newest model: fall back to multilingual v2 once, and keep that choice
+            if (attempt == 0 && (code == 400 || code == 422) && err.contains("model") && !"eleven_multilingual_v2".equals(model)) {
+                model = "eleven_multilingual_v2";
+                p.edit().putString("model", model).apply();
+                f = elFile(text);
+                if (f.isFile() && f.length() > 0) return f;
+                continue;
+            }
+            throw new Exception(elError(code, err));
+        }
+        throw new Exception("ElevenLabs");
+    }
+
+    private static java.util.List<String> parts(String json) {
+        java.util.List<String> l = new java.util.ArrayList<>();
+        try { org.json.JSONArray a = new org.json.JSONArray(json); for (int i = 0; i < a.length(); i++) { String t = a.getString(i).trim(); if (!t.isEmpty()) l.add(t); } }
+        catch (Exception ignored) { }
+        return l;
+    }
+
+    private MediaPlayer elMp;
+    private String elCb;
+    private java.util.List<java.io.File> elQueue;
+
+    private void elSpeak(String partsJson, String cb) {
+        java.util.List<String> list = parts(partsJson);
+        new Thread(() -> {
+            java.util.List<java.io.File> files = new java.util.ArrayList<>();
+            try { for (String t : list) files.add(elEnsure(t)); }
+            catch (Exception e) { elEvent(cb, "error", String.valueOf(e.getMessage())); return; }
+            h.post(() -> {
+                elHalt();               // a newer phrase replaces the one playing (its caller hears "end")
+                elCb = cb; elQueue = files;
+                elEvent(cb, "start", null);
+                elNext();
+            });
+        }).start();
+    }
+
+    private void elNext() {
+        if (elQueue == null || elQueue.isEmpty()) { String c = elCb; elCb = null; elRelease(); elEvent(c, "end", null); return; }
+        java.io.File f = elQueue.remove(0);
+        elRelease();
+        MediaPlayer p = new MediaPlayer();
+        elMp = p;
+        try {
+            p.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+            p.setDataSource(f.getAbsolutePath());
+            p.setOnCompletionListener(x -> { if (elMp == x) elNext(); });
+            p.setOnErrorListener((x, w, e) -> { if (elMp == x) { f.delete(); String c = elCb; elCb = null; elQueue = null; elRelease(); elEvent(c, "error", "player " + w); } return true; });
+            p.setOnPreparedListener(MediaPlayer::start);
+            p.prepareAsync();
+        } catch (Exception e) {
+            String c = elCb; elCb = null; elQueue = null; elRelease(); elEvent(c, "error", String.valueOf(e.getMessage()));
+        }
+    }
+
+    private void elRelease() { MediaPlayer p = elMp; elMp = null; if (p != null) { try { p.stop(); } catch (Exception ignored) { } p.release(); } }
+
+    private void elHalt() {
+        String c = elCb; elCb = null; elQueue = null;
+        elRelease();
+        if (c != null) elEvent(c, "end", null);
+    }
+
+    private void elMake(String partsJson, String cb) {
+        java.util.List<String> list = parts(partsJson);
+        new Thread(() -> {
+            int i = 0;
+            try { for (String t : list) { elEnsure(t); elEvent(cb, "progress", (++i) + "/" + list.size()); } elEvent(cb, "done", null); }
+            catch (Exception e) { elEvent(cb, "error", String.valueOf(e.getMessage())); }
+        }).start();
+    }
+
+    private void elEvent(String cb, String st, String msg) {
+        if (cb == null) return;
+        String js = "window.__el&&window.__el(" + JSONObject.quote(cb) + "," + JSONObject.quote(st) + "," + (msg == null ? "null" : JSONObject.quote(msg)) + ")";
         web.post(() -> web.evaluateJavascript(js, null));
     }
 
@@ -608,6 +793,7 @@ public class MainActivity extends Activity {
     @Override protected void onDestroy() {
         mute(false);
         stopPlayer(null);
+        elRelease();
         if (onceSr != null) onceSr.destroy();
         if (tts != null) tts.shutdown();
         if (sr != null) sr.destroy();
