@@ -213,7 +213,8 @@ public class MainActivity extends Activity {
             LinearLayout txt = new LinearLayout(this);
             txt.setOrientation(LinearLayout.VERTICAL);
             txt.addView(tv(this, a.title.isEmpty() ? "(بدون عنوان)" : a.title, 15, INK, true));
-            String line = a.statusText() + (a.price.isEmpty() ? "" : " · " + a.price + " ريال") + (a.photos.isEmpty() ? "" : " · 🖼 " + a.photos.size());
+            String line = a.statusText() + (a.price.isEmpty() ? "" : " · " + a.price + " ريال") + (a.photos.isEmpty() ? "" : " · 🖼 " + a.photos.size())
+                    + (a.statsLine().isEmpty() || a.sold() ? "" : "\n" + a.statsLine());
             if (a.posted() && a.hasUrl()) {
                 line += "\n" + a.dueText();
                 if (Prefs.roundsOn(this) && a.slotIn(this) >= 0) line += " · دورته " + Prefs.roundTime(this, a.slotIn(this));
@@ -305,14 +306,17 @@ public class MainActivity extends Activity {
         }
         final double sum = total;
         String head = due.isEmpty() ? "ما عليك عمولة ✅" : String.format(java.util.Locale.US, "عليك %,.2f ريال من %d بيعة", total, due.size());
-        String foot = "\n\nعمولة حراج ١٪ من سعر البيع، والعقار ما عليه عمولة."
+        String foot = "\n\nعمولة حراج ١٪ من سعر البيع، وتدفعها خلال ١٠ أيام من استلام كامل المبلغ (حسب تعهد حراج). والعقار ما عليه عمولة."
                 + (total > 0 && total < 20 ? "\nحراج يقول: إذا أقل من ٢٠ ريال تبرّع فيها لجمعية خيرية رسمية بالنيابة عن حراج." : "")
                 + (paid.isEmpty() ? "" : "\n\n✅ مدفوعة من قبل: " + paid.size());
         AlertDialog.Builder d = new AlertDialog.Builder(this).setTitle("🧮 " + head)
                 .setMessage((b.length() == 0 ? "علّم الإعلان «✅ انباع» واكتب بكم بعته، وأحسب لك العمولة هنا." : b.toString().trim()) + foot)
                 .setPositiveButton("تمام", null);
         if (!due.isEmpty()) {
-            d.setNeutralButton("💳 ادفع في حراج", (x, w) -> startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_OPEN, "https://haraj.com.sa/payment")));
+            String pay = "https://haraj.com.sa/commission.php";
+            for (Ad a : due) if (a.feeUrl.startsWith("http")) { pay = a.feeUrl; break; } // its own «دفع الرسوم» link
+            final String payUrl = pay;
+            d.setNeutralButton("💳 ادفع في حراج", (x, w) -> startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_OPEN, payUrl)));
             d.setNegativeButton("✅ دفعتها", (x, w) -> new AlertDialog.Builder(this).setTitle("✅ دفعت العمولة؟")
                     .setMessage(String.format(java.util.Locale.US, "أعلّم %d بيعة إنها مدفوعة (%,.2f ريال)؟", due.size(), sum))
                     .setPositiveButton("إيه دفعتها", (y, z) -> { for (Ad a : due) { a.feePaid = true; a.save(this); } Toast.makeText(this, "✅ علّمتها مدفوعة", Toast.LENGTH_SHORT).show(); })
@@ -411,6 +415,13 @@ public class MainActivity extends Activity {
         });
         box.addView(dd, full(this, 42, 6));
         box.addView(dpc, full(this, 42, 6));
+        // ✅ Haraj's pledge (1% fee, true information): his own promise — Nasher ticks it only if he says so here
+        box.addView(tv(this, "\n✅ تعهد حراج", 14, INK, true));
+        box.addView(tv(this, "حراج يطلب قبل كل إعلان تتعهد وتقسم بالله إنك تدفع رسوم ١٪ إذا انباع عن طريقه، وإن المعلومات صحيحة. إذا شغّلت هذا، ناشر يعلّم التعهد بدالك. وإذا طفّيته، تعلّمه أنت بيدك.", 12, MUTED, false));
+        Switch pledge = new Switch(this);
+        pledge.setText("✅ أوافق على التعهد، علّمه عني تلقائياً");
+        pledge.setChecked(Prefs.pledgeOk(this));
+        box.addView(pledge);
         // 🛰️ «وضع Claude» (temporary)
         box.addView(tv(this, "\n🛰️ وضع Claude (مؤقت)", 14, INK, true));
         box.addView(tv(this, "مفتاح GitHub: يخلي Claude يتحكم بمتصفح ناشر عن بعد عشان يتعلم صفحات حراج. يبقى في جوالك بس. تشغّله من زر «🛰️ شغّل وضع Claude» في المتصفح. امسحه بعد التجربة.", 12, MUTED, false));
@@ -435,6 +446,7 @@ public class MainActivity extends Activity {
                     Prefs.autoPublish(this, auto.isChecked());
                     Prefs.drop(this, drop.isChecked(), df[0], df[1]);
                     Prefs.ghToken(this, gh.getText().toString());
+                    Prefs.pledgeOk(this, pledge.isChecked());
                     if (self.isChecked() && Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this)) {
                         new AlertDialog.Builder(this).setTitle("🤖 يشتغل لحاله")
                                 .setMessage("عشان يفتح حراج بنفسه وقت الدورة، أندرويد يطلب إذن «الظهور فوق التطبيقات» لـ«ناشر».\n\nفعّله في الصفحة الجاية، وارجع.")

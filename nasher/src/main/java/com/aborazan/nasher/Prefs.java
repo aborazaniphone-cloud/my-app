@@ -103,6 +103,18 @@ final class Prefs {
     static String ghToken(Context c) { return sp(c).getString("ghToken", ""); }
     static void ghToken(Context c, String t) { sp(c).edit().putString("ghToken", t == null ? "" : t.trim()).apply(); }
 
+    /** ✅ he agreed once that Nasher ticks Haraj's pledge (1% fee, true information) for him. Off until he turns it on. */
+    static boolean pledgeOk(Context c) {
+        // a phone that already published with Nasher (it ticked the pledge before 3.2) keeps doing it
+        if (!sp(c).contains("pledgeOk")) return !Recipes.names(c).isEmpty();
+        return sp(c).getBoolean("pledgeOk", false);
+    }
+    static void pledgeOk(Context c, boolean v) { sp(c).edit().putBoolean("pledgeOk", v).apply(); }
+
+    /** 💬 the unread chats he was last told about (so the same ones don't ring again). */
+    static String lastUnread(Context c) { return sp(c).getString("lastUnread", ""); }
+    static void lastUnread(Context c, String v) { sp(c).edit().putString("lastUnread", v).apply(); }
+
     static long loginAt(Context c) { return sp(c).getLong("loginAt", 0); }
     static void loginAt(Context c, long t) { sp(c).edit().putLong("loginAt", t).apply(); }
 }

@@ -160,6 +160,7 @@
   }
   function isChecked(e) { return e.tagName == 'INPUT' ? e.checked : e.getAttribute('aria-checked') == 'true'; }
   async function tickPledge() {
+    try { if (!Nasher.pledgeOk()) { L('✋ التعهد ما علّمته — علّمه بنفسك، أو شغّل «أوافق على التعهد تلقائياً» في الإعدادات'); return false; } } catch (x) {}
     var n = 0, bs = pledgeBoxes();
     for (var i = 0; i < bs.length; i++) {
       var b = bs[i];
@@ -293,7 +294,13 @@
           if (x && x.length <= 40) crumbs.push(x);
         }
       }
-      Nasher.facts(JSON.stringify({ comments: m ? +m[1] : -1, notes: notes, notesUrl: notesUrl, crumbs: crumbs }));
+      var city = '', fee = '';
+      Array.prototype.forEach.call(document.querySelectorAll('a[href]'), function (a) {
+        var h = a.getAttribute('href') || '';
+        if (!city && /^\/city\//.test(h)) city = label(a);
+        if (!fee && /commission\.php\?postid=/.test(h)) fee = a.href;
+      });
+      Nasher.facts(JSON.stringify({ comments: m ? +m[1] : -1, notes: notes, notesUrl: notesUrl, crumbs: crumbs, city: city, feeUrl: fee }));
     } catch (e) { L('facts: ' + e); }
   }
 
@@ -315,6 +322,40 @@
     } catch (e) { Nasher.editOpened(false, String(e)); }
   }
 
+  // 📊 «عرض إحصائيات الإعلان»: views, impressions, contact taps, calls, chats, comments, likes
+  async function stats() {
+    try {
+      var b = clicks(/^عرض إحصائيات الإعلان$|^عرض احصائيات الاعلان$/, 30)[0];
+      if (!b) return;
+      await press(b, 'الإحصائيات');
+      var ok = await until(function () { return /ملخص الإحصائيات/.test(pageText()) ? 1 : null; }, 5000);
+      if (!ok) return;
+      await sleep(600);
+      var t = digits(pageText());
+      t = t.slice(t.indexOf('ملخص الإحصائيات'));
+      var names = { views: 'المشاهدات', shows: 'الظهور', taps: 'نقرات التواصل', calls: 'المكالمات', chats: 'المحادثات', comments: 'التعليقات', likes: 'الإعجابات' };
+      var out = {}, any = false;
+      Object.keys(names).forEach(function (k) {
+        var m = t.match(new RegExp('([\\d,]+)\\s*' + names[k]));
+        if (m) { out[k] = +m[1].replace(/,/g, ''); any = true; }
+      });
+      if (any) Nasher.stats(JSON.stringify(out));
+    } catch (e) { L('stats: ' + e); }
+  }
+
+  // 💬 /chat: the conversations under «غير مقروء»
+  async function unread() {
+    try {
+      var b = await until(function () { return clicks(/^غير مقروء$/, 12)[0]; }, 6000);
+      if (!b) { Nasher.unread('[]', 'ما لقيت «غير مقروء»'); return; }
+      await press(b, 'غير مقروء');
+      await sleep(2500);
+      var who = [];
+      Array.prototype.forEach.call(document.querySelectorAll('h2'), function (h) { if (vis(h) && label(h)) who.push(label(h).slice(0, 40)); });
+      Nasher.unread(JSON.stringify(who), '');
+    } catch (e) { Nasher.unread('[]', String(e)); }
+  }
+
   async function refresh() {
     try {
       facts();
@@ -326,11 +367,12 @@
         if (more) { await press(more, 'فتح الخيارات'); await sleep(800); b = clicks(/تحديث|رفع الإعلان/, 25)[0]; }
       }
       if (!b) { Nasher.refreshed('none', 'ما لقيت زر «تحديث» في صفحة الإعلان (تأكد إنك داخل بحسابك)'); return; }
-      if (b.disabled || (b.getAttribute && b.getAttribute('aria-disabled') == 'true')) { Nasher.refreshed('wait', 'زر التحديث مقفل الحين: «' + label(b) + '»'); return; }
+      if (b.disabled || (b.getAttribute && b.getAttribute('aria-disabled') == 'true')) { await stats(); Nasher.refreshed('wait', 'زر التحديث مقفل الحين: «' + label(b) + '»'); return; }
       await press(b, 'ضغط «' + label(b) + '»');
       await sleep(900);
       await confirmIfAsked(OK_WORDS);
       var v = await until(function () { var x = verdict(/تم التحديث|تم تحديث|تم رفع/); return x && x != before ? x : null; }, 6000);
+      await stats();
       if (v == 'ok') Nasher.refreshed('ok', 'تم التحديث');
       else if (v && v.indexOf('wait:') == 0) Nasher.refreshed('wait', v.slice(5));
       else Nasher.refreshed('pressed', 'ضغطت «تحديث» (حراج ما كتب رسالة تأكيد)');
@@ -583,6 +625,8 @@
       return '';
     }
     if (s.kind == 'check') {
+      // a pledge box: only with his «أوافق على التعهد» (⚙️) — else he ticks it himself and the steps wait
+      if (PLEDGE.test(s.name)) { try { if (!Nasher.pledgeOk()) return 'التعهد: علّمه بنفسك، أو شغّل «أوافق على التعهد» في الإعدادات'; } catch (x) {} }
       var c = await until(function () {
         return all().filter(function (x) {
           var box = (x.tagName == 'INPUT' && (x.type == 'checkbox' || x.type == 'radio')) || (x.getAttribute && x.getAttribute('role') == 'checkbox');
@@ -825,5 +869,5 @@
     } catch (e) { Nasher.adRead(JSON.stringify({ error: String(e), url: url })); }
   }
 
-  window.NS = { collectAds: collectAds, moreAds: moreAds, searchBox: searchBox, readAd: readAd, addVideo: addVideo, tickPledge: tickPledge, fill: fill, startAdd: startAdd, put: put, refresh: refresh, edit: edit, facts: facts, remove: remove, outline: outline, rcPeek: rcPeek, rcClick: rcClick, rcFill: rcFill, market: market, myAds: myAds, dump: dump, rec: rec, play: play };
+  window.NS = { collectAds: collectAds, moreAds: moreAds, searchBox: searchBox, readAd: readAd, addVideo: addVideo, tickPledge: tickPledge, fill: fill, startAdd: startAdd, put: put, refresh: refresh, edit: edit, facts: facts, remove: remove, stats: stats, unread: unread, outline: outline, rcPeek: rcPeek, rcClick: rcClick, rcFill: rcFill, market: market, myAds: myAds, dump: dump, rec: rec, play: play };
 })();

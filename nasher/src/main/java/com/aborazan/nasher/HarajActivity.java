@@ -1029,10 +1029,62 @@ public class HarajActivity extends Activity {
         expectAd = true; editPending = true;
         status.setText("💸 يفتح الإعلان ويضغط «تعديل»…");
         armTimeout(60_000, () -> { if (editPending) { editPending = false; status.setText("⚠️ صفحة التعديل ما فتحت — اضغط «تعديل» بنفسك، وبعدها «🤖 عبّي الإعلان»"); } });
-        web.loadUrl(a.harajUrl);
+        // Haraj's edit page has its own address: …/<number>/edit
+        String k = Ad.key(a.harajUrl);
+        if (k.matches("\\d{6,}")) { expectAd = false; web.loadUrl(HOME + k + "/edit"); }
+        else web.loadUrl(a.harajUrl);
     }
 
     // ------------------------------------------------------------------ what an ad's page shows: comments, section, Haraj's notifications
+
+    /** 📊 the ad's numbers, read right after its refresh. */
+    private void onStats(String json) {
+        try {
+            Ad a = "refresh".equals(job) && running && qi < queue.size() ? queue.get(qi) : Ad.get(this, adId);
+            if (a == null) return;
+            a.stats = new JSONObject(json);
+            a.statsAt = System.currentTimeMillis();
+            a.save(this);
+            note("📊 " + a.statsLine());
+        } catch (Exception e) { note("⛔ 📊 " + e); }
+    }
+
+    // ------------------------------------------------------------------ 💬 after a refresh round: unread chats in /chat
+
+    private Runnable afterChat;
+
+    private void checkChat(Runnable then) {
+        afterChat = then;
+        job = "chat";
+        status.setText("💬 يشيك على الرسائل…");
+        armTimeout(25_000, () -> onUnread("[]", "صفحة الرسائل ما فتحت"));
+        web.loadUrl(HOME + "chat");
+    }
+
+    private void onUnread(String json, String err) {
+        if (!"chat".equals(job)) return;
+        cancelTimeout();
+        job = "";
+        try {
+            JSONArray who = new JSONArray(json);
+            if (!err.isEmpty()) note("⚠️ 💬 " + err);
+            else if (who.length() == 0) { note("💬 ما فيه رسائل جديدة"); Prefs.lastUnread(this, ""); }
+            else {
+                StringBuilder n = new StringBuilder();
+                for (int i = 0; i < who.length(); i++) n.append(i == 0 ? "" : "، ").append(who.optString(i));
+                note("💬 رسائل ما قريتها من: " + n);
+                if (!n.toString().equals(Prefs.lastUnread(this))) {
+                    Reminder.notice(this, 960, "💬 عندك " + who.length() + (who.length() == 1 ? " محادثة" : " محادثات") + " ما قريتها في حراج",
+                            "من: " + n + "\nرد عليهم من داخل حراج: حراج يحظر اللي ما يرد على العملاء.",
+                            new Intent(this, HarajActivity.class).putExtra(EXTRA_OPEN, HOME + "chat").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    Prefs.lastUnread(this, n.toString());
+                }
+            }
+        } catch (Exception e) { note("⛔ 💬 " + e); }
+        Runnable t = afterChat;
+        afterChat = null;
+        if (t != null) t.run();
+    }
 
     private void onFacts(String json) {
         try {
@@ -1075,6 +1127,24 @@ public class HarajActivity extends Activity {
                 }
             }
             a.save(this);
+            // 📍 the city Haraj shows it in, against the one its description says
+            String hc = f.optString("city").trim();
+            if (!hc.isEmpty() && !hc.equals(a.hcity)) {
+                a.hcity = hc;
+                java.util.regex.Matcher mc = java.util.regex.Pattern.compile("المدينة\\s*[:：]\\s*([^\\n•]+)").matcher(a.body);
+                if (mc.find()) {
+                    String said = Checker.norm(mc.group(1)), real = Checker.norm(hc);
+                    if (!said.isEmpty() && !said.contains(real) && !real.contains(said)) {
+                        Reminder.notice(this, 950 + (int) (a.id % 1000), "📍 «" + a.title + "»: المدينة مختلفة",
+                                "حراج حاطه في «" + hc + "» والوصف يقول «" + mc.group(1).trim() + "». حراج يعتبرها معلومة خطأ — عدّل واحد منهم.",
+                                new Intent(this, HarajActivity.class).putExtra(EXTRA_OPEN, a.harajUrl).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                        note("📍 «" + a.title + "»: حراج «" + hc + "» والوصف «" + mc.group(1).trim() + "»");
+                    }
+                }
+                a.save(this);
+            }
+            String fu = f.optString("feeUrl");
+            if (fu.startsWith("http") && !fu.equals(a.feeUrl)) { a.feeUrl = fu; a.save(this); }
             // 🔔 Haraj's notifications (comments, messages, …) went up since last time
             int nt = f.optInt("notes", -1), last = Prefs.notes(this);
             if (nt >= 0) {
@@ -1109,6 +1179,10 @@ public class HarajActivity extends Activity {
         stopRun();
         Prefs.lastRefreshAll(this, System.currentTimeMillis());
         Drops.check(this);
+        checkChat(this::refreshSummary);
+    }
+
+    private void refreshSummary() {
         status.setText("🔄 خلص التحديث");
         String title = "🔄 خلص: ✅ " + okN + "  ⏳ " + waitN + "  ⛔ " + failN;
         buildChips();
@@ -1760,11 +1834,15 @@ public class HarajActivity extends Activity {
             web.postDelayed(() -> run("NS.market()"), 2500);
             return;
         }
+        if ("chat".equals(job)) {
+            if (url.contains("/chat")) web.postDelayed(() -> { if ("chat".equals(job)) run("NS.unread()"); }, 2500);
+            return;
+        }
         if ("edit".equals(job)) {
             Ad ea = Ad.get(this, adId);
             if (ea == null) return;
             if (expectAd && Ad.isAdUrl(url)) { expectAd = false; web.postDelayed(() -> run("NS.edit(" + adJson(ea) + ")"), 2500); }
-            else if (editPending && !Ad.isAdUrl(url)) web.postDelayed(() -> { if (editPending) run("NS.fill(" + adJson(ea) + ")"); }, 2500);
+            else if (editPending && (!Ad.isAdUrl(url) || url.contains("/edit"))) web.postDelayed(() -> { if (editPending) run("NS.fill(" + adJson(ea) + ")"); }, 2500);
             return;
         }
         if (expectAd && Ad.isAdUrl(url)) {
@@ -1852,6 +1930,9 @@ public class HarajActivity extends Activity {
             });
         }
         @JavascriptInterface public void facts(String json) { runOnUiThread(() -> onFacts(json)); }
+        @JavascriptInterface public boolean pledgeOk() { return Prefs.pledgeOk(HarajActivity.this); }
+        @JavascriptInterface public void stats(String json) { runOnUiThread(() -> onStats(json)); }
+        @JavascriptInterface public void unread(String json, String err) { runOnUiThread(() -> onUnread(json, err)); }
         @JavascriptInterface public void editOpened(boolean ok, String msg) {
             runOnUiThread(() -> {
                 note((ok ? "✏️ " : "⚠️ ") + msg);

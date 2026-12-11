@@ -34,6 +34,10 @@ final class Ad {
     long soldAt;
     boolean feePaid;         // 🧮 Haraj's 1% paid
     JSONObject sites = new JSONObject(); // 🌐 its link on the other sites (Sites.others): key → url; none = not up there
+    JSONObject stats = new JSONObject();  // 📊 Haraj's numbers at the last refresh: views, shows, taps, calls, chats, comments, likes
+    long statsAt;
+    String hcity = "";       // 📍 the city Haraj shows it in
+    String feeUrl = "";      // 🧮 its own «دفع الرسوم» link
     JSONObject siteSteps = new JSONObject(); // 🌐 the learnt steps it publishes with on the other sites: key → name
     final List<String> photos = new ArrayList<>();
 
@@ -66,6 +70,15 @@ final class Ad {
         url = url == null ? "" : url.trim();
         if ("haraj".equals(key)) { harajUrl = url; return; }
         try { if (url.isEmpty()) sites.remove(key); else sites.put(key, url); } catch (Exception ignored) {}
+    }
+
+    /** «👁 28 · 📣 38 · 👆 0 · 📞 0 · 💬 0 · ❤️ 1» — empty before the first read. */
+    String statsLine() {
+        if (stats.length() == 0) return "";
+        StringBuilder b = new StringBuilder();
+        String[][] k = {{"views", "👁"}, {"shows", "📣"}, {"taps", "👆"}, {"calls", "📞"}, {"chats", "💬"}, {"comments", "🗨️"}, {"likes", "❤️"}};
+        for (String[] x : k) if (stats.has(x[0])) b.append(b.length() == 0 ? "" : " · ").append(x[1]).append(' ').append(stats.optInt(x[0]));
+        return b.toString();
     }
 
     /** The learnt steps it publishes with on a site (Haraj: recipe). */
@@ -115,7 +128,8 @@ final class Ad {
                     .put("queuedAt", queuedAt).put("slot", slot)
                     .put("comments", comments).put("section", section).put("floor", floor).put("priceAt", priceAt)
                     .put("dropAskedAt", dropAskedAt).put("soldPrice", soldPrice).put("soldAt", soldAt).put("feePaid", feePaid)
-                    .put("sites", sites).put("siteSteps", siteSteps);
+                    .put("sites", sites).put("siteSteps", siteSteps)
+                    .put("stats", stats).put("statsAt", statsAt).put("hcity", hcity).put("feeUrl", feeUrl);
             JSONArray p = new JSONArray();
             for (String s : photos) p.put(s);
             j.put("photos", p);
@@ -150,6 +164,11 @@ final class Ad {
         a.feePaid = j.optBoolean("feePaid");
         JSONObject st = j.optJSONObject("sites");
         a.sites = st == null ? new JSONObject() : st;
+        JSONObject sx = j.optJSONObject("stats");
+        a.stats = sx == null ? new JSONObject() : sx;
+        a.statsAt = j.optLong("statsAt");
+        a.hcity = j.optString("hcity");
+        a.feeUrl = j.optString("feeUrl");
         JSONObject ss = j.optJSONObject("siteSteps");
         a.siteSteps = ss == null ? new JSONObject() : ss;
         JSONArray p = j.optJSONArray("photos");
