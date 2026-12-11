@@ -90,7 +90,7 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if (loginLine != null) loginLine.setText(Logins.line(this));
-        if (System.currentTimeMillis() - Prefs.loginAt(this) > 5 * 60_000) checkLogins();
+        // 🔑 no hidden check on every visit any more (it loaded a whole Haraj page behind and taps waited): «🔄 افحص الحين» only
         Drops.check(this);
         fillList();
         Updater.check(this, (code, name) -> {
@@ -203,7 +203,7 @@ public class MainActivity extends Activity {
             if (!a.photos.isEmpty()) {
                 ImageView iv = new ImageView(this);
                 iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                iv.setImageBitmap(thumb(a.photos.get(0)));
+                Thumbs.show(iv, a.photos.get(0), dp(this, 64));
                 iv.setBackground(round(this, PALE, 10));
                 iv.setClipToOutline(true);
                 LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(dp(this, 56), dp(this, 56));

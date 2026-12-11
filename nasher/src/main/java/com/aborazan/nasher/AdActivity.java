@@ -663,9 +663,7 @@ public class AdActivity extends Activity {
             FrameLayout fr = new FrameLayout(this);
             ImageView iv = new ImageView(this);
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            BitmapFactory.Options o = new BitmapFactory.Options();
-            o.inSampleSize = 4;
-            iv.setImageBitmap(BitmapFactory.decodeFile(ad.photos.get(i), o));
+            Thumbs.show(iv, ad.photos.get(i), dp(this, 86));
             iv.setBackground(round(this, PALE, 12));
             iv.setClipToOutline(true);
             fr.addView(iv, new FrameLayout.LayoutParams(dp(this, 86), dp(this, 86)));
