@@ -391,7 +391,7 @@ public class HarajActivity extends Activity {
         else if (buy != null) web.postDelayed(() -> startBuy(buy, buyCount), 800);
         else if (openUrl != null && openUrl.startsWith("http")) web.loadUrl(openUrl);
         else if (vid != 0) web.postDelayed(() -> startVideo(vid, false), 1500);
-        else if (teach != 0) startTeach(teach);
+        else if (teach != 0) startPublish(teach); // 3.8: no teaching — 🧠 publishes it
         else if (pub != 0) { if (clock) { autoMode = true; Reminder.cancelNotice(this, 4); } startPublish(pub); }
         else if (sold != 0) startSold(sold);
         else if (q != null) startMarket(i.getLongExtra(EXTRA_AD, 0), q);
@@ -695,6 +695,8 @@ public class HarajActivity extends Activity {
         if (a == null) return;
         adId = id; job = "publish"; filledOnce = false; photoArmed = false; photoNext = 0; videoGiven = false;
         lines.setLength(0);
+        // 3.8: Haraj is always 🧠 (he asked: no teaching, no old steps)
+        if (pubSite == Sites.HARAJ) { startSmart(a); return; }
         String rn = a.stepsFor(pubSite.key);
         JSONArray steps = Recipes.get(this, rn);
         if (steps != null && steps.length() > 0) {
@@ -1633,13 +1635,12 @@ public class HarajActivity extends Activity {
         if (autoMode) {
             Ad a = Ad.get(this, adId);
             endAuto("⛔ النشر التلقائي وقف\n«" + (a == null ? "" : a.title) + "» وقف عند الخطوة " + (i + 1) + ": " + step + " — " + why
-                    + "\nالإعلان باقي في الطابور. افتحه وانشره، أو علّمني الخطوات من جديد.", true);
+                    + "\nالإعلان باقي في الطابور. افتحه وانشره بنفسك، أو أرسل «📋 انسخ لـClaude».", true);
             return;
         }
         new AlertDialog.Builder(this).setTitle("⛔ النشر وقف")
-                .setMessage("وقف عند الخطوة " + (i + 1) + ": " + step + "\n" + why + "\n\nكمّل أنت من الصفحة، أو علّمني الخطوات من جديد (يمكن حراج غيّر شكله).")
+                .setMessage(why + "\n\nكمّل أنت من الصفحة، وأنا أحفظ رابط الإعلان وأرفع الفيديو بعد ما تنشر. وإذا تكرر، أرسل «📋 انسخ لـClaude».")
                 .setPositiveButton("أكمل أنا", (d, w) -> { filledOnce = true; buildChips(); })
-                .setNeutralButton("🎓 علّمني من جديد", (d, w) -> startTeach(adId))
                 .show();
         buildChips();
     }

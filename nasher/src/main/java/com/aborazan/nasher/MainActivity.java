@@ -35,6 +35,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         Buy.wipeOld(this);
         forgetGoneSites();
+        forgetSteps();
         getWindow().setStatusBarColor(GREEN);
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(CREAM);
@@ -138,6 +139,17 @@ public class MainActivity extends Activity {
                 })
                 .setPositiveButton("🔄 افحص الحين", (d, w) -> checkLogins())
                 .setNegativeButton("تمام", null).show();
+    }
+
+    /** 3.8: no teaching: the saved steps go (once), and no ad points at them. The pledge setting he had stays. */
+    private void forgetSteps() {
+        android.content.SharedPreferences sp = getSharedPreferences("nasher_once", MODE_PRIVATE);
+        if (sp.getBoolean("noSteps", false)) return;
+        // a phone that published with steps kept ticking the pledge by default: say so before the steps go
+        if (!getSharedPreferences("prefs", MODE_PRIVATE).contains("pledgeOk")) Prefs.pledgeOk(this, Prefs.pledgeOk(this));
+        for (String n : Recipes.names(this)) Recipes.delete(this, n);
+        for (Ad a : Ad.all(this)) if (a.recipe != null && !a.recipe.isEmpty()) { a.recipe = ""; a.save(this); }
+        sp.edit().putBoolean("noSteps", true).apply();
     }
 
     /** 3.0 is Haraj only: what 2.6–2.9 kept for the other sites goes (once). */
@@ -375,7 +387,7 @@ public class MainActivity extends Activity {
         box.addView(tv(this, "إذا طفّيته: يجيك تنبيه وقت كل دورة، وتضغطه فيشتغل وأنت تشوف.", 12, MUTED, false));
         // 📅 the publish queue
         box.addView(tv(this, "\n📅 طابور النشر", 14, INK, true));
-        box.addView(tv(this, "إعلان جديد واحد كل 24 ساعة من الطابور، بخطوات النشر المحفوظة، وبدون ما يسألك «أنشر؟».", 12, MUTED, false));
+        box.addView(tv(this, "إعلان جديد واحد كل 24 ساعة من الطابور، ناشر يعبّي نموذج حراج بنفسه، وبدون ما يسألك «أنشر؟».", 12, MUTED, false));
         final int[] ph = {Prefs.pubHour(this)};
         TextView pub = button(this, String.format(java.util.Locale.US, "ساعة النشر: %02d:00", ph[0]), PALE, INK, null);
         pub.setOnClickListener(v -> new TimePickerDialog(this, (tp, h, m) -> {
@@ -432,8 +444,7 @@ public class MainActivity extends Activity {
         trust.setText("🛰️ لا تسألني، وافق على كل ضغطات Claude");
         trust.setChecked(Prefs.rcTrust(this));
         box.addView(trust);
-        int nSteps = Recipes.names(this).size();
-        box.addView(button(this, "🧭 خطوات النشر المحفوظة (" + nSteps + ")", PALE, INK, v -> manageSteps()), full(this, 44, 12));
+        // 3.8: no saved steps to manage (teaching is gone)
         ScrollView sv = new ScrollView(this);
         sv.addView(box);
         new AlertDialog.Builder(this)

@@ -107,7 +107,7 @@ public class Reminder extends BroadcastReceiver {
         if (a == null) return;
         java.util.List<String> sites = Prefs.chainSites(c);
         if (false && sites.contains("haraj") && Recipes.get(c, a.recipe) == null) { // 3.4: 🧠 needs no learnt steps
-            notice(c, 6, "📅 «" + a.title + "» ينتظر في الطابور", "ما له خطوات نشر — افتحه وعلّمني الخطوات مرة وحدة",
+            notice(c, 6, "📅 «" + a.title + "» ينتظر في الطابور", "افتحه وانشره",
                     new Intent(c, AdActivity.class).putExtra("id", a.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return;
         }

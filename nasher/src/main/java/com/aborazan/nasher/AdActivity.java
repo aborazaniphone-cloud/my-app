@@ -121,6 +121,7 @@ public class AdActivity extends Activity {
         // 4) actions
         LinearLayout c4 = card(this);
         steps = button(this, "", PALE, INK, v -> chooseSteps(false));
+        steps.setVisibility(View.GONE); // 3.8: no teaching / saved steps
         c4.addView(steps, full(this, 42, 0));
         section = button(this, "", PALE, INK, v -> { save(false); pickSection(new java.util.ArrayList<>()); });
         c4.addView(section, full(this, 46, 8));
@@ -444,7 +445,7 @@ public class AdActivity extends Activity {
         showSteps();
         String first = MainActivity.when(Reminder.nextPublishTime(this));
         new AlertDialog.Builder(this).setTitle("📅 انضاف للطابور")
-                .setMessage("رقمه " + q.size() + " في الطابور.\n\nأول إعلان في الطابور ينشر " + first + "، وبعده واحد كل 24 ساعة.\n\nيتنشر " + (Recipes.get(this, ad.recipe) != null ? "بخطوات «" + ad.recipe + "»" : "في «" + Sections.text(Sections.of(this, ad)) + "»") + " وبدون ما يسألك."
+                .setMessage("رقمه " + q.size() + " في الطابور.\n\nأول إعلان في الطابور ينشر " + first + "، وبعده واحد كل 24 ساعة.\n\nيتنشر في «" + Sections.text(Sections.of(this, ad)) + "» وبدون ما يسألك."
                         + (Reminder.selfRunOk(this) ? "" : "\n\n🤖 «يشتغل لحاله» مطفي: بيجيك تنبيه وقت النشر وتضغطه."))
                 .setPositiveButton("تمام", null).show();
     }
@@ -464,6 +465,7 @@ public class AdActivity extends Activity {
     private void showSteps() {
         boolean has = Recipes.get(this, ad.recipe) != null;
         steps.setText(has ? "🧭 خطوات النشر: «" + ad.recipe + "»" : "🧭 بدون خطوات: ناشر يعبّي النموذج بنفسه");
+        steps.setVisibility(View.GONE);
         if (section != null) section.setText("📂 القسم: " + Sections.text(Sections.of(this, ad)) + (ad.hsec.isEmpty() ? " (اختيار ناشر)" : "") + "  ✏️");
         queueBtn.setVisibility(ad.posted() || ad.sold() ? View.GONE : View.VISIBLE);
         queueBtn.setText(ad.queued() ? "↩️ شيله من طابور النشر" : "📅 حطه في طابور النشر");
