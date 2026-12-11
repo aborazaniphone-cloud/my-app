@@ -36,6 +36,7 @@ final class Ad {
     JSONObject sites = new JSONObject(); // 🌐 its link on the other sites (Sites.others): key → url; none = not up there
     JSONObject stats = new JSONObject();  // 📊 Haraj's numbers at the last refresh: views, shows, taps, calls, chats, comments, likes
     long statsAt;
+    String hsec = "";        // 📂 the section path he picked by hand («كل الحراج ← اثاث ← مجالس ومفروشات»); "" = Nasher guesses
     String hcity = "";       // 📍 the city Haraj shows it in
     String feeUrl = "";      // 🧮 its own «دفع الرسوم» link
     JSONObject siteSteps = new JSONObject(); // 🌐 the learnt steps it publishes with on the other sites: key → name
@@ -129,7 +130,7 @@ final class Ad {
                     .put("comments", comments).put("section", section).put("floor", floor).put("priceAt", priceAt)
                     .put("dropAskedAt", dropAskedAt).put("soldPrice", soldPrice).put("soldAt", soldAt).put("feePaid", feePaid)
                     .put("sites", sites).put("siteSteps", siteSteps)
-                    .put("stats", stats).put("statsAt", statsAt).put("hcity", hcity).put("feeUrl", feeUrl);
+                    .put("stats", stats).put("statsAt", statsAt).put("hcity", hcity).put("feeUrl", feeUrl).put("hsec", hsec);
             JSONArray p = new JSONArray();
             for (String s : photos) p.put(s);
             j.put("photos", p);
@@ -168,6 +169,7 @@ final class Ad {
         a.stats = sx == null ? new JSONObject() : sx;
         a.statsAt = j.optLong("statsAt");
         a.hcity = j.optString("hcity");
+        a.hsec = j.optString("hsec");
         a.feeUrl = j.optString("feeUrl");
         JSONObject ss = j.optJSONObject("siteSteps");
         a.siteSteps = ss == null ? new JSONObject() : ss;

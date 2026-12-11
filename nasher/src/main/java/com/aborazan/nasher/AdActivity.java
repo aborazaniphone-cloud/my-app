@@ -122,6 +122,8 @@ public class AdActivity extends Activity {
         LinearLayout c4 = card(this);
         steps = button(this, "", PALE, INK, v -> chooseSteps(false));
         c4.addView(steps, full(this, 42, 0));
+        section = button(this, "", PALE, INK, v -> { save(false); pickSection(new java.util.ArrayList<>()); });
+        c4.addView(section, full(this, 46, 8));
         c4.addView(button(this, "🔍 افحص الإعلان", PALE, INK, v -> inspect()), full(this, 42, 8));
         c4.addView(button(this, Sites.many() ? "🚀 انشر في كل المواقع" : "🚀 انشر في حراج", GREEN, WHITE, v -> { if (Sites.many()) publishAll(); else publish(); }), full(this, 50, 8));
         queueBtn = button(this, "", GOLD, INK, v -> toggleQueue());
@@ -156,6 +158,26 @@ public class AdActivity extends Activity {
         showPhotos();
         showSteps();
         showVideo();
+    }
+
+    private TextView section;
+
+    /** 📂 his own section, a list at a time (Haraj's names); «🧠 خله على ناشر» goes back to the guess. */
+    private void pickSection(java.util.List<String> so) {
+        java.util.List<String> opts = Sections.under(this, so);
+        if (opts.isEmpty() && !so.isEmpty()) { ad.hsec = Sections.text(so); ad.save(this); showSteps(); return; }
+        java.util.List<String> shown = new java.util.ArrayList<>(opts);
+        if (so.size() >= 2) shown.add(0, "✅ " + so.get(so.size() - 1) + " (بدون تفصيل أكثر)");
+        AlertDialog.Builder d = new AlertDialog.Builder(this)
+                .setTitle(so.isEmpty() ? "📂 القسم" : "📂 " + Sections.text(so))
+                .setItems(shown.toArray(new String[0]), (x, w) -> {
+                    if (so.size() >= 2 && w == 0) { ad.hsec = Sections.text(so); ad.save(this); showSteps(); return; }
+                    java.util.List<String> next = new java.util.ArrayList<>(so);
+                    next.add(opts.get(so.size() >= 2 ? w - 1 : w));
+                    pickSection(next);
+                });
+        if (so.isEmpty()) d.setNegativeButton("🧠 خله على ناشر", (x, w) -> { ad.hsec = ""; ad.save(this); showSteps(); });
+        d.show();
     }
 
     private LinearLayout sitesBox;
@@ -406,7 +428,7 @@ public class AdActivity extends Activity {
                     .setPositiveButton("✏️ أعدّل", null).show();
             return;
         }
-        if (Recipes.get(this, ad.recipe) == null) {
+        if (false && Recipes.get(this, ad.recipe) == null) { // 3.4: 🧠 publishes without learnt steps
             new AlertDialog.Builder(this).setTitle("📅 الطابور يحتاج خطوات نشر")
                     .setMessage("الطابور ينشر لحاله، فلازم يكون للإعلان خطوات نشر محفوظة.\n\nاختر خطوات محفوظة، أو علّمني بإعلان تنشره أنت مرة وحدة.")
                     .setPositiveButton("🧭 اختر الخطوات", (d, w) -> chooseSteps(false))
@@ -422,15 +444,18 @@ public class AdActivity extends Activity {
         showSteps();
         String first = MainActivity.when(Reminder.nextPublishTime(this));
         new AlertDialog.Builder(this).setTitle("📅 انضاف للطابور")
-                .setMessage("رقمه " + q.size() + " في الطابور.\n\nأول إعلان في الطابور ينشر " + first + "، وبعده واحد كل 24 ساعة.\n\nيتنشر بخطوات «" + ad.recipe + "» وبدون ما يسألك."
+                .setMessage("رقمه " + q.size() + " في الطابور.\n\nأول إعلان في الطابور ينشر " + first + "، وبعده واحد كل 24 ساعة.\n\nيتنشر " + (Recipes.get(this, ad.recipe) != null ? "بخطوات «" + ad.recipe + "»" : "في «" + Sections.text(Sections.of(this, ad)) + "»") + " وبدون ما يسألك."
                         + (Reminder.selfRunOk(this) ? "" : "\n\n🤖 «يشتغل لحاله» مطفي: بيجيك تنبيه وقت النشر وتضغطه."))
                 .setPositiveButton("تمام", null).show();
     }
 
     private void openPublish() {
-        if (Recipes.get(this, ad.recipe) == null) {
-            if (Recipes.namesFor(this, Sites.HARAJ).isEmpty()) { startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_TEACH, ad.id)); return; }
-            chooseSteps(true);
+        // 3.4: no learnt steps needed — 🧠 Nasher fills Haraj's form itself, in the section shown above
+        if (Recipes.get(this, ad.recipe) == null && Sections.type(Sections.of(this, ad)) == 0) {
+            new AlertDialog.Builder(this).setTitle("🏠 العقار تنشره بنفسك")
+                    .setMessage("إعلانات العقار تطلب ترخيص الهيئة العامة للعقار وتحديد الموقع على الخريطة، فتنشرها أنت. أفتح لك «أضف عرض» في حراج.")
+                    .setPositiveButton("افتح", (d, w) -> startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_OPEN, HarajActivity.HOME + "post")))
+                    .setNegativeButton("إلغاء", null).show();
             return;
         }
         startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_PUBLISH, ad.id));
@@ -438,7 +463,8 @@ public class AdActivity extends Activity {
 
     private void showSteps() {
         boolean has = Recipes.get(this, ad.recipe) != null;
-        steps.setText(has ? "🧭 خطوات النشر: «" + ad.recipe + "»" : "🧭 خطوات النشر: ما اخترت");
+        steps.setText(has ? "🧭 خطوات النشر: «" + ad.recipe + "»" : "🧭 بدون خطوات: ناشر يعبّي النموذج بنفسه");
+        if (section != null) section.setText("📂 القسم: " + Sections.text(Sections.of(this, ad)) + (ad.hsec.isEmpty() ? " (اختيار ناشر)" : "") + "  ✏️");
         queueBtn.setVisibility(ad.posted() || ad.sold() ? View.GONE : View.VISIBLE);
         queueBtn.setText(ad.queued() ? "↩️ شيله من طابور النشر" : "📅 حطه في طابور النشر");
     }

@@ -705,8 +705,64 @@ public class HarajActivity extends Activity {
             web.loadUrl(pubSite.home);
             return;
         }
-        // no learnt steps yet: this first one is published while learning
+        // 3.4: no learnt steps — 🧠 fill Haraj's own form (the same for every type) by itself
+        if (pubSite == Sites.HARAJ) { startSmart(a); return; }
         startTeach(id);
+    }
+
+    // ------------------------------------------------------------------ 🧠 publish with no learnt steps
+
+    private boolean smart, smartStarted;
+
+    private void startSmart(Ad a) {
+        java.util.List<String> path = Sections.of(this, a);
+        int type = Sections.type(path);
+        if (type == 0) { // real estate: his own (license + map)
+            if (chain != null) { siteDone(false, "العقار تنشره بنفسك (ترخيص الهيئة والخريطة)"); return; }
+            if (autoMode) { endAuto("🏠 «" + a.title + "» عقار — تنشره بنفسك", true); return; }
+            status.setText("🏠 العقار تنشره بنفسك"); web.loadUrl(HOME + "post"); return;
+        }
+        smart = true; smartStarted = false;
+        playSteps = new JSONArray();
+        try { playSteps.put(new JSONObject().put("kind", "click").put("text", "🧠 تعبئة نموذج حراج")); } catch (Exception ignored) {}
+        playNext = 0; playing = true; published = false; photosGiven = false;
+        note("🧠 أنشر «" + a.title + "» بدون خطوات — القسم: " + Sections.text(path));
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        armTimeout(150_000, () -> playStopped(0, "النموذج ما خلص خلال دقيقتين ونص"));
+        buildChips();
+        web.loadUrl(HOME + "post");
+    }
+
+    private void smartGo() {
+        Ad a = Ad.get(this, adId);
+        if (a == null || !playing || !smart) return;
+        java.util.List<String> path = Sections.of(this, a);
+        JSONArray p = new JSONArray();
+        for (String x : path) p.put(x);
+        run("NS.smartPost(" + adJson(a) + "," + Sections.type(path) + "," + p + ")");
+    }
+
+    private void onSmartReady(boolean ok, String msg) {
+        if (!playing || !smart) return;
+        note((ok ? "🧠 " : "⚠️ ") + msg);
+        if (!ok) { playStopped(0, msg); return; }
+        cancelTimeout();
+        Runnable go = () -> {
+            published = true;
+            Ad p = Ad.get(this, adId);
+            if (p != null && p.queued()) { p.status = Ad.POSTED; p.save(this); }
+            Prefs.lastPublish(this, System.currentTimeMillis());
+            armTimeout(40_000, () -> { if (playing) { stopPlay(); smart = false; note("⚠️ انشر بس ما شفت صفحة الإعلان — احفظ رابطه بـ«🔗»"); if (chain != null) siteDone(true, "انشر — بس رابطه ما انحفظ"); else if (autoMode) endAuto("📣 نشرت «" + (p == null ? "" : p.title) + "» (رابطه ما انحفظ)", true); buildChips(); } });
+            run("NS.smartSubmit()");
+        };
+        if (Prefs.autoPublish(this) || autoMode || chain != null) { go.run(); return; }
+        status.setText("✋ جاهز للنشر");
+        new AlertDialog.Builder(this).setTitle("🚀 جاهز، أنشر؟")
+                .setMessage(msg + "\n\nراجع الإعلان في الصفحة لو تبي، وبعدها «انشر».")
+                .setCancelable(false)
+                .setPositiveButton("انشر", (d, w) -> go.run())
+                .setNegativeButton("أراجع وأنشر بنفسي", (d, w) -> { stopPlay(); smart = false; filledOnce = true; note("✋ وقفت قبل النشر — اضغط «إنشاء الإعلان» بنفسك"); buildChips(); })
+                .show();
     }
 
     /** The ad as the page script needs it. */
@@ -1602,6 +1658,7 @@ public class HarajActivity extends Activity {
 
     private void stopPlay() {
         playing = false;
+        smart = false;
         cancelTimeout();
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
@@ -1824,6 +1881,10 @@ public class HarajActivity extends Activity {
             web.postDelayed(() -> run("NS.addVideo()"), 2500);
             return;
         }
+        if (playing && smart) {
+            if (!smartStarted && url.contains("/post")) { smartStarted = true; web.postDelayed(this::smartGo, 2500); }
+            return;
+        }
         if (playing) { web.postDelayed(this::playFrom, 1500); return; }
         if (pendingAdd && "publish".equals(job)) {
             pendingAdd = false;
@@ -1931,6 +1992,7 @@ public class HarajActivity extends Activity {
             });
         }
         @JavascriptInterface public void facts(String json) { runOnUiThread(() -> onFacts(json)); }
+        @JavascriptInterface public void smartReady(boolean ok, String msg) { runOnUiThread(() -> onSmartReady(ok, msg)); }
         @JavascriptInterface public boolean pledgeOk() { return Prefs.pledgeOk(HarajActivity.this); }
         @JavascriptInterface public void stats(String json) { runOnUiThread(() -> onStats(json)); }
         @JavascriptInterface public void unread(String json, String err) { runOnUiThread(() -> onUnread(json, err)); }

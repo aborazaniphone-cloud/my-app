@@ -229,6 +229,82 @@
     } catch (e) { L('⛔ ' + e); Nasher.filled(0, '⛔ ' + e); }
   }
 
+  // ---------------------------------------------------------------- 🧠 publish with no learnt steps (3.4)
+  // «أضف عرض» → its type → the pledge (only with his ✅ in ⚙️) → photos → the one form every type shares:
+  // title, section ▸ subsection ▸ sub-subsection (Haraj's own lists), phone, price, details. Stops before «إنشاء الإعلان».
+  function sSay(m) { L('🧠 ' + m); }
+  function secButtons() {
+    var t = document.querySelector('input[placeholder*="هوندا"]');
+    return Array.prototype.filter.call(document.querySelectorAll('button[id^="headlessui-listbox-button"]'), function (b) { return t && (t.compareDocumentPosition(b) & 4); });
+  }
+  async function sChoose(i, want) {
+    var b = secButtons()[i];
+    if (!b) return 'no-list';
+    if (clean(label(b)) == clean(want)) return 'ok';
+    b.click(); await sleep(800);
+    var o = Array.prototype.filter.call(document.querySelectorAll('[role=option]'), function (x) { return clean(x.innerText) == clean(want); })[0];
+    if (!o) { try { document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); } catch (x) {} return 'no-option'; }
+    o.click(); await sleep(1000);
+    return 'ok';
+  }
+  async function smartPost(ad, type, path) {
+    try {
+      var t0 = Date.now();
+      while (Date.now() - t0 < 60000) {
+        var txt = pageText();
+        if (/عرض غير مكتمل/.test(txt)) { var no = clicks(/^لا$/, 6)[0]; if (no) { await press(no, 'أبدأ إعلان جديد'); await sleep(1500); continue; } }
+        var pick = document.querySelector('[data-testid="post-type-' + type + '"]');
+        if (pick) { await press(pick, 'النوع'); await sleep(1500); continue; }
+        var boxes = Array.prototype.filter.call(document.querySelectorAll('input[type=checkbox][name^=agree]'), function (x) { return !x.checked; });
+        if (/إتفاقية الرسوم|اتفاقية الرسوم/.test(txt) && boxes.length) {
+          var ok = false; try { ok = Nasher.pledgeOk(); } catch (x) {}
+          if (!ok) { Nasher.smartReady(false, 'التعهد: علّمه بنفسك واضغط «إستمرار»، أو شغّل «أوافق على التعهد» في الإعدادات'); return; }
+          for (var k = 0; k < boxes.length; k++) { await press(boxes[k], 'التعهد'); await sleep(300); }
+        }
+        if (/تحميل الصور/.test(txt) && !document.querySelector('input[placeholder*="هوندا"]')) {
+          var up = await uploadPhotos();
+          if (up > 0) { sSay('رفعت ' + up + ' صورة'); await sleep(2500 + 1500 * up); }
+        }
+        var go = clicks(/^إستمرار\s*»?$|^استمرار\s*»?$/, 8)[0];
+        if (go && !document.querySelector('input[placeholder*="هوندا"]')) { await press(go, 'إستمرار'); await sleep(1800); continue; }
+        if (document.querySelector('input[placeholder*="هوندا"]')) break;
+        await sleep(1000);
+      }
+      var title = document.querySelector('input[placeholder*="هوندا"]');
+      if (!title) { Nasher.smartReady(false, 'ما وصلت لنموذج الإعلان'); return; }
+      setVal(title, ad.title); await sleep(300);
+      // the sections: Haraj's own names, one list after the other
+      for (var i = 0; i < path.length; i++) {
+        var r = await sChoose(i, path[i]);
+        if (r != 'ok') { Nasher.smartReady(false, 'ما قدرت أختار القسم «' + path[i] + '» — اختره بنفسك'); return; }
+      }
+      // price: its switch opens the box
+      if (ad.price) {
+        var priceBox = field('price');
+        if (!priceBox) {
+          var lab = Array.prototype.filter.call(document.querySelectorAll('label'), function (l) { return /تحديد السعر/.test(l.innerText || ''); })[0];
+          var sw = lab && Array.prototype.filter.call(document.querySelectorAll('[role=switch]'), function (x) { return lab.compareDocumentPosition(x) & 4; })[0];
+          if (sw && sw.getAttribute('aria-checked') != 'true') { sw.click(); await sleep(700); }
+          priceBox = field('price');
+        }
+        if (priceBox) setVal(priceBox, ad.price);
+        else sSay('ما لقيت خانة السعر — السعر في الوصف');
+      }
+      var det = document.querySelector('textarea');
+      if (det) setVal(det, ad.body);
+      await sleep(800);
+      var make = clicks(/^إنشاء\s*(اﻹعلان|الإعلان|الاعلان)$/, 30)[0] || Array.prototype.filter.call(document.querySelectorAll('button[type=submit]'), function (b) { return /إنشاء/.test(b.innerText || ''); })[0];
+      if (!make) { Nasher.smartReady(false, 'ما لقيت زر «إنشاء الإعلان»'); return; }
+      if (make.disabled) { Nasher.smartReady(false, 'زر «إنشاء الإعلان» مقفل — باقي خانة ناقصة، شيك عليها'); return; }
+      Nasher.smartReady(true, 'عبّيت كل شي: ' + path.join(' ← '));
+    } catch (e) { Nasher.smartReady(false, String(e)); }
+  }
+  async function smartSubmit() {
+    var make = clicks(/^إنشاء\s*(اﻹعلان|الإعلان|الاعلان)$/, 30)[0] || Array.prototype.filter.call(document.querySelectorAll('button[type=submit]'), function (b) { return /إنشاء/.test(b.innerText || ''); })[0];
+    if (!make) { Nasher.smartReady(false, 'ما لقيت زر «إنشاء الإعلان»'); return; }
+    await press(make, 'إنشاء الإعلان');
+  }
+
   // from any Haraj page to the «add an ad» page
   async function startAdd() {
     var b = clicks(/^(\+\s*)?(أضف|اضف|إضافة|اضافة)\s*(إعلان|اعلان|عرض)|^(أعلن|اعلن)( الآن)?$|^(إعلان|عرض) جديد$/)[0];
@@ -869,5 +945,5 @@
     } catch (e) { Nasher.adRead(JSON.stringify({ error: String(e), url: url })); }
   }
 
-  window.NS = { collectAds: collectAds, moreAds: moreAds, searchBox: searchBox, readAd: readAd, addVideo: addVideo, tickPledge: tickPledge, fill: fill, startAdd: startAdd, put: put, refresh: refresh, edit: edit, facts: facts, remove: remove, stats: stats, unread: unread, outline: outline, rcPeek: rcPeek, rcClick: rcClick, rcFill: rcFill, market: market, myAds: myAds, dump: dump, rec: rec, play: play };
+  window.NS = { collectAds: collectAds, moreAds: moreAds, searchBox: searchBox, readAd: readAd, addVideo: addVideo, tickPledge: tickPledge, fill: fill, startAdd: startAdd, put: put, refresh: refresh, edit: edit, facts: facts, remove: remove, stats: stats, unread: unread, smartPost: smartPost, smartSubmit: smartSubmit, outline: outline, rcPeek: rcPeek, rcClick: rcClick, rcFill: rcFill, market: market, myAds: myAds, dump: dump, rec: rec, play: play };
 })();
