@@ -294,7 +294,7 @@ public class MainActivity extends Activity {
             }), full(this, 38, 6));
         }
         if (!item) {
-            ArrayList<String> got = ShopBubble.deletable(this, e), ppl = ShopBubble.deletablePeople(e);
+            ArrayList<String> got = ShopBubble.deletable(this, e), ppl = ShopBubble.deletablePeople(this, e);
             if (!got.isEmpty() || !ppl.isEmpty()) {
                 long left = e.lastPublished + ShopBubble.DELETE_WINDOW - System.currentTimeMillis();
                 if (left > 0) {

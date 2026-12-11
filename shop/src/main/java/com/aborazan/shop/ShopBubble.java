@@ -470,10 +470,16 @@ public class ShopBubble extends AccessibilityService {
         return out;
     }
 
-    /** People ("p:<number>") this offer went to. */
-    static ArrayList<String> deletablePeople(Data.Entry e) {
+    /** People ("p:<number>") this offer went to — never your own number: your chat is where forwarding starts from. */
+    static ArrayList<String> deletablePeople(android.content.Context c, Data.Entry e) {
         ArrayList<String> out = new ArrayList<>();
-        for (String k : e.doneGroups) if (k.startsWith("p:") && k.length() > 4) out.add(k);
+        String me = Publish.myNum(c);
+        for (String k : e.doneGroups) {
+            if (!k.startsWith("p:") || k.length() <= 4) continue;
+            String num = k.substring(2).replace("+", "");
+            if (!me.isEmpty() && (num.equals(me) || num.endsWith(me.length() > 9 ? me.substring(me.length() - 9) : me))) continue;
+            out.add(k);
+        }
         return out;
     }
 
