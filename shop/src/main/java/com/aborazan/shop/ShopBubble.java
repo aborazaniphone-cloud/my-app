@@ -462,7 +462,7 @@ public class ShopBubble extends AccessibilityService {
     private final ArrayList<String> dQueue = new ArrayList<>(), dMissed = new ArrayList<>();
 
     /** Groups (from your list) that this offer went to. */
-    static ArrayList<String> deletable(Context c, Data.Entry e) {
+    static ArrayList<String> deletable(android.content.Context c, Data.Entry e) {
         ArrayList<String> out = new ArrayList<>();
         for (String g : Data.groups(c)) if (e.doneGroups.contains(g)) out.add(g);
         return out;
@@ -477,7 +477,7 @@ public class ShopBubble extends AccessibilityService {
         return loose(e.desc);
     }
 
-    static void delStart(Context c, Data.Entry e, ArrayList<String> groups) {
+    static void delStart(android.content.Context c, Data.Entry e, ArrayList<String> groups) {
         ShopBubble b = instance;
         if (b == null) return;
         b.h.post(() -> {
