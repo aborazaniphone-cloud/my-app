@@ -383,10 +383,11 @@
     Nasher.myAds(JSON.stringify(out));
   }
   // the page as lines: [n] 👁 tag#id name=…[type]{role} «text» ph=«…» — n is what 🛰️ «click/fill n» means
-  var rcEls = [];
+  // kept on the page itself: the script is put in again with each call, the numbers must survive that
+  function rcList() { return window.__rcEls || (window.__rcEls = []); }
   function outline() {
     var o = ['URL ' + location.href, 'TITLE ' + clean(document.title).slice(0, 80)], seen = 0;
-    rcEls = [];
+    var rcEls = window.__rcEls = [];
     all().forEach(function (e) {
       if (seen > 1200) return;
       try {
@@ -419,7 +420,7 @@
 
   // ---------------------------------------------------------------- 🛰️ Claude's remote control (only while he turned it on)
   function rcFind(c) {
-    if (c.n != null && rcEls[c.n]) return rcEls[c.n];
+    if (c.n != null && rcList()[c.n]) return rcList()[c.n];
     if (c.sel) { try { var q = document.querySelector(c.sel); if (q) return q; } catch (x) {} }
     if (c.text) {
       var want = clean(c.text), best = null;

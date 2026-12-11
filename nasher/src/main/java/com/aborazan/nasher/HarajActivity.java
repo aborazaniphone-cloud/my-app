@@ -584,17 +584,17 @@ public class HarajActivity extends Activity {
                 web.evaluateJavascript("window.scrollBy(0," + c.optInt("y", 600) + ")", v -> web.postDelayed(() -> rcOutline(o -> rcFinish(id, "نزلت\n```\n" + o + "\n```", false)), 800));
                 break;
             case "fill":
-                web.evaluateJavascript("NS.rcFill(JSON.parse(" + cj + ")).then(function(r){Nasher.rcDone(" + JSONObject.quote(id) + ",r)})", null);
+                web.evaluateJavascript(withNs("NS.rcFill(JSON.parse(" + cj + ")).then(function(r){Nasher.rcDone(" + JSONObject.quote(id) + ",r)})"), null);
                 break;
             case "click":
-                web.evaluateJavascript("NS.rcPeek(JSON.parse(" + cj + "))", v -> {
+                web.evaluateJavascript(withNs("NS.rcPeek(JSON.parse(" + cj + "))"), v -> {
                     try {
                         JSONObject pk = new JSONObject(rcStr(v));
                         if (!pk.optBoolean("ok")) { rcFinish(id, "⛔ " + pk.optString("why"), false); return; }
                         String lb = pk.optString("label");
                         Runnable go = () -> {
                             rcWaiting = null; rcAfterLoad = id;
-                            web.evaluateJavascript("NS.rcClick(JSON.parse(" + cj + ")).then(function(r){setTimeout(function(){Nasher.rcDone(" + JSONObject.quote(id) + ",r)},2500)})", null);
+                            web.evaluateJavascript(withNs("NS.rcClick(JSON.parse(" + cj + ")).then(function(r){setTimeout(function(){Nasher.rcDone(" + JSONObject.quote(id) + ",r)},2500)})"), null);
                             web.postDelayed(() -> rcLoadedLate(id), 20_000);
                         };
                         if (RC_RISKY.matcher(lb).find()) rcAsk("يبي يضغط «" + lb + "»", go, id); else go.run();
@@ -603,7 +603,7 @@ public class HarajActivity extends Activity {
                 break;
             case "js": {
                 String code = c.optString("code");
-                Runnable go = () -> web.evaluateJavascript(code, v -> web.postDelayed(() -> rcFinish(id, "```\n" + rcStr(v) + "\n```", false), 300));
+                Runnable go = () -> web.evaluateJavascript(withNs(code), v -> web.postDelayed(() -> rcFinish(id, "```\n" + rcStr(v) + "\n```", false), 300));
                 if (java.util.regex.Pattern.compile("click|submit|dispatchEvent|\\.value\\s*=|fetch\\(|XMLHttpRequest|location|\\.remove\\(|innerHTML\\s*=").matcher(code).find())
                     rcAsk("يبي يشغّل كود يغيّر في الصفحة:\n" + (code.length() > 300 ? code.substring(0, 300) + "…" : code), go, id);
                 else go.run();
@@ -652,7 +652,7 @@ public class HarajActivity extends Activity {
     private void rcLoadedLate(String id) { if (id.equals(rcAfterLoad)) rcFinish(id, "⚠️ ما خلص التحميل — هذا اللي فيها الحين", true); }
 
     private void rcOutline(java.util.function.Consumer<String> then) {
-        web.evaluateJavascript("(function(){try{return NS.outline()}catch(e){return 'URL '+location.href+'\\n(NS ما جهز: '+e+')'}})()", v -> then.accept(rcStr(v)));
+        web.evaluateJavascript(withNs("(function(){try{return NS.outline()}catch(e){return 'URL '+location.href+'\\n(NS ما جهز: '+e+')'}})()"), v -> then.accept(rcStr(v)));
     }
 
     /** evaluateJavascript's answer (JSON) as plain text. */
@@ -1801,6 +1801,19 @@ public class HarajActivity extends Activity {
     }
 
     private String helpers;
+    /** The page script, then a call: what evaluateJavascript gets (NS is only there after it). */
+    private String withNs(String call) {
+        if (helpers == null) {
+            try (java.io.InputStream in = getAssets().open("haraj.js")) {
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[8192]; int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                helpers = out.toString("UTF-8");
+            } catch (Exception e) { note("⛔ " + e); return call; }
+        }
+        return helpers + "\n;" + call;
+    }
+
     private void run(String call) {
         if (helpers == null) {
             try (java.io.InputStream in = getAssets().open("haraj.js")) {
