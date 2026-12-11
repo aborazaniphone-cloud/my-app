@@ -247,6 +247,34 @@
     o.click(); await sleep(1000);
     return 'ok';
   }
+  // Arabic one way, for matching an option's name to the ad's words
+  function sNorm(t) {
+    return digits(String(t || '')).replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').toLowerCase();
+  }
+  // how much the ad says this option: a year must be in it as is; words of 2+ letters (with or without «ال»)
+  function sScore(name, said) {
+    var n = sNorm(name), sc = 0;
+    if (/^(19|20)\d\d$/.test(n)) return new RegExp('(^|\\D)' + n + '(\\D|$)').test(said) ? 3 : 0;
+    n.split(/[^\u0600-\u06FFa-z0-9]+/).forEach(function (w) {
+      w = w.replace(/^ال/, '');
+      if (w.length < 2 || /^(و|في|من|مع|الكل|اخرى|أخرى)$/.test(w)) return;
+      if (new RegExp('(^|[^\u0600-\u06FFa-z0-9])(ال|و|بال)?' + w + '([^\u0600-\u06FFa-z0-9]|$)').test(said)) sc++;
+    });
+    return sc;
+  }
+  // he picks list k himself (it was «الكل» or the name wasn't there): wait for him, up to 3 minutes
+  async function sWaitHim(k, msg) {
+    try { Nasher.smartWait(msg); } catch (x) {}
+    var t0 = Date.now();
+    while (Date.now() - t0 < 180000) {
+      await sleep(1000);
+      var b = secButtons()[k];
+      if (b && !/^(الكل|كل الموديلات|اختر)$/.test(clean(label(b))) && !document.querySelector('[role=listbox]')) { sSay('تمام، أكمل'); await sleep(800); return true; }
+    }
+    Nasher.smartReady(false, 'ما اخترت القسم خلال ٣ دقايق');
+    return false;
+  }
+
   async function smartPost(ad, type, path) {
     try {
       var t0 = Date.now();
@@ -265,7 +293,7 @@
           var up = await uploadPhotos();
           if (up > 0) { sSay('رفعت ' + up + ' صورة'); await sleep(2500 + 1500 * up); }
         }
-        var go = clicks(/^إستمرار\s*»?$|^استمرار\s*»?$/, 8)[0];
+        var go = clicks(/^إستمرار\s*»?$|^استمرار\s*»?$/, 20)[0];
         if (go && !document.querySelector('input[placeholder*="هوندا"]')) { await press(go, 'إستمرار'); await sleep(1800); continue; }
         if (document.querySelector('input[placeholder*="هوندا"]')) break;
         await sleep(1000);
@@ -276,7 +304,22 @@
       // the sections: Haraj's own names, one list after the other
       for (var i = 0; i < path.length; i++) {
         var r = await sChoose(i, path[i]);
-        if (r != 'ok') { Nasher.smartReady(false, 'ما قدرت أختار القسم «' + path[i] + '» — اختره بنفسك'); return; }
+        if (r != 'ok' && !(await sWaitHim(i, 'اختر «' + path[i] + '» بنفسك، وأكمل أنا'))) return;
+      }
+      // the lists after it (a 4th section, a car's model, its year): the option the ad's words say, else he picks
+      for (var k = path.length; k < 6; k++) {
+        await sleep(600);
+        var bs = secButtons();
+        if (k >= bs.length) break;
+        if (!/^(الكل|كل الموديلات|اختر)$/.test(clean(label(bs[k])))) continue;
+        bs[k].click(); await sleep(800);
+        var opts = Array.prototype.filter.call(document.querySelectorAll('[role=option]'), function (x) { return !/^(الكل|كل الموديلات)$/.test(clean(x.innerText)); });
+        var best = null, bestS = 0, said = sNorm(ad.title + ' ' + ad.title + ' ' + ad.body);
+        opts.forEach(function (o) { var sc = sScore(clean(o.innerText), said); if (sc > bestS) { bestS = sc; best = o; } });
+        if (best) { sSay('اخترت «' + clean(best.innerText) + '»'); best.click(); await sleep(1000); continue; }
+        try { document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); } catch (x) {}
+        await sleep(400);
+        if (!(await sWaitHim(k, 'اختر «' + clean(label(bs[k])) + '» في القائمة رقم ' + (k + 1) + ' بنفسك، وأكمل أنا'))) return;
       }
       // price: its switch opens the box
       if (ad.price) {

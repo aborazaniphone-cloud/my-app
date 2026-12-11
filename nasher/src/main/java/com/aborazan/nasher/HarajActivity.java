@@ -822,6 +822,8 @@ public class HarajActivity extends Activity {
                     note("✅ انحفظ رابط الإعلان");
                     job = ""; adId = 0;
                     buildChips();
+                    // a new ad he finished by hand: its video goes up too, the same as when Nasher presses «إنشاء»
+                    if (fresh && pubSite == Sites.HARAJ && a.hasVideo()) { long vid = a.id; web.postDelayed(() -> startVideo(vid, false), 2500); }
                 })
                 .setNegativeButton("لا", null)
                 .show();
@@ -1993,6 +1995,14 @@ public class HarajActivity extends Activity {
         }
         @JavascriptInterface public void facts(String json) { runOnUiThread(() -> onFacts(json)); }
         @JavascriptInterface public void smartReady(boolean ok, String msg) { runOnUiThread(() -> onSmartReady(ok, msg)); }
+        @JavascriptInterface public void smartWait(String msg) {
+            runOnUiThread(() -> {
+                if (!playing || !smart) return;
+                status.setText("✋ " + msg);
+                note("✋ " + msg);
+                armTimeout(240_000, () -> playStopped(0, "ما اخترت القسم خلال ٣ دقايق"));
+            });
+        }
         @JavascriptInterface public boolean pledgeOk() { return Prefs.pledgeOk(HarajActivity.this); }
         @JavascriptInterface public void stats(String json) { runOnUiThread(() -> onStats(json)); }
         @JavascriptInterface public void unread(String json, String err) { runOnUiThread(() -> onUnread(json, err)); }
