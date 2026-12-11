@@ -85,7 +85,7 @@ public class ShopBubble extends AccessibilityService {
 
     /** The user can hide the bubble; it still comes back by itself while an offer is being posted to groups. */
     private boolean shouldShow() {
-        if (Publish.selecting || Publish.active(this)) return true;
+        if (Publish.selecting || Publish.active(this) || dStage != D_OFF) return true;
         return Data.prefs(this).getBoolean("bubbleShow", true) && !hiddenForNow;
     }
 
@@ -456,7 +456,9 @@ public class ShopBubble extends AccessibilityService {
 
     static final long DELETE_WINDOW = 60L * 3_600_000L;
     private static final int D_OFF = 0, D_OPEN = 1, D_FIND = 2, D_DEL = 3, D_CONFIRM = 4;
-    private int dStage, dTries, dScrolls, dOk;
+    private int dStage, dTries, dScrolls, dOk, dTyped, dWord;
+    private boolean dOpened;
+    private String dLastSeen = "";
     private long dUntil;
     private String dPost = "", dFp = "";
     private final ArrayList<String> dQueue = new ArrayList<>(), dMissed = new ArrayList<>();
@@ -506,14 +508,15 @@ public class ShopBubble extends AccessibilityService {
 
     private void delNext(boolean back) {
         if (dQueue.isEmpty()) { delDone(); return; }
-        dStage = D_OPEN; dTries = 0; dScrolls = 0;
-        dUntil = System.currentTimeMillis() + 50_000;
-        if (bubble != null) { bubble.setText("🗑️\n" + dQueue.size()); bubble.setTextSize(13); }
+        dStage = D_OPEN; dTries = 0; dScrolls = 0; dTyped = 0; dWord = -1; dOpened = false; dLastSeen = "";
+        dUntil = System.currentTimeMillis() + 70_000;
+        paintBubble();
         if (back) performGlobalAction(GLOBAL_ACTION_BACK);
         String key = dQueue.get(0);
         if (key.startsWith("p:")) {
             // a person: straight into the chat by number, no searching
             h.postDelayed(() -> {
+                if (dStage == D_OFF || dQueue.isEmpty() || !dQueue.get(0).equals(key)) return; // stopped meanwhile
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://api.whatsapp.com/send?phone=" + key.substring(2)))
                             .setPackage(Data.waPkg(this)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -533,6 +536,23 @@ public class ShopBubble extends AccessibilityService {
         dMissed.add(g);
         Journal.w(this, "❌ «" + label(g) + "» " + why);
         delNext(true);
+    }
+
+    /** For the log: the first few chat names the search shows right now. */
+    private String resultsSeen(AccessibilityNodeInfo r) {
+        ArrayList<AccessibilityNodeInfo> rows = resultRows(r);
+        if (rows.isEmpty()) return "ما طلع شي";
+        ArrayList<String> names = new ArrayList<>();
+        for (int i = 0; i < rows.size() && i < 4; i++) names.add(rowTitle(rows.get(i)));
+        return "شفت: " + String.join(" | ", names);
+    }
+
+    /** Tapping the red 🗑️ bubble: stop now, say what was done so far. */
+    private void delStop() {
+        for (String k : dQueue) dMissed.add(k);
+        dQueue.clear();
+        Journal.w(this, "⏹ وقفت الحذف بطلبك");
+        delDone();
     }
 
     private void delDone() {
@@ -593,34 +613,64 @@ public class ShopBubble extends AccessibilityService {
 
             if (dStage == D_OPEN) {
                 if (inChat(r)) {
-                    if (sameName(chatTitle(), norm(g))) {
-                        Journal.w(ShopBubble.this, "📂 فتحت «" + g + "»");
+                    String title = chatTitle();
+                    if (dOpened || sameName(title, norm(g))) {
+                        Journal.w(ShopBubble.this, "📂 دخلت «" + g + "»" + (title.isEmpty() || sameName(title, norm(g)) ? "" : " (فوق مكتوب: " + title + ")"));
                         dStage = D_FIND; dTries = 0; dScrolls = 0;
                         h.postDelayed(this, 1200);
-                    } else { performGlobalAction(GLOBAL_ACTION_BACK); h.postDelayed(this, 1000); }
+                    } else {
+                        Journal.w(ShopBubble.this, "↩️ كنت في «" + title + "» — أرجع للقائمة");
+                        performGlobalAction(GLOBAL_ACTION_BACK);
+                        h.postDelayed(this, 1000);
+                    }
+                    return;
+                }
+                if (dOpened) { // tapped the group, waiting for its chat to open
+                    if (++dTries > 6) { dOpened = false; dTries = 0; }
+                    h.postDelayed(this, 800);
                     return;
                 }
                 AccessibilityNodeInfo field = searchField(r);
                 if (field == null) {
                     AccessibilityNodeInfo icon = searchIcon(r);
-                    if (icon != null) tap(icon);
+                    if (icon != null) { if (dTries == 0) Journal.w(ShopBubble.this, "🔍 أفتح البحث"); tap(icon); }
                     else if (++dTries % 4 == 0) performGlobalAction(GLOBAL_ACTION_BACK);
+                    dTries++;
                     h.postDelayed(this, 1000);
                     return;
                 }
-                String want = typeable(g);
-                CharSequence now = field.getText();
-                if (now == null || !now.toString().equals(want)) {
-                    Bundle b = new Bundle();
-                    b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, want);
-                    field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
-                    h.postDelayed(this, 1400);
-                    return;
+                CharSequence cur = field.getText();
+                // whatever is typed now: is the group in the results?
+                if (cur != null && cur.length() > 0) {
+                    AccessibilityNodeInfo row = findRow(r, g);
+                    if (row != null) {
+                        Journal.w(ShopBubble.this, "✅ طلع «" + g + "» بعد ما كتبت «" + cur + "» — أدخله");
+                        tap(row);
+                        dOpened = true; dTries = 0;
+                        h.postDelayed(this, 1500);
+                        return;
+                    }
                 }
-                AccessibilityNodeInfo row = findRow(r, g);
-                if (row != null) { tap(row); h.postDelayed(this, 1800); return; }
-                if (++dTries > 6) { delMiss("ما لقيته في البحث"); return; }
-                h.postDelayed(this, 900);
+                // type more: letter by letter, then word by word
+                String want = typeable(g);
+                String next = null;
+                if (dTyped < want.length()) {
+                    dTyped = dTyped == 0 ? Math.min(2, want.length()) : dTyped + 1;
+                    next = want.substring(0, dTyped);
+                    if (dTyped == want.length()) Journal.w(ShopBubble.this, "⌨️ كتبت «" + want + "» كامل — " + resultsSeen(r));
+                } else {
+                    String[] words = want.split("\\s+");
+                    java.util.Arrays.sort(words, (a, b) -> b.length() - a.length());
+                    if (++dWord < words.length && words[dWord].length() >= 2) {
+                        next = words[dWord];
+                        Journal.w(ShopBubble.this, "⌨️ أجرب كلمة «" + next + "»");
+                    }
+                }
+                if (next == null) { delMiss("ما طلع في البحث — " + resultsSeen(r)); return; }
+                Bundle b = new Bundle();
+                b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, next);
+                field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+                h.postDelayed(this, dWord >= 0 ? 1500 : 700);
                 return;
             }
 
@@ -1452,7 +1502,13 @@ public class ShopBubble extends AccessibilityService {
         g.setColor(pub ? OK : GOLD);
         g.setStroke(px(3), GREEN);
         bubble.setBackground(g);
-        if (collecting && !pub) {
+        if (dStage != D_OFF) {
+            g.setColor(0xFFC0392B);
+            bubble.setBackground(g);
+            bubble.setText("🗑️\n" + dQueue.size());
+            bubble.setTextSize(13);
+            bubble.setTextColor(WHITE);
+        } else if (collecting && !pub) {
             g.setColor(0xFF3B82F6);
             bubble.setBackground(g);
             bubble.setText("👆\n" + collected);
@@ -1555,6 +1611,7 @@ public class ShopBubble extends AccessibilityService {
 
     private void showPanel() {
         if (collecting) { stopCollecting(); return; }
+        if (dStage != D_OFF) { delStop(); return; }
         ArrayList<Data.Entry> items = Data.load(this, Data.ITEMS), posts = Data.load(this, Data.POSTS);
         DisplayMetrics dm = getResources().getDisplayMetrics();
 
