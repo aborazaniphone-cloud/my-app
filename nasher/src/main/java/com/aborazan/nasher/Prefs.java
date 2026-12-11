@@ -115,6 +115,10 @@ final class Prefs {
     static String lastUnread(Context c) { return sp(c).getString("lastUnread", ""); }
     static void lastUnread(Context c, String v) { sp(c).edit().putString("lastUnread", v).apply(); }
 
+    /** 🛰️ «لا تسألني»: Claude's clicks go ahead without «أسمح؟» (he turns it on while it learns). */
+    static boolean rcTrust(Context c) { return sp(c).getBoolean("rcTrust", false); }
+    static void rcTrust(Context c, boolean v) { sp(c).edit().putBoolean("rcTrust", v).apply(); }
+
     static long loginAt(Context c) { return sp(c).getLong("loginAt", 0); }
     static void loginAt(Context c, long t) { sp(c).edit().putLong("loginAt", t).apply(); }
 }

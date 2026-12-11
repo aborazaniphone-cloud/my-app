@@ -471,7 +471,7 @@ public class HarajActivity extends Activity {
     private final java.util.ArrayDeque<JSONObject> rcQueue = new java.util.ArrayDeque<>();
     private final java.util.concurrent.ExecutorService rcNet = java.util.concurrent.Executors.newSingleThreadExecutor();
     private static final java.util.regex.Pattern RC_RISKY = java.util.regex.Pattern.compile(
-            "نشر|أنشر|انشر|حذف|احذف|إرسال|ارسال|أرسل|ارسل|إرسل|دفع|ادفع|حفظ|احفظ|تأكيد|أكد|اكد|موافق|تحديث|بيع|شراء|اشتر|إلغاء|الغاء|تسجيل خروج|تسجيل الخروج|submit|publish|post|delete|remove|pay|send|save|confirm|update|logout",
+            "نشر|أنشر|انشر|حذف|احذف|إرسال|ارسال|أرسل|ارسل|إرسل|دفع|ادفع|حفظ|احفظ|تأكيد|أكد|اكد|موافق|تحديث|إلغاء|الغاء|تسجيل خروج|تسجيل الخروج|submit|publish|post|delete|remove|pay|send|save|confirm|update|logout",
             java.util.regex.Pattern.CASE_INSENSITIVE);
     private final Runnable rcPoll = new Runnable() { @Override public void run() { rcFetch(); } };
 
@@ -615,6 +615,7 @@ public class HarajActivity extends Activity {
 
     /** Something that changes his account: he says yes on the phone first (3 minutes, else no). */
     private void rcAsk(String what, Runnable go, String id) {
+        if (Prefs.rcTrust(this)) { note("🛰️ " + what.split("\n")[0] + " — موافق (من الإعدادات)"); go.run(); return; }
         final boolean[] done = {false};
         AlertDialog d = new AlertDialog.Builder(this).setTitle("🛰️ Claude " + what.split("\n")[0])
                 .setMessage(what + "\n\nهذا ممكن يغيّر شي في حسابك. أسمح له؟")

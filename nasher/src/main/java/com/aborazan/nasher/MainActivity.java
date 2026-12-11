@@ -428,6 +428,10 @@ public class MainActivity extends Activity {
         EditText gh = input(this, Prefs.ghToken(this), "github_pat_…", false);
         gh.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         box.addView(gh);
+        Switch trust = new Switch(this);
+        trust.setText("🛰️ لا تسألني، وافق على كل ضغطات Claude");
+        trust.setChecked(Prefs.rcTrust(this));
+        box.addView(trust);
         int nSteps = Recipes.names(this).size();
         box.addView(button(this, "🧭 خطوات النشر المحفوظة (" + nSteps + ")", PALE, INK, v -> manageSteps()), full(this, 44, 12));
         ScrollView sv = new ScrollView(this);
@@ -447,6 +451,7 @@ public class MainActivity extends Activity {
                     Prefs.drop(this, drop.isChecked(), df[0], df[1]);
                     Prefs.ghToken(this, gh.getText().toString());
                     Prefs.pledgeOk(this, pledge.isChecked());
+                    Prefs.rcTrust(this, trust.isChecked());
                     if (self.isChecked() && Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this)) {
                         new AlertDialog.Builder(this).setTitle("🤖 يشتغل لحاله")
                                 .setMessage("عشان يفتح حراج بنفسه وقت الدورة، أندرويد يطلب إذن «الظهور فوق التطبيقات» لـ«ناشر».\n\nفعّله في الصفحة الجاية، وارجع.")
