@@ -83,13 +83,30 @@ public class MainActivity extends Activity {
 
     private Button updateBar;
 
-    /** «🗑️ احذفه من الجروبات»: the bubble opens each group that got this offer and deletes it for everyone. */
+    /** «🗑️ احذفه»: from the groups, the people, or all of them? */
+    private void chooseDelete(Data.Entry e, ArrayList<String> groups, ArrayList<String> ppl) {
+        ArrayList<String> labels = new ArrayList<>();
+        ArrayList<ArrayList<String>> picks = new ArrayList<>();
+        if (!groups.isEmpty()) { labels.add("👥 الجروبات (" + groups.size() + ")"); picks.add(groups); }
+        if (!ppl.isEmpty()) { labels.add("👤 الأفراد (" + ppl.size() + ")"); picks.add(ppl); }
+        if (!groups.isEmpty() && !ppl.isEmpty()) {
+            ArrayList<String> all = new ArrayList<>(groups);
+            all.addAll(ppl);
+            labels.add("🌐 الجميع (" + all.size() + ")");
+            picks.add(all);
+        }
+        new AlertDialog.Builder(this).setTitle("🗑️ تحذف «" + e.title + "» من وين؟")
+                .setItems(labels.toArray(new String[0]), (d, w) -> deleteFromGroups(e, picks.get(w)))
+                .setNegativeButton("إلغاء", null).show();
+    }
+
+    /** The bubble opens each chat (group or person) that got this offer and deletes it for everyone. */
     private void deleteFromGroups(Data.Entry e, ArrayList<String> groups) {
         if (!bubbleOn()) { Toast.makeText(this, "فعّل الفقاعة أول", Toast.LENGTH_LONG).show(); return; }
         if (Publish.active(this)) { Toast.makeText(this, "وقّف النشر أول", Toast.LENGTH_LONG).show(); return; }
         if (e.desc.trim().isEmpty()) { Toast.makeText(this, "العرض ما فيه كلام — ما أقدر أميّز رسالته في الجروب", Toast.LENGTH_LONG).show(); return; }
         new AlertDialog.Builder(this).setTitle("🗑️ حذف «" + e.title + "»")
-                .setMessage("الفقاعة بتفتح " + groups.size() + " جروب واحد واحد، وتحذف العرض «حذف لدى الجميع».\n\n"
+                .setMessage("الفقاعة بتفتح " + groups.size() + " محادثة وحدة وحدة، وتحذف العرض «حذف لدى الجميع».\n\n"
                         + "لا تلمس الشاشة لين تخلص. العرض اللي في محادثتك يبقى.")
                 .setPositiveButton("احذف", (d, w) -> ShopBubble.delStart(this, e, groups))
                 .setNegativeButton("إلغاء", null).show();
@@ -277,13 +294,15 @@ public class MainActivity extends Activity {
             }), full(this, 38, 6));
         }
         if (!item) {
-            ArrayList<String> got = ShopBubble.deletable(this, e);
-            if (!got.isEmpty()) {
+            ArrayList<String> got = ShopBubble.deletable(this, e), ppl = ShopBubble.deletablePeople(e);
+            if (!got.isEmpty() || !ppl.isEmpty()) {
                 long left = e.lastPublished + ShopBubble.DELETE_WINDOW - System.currentTimeMillis();
                 if (left > 0) {
                     long hrs = Math.max(1, left / 3_600_000L);
-                    c.addView(button(this, "🗑️ احذفه من الجروبات (" + got.size() + ") — باقي " + hrs + " ساعة", 0xFFF6DADA, 0xFF8A2020,
-                            v -> deleteFromGroups(e, got)), full(this, 40, 6));
+                    String what = (got.isEmpty() ? "" : got.size() + " جروب") + (!got.isEmpty() && !ppl.isEmpty() ? " + " : "")
+                            + (ppl.isEmpty() ? "" : ppl.size() + " شخص");
+                    c.addView(button(this, "🗑️ احذفه (" + what + ") — باقي " + hrs + " ساعة", 0xFFF6DADA, 0xFF8A2020,
+                            v -> chooseDelete(e, got, ppl)), full(this, 40, 6));
                 }
             }
         }

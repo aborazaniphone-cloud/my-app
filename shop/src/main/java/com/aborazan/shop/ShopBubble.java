@@ -468,6 +468,18 @@ public class ShopBubble extends AccessibilityService {
         return out;
     }
 
+    /** People ("p:<number>") this offer went to. */
+    static ArrayList<String> deletablePeople(Data.Entry e) {
+        ArrayList<String> out = new ArrayList<>();
+        for (String k : e.doneGroups) if (k.startsWith("p:") && k.length() > 4) out.add(k);
+        return out;
+    }
+
+    /** What the log shows for a queue entry: the group name, or the person's name and number. */
+    private String label(String key) {
+        return key.startsWith("p:") ? "👤 " + Publish.nameOf(this, key) + " (+" + key.substring(2) + ")" : key;
+    }
+
     /** The offer's first line, loosened: how its message is recognised in a group. */
     private static String fingerprint(Data.Entry e) {
         for (String line : e.desc.split("\n")) {
@@ -483,7 +495,7 @@ public class ShopBubble extends AccessibilityService {
         b.h.post(() -> {
             b.dQueue.clear(); b.dQueue.addAll(groups); b.dMissed.clear();
             b.dPost = e.id; b.dFp = fingerprint(e); b.dOk = 0;
-            Journal.w(b, "━━ 🗑️ أحذف «" + e.title + "» من " + groups.size() + " جروب");
+            Journal.w(b, "━━ 🗑️ أحذف «" + e.title + "» من " + groups.size() + " محادثة");
             try {
                 Intent i = b.getPackageManager().getLaunchIntentForPackage(Data.waPkg(b));
                 if (i != null) b.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -498,6 +510,20 @@ public class ShopBubble extends AccessibilityService {
         dUntil = System.currentTimeMillis() + 50_000;
         if (bubble != null) { bubble.setText("🗑️\n" + dQueue.size()); bubble.setTextSize(13); }
         if (back) performGlobalAction(GLOBAL_ACTION_BACK);
+        String key = dQueue.get(0);
+        if (key.startsWith("p:")) {
+            // a person: straight into the chat by number, no searching
+            h.postDelayed(() -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://api.whatsapp.com/send?phone=" + key.substring(2)))
+                            .setPackage(Data.waPkg(this)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (Exception ex) { Journal.w(this, "❌ ما انفتحت محادثة " + label(key)); }
+                dStage = D_FIND;
+            }, back ? 900 : 0);
+            h.removeCallbacks(del);
+            h.postDelayed(del, 3000);
+            return;
+        }
         h.removeCallbacks(del);
         h.postDelayed(del, 1500);
     }
@@ -505,7 +531,7 @@ public class ShopBubble extends AccessibilityService {
     private void delMiss(String why) {
         String g = dQueue.remove(0);
         dMissed.add(g);
-        Journal.w(this, "❌ «" + g + "» " + why);
+        Journal.w(this, "❌ «" + label(g) + "» " + why);
         delNext(true);
     }
 
@@ -513,7 +539,9 @@ public class ShopBubble extends AccessibilityService {
         dStage = D_OFF;
         h.removeCallbacks(del);
         paintBubble();
-        String msg = "🗑️ انحذف من " + dOk + " جروب" + (dMissed.isEmpty() ? "" : "، وما قدرت في " + dMissed.size() + ": " + String.join("، ", dMissed));
+        ArrayList<String> missed = new ArrayList<>();
+        for (String k : dMissed) missed.add(label(k));
+        String msg = "🗑️ انحذف من " + dOk + (dMissed.isEmpty() ? "" : "، وما قدرت في " + dMissed.size() + ": " + String.join("، ", missed));
         Journal.w(this, "🏁 " + msg);
         toast(msg);
     }
@@ -642,7 +670,7 @@ public class ShopBubble extends AccessibilityService {
                     Data.Entry e = null;
                     for (Data.Entry x : Data.load(ShopBubble.this, Data.POSTS)) if (x.id.equals(dPost)) e = x;
                     if (e != null) { e.doneGroups.remove(g); Data.put(ShopBubble.this, Data.POSTS, e); }
-                    Journal.w(ShopBubble.this, "✅ انحذف من «" + g + "»");
+                    Journal.w(ShopBubble.this, "✅ انحذف من «" + label(g) + "»");
                     dQueue.remove(0);
                     h.postDelayed(() -> delNext(true), 1500);
                     return;
