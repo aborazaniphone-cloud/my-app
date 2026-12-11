@@ -27,9 +27,11 @@ final class Logins {
     }
 
     private static final String JS = "(function(){try{var t=(document.body&&document.body.innerText)||'';"
+            + "var all=(document.body&&document.body.textContent)||'';"
+            // signed in only on hard proof: a «sign out» somewhere in the page (menus included, even hidden)
+            + "var i=/تسجيل الخروج|تسجيل خروج|\\bLog ?out\\b|\\bSign ?out\\b/i.test(all);"
             + "var o=/تسجيل الدخول|تسجيل دخول|سجل دخول|سجّل دخول|دخول\\s*\\/\\s*تسجيل|تسجيل\\s*\\/\\s*دخول|\\bLog ?in\\b|\\bSign ?in\\b/i.test(t);"
-            + "var i=/تسجيل الخروج|تسجيل خروج|حسابي|إعلاناتي|اعلاناتي|\\bLog ?out\\b|\\bSign ?out\\b|My ads/i.test(t);"
-            + "return i&&!o?'in':o&&!i?'out':'?';}catch(e){return '?';}})()";
+            + "return i?'in':o?'out':'?';}catch(e){return '?';}})()";
 
     private static boolean busy;
 
@@ -67,7 +69,8 @@ final class Logins {
                             if (answered[0] || idx[0] != mine) return;
                             answered[0] = true;
                             String x = r == null ? "" : r.replace("\"", "");
-                            Prefs.login(a, site.key, "in".equals(x) ? 1 : "out".equals(x) ? 0 : -1);
+                            // a sure answer replaces his own; «can't tell» keeps what he said
+                            if ("in".equals(x) || "out".equals(x)) Prefs.login(a, site.key, "in".equals(x) ? 1 : 0);
                             if (each != null) each.run();
                             idx[0]++;
                             h.post(next[0]);
@@ -78,7 +81,6 @@ final class Logins {
             h.postDelayed(() -> { // a site that doesn't answer in 20 s: can't tell
                 if (answered[0] || idx[0] != mine) return;
                 answered[0] = true;
-                Prefs.login(a, site.key, -1);
                 if (each != null) each.run();
                 idx[0]++;
                 h.post(next[0]);

@@ -382,30 +382,83 @@
     });
     Nasher.myAds(JSON.stringify(out));
   }
+  // the page as lines: [n] 👁 tag#id name=…[type]{role} «text» ph=«…» — n is what 🛰️ «click/fill n» means
+  var rcEls = [];
+  function outline() {
+    var o = ['URL ' + location.href, 'TITLE ' + clean(document.title).slice(0, 80)], seen = 0;
+    rcEls = [];
+    all().forEach(function (e) {
+      if (seen > 1200) return;
+      try {
+        var tg = String(e.tagName || '').toLowerCase();
+        var role = e.getAttribute && e.getAttribute('role');
+        var want = /^(button|a|input|textarea|select|label|h1|h2|h3|img)$/.test(tg) || role || e.isContentEditable;
+        if (!want) return;
+        var t = clean(e.innerText || e.value || (e.getAttribute && (e.getAttribute('aria-label') || e.getAttribute('alt'))) || e.placeholder || '').slice(0, 60);
+        var id = e.id ? '#' + e.id : '';
+        var nm = e.name ? ' name=' + e.name : '';
+        if (!t && !id && tg != 'input' && tg != 'textarea' && tg != 'select') return;
+        var r = rect(e);
+        var v = (r.width > 0 && r.height > 0) ? (r.top < innerHeight && r.bottom > 0 ? '👁' : '↕') : '∅';
+        var ty = (typeof e.type == 'string' && e.type) ? '[' + e.type + ']' : '';
+        var ph = e.placeholder ? ' ph=«' + clean(e.placeholder).slice(0, 30) + '»' : '';
+        var hr = tg == 'a' && e.getAttribute('href') ? ' →' + String(e.getAttribute('href')).slice(0, 80) : '';
+        var val = (tg == 'input' || tg == 'textarea' || tg == 'select') && e.value ? ' =«' + clean(e.value).slice(0, 40) + '»' : '';
+        var dis = e.disabled ? ' (disabled)' : '';
+        rcEls.push(e);
+        o.push('[' + (rcEls.length - 1) + '] ' + v + ' ' + tg + id + nm + ty + (role ? '{' + role + '}' : '') + ' «' + t + '»' + ph + val + hr + dis);
+        seen++;
+      } catch (x) {}
+    });
+    return o.join('\n');
+  }
+
   function dump() {
-    try {
-      var o = ['URL ' + location.href], seen = 0;
+    try { Nasher.page(outline()); } catch (e) { L('⛔ ' + e); }
+  }
+
+  // ---------------------------------------------------------------- 🛰️ Claude's remote control (only while he turned it on)
+  function rcFind(c) {
+    if (c.n != null && rcEls[c.n]) return rcEls[c.n];
+    if (c.sel) { try { var q = document.querySelector(c.sel); if (q) return q; } catch (x) {} }
+    if (c.text) {
+      var want = clean(c.text), best = null;
       all().forEach(function (e) {
-        if (seen > 1200) return;
-        try {
-          var tg = String(e.tagName || '').toLowerCase();
-          var role = e.getAttribute && e.getAttribute('role');
-          var want = /^(button|a|input|textarea|select|label|h1|h2|h3)$/.test(tg) || role || e.isContentEditable;
-          if (!want) return;
-          var t = clean(e.innerText || e.value || (e.getAttribute && e.getAttribute('aria-label')) || e.placeholder || '').slice(0, 60);
-          var id = e.id ? '#' + e.id : '';
-          var nm = e.name ? ' name=' + e.name : '';
-          if (!t && !id && tg != 'input' && tg != 'textarea') return;
-          var r = rect(e);
-          var v = (r.width > 0 && r.height > 0) ? (r.top < innerHeight && r.bottom > 0 ? '👁' : '↕') : '∅';
-          var ty = (typeof e.type == 'string' && e.type) ? '[' + e.type + ']' : '';
-          var ph = e.placeholder ? ' ph=«' + clean(e.placeholder).slice(0, 30) + '»' : '';
-          o.push(v + ' ' + tg + id + nm + ty + (role ? '{' + role + '}' : '') + ' «' + t + '»' + ph);
-          seen++;
-        } catch (x) {}
+        if (best || !vis(e)) return;
+        var l = label(e);
+        if (l == want && (clickable(e) || /^(a|button|input|label|select|textarea)$/i.test(e.tagName))) best = e;
       });
-      Nasher.page(o.join('\n'));
-    } catch (e) { L('⛔ ' + e); }
+      if (!best) all().forEach(function (e) { if (!best && vis(e) && clickable(e) && label(e).indexOf(want) >= 0 && label(e).length <= want.length + 20) best = e; });
+      return best;
+    }
+    return null;
+  }
+  // what a click would press: its words (Java asks him first when they change something)
+  function rcPeek(c) {
+    var e = rcFind(c);
+    if (!e) return JSON.stringify({ ok: false, why: 'ما لقيت العنصر' });
+    return JSON.stringify({ ok: true, label: (label(e) || e.value || e.getAttribute('aria-label') || e.tagName).slice(0, 80), tag: e.tagName });
+  }
+  async function rcClick(c) {
+    var e = rcFind(c);
+    if (!e) return 'ما لقيت العنصر';
+    try { e.scrollIntoView({ block: 'center' }); } catch (x) {}
+    await sleep(300);
+    await press(e, '🛰️ ' + label(e));
+    return 'ضغطت «' + label(e).slice(0, 60) + '»';
+  }
+  async function rcFill(c) {
+    var e = rcFind(c);
+    if (!e) return 'ما لقيت الخانة';
+    try { e.scrollIntoView({ block: 'center' }); e.focus(); } catch (x) {}
+    if (e.tagName == 'SELECT') {
+      var ok = false;
+      Array.prototype.forEach.call(e.options, function (o) { if (!ok && (o.value == c.value || clean(o.text) == clean(c.value))) { e.value = o.value; ok = true; } });
+      e.dispatchEvent(new Event('change', { bubbles: true }));
+      return ok ? 'اخترت «' + c.value + '»' : 'ما فيه خيار «' + c.value + '»';
+    }
+    setVal(e, c.value);
+    return 'كتبت في الخانة';
   }
 
   // ---------------------------------------------------------------- 🎓 learn the steps once (he publishes by hand, this watches)
@@ -771,5 +824,5 @@
     } catch (e) { Nasher.adRead(JSON.stringify({ error: String(e), url: url })); }
   }
 
-  window.NS = { collectAds: collectAds, moreAds: moreAds, searchBox: searchBox, readAd: readAd, addVideo: addVideo, tickPledge: tickPledge, fill: fill, startAdd: startAdd, put: put, refresh: refresh, edit: edit, facts: facts, remove: remove, market: market, myAds: myAds, dump: dump, rec: rec, play: play };
+  window.NS = { collectAds: collectAds, moreAds: moreAds, searchBox: searchBox, readAd: readAd, addVideo: addVideo, tickPledge: tickPledge, fill: fill, startAdd: startAdd, put: put, refresh: refresh, edit: edit, facts: facts, remove: remove, outline: outline, rcPeek: rcPeek, rcClick: rcClick, rcFill: rcFill, market: market, myAds: myAds, dump: dump, rec: rec, play: play };
 })();

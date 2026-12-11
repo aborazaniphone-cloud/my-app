@@ -99,6 +99,10 @@ final class Prefs {
     /** 🔑 1 = signed in, 0 = not, -1 = can't tell / not checked. */
     static int login(Context c, String key) { return sp(c).getInt("login_" + key, -1); }
     static void login(Context c, String key, int v) { sp(c).edit().putInt("login_" + key, v).apply(); }
+    /** 🛰️ his GitHub key for «وضع Claude» (on this phone only). */
+    static String ghToken(Context c) { return sp(c).getString("ghToken", ""); }
+    static void ghToken(Context c, String t) { sp(c).edit().putString("ghToken", t == null ? "" : t.trim()).apply(); }
+
     static long loginAt(Context c) { return sp(c).getLong("loginAt", 0); }
     static void loginAt(Context c, long t) { sp(c).edit().putLong("loginAt", t).apply(); }
 }

@@ -114,6 +114,7 @@ public class HarajActivity extends Activity {
                 showStatus(url, true);
                 CookieManager.getInstance().flush();
                 pageReady(url);
+                rcPageLoaded();
                 Sites.Site st = Sites.of(url);
                 if (st != chipSite) { chipSite = st; buildChips(); } // «🔗 اربطه بإعلان» on the other sites
             }
@@ -346,6 +347,7 @@ public class HarajActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (rcOn) rcStop("📱 ⏹ ناشر انقفل");
         web.removeCallbacks(progressTick);
         if (inBack) {
             web.removeCallbacks(ticker);
@@ -409,6 +411,7 @@ public class HarajActivity extends Activity {
     private void buildChips() {
         chips.removeAllViews();
         chips.addView(chip("⬅️ رجوع لناشر", GOLD, v -> backToApp()));
+        if (!Prefs.ghToken(this).isEmpty()) chips.addView(chip(rcOn ? "⏹ وقّف وضع Claude" : "🛰️ شغّل وضع Claude", rcOn ? GOLD : PALE, v -> rcToggle()));
         Sites.Site here = Sites.of(web.getUrl());
         if (here != null && here != Sites.HARAJ && !busy() && !recording) {
             // another site: its own buttons, not Haraj's
@@ -436,7 +439,7 @@ public class HarajActivity extends Activity {
         chips.addView(chip("💰 اقرأ الأسعار هنا", PALE, v -> { job = "market"; run("NS.market()"); }));
         chips.addView(chip("📥 خذ إعلاناتي من الصفحة", PALE, v -> run("NS.myAds()")));
         chips.addView(chip("🏠 حراج", PALE, v -> web.loadUrl(HOME)));
-        chips.addView(chip("🌐 المواقع", PALE, v -> pickSite()));
+        if (Sites.many()) chips.addView(chip("🌐 المواقع", PALE, v -> pickSite()));
         chips.addView(chip("📋 انسخ لـClaude", PALE, v -> run("NS.dump()")));
     }
 
@@ -456,6 +459,206 @@ public class HarajActivity extends Activity {
         }
         if (isTaskRoot()) startActivity(new Intent(this, MainActivity.class));
         finish();
+    }
+
+    // ------------------------------------------------------------------ 🛰️ «وضع Claude» (temporary): Claude drives this browser through a GitHub issue
+
+    private boolean rcOn;
+    private int rcIssue;
+    private long rcLast;
+    private String rcWaiting;          // the command being done
+    private String rcAfterLoad;        // after a click/open/back: report the page once it has loaded
+    private final java.util.ArrayDeque<JSONObject> rcQueue = new java.util.ArrayDeque<>();
+    private final java.util.concurrent.ExecutorService rcNet = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private static final java.util.regex.Pattern RC_RISKY = java.util.regex.Pattern.compile(
+            "نشر|أنشر|انشر|حذف|احذف|إرسال|ارسال|أرسل|ارسل|إرسل|دفع|ادفع|حفظ|احفظ|تأكيد|أكد|اكد|موافق|تحديث|بيع|شراء|اشتر|إلغاء|الغاء|تسجيل خروج|تسجيل الخروج|submit|publish|post|delete|remove|pay|send|save|confirm|update|logout",
+            java.util.regex.Pattern.CASE_INSENSITIVE);
+    private final Runnable rcPoll = new Runnable() { @Override public void run() { rcFetch(); } };
+
+    private void rcToggle() {
+        if (rcOn) { rcStop("📱 ⏹ وقّفت وضع Claude من الجوال"); return; }
+        String token = Prefs.ghToken(this);
+        if (token.isEmpty()) {
+            new AlertDialog.Builder(this).setTitle("🛰️ وضع Claude").setMessage("الصق مفتاح GitHub أول في «⚙️ الإعدادات ← 🛰️ وضع Claude».")
+                    .setPositiveButton("تمام", null).show();
+            return;
+        }
+        status.setText("🛰️ يتصل بـGitHub…");
+        rcNet.execute(() -> {
+            try {
+                int n = Remote.issue(token);
+                long last = 0;
+                org.json.JSONArray old = Remote.since(token, n, 0);
+                for (int i = 0; i < old.length(); i++) last = Math.max(last, old.getJSONObject(i).getLong("id"));
+                final long fl = last;
+                runOnUiThread(() -> {
+                    rcIssue = n; rcLast = fl; rcOn = true;
+                    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    note("🛰️ وضع Claude شغّال — Issue #" + n + ". Claude يتحكم بالمتصفح، وأي ضغطة تغيّر شي تسألك أول.");
+                    status.setText("🛰️ Claude متصل");
+                    buildChips();
+                    rcOutline(o -> rcSend("📱 🟢 متصل — الصفحة الحين:\n```\n" + o + "\n```"));
+                    web.postDelayed(rcPoll, 3000);
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> { status.setText("⛔ " + e.getMessage()); note("⛔ 🛰️ " + e.getMessage()); });
+            }
+        });
+    }
+
+    private void rcStop(String why) {
+        rcOn = false;
+        web.removeCallbacks(rcPoll);
+        rcQueue.clear(); rcWaiting = null; rcAfterLoad = null;
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        rcSend(why);
+        note("🛰️ وقف وضع Claude");
+        try { buildChips(); } catch (Exception ignored) {}
+    }
+
+    private void rcSend(String text) {
+        String token = Prefs.ghToken(this);
+        int n = rcIssue;
+        if (token.isEmpty() || n == 0) return;
+        rcNet.execute(() -> { try { Remote.say(token, n, text); } catch (Exception e) { runOnUiThread(() -> note("⛔ 🛰️ " + e.getMessage())); } });
+    }
+
+    /** Every few seconds: Claude's new commands. */
+    private void rcFetch() {
+        if (!rcOn) return;
+        String token = Prefs.ghToken(this);
+        int n = rcIssue;
+        long after = rcLast;
+        rcNet.execute(() -> {
+            try {
+                org.json.JSONArray l = Remote.since(token, n, after);
+                runOnUiThread(() -> {
+                    for (int i = 0; i < l.length(); i++) {
+                        JSONObject c = l.optJSONObject(i);
+                        if (c == null) continue;
+                        rcLast = Math.max(rcLast, c.optLong("id"));
+                        String b = c.optString("body").trim();
+                        if (!b.startsWith("🛰️")) continue;
+                        int a = b.indexOf('{'), z = b.lastIndexOf('}');
+                        try { rcQueue.add(new JSONObject(b.substring(a, z + 1))); }
+                        catch (Exception e) { rcSend("📱 ⛔ ما فهمت الأمر: " + e.getMessage()); }
+                    }
+                    rcNext();
+                    if (rcOn) web.postDelayed(rcPoll, 5000);
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> { note("⛔ 🛰️ " + e.getMessage()); if (rcOn) web.postDelayed(rcPoll, 15000); });
+            }
+        });
+    }
+
+    private void rcNext() {
+        if (!rcOn || rcWaiting != null || rcAfterLoad != null || rcQueue.isEmpty()) return;
+        JSONObject c = rcQueue.poll();
+        String id = c.optString("id", String.valueOf(System.currentTimeMillis() % 100000));
+        String what = c.optString("do");
+        rcWaiting = id;
+        status.setText("🛰️ Claude: " + what);
+        String cj = JSONObject.quote(c.toString());
+        switch (what) {
+            case "dump": rcOutline(o -> rcFinish(id, "```\n" + o + "\n```", false)); break;
+            case "text":
+                web.evaluateJavascript("(function(){return (document.body&&document.body.innerText||'').slice(0,50000)})()",
+                        v -> rcFinish(id, "```\n" + rcStr(v) + "\n```", false));
+                break;
+            case "log": rcFinish(id, "```\n" + lines.toString().trim() + "\n```", false); break;
+            case "open": {
+                String url = c.optString("url");
+                if (!url.startsWith("http")) { rcFinish(id, "⛔ رابط غلط", false); break; }
+                rcWaiting = null; rcAfterLoad = id;
+                web.loadUrl(url);
+                web.postDelayed(() -> rcLoadedLate(id), 25_000);
+                break;
+            }
+            case "back":
+                rcWaiting = null; rcAfterLoad = id;
+                if (web.canGoBack()) web.goBack(); else { rcAfterLoad = null; rcFinish(id, "ما فيه صفحة قبلها", false); break; }
+                web.postDelayed(() -> rcLoadedLate(id), 15_000);
+                break;
+            case "scroll":
+                web.evaluateJavascript("window.scrollBy(0," + c.optInt("y", 600) + ")", v -> web.postDelayed(() -> rcOutline(o -> rcFinish(id, "نزلت\n```\n" + o + "\n```", false)), 800));
+                break;
+            case "fill":
+                web.evaluateJavascript("NS.rcFill(JSON.parse(" + cj + ")).then(function(r){Nasher.rcDone(" + JSONObject.quote(id) + ",r)})", null);
+                break;
+            case "click":
+                web.evaluateJavascript("NS.rcPeek(JSON.parse(" + cj + "))", v -> {
+                    try {
+                        JSONObject pk = new JSONObject(rcStr(v));
+                        if (!pk.optBoolean("ok")) { rcFinish(id, "⛔ " + pk.optString("why"), false); return; }
+                        String lb = pk.optString("label");
+                        Runnable go = () -> {
+                            rcWaiting = null; rcAfterLoad = id;
+                            web.evaluateJavascript("NS.rcClick(JSON.parse(" + cj + ")).then(function(r){setTimeout(function(){Nasher.rcDone(" + JSONObject.quote(id) + ",r)},2500)})", null);
+                            web.postDelayed(() -> rcLoadedLate(id), 20_000);
+                        };
+                        if (RC_RISKY.matcher(lb).find()) rcAsk("يبي يضغط «" + lb + "»", go, id); else go.run();
+                    } catch (Exception e) { rcFinish(id, "⛔ " + e, false); }
+                });
+                break;
+            case "js": {
+                String code = c.optString("code");
+                Runnable go = () -> web.evaluateJavascript(code, v -> web.postDelayed(() -> rcFinish(id, "```\n" + rcStr(v) + "\n```", false), 300));
+                if (java.util.regex.Pattern.compile("click|submit|dispatchEvent|\\.value\\s*=|fetch\\(|XMLHttpRequest|location|\\.remove\\(|innerHTML\\s*=").matcher(code).find())
+                    rcAsk("يبي يشغّل كود يغيّر في الصفحة:\n" + (code.length() > 300 ? code.substring(0, 300) + "…" : code), go, id);
+                else go.run();
+                break;
+            }
+            default: rcFinish(id, "⛔ ما أعرف «" + what + "». أعرف: dump, text, log, open, back, scroll, click, fill, js", false);
+        }
+    }
+
+    /** Something that changes his account: he says yes on the phone first (3 minutes, else no). */
+    private void rcAsk(String what, Runnable go, String id) {
+        final boolean[] done = {false};
+        AlertDialog d = new AlertDialog.Builder(this).setTitle("🛰️ Claude " + what.split("\n")[0])
+                .setMessage(what + "\n\nهذا ممكن يغيّر شي في حسابك. أسمح له؟")
+                .setCancelable(false)
+                .setPositiveButton("✅ اسمح", (x, w) -> { done[0] = true; go.run(); })
+                .setNegativeButton("❌ لا", (x, w) -> { done[0] = true; rcFinish(id, "❌ صاحب الجوال ما سمح", false); })
+                .show();
+        status.setText("✋ Claude ينتظر موافقتك");
+        web.postDelayed(() -> { if (!done[0]) { done[0] = true; try { d.dismiss(); } catch (Exception ignored) {} rcFinish(id, "❌ ما رد خلال ٣ دقايق — ما سويته", false); } }, 180_000);
+    }
+
+    /** A command's answer; after one that changes the page, with the page. */
+    private void rcFinish(String id, String text, boolean fromPage) {
+        if (!rcOn) return;
+        if (id.equals(rcAfterLoad)) {
+            // a click: report once the page is still or loaded again
+            rcAfterLoad = null;
+            String head = text;
+            rcOutline(o -> { rcSend("📱 ✅ " + id + "\n" + head + "\n```\n" + o + "\n```"); rcWaiting = null; status.setText("🛰️ Claude متصل"); rcNext(); });
+            return;
+        }
+        if (!id.equals(rcWaiting)) return;
+        rcSend("📱 ✅ " + id + "\n" + text);
+        rcWaiting = null;
+        status.setText("🛰️ Claude متصل");
+        rcNext();
+    }
+
+    private void rcPageLoaded() {
+        if (!rcOn || rcAfterLoad == null) return;
+        String id = rcAfterLoad;
+        web.postDelayed(() -> { if (id.equals(rcAfterLoad)) rcFinish(id, "انفتحت صفحة: " + web.getUrl(), true); }, 2500);
+    }
+
+    private void rcLoadedLate(String id) { if (id.equals(rcAfterLoad)) rcFinish(id, "⚠️ ما خلص التحميل — هذا اللي فيها الحين", true); }
+
+    private void rcOutline(java.util.function.Consumer<String> then) {
+        web.evaluateJavascript("(function(){try{return NS.outline()}catch(e){return 'URL '+location.href+'\\n(NS ما جهز: '+e+')'}})()", v -> then.accept(rcStr(v)));
+    }
+
+    /** evaluateJavascript's answer (JSON) as plain text. */
+    private static String rcStr(String v) {
+        if (v == null || "null".equals(v)) return "";
+        try { return new org.json.JSONArray("[" + v + "]").get(0).toString(); } catch (Exception e) { return v; }
     }
 
     /** 🔗 this page is one of his ads on another site: which ad? */
@@ -1613,6 +1816,7 @@ public class HarajActivity extends Activity {
     /** JavaScript → app. */
     private class Bridge {
         @JavascriptInterface public void log(String s) { runOnUiThread(() -> note(s)); }
+        @JavascriptInterface public void rcDone(String id, String text) { runOnUiThread(() -> rcFinish(id, text, true)); }
         @JavascriptInterface public void toast(String s) { runOnUiThread(() -> Toast.makeText(HarajActivity.this, s, Toast.LENGTH_SHORT).show()); }
         @JavascriptInterface public void page(String s) {
             runOnUiThread(() -> {

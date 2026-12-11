@@ -13,12 +13,13 @@ final class Sites {
     }
 
     static final Site HARAJ = new Site("haraj", "حراج", "https://haraj.com.sa/", "haraj.com.sa");
-    static final Site[] ALL = {
-            HARAJ,
-            new Site("mstaml", "مستعمل", "https://www.mstaml.com/", "mstaml.com"),
-            new Site("opensooq", "السوق المفتوح", "https://sa.opensooq.com/ar", "opensooq.com"),
-            new Site("dubizzle", "دوبيزل", "https://www.dubizzle.sa/ar/", "dubizzle.sa"),
-    };
+    /** 3.0: Haraj only (he asked). The others' code stays, off: add a Site here to bring one back. */
+    static final Site[] ALL = { HARAJ };
+
+    /** What 2.6–2.9 kept for the sites that are gone: learnt steps' name prefixes. */
+    static final String[] GONE = { "مستعمل: ", "السوق المفتوح: ", "دوبيزل: " };
+
+    static boolean many() { return ALL.length > 1; }
 
     /** The sites other than Haraj. */
     static Site[] others() {

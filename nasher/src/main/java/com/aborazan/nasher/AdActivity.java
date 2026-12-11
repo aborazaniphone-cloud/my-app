@@ -123,7 +123,7 @@ public class AdActivity extends Activity {
         steps = button(this, "", PALE, INK, v -> chooseSteps(false));
         c4.addView(steps, full(this, 42, 0));
         c4.addView(button(this, "🔍 افحص الإعلان", PALE, INK, v -> inspect()), full(this, 42, 8));
-        c4.addView(button(this, "🚀 انشر في كل المواقع", GREEN, WHITE, v -> publishAll()), full(this, 50, 8));
+        c4.addView(button(this, Sites.many() ? "🚀 انشر في كل المواقع" : "🚀 انشر في حراج", GREEN, WHITE, v -> { if (Sites.many()) publishAll(); else publish(); }), full(this, 50, 8));
         queueBtn = button(this, "", GOLD, INK, v -> toggleQueue());
         c4.addView(queueBtn, full(this, 44, 8));
         c4.addView(tv(this, "بخطوات محفوظة: يفتح «أضف إعلان» ويختار القسم والمدينة ويكتب ويحط الصور، ويسألك «أنشر؟» قبل الزر الأخير.\nأول مرة: تنشره أنت وهو يتعلم الخطوات.", 12, MUTED, false));
@@ -149,7 +149,7 @@ public class AdActivity extends Activity {
         sitesBox = new LinearLayout(this);
         sitesBox.setOrientation(LinearLayout.VERTICAL);
         c5.addView(sitesBox);
-        col.addView(c5);
+        if (Sites.many()) col.addView(c5); // Haraj only: its state and link are above
 
         setContentView(sv);
         showSites();

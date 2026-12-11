@@ -34,6 +34,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         Buy.wipeOld(this);
+        forgetGoneSites();
         getWindow().setStatusBarColor(GREEN);
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(CREAM);
@@ -46,14 +47,17 @@ public class MainActivity extends Activity {
         head.setBackground(round(this, GREEN, 18));
         head.setPadding(dp(this, 16), dp(this, 14), dp(this, 16), dp(this, 14));
         head.addView(tv(this, "ناشر 📣", 24, WHITE, true));
-        head.addView(tv(this, "إعلانك تكتبه مرة، وينشر في حراج ومستعمل والسوق المفتوح ودوبيزل من هنا", 13, 0xFFDCE7DF, false));
+        head.addView(tv(this, "إعلانك تكتبه مرة، وينشر ويتحدث في حراج من هنا", 13, 0xFFDCE7DF, false));
         col.addView(head);
 
         col.addView(row(
                 button(this, "➕ إعلان جديد", GOLD, INK, v -> startActivity(new Intent(this, AdActivity.class))),
-                button(this, "🌐 افتح المواقع", WHITE, INK, v -> new AlertDialog.Builder(this).setTitle("🌐 أي موقع؟")
-                        .setItems(Sites.names(), (d, w) -> startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_OPEN, Sites.ALL[w].home)))
-                        .show())));
+                button(this, Sites.many() ? "🌐 افتح المواقع" : "🌐 افتح حراج", WHITE, INK, v -> {
+                    if (!Sites.many()) { startActivity(new Intent(this, HarajActivity.class)); return; }
+                    new AlertDialog.Builder(this).setTitle("🌐 أي موقع؟")
+                            .setItems(Sites.names(), (d, w) -> startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_OPEN, Sites.ALL[w].home)))
+                            .show();
+                })));
         col.addView(row(
                 button(this, "🔄 حدّث الكل", WHITE, INK, v -> startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_REFRESH_ALL, true))),
                 button(this, "⚙️ الإعدادات", WHITE, INK, v -> settings())));
@@ -116,17 +120,33 @@ public class MainActivity extends Activity {
         Logins.check(this, probeHost, () -> loginLine.setText(Logins.line(this) + "  ⏳"), () -> loginLine.setText(Logins.line(this)));
     }
 
-    /** 🔑 each site's sign-in: tap one to open it and sign in. */
+    /** 🔑 each site's sign-in: tap one to open it, or to say yourself «I'm in» / «I'm out». */
     private void logins() {
         String[] n = new String[Sites.ALL.length];
         for (int i = 0; i < n.length; i++) {
             int v = Prefs.login(this, Sites.ALL[i].key);
-            n[i] = Logins.mark(v) + " " + Sites.ALL[i].name + (v == 1 ? ": داخل" : v == 0 ? ": مو داخل — اضغط وسجّل دخولك" : ": ما قدرت أتأكد — اضغط وشوف");
+            n[i] = Logins.mark(v) + " " + Sites.ALL[i].name + (v == 1 ? ": داخل" : v == 0 ? ": مو داخل" : ": ما قدرت أتأكد");
         }
-        new AlertDialog.Builder(this).setTitle("🔑 الدخول في المواقع")
-                .setItems(n, (d, w) -> startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_OPEN, Sites.ALL[w].home)))
+        new AlertDialog.Builder(this).setTitle("🔑 الدخول")
+                .setItems(n, (d, w) -> {
+                    Sites.Site st = Sites.ALL[w];
+                    new AlertDialog.Builder(this).setTitle("🔑 " + st.name)
+                            .setItems(new String[]{"🌐 افتحه وسجّل دخولك", "✅ أنا داخل", "🔴 أنا طالع"}, (x, y) -> {
+                                if (y == 0) startActivity(new Intent(this, HarajActivity.class).putExtra(HarajActivity.EXTRA_OPEN, st.home));
+                                else { Prefs.login(this, st.key, y == 1 ? 1 : 0); loginLine.setText(Logins.line(this)); }
+                            }).show();
+                })
                 .setPositiveButton("🔄 افحص الحين", (d, w) -> checkLogins())
                 .setNegativeButton("تمام", null).show();
+    }
+
+    /** 3.0 is Haraj only: what 2.6–2.9 kept for the other sites goes (once). */
+    private void forgetGoneSites() {
+        android.content.SharedPreferences sp = getSharedPreferences("nasher_once", MODE_PRIVATE);
+        if (sp.getBoolean("goneSites", false)) return;
+        for (String n : Recipes.names(this)) for (String g : Sites.GONE) if (n.startsWith(g)) Recipes.delete(this, n);
+        for (Ad a : Ad.all(this)) if (a.sites.length() > 0 || a.siteSteps.length() > 0) { a.sites = new org.json.JSONObject(); a.siteSteps = new org.json.JSONObject(); a.save(this); }
+        sp.edit().putBoolean("goneSites", true).apply();
     }
 
     private LinearLayout row(View a, View b) {
@@ -391,6 +411,12 @@ public class MainActivity extends Activity {
         });
         box.addView(dd, full(this, 42, 6));
         box.addView(dpc, full(this, 42, 6));
+        // 🛰️ «وضع Claude» (temporary)
+        box.addView(tv(this, "\n🛰️ وضع Claude (مؤقت)", 14, INK, true));
+        box.addView(tv(this, "مفتاح GitHub: يخلي Claude يتحكم بمتصفح ناشر عن بعد عشان يتعلم صفحات حراج. يبقى في جوالك بس. تشغّله من زر «🛰️ شغّل وضع Claude» في المتصفح. امسحه بعد التجربة.", 12, MUTED, false));
+        EditText gh = input(this, Prefs.ghToken(this), "github_pat_…", false);
+        gh.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        box.addView(gh);
         int nSteps = Recipes.names(this).size();
         box.addView(button(this, "🧭 خطوات النشر المحفوظة (" + nSteps + ")", PALE, INK, v -> manageSteps()), full(this, 44, 12));
         ScrollView sv = new ScrollView(this);
@@ -408,6 +434,7 @@ public class MainActivity extends Activity {
                     Prefs.pubHour(this, ph[0]);
                     Prefs.autoPublish(this, auto.isChecked());
                     Prefs.drop(this, drop.isChecked(), df[0], df[1]);
+                    Prefs.ghToken(this, gh.getText().toString());
                     if (self.isChecked() && Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this)) {
                         new AlertDialog.Builder(this).setTitle("🤖 يشتغل لحاله")
                                 .setMessage("عشان يفتح حراج بنفسه وقت الدورة، أندرويد يطلب إذن «الظهور فوق التطبيقات» لـ«ناشر».\n\nفعّله في الصفحة الجاية، وارجع.")

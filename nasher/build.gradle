@@ -11,8 +11,8 @@ android {
         // an in-app browser on the Haraj website
         minSdk 26
         targetSdk 34
-        versionCode 20
-        versionName '2.9'
+        versionCode 21
+        versionName '3.0'
     }
 
     signingConfigs {
