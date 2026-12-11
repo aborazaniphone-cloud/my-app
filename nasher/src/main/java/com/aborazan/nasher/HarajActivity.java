@@ -693,7 +693,7 @@ public class HarajActivity extends Activity {
     private void startPublish(long id) {
         Ad a = Ad.get(this, id);
         if (a == null) return;
-        adId = id; job = "publish"; filledOnce = false; photoArmed = false; photoNext = 0;
+        adId = id; job = "publish"; filledOnce = false; photoArmed = false; photoNext = 0; videoGiven = false;
         lines.setLength(0);
         String rn = a.stepsFor(pubSite.key);
         JSONArray steps = Recipes.get(this, rn);
@@ -823,7 +823,7 @@ public class HarajActivity extends Activity {
                     job = ""; adId = 0;
                     buildChips();
                     // a new ad he finished by hand: its video goes up too, the same as when Nasher presses «إنشاء»
-                    if (fresh && pubSite == Sites.HARAJ && a.hasVideo()) { long vid = a.id; web.postDelayed(() -> startVideo(vid, false), 2500); }
+                    if (fresh && pubSite == Sites.HARAJ && a.hasVideo() && !videoGiven) { long vid = a.id; web.postDelayed(() -> startVideo(vid, false), 2500); }
                 })
                 .setNegativeButton("لا", null)
                 .show();
@@ -857,7 +857,12 @@ public class HarajActivity extends Activity {
             photosGiven = true;
             boolean many = p.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE;
             List<Uri> out = new ArrayList<>();
-            if (many) { for (String f : a.photos) out.add(Uri.fromFile(new File(f))); photoNext = a.photos.size(); }
+            if (many) {
+                for (String f : a.photos) out.add(Uri.fromFile(new File(f)));
+                photoNext = a.photos.size();
+                // a box that takes photos and videos together: his video goes in with them
+                if (wantsVideo && a.hasVideo() && !videoGiven) { out.add(Uri.parse(a.video)); videoGiven = true; note("🎬 الفيديو مع الصور"); }
+            }
             else {
                 if (photoNext >= a.photos.size()) photoNext = 0;
                 out.add(Uri.fromFile(new File(a.photos.get(photoNext++))));
@@ -1678,11 +1683,11 @@ public class HarajActivity extends Activity {
         job = ""; adId = 0; published = false;
         buildChips();
         if (chain != null) {
-            if (a.hasVideo() && pubSite == Sites.HARAJ) { long vid = a.id; web.postDelayed(() -> startVideo(vid, true), 2500); return; }
+            if (a.hasVideo() && !videoGiven && pubSite == Sites.HARAJ) { long vid = a.id; web.postDelayed(() -> startVideo(vid, true), 2500); return; }
             siteDone(true, "");
             return;
         }
-        if (a.hasVideo() && pubSite == Sites.HARAJ) { long vid = a.id; web.postDelayed(() -> startVideo(vid, true), 2500); return; }
+        if (a.hasVideo() && !videoGiven && pubSite == Sites.HARAJ) { long vid = a.id; web.postDelayed(() -> startVideo(vid, true), 2500); return; }
         if (autoMode) endAuto("✅ نشرت «" + a.title + "» من الطابور\n" + Ad.queue(this).size() + " إعلان باقي في الطابور", true);
     }
 
@@ -1953,7 +1958,8 @@ public class HarajActivity extends Activity {
                 helpers = out.toString("UTF-8");
             } catch (Exception e) { note("⛔ " + e); return call; }
         }
-        return helpers + "\n;" + call;
+        // once a page: put the script in only when that page doesn't have it yet (it made the screen lag)
+        return "if(!window.NS||!window.NS.rcPeek){" + helpers + "\n}\n;" + call;
     }
 
     private void run(String call) {

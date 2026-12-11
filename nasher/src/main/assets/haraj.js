@@ -1,6 +1,7 @@
 // ناشر — helpers that run inside the Haraj website (in the app's own browser).
 // Java calls: NS.fill(ad), NS.startAdd(), NS.put(text), NS.refresh(), NS.remove(), NS.market(), NS.myAds(), NS.dump()
-// Answers go back through the «Nasher» bridge. Nothing here ever presses Haraj's final publish button.
+// Answers go back through the «Nasher» bridge. Haraj's final publish button is pressed only by NS.play(…, true)
+// and NS.smartSubmit(), both after his «انشر» (or the queue he set up).
 (function () {
   var T0 = Date.now();
   function L(s) { try { Nasher.log(((Date.now() - T0) / 1000).toFixed(1) + 's ' + s); } catch (e) {} }
@@ -277,7 +278,7 @@
 
   async function smartPost(ad, type, path) {
     try {
-      var t0 = Date.now();
+      var t0 = Date.now(), photosTried = false;
       while (Date.now() - t0 < 60000) {
         var txt = pageText();
         if (/عرض غير مكتمل/.test(txt)) { var no = clicks(/^لا$/, 6)[0]; if (no) { await press(no, 'أبدأ إعلان جديد'); await sleep(1500); continue; } }
@@ -289,9 +290,23 @@
           if (!ok) { Nasher.smartReady(false, 'التعهد: علّمه بنفسك واضغط «إستمرار»، أو شغّل «أوافق على التعهد» في الإعدادات'); return; }
           for (var k = 0; k < boxes.length; k++) { await press(boxes[k], 'التعهد'); await sleep(300); }
         }
-        if (/تحميل الصور/.test(txt) && !document.querySelector('input[placeholder*="هوندا"]')) {
+        if (/تحميل الصور/.test(txt) && !document.querySelector('input[placeholder*="هوندا"]') && !photosTried) {
+          photosTried = true;
+          var n = 0; try { n = Nasher.photoCount(); } catch (x) {}
           var up = await uploadPhotos();
           if (up > 0) { sSay('رفعت ' + up + ' صورة'); await sleep(2500 + 1500 * up); }
+          else if (n > 0) {
+            // Haraj's box only appears on a real tap of «اختر الصور»: the app then hands over this ad's photos
+            var pb = clicks(/^(اختر الصور|اختر صور|إضافة صور|اضافة صور|أضف صور|اضف صور|رفع الصور|إضافة الصور)$/, 20)[0];
+            if (pb) {
+              var before = document.querySelectorAll('img').length;
+              await realTap(pb, '«' + label(pb) + '»');
+              var shown = await until(function () { return document.querySelectorAll('img').length > before ? 1 : null; }, 20000);
+              sSay(shown ? 'الصور ظهرت' : '⚠️ الصور ما ظهرت في الصفحة — شيك عليها');
+              await sleep(2000 + 800 * n);
+            } else sSay('⚠️ ما لقيت زر «اختر الصور» — أضف الصور بنفسك');
+          }
+          continue;
         }
         var go = clicks(/^إستمرار\s*»?$|^استمرار\s*»?$/, 20)[0];
         if (go && !document.querySelector('input[placeholder*="هوندا"]')) { await press(go, 'إستمرار'); await sleep(1800); continue; }
@@ -550,7 +565,7 @@
     var o = ['URL ' + location.href, 'TITLE ' + clean(document.title).slice(0, 80)], seen = 0;
     var rcEls = window.__rcEls = [];
     all().forEach(function (e) {
-      if (seen > 1200) return;
+      if (seen > 600) return;
       try {
         var tg = String(e.tagName || '').toLowerCase();
         var role = e.getAttribute && e.getAttribute('role');
