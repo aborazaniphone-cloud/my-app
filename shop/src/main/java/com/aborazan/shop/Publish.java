@@ -138,6 +138,18 @@ final class Publish {
     /** How long until the next round may start. */
     static long waitMs(Context c) { return Math.max(0, gap(c) - (System.currentTimeMillis() - lastNext)); }
 
+    /** Done (everyone got it) or deleted: forget the publish order quietly, so it never comes back on its own. */
+    static void finish(Context c) {
+        p(c).edit().remove("pubPost").putBoolean("pubAuto", false).apply();
+        batch.clear();
+        round.clear();
+        misses.clear();
+        readyFor = "";
+        ShopBubble.fwdStop();
+        selecting = false;
+        sending = false;
+    }
+
     static void stop(Context c) {
         if (!postId(c).isEmpty()) Journal.w(c, "⏹ وقف النشر");
         p(c).edit().remove("pubPost").putBoolean("pubAuto", false).apply();

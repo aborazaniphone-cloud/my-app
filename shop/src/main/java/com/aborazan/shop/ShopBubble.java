@@ -503,6 +503,10 @@ public class ShopBubble extends AccessibilityService {
         b.h.post(() -> {
             b.dQueue.clear(); b.dQueue.addAll(groups); b.dMissed.clear();
             b.dPost = e.id; b.dFp = fingerprint(e); b.dOk = 0;
+            if (e.id.equals(Publish.postId(b))) {
+                Publish.finish(b); // deleting it: the old publish order must not send it again
+                Journal.w(b, "⏹ لغيت أمر نشر هذا العرض عشان ما يرجع ينرسل");
+            }
             Journal.w(b, "━━ 🗑️ أحذف «" + e.title + "» من " + groups.size() + " محادثة");
             try {
                 Intent i = b.getPackageManager().getLaunchIntentForPackage(Data.waPkg(b));
@@ -1281,7 +1285,7 @@ public class ShopBubble extends AccessibilityService {
     /** After a short random rest (3–5 s), opens the next round by itself. */
     private void nextAutoRound() {
         paintBubble();
-        if (!Publish.active(this)) { Journal.w(this, "🏁 خلص النشر"); toast("✅ خلص النشر في كل الجروبات"); return; }
+        if (!Publish.active(this)) { Publish.finish(this); Journal.w(this, "🏁 خلص النشر"); toast("✅ خلص النشر في كل الجروبات"); return; }
         h.postDelayed(() -> {
             if (!Publish.active(this) || !Publish.auto(this)) return;
             try {
