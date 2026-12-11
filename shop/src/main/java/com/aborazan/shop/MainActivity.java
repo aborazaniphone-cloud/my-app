@@ -83,6 +83,18 @@ public class MainActivity extends Activity {
 
     private Button updateBar;
 
+    /** «🗑️ احذفه من الجروبات»: the bubble opens each group that got this offer and deletes it for everyone. */
+    private void deleteFromGroups(Data.Entry e, ArrayList<String> groups) {
+        if (!bubbleOn()) { Toast.makeText(this, "فعّل الفقاعة أول", Toast.LENGTH_LONG).show(); return; }
+        if (Publish.active(this)) { Toast.makeText(this, "وقّف النشر أول", Toast.LENGTH_LONG).show(); return; }
+        if (e.desc.trim().isEmpty()) { Toast.makeText(this, "العرض ما فيه كلام — ما أقدر أميّز رسالته في الجروب", Toast.LENGTH_LONG).show(); return; }
+        new AlertDialog.Builder(this).setTitle("🗑️ حذف «" + e.title + "»")
+                .setMessage("الفقاعة بتفتح " + groups.size() + " جروب واحد واحد، وتحذف العرض «حذف لدى الجميع».\n\n"
+                        + "لا تلمس الشاشة لين تخلص. العرض اللي في محادثتك يبقى.")
+                .setPositiveButton("احذف", (d, w) -> ShopBubble.delStart(this, e, groups))
+                .setNegativeButton("إلغاء", null).show();
+    }
+
     /** «⬆️ تحديث»: is there a newer version on the update repo? then download it and open Android's installer. */
     private void askUpdate() {
         Toast.makeText(this, "أشيك على التحديث…", Toast.LENGTH_SHORT).show();
@@ -263,6 +275,17 @@ public class MainActivity extends Activity {
             c.addView(button(this, "🔄 ابدأ من جديد (رجّع كل الجروبات)", PALE, INK, v -> {
                 e.doneGroups.clear(); Data.put(this, Data.POSTS, e); render();
             }), full(this, 38, 6));
+        }
+        if (!item) {
+            ArrayList<String> got = ShopBubble.deletable(this, e);
+            if (!got.isEmpty()) {
+                long left = e.lastPublished + ShopBubble.DELETE_WINDOW - System.currentTimeMillis();
+                if (left > 0) {
+                    long hrs = Math.max(1, left / 3_600_000L);
+                    c.addView(button(this, "🗑️ احذفه من الجروبات (" + got.size() + ") — باقي " + hrs + " ساعة", 0xFFF6DADA, 0xFF8A2020,
+                            v -> deleteFromGroups(e, got)), full(this, 40, 6));
+                }
+            }
         }
         if (!item && e.published > 0) {
             int all = Data.groups(this).size(), allP = Data.people(this).size(), dg = 0, dp = 0;

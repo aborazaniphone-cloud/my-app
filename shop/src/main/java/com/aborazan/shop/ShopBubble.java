@@ -449,6 +449,215 @@ public class ShopBubble extends AccessibilityService {
         }
     };
 
+    // ------------------------------------------------------------------ deleting an offer from the groups
+    //
+    // For each group that got the offer: back to the chat list, search the group, open it, find my message
+    // that carries the offer's words, long-press → 🗑️ → «حذف لدى الجميع». WhatsApp allows that for a bit over 2 days.
+
+    static final long DELETE_WINDOW = 60L * 3_600_000L;
+    private static final int D_OFF = 0, D_OPEN = 1, D_FIND = 2, D_DEL = 3, D_CONFIRM = 4;
+    private int dStage, dTries, dScrolls, dOk;
+    private long dUntil;
+    private String dPost = "", dFp = "";
+    private final ArrayList<String> dQueue = new ArrayList<>(), dMissed = new ArrayList<>();
+
+    /** Groups (from your list) that this offer went to. */
+    static ArrayList<String> deletable(Context c, Data.Entry e) {
+        ArrayList<String> out = new ArrayList<>();
+        for (String g : Data.groups(c)) if (e.doneGroups.contains(g)) out.add(g);
+        return out;
+    }
+
+    /** The offer's first line, loosened: how its message is recognised in a group. */
+    private static String fingerprint(Data.Entry e) {
+        for (String line : e.desc.split("\n")) {
+            String l = loose(line);
+            if (l.length() >= 4) return l.length() > 24 ? l.substring(0, 24) : l;
+        }
+        return loose(e.desc);
+    }
+
+    static void delStart(Context c, Data.Entry e, ArrayList<String> groups) {
+        ShopBubble b = instance;
+        if (b == null) return;
+        b.h.post(() -> {
+            b.dQueue.clear(); b.dQueue.addAll(groups); b.dMissed.clear();
+            b.dPost = e.id; b.dFp = fingerprint(e); b.dOk = 0;
+            Journal.w(b, "━━ 🗑️ أحذف «" + e.title + "» من " + groups.size() + " جروب");
+            try {
+                Intent i = b.getPackageManager().getLaunchIntentForPackage(Data.waPkg(b));
+                if (i != null) b.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (Exception ignored) {}
+            b.delNext(false);
+        });
+    }
+
+    private void delNext(boolean back) {
+        if (dQueue.isEmpty()) { delDone(); return; }
+        dStage = D_OPEN; dTries = 0; dScrolls = 0;
+        dUntil = System.currentTimeMillis() + 50_000;
+        if (bubble != null) { bubble.setText("🗑️\n" + dQueue.size()); bubble.setTextSize(13); }
+        if (back) performGlobalAction(GLOBAL_ACTION_BACK);
+        h.removeCallbacks(del);
+        h.postDelayed(del, 1500);
+    }
+
+    private void delMiss(String why) {
+        String g = dQueue.remove(0);
+        dMissed.add(g);
+        Journal.w(this, "❌ «" + g + "» " + why);
+        delNext(true);
+    }
+
+    private void delDone() {
+        dStage = D_OFF;
+        h.removeCallbacks(del);
+        paintBubble();
+        String msg = "🗑️ انحذف من " + dOk + " جروب" + (dMissed.isEmpty() ? "" : "، وما قدرت في " + dMissed.size() + ": " + String.join("، ", dMissed));
+        Journal.w(this, "🏁 " + msg);
+        toast(msg);
+    }
+
+    /** Every text in a message row, loosened (the caption may be split over several views). */
+    private static String rowText(AccessibilityNodeInfo row) {
+        StringBuilder sb = new StringBuilder();
+        ArrayList<AccessibilityNodeInfo> stack = new ArrayList<>();
+        stack.add(row);
+        int guard = 0;
+        while (!stack.isEmpty() && guard++ < 400) {
+            AccessibilityNodeInfo c = stack.remove(stack.size() - 1);
+            if (c == null) continue;
+            if (c.getText() != null) sb.append(c.getText()).append(' ');
+            for (int i = 0; i < c.getChildCount(); i++) stack.add(c.getChild(i));
+        }
+        return loose(sb.toString());
+    }
+
+    private AccessibilityNodeInfo byWords(String... words) {
+        for (AccessibilityNodeInfo r : waRoots()) for (String w : words) {
+            List<AccessibilityNodeInfo> f = r.findAccessibilityNodeInfosByText(w);
+            if (f == null) continue;
+            for (AccessibilityNodeInfo n : f) {
+                CharSequence t = n.getText() != null ? n.getText() : n.getContentDescription();
+                if (t != null && t.toString().trim().equalsIgnoreCase(w) && n.isVisibleToUser() && !n.isEditable()) return n;
+            }
+        }
+        return null;
+    }
+
+    private final Runnable del = new Runnable() {
+        @Override public void run() {
+            if (dStage == D_OFF || dQueue.isEmpty()) return;
+            String g = dQueue.get(0);
+            if (System.currentTimeMillis() > dUntil) { delMiss("ما خلص الحذف في وقته"); return; }
+            AccessibilityNodeInfo r = waRoot();
+            if (r == null || r.getPackageName() == null || !r.getPackageName().toString().startsWith("com.whatsapp")) {
+                // we left WhatsApp (one back too many): open it again, never touch another app
+                if (dTries++ % 3 == 0) {
+                    try {
+                        Intent i = getPackageManager().getLaunchIntentForPackage(Data.waPkg(ShopBubble.this));
+                        if (i != null) startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    } catch (Exception ignored) {}
+                }
+                h.postDelayed(this, 1500);
+                return;
+            }
+
+            if (dStage == D_OPEN) {
+                if (inChat(r)) {
+                    if (sameName(chatTitle(), norm(g))) {
+                        Journal.w(ShopBubble.this, "📂 فتحت «" + g + "»");
+                        dStage = D_FIND; dTries = 0; dScrolls = 0;
+                        h.postDelayed(this, 1200);
+                    } else { performGlobalAction(GLOBAL_ACTION_BACK); h.postDelayed(this, 1000); }
+                    return;
+                }
+                AccessibilityNodeInfo field = searchField(r);
+                if (field == null) {
+                    AccessibilityNodeInfo icon = searchIcon(r);
+                    if (icon != null) tap(icon);
+                    else if (++dTries % 4 == 0) performGlobalAction(GLOBAL_ACTION_BACK);
+                    h.postDelayed(this, 1000);
+                    return;
+                }
+                String want = typeable(g);
+                CharSequence now = field.getText();
+                if (now == null || !now.toString().equals(want)) {
+                    Bundle b = new Bundle();
+                    b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, want);
+                    field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+                    h.postDelayed(this, 1400);
+                    return;
+                }
+                AccessibilityNodeInfo row = findRow(r, g);
+                if (row != null) { tap(row); h.postDelayed(this, 1800); return; }
+                if (++dTries > 6) { delMiss("ما لقيته في البحث"); return; }
+                h.postDelayed(this, 900);
+                return;
+            }
+
+            if (dStage == D_FIND) {
+                if (!inChat(r)) { h.postDelayed(this, 900); return; }
+                AccessibilityNodeInfo list = messageList(r);
+                if (list == null) { h.postDelayed(this, 900); return; }
+                for (int i = list.getChildCount() - 1; i >= 0; i--) {
+                    AccessibilityNodeInfo row = list.getChild(i);
+                    if (row == null || byIdSuffix(row, ":id/status") == null) continue; // mine only
+                    if (!rowText(row).contains(dFp)) continue;
+                    Journal.w(ShopBubble.this, "☝️ لقيت العرض — أحدده");
+                    longPress(row);
+                    dStage = D_DEL; dTries = 0;
+                    h.postDelayed(this, 1200);
+                    return;
+                }
+                if (dScrolls++ < 8) { list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD); h.postDelayed(this, 1100); return; }
+                delMiss("ما لقيت العرض في الجروب");
+                return;
+            }
+
+            if (dStage == D_DEL) {
+                AccessibilityNodeInfo d = null;
+                for (AccessibilityNodeInfo w : waRoots()) {
+                    List<AccessibilityNodeInfo> l = w.findAccessibilityNodeInfosByViewId(waPkg + ":id/menuitem_delete");
+                    if (l != null) for (AccessibilityNodeInfo n : l) if (n.isVisibleToUser()) { d = n; break; }
+                    if (d != null) break;
+                }
+                if (d == null) d = byWords("Delete", "حذف");
+                if (d == null) {
+                    if (++dTries > 6) { delMiss("ما لقيت زر الحذف"); return; }
+                    h.postDelayed(this, 800);
+                    return;
+                }
+                tap(d);
+                dStage = D_CONFIRM; dTries = 0;
+                h.postDelayed(this, 1200);
+                return;
+            }
+
+            if (dStage == D_CONFIRM) {
+                AccessibilityNodeInfo all = byWords("Delete for everyone", "حذف لدى الجميع", "الحذف لدى الجميع", "حذف للجميع", "حذف من عند الجميع");
+                if (all != null) {
+                    tap(all);
+                    dOk++;
+                    Data.Entry e = null;
+                    for (Data.Entry x : Data.load(ShopBubble.this, Data.POSTS)) if (x.id.equals(dPost)) e = x;
+                    if (e != null) { e.doneGroups.remove(g); Data.put(ShopBubble.this, Data.POSTS, e); }
+                    Journal.w(ShopBubble.this, "✅ انحذف من «" + g + "»");
+                    dQueue.remove(0);
+                    h.postDelayed(() -> delNext(true), 1500);
+                    return;
+                }
+                if (byWords("Delete for me", "حذف لدي", "حذف لديّ", "الحذف لدي") != null && ++dTries > 3) {
+                    performGlobalAction(GLOBAL_ACTION_BACK);
+                    delMiss("فات وقت «حذف لدى الجميع»");
+                    return;
+                }
+                if (++dTries > 6) { delMiss("ما طلع «حذف لدى الجميع»"); return; }
+                h.postDelayed(this, 800);
+            }
+        }
+    };
+
     // ------------------------------------------------------------------ collecting groups one tap at a time
 
     /** While on, every chat the user opens in WhatsApp is added to the groups list. */
