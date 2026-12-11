@@ -456,9 +456,11 @@ public class ShopBubble extends AccessibilityService {
 
     static final long DELETE_WINDOW = 60L * 3_600_000L;
     private static final int D_OFF = 0, D_OPEN = 1, D_FIND = 2, D_DEL = 3, D_CONFIRM = 4;
-    private int dStage, dTries, dScrolls, dOk, dTyped, dWord;
-    private boolean dOpened;
-    private String dLastSeen = "";
+    private int dStage, dTries, dScrolls, dOk, dTyped, dWord, dTapFails;
+    private boolean dOpened, dExact, dDumped;
+    private String dLastSeen = "", dTapped = "";
+    /** Result rows that opened a wrong chat for the group in hand: not tried again. */
+    private final java.util.HashSet<String> dRejected = new java.util.HashSet<>();
     private long dUntil;
     private String dPost = "", dFp = "";
     private final ArrayList<String> dQueue = new ArrayList<>(), dMissed = new ArrayList<>();
@@ -519,6 +521,7 @@ public class ShopBubble extends AccessibilityService {
     private void delNext(boolean back) {
         if (dQueue.isEmpty()) { delDone(); return; }
         dStage = D_OPEN; dTries = 0; dScrolls = 0; dTyped = 0; dWord = -1; dOpened = false; dLastSeen = "";
+        dExact = false; dDumped = false; dTapFails = 0; dTapped = ""; dRejected.clear();
         dUntil = System.currentTimeMillis() + 70_000;
         paintBubble();
         if (back) performGlobalAction(GLOBAL_ACTION_BACK);
@@ -555,6 +558,105 @@ public class ShopBubble extends AccessibilityService {
         ArrayList<String> names = new ArrayList<>();
         for (int i = 0; i < rows.size() && i < 4; i++) names.add(rowTitle(rows.get(i)));
         return "شفت: " + String.join(" | ", names);
+    }
+
+    /** The WhatsApp window that shows an open chat (its message box), or null. */
+    private AccessibilityNodeInfo chatRoot() {
+        for (AccessibilityNodeInfo w : waRoots()) if (inChat(w)) return w;
+        return null;
+    }
+
+    /**
+     * The row to tap for this group. First one that carries exactly its name (in the chat list or the search results).
+     * WhatsApp's own search can write a row differently, so once a few letters are typed: the top row whose words
+     * hold the name (or are the name cut short), else the only chat row left. A row found this loose way is checked
+     * by the chat's title after it opens, and one that opened a wrong chat is not tried again.
+     */
+    private AccessibilityNodeInfo groupRow(String g, int typedLen) {
+        for (AccessibilityNodeInfo w : waRoots()) {
+            AccessibilityNodeInfo n = findRow(w, g);
+            if (n != null) { dExact = true; dTapped = g; return n; }
+        }
+        dExact = false;
+        String want = loose(g);
+        if (want.length() < 3 || typedLen < Math.min(4, typeable(g).length())) return null;
+        ArrayList<AccessibilityNodeInfo> hits = new ArrayList<>();
+        for (AccessibilityNodeInfo w : waRoots()) {
+            ArrayList<AccessibilityNodeInfo> stack = new ArrayList<>();
+            stack.add(w);
+            int guard = 0;
+            while (!stack.isEmpty() && guard++ < 3000) {
+                AccessibilityNodeInfo n = stack.remove(stack.size() - 1);
+                if (n == null || n.isEditable()) continue;
+                if (n.isVisibleToUser() && fits(n, want)) { hits.add(n); continue; } // its children are the same row
+                for (int i = 0; i < n.getChildCount(); i++) stack.add(n.getChild(i));
+            }
+        }
+        if (hits.isEmpty()) {
+            for (AccessibilityNodeInfo w : waRoots()) {
+                ArrayList<AccessibilityNodeInfo> rows = new ArrayList<>();
+                for (AccessibilityNodeInfo one : resultRows(w)) if (rowTexts(one).size() >= 2) rows.add(one);
+                if (rows.size() == 1) hits.add(rows.get(0));
+            }
+        }
+        java.util.Collections.sort(hits, (x, y) -> top(x) - top(y));
+        for (AccessibilityNodeInfo n : hits) {
+            String sig = sig(n);
+            if (dRejected.contains(sig)) continue;
+            dTapped = sig;
+            return n;
+        }
+        return null;
+    }
+
+    /** Does this node's text or description hold the name, or is it the name cut short? */
+    private static boolean fits(AccessibilityNodeInfo n, String want) {
+        for (CharSequence t : new CharSequence[]{n.getText(), n.getContentDescription()}) {
+            if (t == null || t.length() == 0) continue;
+            String l = loose(t.toString());
+            if (l.contains(want)) return true;
+            if (l.length() >= 6 && l.length() >= want.length() * 0.7 && want.startsWith(l)) return true;
+        }
+        return false;
+    }
+
+    private static int top(AccessibilityNodeInfo n) {
+        android.graphics.Rect b = new android.graphics.Rect();
+        n.getBoundsInScreen(b);
+        return b.top;
+    }
+
+    /** A short name for a result row: for the log, and for not trying a wrong one twice. */
+    private static String sig(AccessibilityNodeInfo n) {
+        ArrayList<String> ts = rowTexts(n);
+        return ts.isEmpty() ? "" : clip(ts.get(0), 40);
+    }
+
+    private static String clip(String t, int n) { return t.length() > n ? t.substring(0, n) + "…" : t; }
+
+    /** For the log when a search isn't recognised: what the screen's words really are (text ¦ description ¦ id), top first. */
+    private String dump() {
+        ArrayList<String> out = new ArrayList<>();
+        int wins = 0;
+        for (AccessibilityNodeInfo w : waRoots()) {
+            wins++;
+            ArrayList<AccessibilityNodeInfo> stack = new ArrayList<>();
+            stack.add(w);
+            int guard = 0;
+            while (!stack.isEmpty() && guard++ < 1500 && out.size() < 16) {
+                AccessibilityNodeInfo n = stack.remove(stack.size() - 1);
+                if (n == null) continue;
+                for (int i = n.getChildCount() - 1; i >= 0; i--) stack.add(n.getChild(i));
+                if (n.isEditable() || !n.isVisibleToUser()) continue;
+                String t = n.getText() == null ? "" : n.getText().toString().trim();
+                String d = n.getContentDescription() == null ? "" : n.getContentDescription().toString().trim();
+                if (t.isEmpty() && d.isEmpty()) continue;
+                String id = n.getViewIdResourceName();
+                id = id == null ? "" : id.substring(id.lastIndexOf('/') + 1);
+                out.add("[" + clip(t, 28) + "¦" + clip(d, 28) + "¦" + id + "]");
+            }
+        }
+        return wins + " نافذة " + String.join(" ", out);
     }
 
     /** Tapping the red 🗑️ bubble: stop now, say what was done so far. */
@@ -622,44 +724,61 @@ public class ShopBubble extends AccessibilityService {
             }
 
             if (dStage == D_OPEN) {
-                if (inChat(r)) {
+                if (chatRoot() != null) {
                     String title = chatTitle();
-                    if (dOpened || sameName(title, norm(g))) {
-                        Journal.w(ShopBubble.this, "📂 دخلت «" + g + "»" + (title.isEmpty() || sameName(title, norm(g)) ? "" : " (فوق مكتوب: " + title + ")"));
+                    boolean same = !title.isEmpty() && sameName(title, norm(g));
+                    if (same || (dOpened && dExact && title.isEmpty())) {
+                        Journal.w(ShopBubble.this, "📂 دخلت «" + g + "»");
                         dStage = D_FIND; dTries = 0; dScrolls = 0;
                         h.postDelayed(this, 1200);
+                    } else if (dOpened) {
+                        // the row we tapped opened another chat, or one whose name can't be read: nothing is deleted there
+                        Journal.w(ShopBubble.this, title.isEmpty() ? "↩️ دخلت محادثة وما قدرت أقرأ اسمها — أرجع"
+                                : "↩️ دخلت «" + title + "» وهي مو المطلوبة — أرجع");
+                        dRejected.add(dTapped);
+                        dOpened = false; dTries = 0;
+                        if (dRejected.size() >= 3) { delMiss("ما لقيت محادثته الصح"); return; }
+                        performGlobalAction(GLOBAL_ACTION_BACK);
+                        h.postDelayed(this, 1300);
                     } else {
-                        Journal.w(ShopBubble.this, "↩️ كنت في «" + title + "» — أرجع للقائمة");
+                        if (dTries++ == 0) Journal.w(ShopBubble.this, "↩️ كنت في «" + title + "» — أرجع للقائمة");
                         performGlobalAction(GLOBAL_ACTION_BACK);
                         h.postDelayed(this, 1000);
                     }
                     return;
                 }
-                if (dOpened) { // tapped the group, waiting for its chat to open
-                    if (++dTries > 6) { dOpened = false; dTries = 0; }
+                if (dOpened) { // tapped the row, waiting for its chat to open
+                    ++dTries;
+                    if (dTries == 3) { // the click was taken but nothing opened: a real touch on the row
+                        AccessibilityNodeInfo again = groupRow(g, 99);
+                        if (again != null) { Journal.w(ShopBubble.this, "👆 ما انفتح — ألمسه لمسة"); tapOn(again); }
+                    }
+                    if (dTries > 7) {
+                        dOpened = false; dTries = 0;
+                        if (++dTapFails >= 2) { delMiss("طلع قدامي بس ما انفتح لما ضغطته"); return; }
+                    }
                     h.postDelayed(this, 800);
                     return;
                 }
                 AccessibilityNodeInfo field = searchField(r);
+                CharSequence cur = field == null ? null : field.getText();
+                // is the group on the screen already (the chat list, or the results of what's typed so far)?
+                AccessibilityNodeInfo row = groupRow(g, cur == null ? 0 : cur.length());
+                if (row != null) {
+                    Journal.w(ShopBubble.this, (dExact ? "✅ «" + g + "» قدامي" : "🔎 أقرب نتيجة لـ«" + g + "»: «" + dTapped + "»")
+                            + (cur == null || cur.length() == 0 ? " في القائمة" : " بعد ما كتبت «" + cur + "»") + " — أدخله");
+                    tap(row);
+                    dOpened = true; dTries = 0;
+                    h.postDelayed(this, 1500);
+                    return;
+                }
                 if (field == null) {
                     AccessibilityNodeInfo icon = searchIcon(r);
                     if (icon != null) { if (dTries == 0) Journal.w(ShopBubble.this, "🔍 أفتح البحث"); tap(icon); }
-                    else if (++dTries % 4 == 0) performGlobalAction(GLOBAL_ACTION_BACK);
+                    else if (dTries % 4 == 3) performGlobalAction(GLOBAL_ACTION_BACK);
                     dTries++;
                     h.postDelayed(this, 1000);
                     return;
-                }
-                CharSequence cur = field.getText();
-                // whatever is typed now: is the group in the results?
-                if (cur != null && cur.length() > 0) {
-                    AccessibilityNodeInfo row = findRow(r, g);
-                    if (row != null) {
-                        Journal.w(ShopBubble.this, "✅ طلع «" + g + "» بعد ما كتبت «" + cur + "» — أدخله");
-                        tap(row);
-                        dOpened = true; dTries = 0;
-                        h.postDelayed(this, 1500);
-                        return;
-                    }
                 }
                 // type more: letter by letter, then word by word
                 String want = typeable(g);
@@ -667,8 +786,11 @@ public class ShopBubble extends AccessibilityService {
                 if (dTyped < want.length()) {
                     dTyped = dTyped == 0 ? Math.min(2, want.length()) : dTyped + 1;
                     next = want.substring(0, dTyped);
-                    if (dTyped == want.length()) Journal.w(ShopBubble.this, "⌨️ كتبت «" + want + "» كامل — " + resultsSeen(r));
                 } else {
+                    if (!dDumped) {
+                        dDumped = true;
+                        Journal.w(ShopBubble.this, "⌨️ كتبت «" + want + "» كامل وما تعرّفت عليه — على الشاشة: " + dump());
+                    }
                     String[] words = want.split("\\s+");
                     java.util.Arrays.sort(words, (a, b) -> b.length() - a.length());
                     if (++dWord < words.length && words[dWord].length() >= 2) {
@@ -676,7 +798,7 @@ public class ShopBubble extends AccessibilityService {
                         Journal.w(ShopBubble.this, "⌨️ أجرب كلمة «" + next + "»");
                     }
                 }
-                if (next == null) { delMiss("ما طلع في البحث — " + resultsSeen(r)); return; }
+                if (next == null) { delMiss("ما طلع في البحث"); return; }
                 Bundle b = new Bundle();
                 b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, next);
                 field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
@@ -1758,11 +1880,29 @@ public class ShopBubble extends AccessibilityService {
     }
 
     private String chatTitle() {
-        AccessibilityNodeInfo r = waRoot();
-        if (r == null) return "";
-        List<AccessibilityNodeInfo> l = r.findAccessibilityNodeInfosByViewId(waPkg + ":id/conversation_contact_name");
-        if (l != null && !l.isEmpty() && l.get(0).getText() != null) return l.get(0).getText().toString().trim();
-        return "";
+        for (AccessibilityNodeInfo w : waRoots()) {
+            List<AccessibilityNodeInfo> l = w.findAccessibilityNodeInfosByViewId(waPkg + ":id/conversation_contact_name");
+            if (l != null && !l.isEmpty() && l.get(0).getText() != null) return l.get(0).getText().toString().trim();
+        }
+        // this WhatsApp names the title differently: the topmost words in the open chat's top bar
+        AccessibilityNodeInfo chat = chatRoot();
+        if (chat == null) return "";
+        int limit = (int) (getResources().getDisplayMetrics().heightPixels * 0.115);
+        String best = "";
+        int bestTop = Integer.MAX_VALUE;
+        ArrayList<AccessibilityNodeInfo> stack = new ArrayList<>();
+        stack.add(chat);
+        int guard = 0;
+        while (!stack.isEmpty() && guard++ < 800) {
+            AccessibilityNodeInfo n = stack.remove(stack.size() - 1);
+            if (n == null) continue;
+            for (int i = n.getChildCount() - 1; i >= 0; i--) stack.add(n.getChild(i));
+            if (n.getText() == null || n.getText().toString().trim().isEmpty() || n.isEditable() || !n.isVisibleToUser()) continue;
+            android.graphics.Rect b = new android.graphics.Rect();
+            n.getBoundsInScreen(b);
+            if (b.bottom > 0 && b.bottom <= limit && b.top < bestTop) { bestTop = b.top; best = n.getText().toString().trim(); }
+        }
+        return best;
     }
 
     /** Puts the words into WhatsApp's message box (after anything already typed). */
