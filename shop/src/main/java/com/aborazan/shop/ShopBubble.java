@@ -1865,6 +1865,24 @@ public class ShopBubble extends AccessibilityService {
     private int mStage, mTries, mStill, mScrolls, mSame;
     private String mSig = "";
 
+    /** A real finger drag up the list: about half its height, a little different each time in place, length and speed. */
+    private boolean fingerSwipe(AccessibilityNodeInfo list) {
+        android.graphics.Rect b = new android.graphics.Rect();
+        list.getBoundsInScreen(b);
+        if (b.height() < 200 || b.width() < 100) return false;
+        float x = b.exactCenterX() + (rnd.nextFloat() - 0.5f) * b.width() * 0.3f;
+        float y0 = b.bottom - b.height() * (0.15f + rnd.nextFloat() * 0.08f);
+        float len = b.height() * (0.40f + rnd.nextFloat() * 0.12f);
+        android.graphics.Path p = new android.graphics.Path();
+        p.moveTo(x, y0);
+        p.quadTo(x + (rnd.nextFloat() - 0.5f) * 30, y0 - len / 2, x + (rnd.nextFloat() - 0.5f) * 40, y0 - len);
+        long dur = 650 + rnd.nextInt(350);
+        try {
+            return dispatchGesture(new android.accessibilityservice.GestureDescription.Builder()
+                    .addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(p, 0, dur)).build(), null, null);
+        } catch (Exception e) { return false; }
+    }
+
     /** What the members list shows right now (all its texts): unchanged after a scroll = the end. */
     private static String screenSig(AccessibilityNodeInfo list) {
         if (list == null) return "";
@@ -2011,7 +2029,7 @@ public class ShopBubble extends AccessibilityService {
             mSig = sig;
             Journal.w(ShopBubble.this, "📇 نزلة " + mScrolls + ": +" + got + " رقم (المجموع " + mNums.size() + ")" + (mSame > 0 ? " — الشاشة ما تغيّرت" : ""));
             if (mSame >= 2 || list == null && ++mStill >= 3 || ++mScrolls > 400) { membersDone(); return; }
-            if (list != null) list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+            if (list != null && !fingerSwipe(list)) list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
             h.postDelayed(this, 1200 + rnd.nextInt(900)); // about a hand's pace, never the same twice
         }
     };
