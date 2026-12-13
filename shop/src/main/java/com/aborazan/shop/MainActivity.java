@@ -40,6 +40,8 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         getWindow().setStatusBarColor(GREEN);
         tab = getIntent().getIntExtra("tab", 0);
+        if (getIntent().getBooleanExtra("askContacts", false))
+            requestPermissions(new String[]{Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS}, 5);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);

@@ -1868,8 +1868,15 @@ public class ShopBubble extends AccessibilityService {
     private final java.util.LinkedHashSet<String> mNums = new java.util.LinkedHashSet<>();
 
     private void startMembers(String group) {
-        if (checkSelfPermission(Manifest.permission.WRITE_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-            toast("افتح متجري ← الإعداد ← اسمح بجهات الاتصال");
+        Journal.w(this, "📇 ضغطت «احفظ أرقام أعضاء الجروب» في «" + group + "»");
+        if (checkSelfPermission(Manifest.permission.WRITE_CONTACTS) != PackageManager.PERMISSION_GRANTED
+                || checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            Journal.w(this, "📇 ناقصة صلاحية جهات الاتصال — أفتح متجري يطلبها");
+            toast("اسمح لمتجري بجهات الاتصال، وارجع اضغط 📇 مرة ثانية");
+            try {
+                startActivity(new Intent(this, MainActivity.class).putExtra("askContacts", true)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP));
+            } catch (Exception ignored) {}
             return;
         }
         mGroup = group.replaceAll("[\\p{So}\\p{Cn}\\u200d\\ufe0f]", "").replaceAll("\\s+", " ").trim();
