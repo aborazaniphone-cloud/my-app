@@ -1,0 +1,3 @@
+#استكشاف: products?legacy=0
+#كود: li.item-entry|0 9000
+#اضغط: i.hgi-more-horizontal|0
