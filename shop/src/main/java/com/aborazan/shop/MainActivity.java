@@ -469,7 +469,7 @@ public class MainActivity extends Activity {
                 .setMessage("بيرسل \"" + e.title + "\" لـ" + n + (people ? " شخص" : " جروب") + " لحاله، "
                         + (people ? "واحد واحد في الخاص، وبين كل شخص والثاني 20 إلى 60 ثانية.\n"
                                 + "واللي له اسم تبدأ رسالته بـ\"هلا فلان 👋\"."
-                                : "5 في كل دفعة، وبين الدفعات 3 إلى 5 ثواني.")
+                                : "5 في كل دفعة، وبين الدفعات 15 إلى 40 ثانية (عشان يبان طبيعي وما ينحظر رقمك).")
                         + "\n\nأرسلت اليوم تلقائياً: " + today + " من " + cap + ".\n\n"
                         + "توقفه في أي لحظة بضغطة على الفقاعة 🤖.")
                 .setPositiveButton("ابدأ", (x, y) -> begin(e, 5, true, people))
@@ -775,6 +775,174 @@ public class MainActivity extends Activity {
         hh.addView(hours);
         b4.addView(hh);
         col.addView(b4);
+        extraCards(col);
         body.addView(sv, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    // =================================================================== stats, protection, smart reply, backup
+
+    private static final int REQ_BACKUP = 71, REQ_RESTORE = 72;
+
+    private LinearLayout statsCard() {
+        LinearLayout c = card(this);
+        c.addView(tv(this, "📊 إحصائياتك", 17, INK, true));
+        int[] d = Stats.sum(this, 1), w = Stats.sum(this, 7), m = Stats.sum(this, 30), all = Stats.sum(this, 0);
+        LinearLayout row = new LinearLayout(this);
+        row.setPadding(0, dp(this, 8), 0, 0);
+        String[][] cells = {{"اليوم", "" + (d[0] + d[1])}, {"7 أيام", "" + (w[0] + w[1])}, {"30 يوم", "" + (m[0] + m[1])}, {"الكل", "" + (all[0] + all[1])}};
+        for (int i = 0; i < cells.length; i++) {
+            LinearLayout cell = new LinearLayout(this);
+            cell.setOrientation(LinearLayout.VERTICAL);
+            cell.setGravity(Gravity.CENTER);
+            cell.setBackground(round(this, CREAM, 12));
+            cell.setPadding(0, dp(this, 8), 0, dp(this, 8));
+            TextView num = tv(this, cells[i][1], 22, GREEN, true);
+            num.setGravity(Gravity.CENTER);
+            TextView lab = tv(this, cells[i][0], 12, MUTED, false);
+            lab.setGravity(Gravity.CENTER);
+            cell.addView(num);
+            cell.addView(lab);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
+            if (i > 0) lp.setMarginStart(dp(this, 6));
+            row.addView(cell, lp);
+        }
+        c.addView(row);
+        c.addView(tv(this, "وصول (جروبات + أفراد). آخر 30 يوم: 👥 " + m[0] + " جروب • 👤 " + m[1] + " شخص • 🗑️ " + m[2] + " حذف", 13, MUTED, false));
+        // last 7 days as small bars
+        int[] wk = Stats.week(this);
+        int mx = 1;
+        for (int v : wk) mx = Math.max(mx, v);
+        LinearLayout bars = new LinearLayout(this);
+        bars.setGravity(Gravity.BOTTOM);
+        bars.setPadding(0, dp(this, 10), 0, 0);
+        String[] dn = {"أحد", "إثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"};
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        for (int i = 0; i < 7; i++) {
+            LinearLayout bc = new LinearLayout(this);
+            bc.setOrientation(LinearLayout.VERTICAL);
+            bc.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM);
+            TextView v = tv(this, wk[i] == 0 ? "" : "" + wk[i], 11, MUTED, false);
+            v.setGravity(Gravity.CENTER);
+            bc.addView(v);
+            View bar = new View(this);
+            bar.setBackground(round(this, i == 6 ? GOLD : GREEN2, 4));
+            bc.addView(bar, new LinearLayout.LayoutParams(dp(this, 18), Math.max(dp(this, 3), dp(this, 70) * wk[i] / mx)));
+            java.util.Calendar ci = (java.util.Calendar) cal.clone();
+            ci.add(java.util.Calendar.DAY_OF_YEAR, i - 6);
+            TextView dl = tv(this, dn[ci.get(java.util.Calendar.DAY_OF_WEEK) - 1], 10, MUTED, false);
+            dl.setGravity(Gravity.CENTER);
+            bc.addView(dl);
+            bars.addView(bc, new LinearLayout.LayoutParams(0, -2, 1));
+        }
+        c.addView(bars);
+        // most published offers
+        ArrayList<Data.Entry> posts = Data.load(this, Data.POSTS);
+        Collections.sort(posts, (a, b) -> b.published - a.published);
+        StringBuilder top = new StringBuilder();
+        for (int i = 0; i < Math.min(3, posts.size()); i++) {
+            if (posts.get(i).published == 0) break;
+            top.append("\n").append(i + 1).append(". ").append(posts.get(i).title).append(" — ").append(posts.get(i).published).append(" دفعة")
+               .append(" • وصل ").append(posts.get(i).doneGroups.size());
+        }
+        if (top.length() > 0) c.addView(tv(this, "\n🏆 أكثر العروض نشراً:" + top, 13, INK, false));
+        return c;
+    }
+
+    private void extraCards(LinearLayout col) {
+        col.addView(statsCard());
+
+        // ---- protecting the number
+        LinearLayout p = card(this);
+        p.addView(tv(this, "🛡️ حماية رقمك من الحظر", 17, INK, true));
+        p.addView(tv(this, "الواتساب يحظر الأرقام اللي ترسل رسائل جماعية يشتكي منها الناس. عشان كذا:\n"
+                + "• بين دفعات الجروبات 15 إلى 40 ثانية، وبين الأفراد 20 إلى 60 ثانية.\n"
+                + "• فيه حد يومي للإرسال التلقائي. لا ترفعه كثير، خصوصاً لو رقمك جديد.\n"
+                + "• أرسل لعملاء يعرفونك وجروبات أنت عضو فيها برضاهم.\n"
+                + "• أي أحد يقول «لا ترسل» حطه هنا، أو من الفقاعة داخل محادثته ← 🚫 لا ترسل له.", 13, MUTED, false));
+        p.addView(tv(this, "\n🚫 لا ترسل له (رقم أو اسم في كل سطر)", 15, INK, true));
+        EditText bl = input(this, Data.prefs(this).getString("blocked", ""), "0551234567", true);
+        bl.setMinLines(3);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2);
+        blp.topMargin = dp(this, 8);
+        p.addView(bl, blp);
+        p.addView(button(this, "💾 احفظ القائمة", PALE, INK, v -> {
+            Data.prefs(this).edit().putString("blocked", bl.getText().toString().trim()).apply();
+            Toast.makeText(this, "انحفظت ✅ — ما يوصلهم شي (" + Publish.blocked(this).size() + ")", Toast.LENGTH_SHORT).show();
+        }), full(this, 44, 8));
+        col.addView(p);
+
+        // ---- smart reply
+        LinearLayout a = card(this);
+        a.addView(tv(this, (Ai.key(this).isEmpty() ? "" : "✅ ") + "💬 الرد الذكي على الخاص", 17, INK, true));
+        a.addView(tv(this, "في محادثة عميل خاصة: اضغط الفقاعة ← 💬 اقترح رد. يقرأ آخر الرسائل اللي على الشاشة، ويكتب رد بأصنافك وأسعارك. "
+                + "ما ينرسل شي: تضغط «حطه في الرسالة» وتعدّله وترسله أنت.\n"
+                + "يحتاج مفتاح من console.anthropic.com ← API keys. كل رد يكلّف أقل من سنت. المفتاح يبقى في جوالك بس، وما يدخل النسخة الاحتياطية.", 13, MUTED, false));
+        EditText key = input(this, Ai.key(this), "sk-ant-…", false);
+        key.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        LinearLayout.LayoutParams kp = new LinearLayout.LayoutParams(-1, -2);
+        kp.topMargin = dp(this, 8);
+        a.addView(key, kp);
+        a.addView(tv(this, "\nمعلومات تبي الرد يعرفها (اختياري)", 14, INK, true));
+        EditText about = input(this, Ai.about(this), "مثال: التوصيل داخل الرياض 30 ريال، الدفع تحويل، نرد من 4 العصر…", true);
+        about.setMinLines(3);
+        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(-1, -2);
+        ap.topMargin = dp(this, 8);
+        a.addView(about, ap);
+        a.addView(button(this, "💾 احفظ", PALE, INK, v -> {
+            Data.prefs(this).edit().putString("aiKey", key.getText().toString().trim()).putString("aiAbout", about.getText().toString().trim()).apply();
+            Toast.makeText(this, "انحفظ ✅", Toast.LENGTH_SHORT).show();
+            render();
+        }), full(this, 44, 8));
+        col.addView(a);
+
+        // ---- backup
+        LinearLayout k = card(this);
+        k.addView(tv(this, "💾 النسخة الاحتياطية", 17, INK, true));
+        long last = Data.prefs(this).getLong("lastBackup", 0);
+        k.addView(tv(this, "تحفظ أصنافك وعروضك وصورها وجروباتك وأرقامك وإعداداتك في ملف واحد. "
+                + "خلّه في درايف أو أرسله لنفسك، وترجعه لو غيّرت جوالك. المقاطع ما تدخل الملف (تبقى في معرض جوالك).\n"
+                + (last == 0 ? "ما حفظت نسخة للحين." : "آخر نسخة: " + new java.text.SimpleDateFormat("d/M/yyyy h:mm a", new java.util.Locale("ar")).format(new java.util.Date(last))), 13, MUTED, false));
+        LinearLayout kr = new LinearLayout(this);
+        kr.setPadding(0, dp(this, 8), 0, 0);
+        kr.addView(button(this, "💾 احفظ نسخة", GOLD, INK, v -> {
+            String name = "متجري-" + new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date()) + ".zip";
+            startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("application/zip").putExtra(Intent.EXTRA_TITLE, name), REQ_BACKUP);
+        }), new LinearLayout.LayoutParams(0, dp(this, 46), 1));
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, dp(this, 46), 1);
+        rp.setMarginStart(dp(this, 6));
+        kr.addView(button(this, "📂 رجّع نسخة", PALE, INK, v -> new AlertDialog.Builder(this).setTitle("📂 ترجيع نسخة")
+                .setMessage("بيمسح اللي في التطبيق الحين ويحط محتوى الملف بداله. متأكد؟")
+                .setPositiveButton("اختر الملف", (x, y) -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQ_RESTORE))
+                .setNegativeButton("إلغاء", null).show()), rp);
+        k.addView(kr);
+        col.addView(k);
+    }
+
+    @Override
+    protected void onActivityResult(int code, int res, Intent data) {
+        super.onActivityResult(code, res, data);
+        if (res != RESULT_OK || data == null || data.getData() == null) return;
+        Uri u = data.getData();
+        if (code != REQ_BACKUP && code != REQ_RESTORE) return;
+        Toast.makeText(this, code == REQ_BACKUP ? "أحفظ…" : "أرجّع…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            String msg;
+            try {
+                if (code == REQ_BACKUP) {
+                    int n = Backup.write(this, u);
+                    Data.prefs(this).edit().putLong("lastBackup", System.currentTimeMillis()).apply();
+                    msg = "✅ انحفظت النسخة (" + n + " صورة)";
+                } else {
+                    int n = Backup.read(this, u);
+                    msg = "✅ رجعت النسخة (" + n + " صورة)";
+                }
+            } catch (Exception ex) {
+                msg = "❌ " + (ex.getMessage() == null ? ex.toString() : ex.getMessage());
+            }
+            String m = msg;
+            runOnUiThread(() -> { Toast.makeText(this, m, Toast.LENGTH_LONG).show(); render(); });
+        }).start();
     }
 }

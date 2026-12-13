@@ -853,6 +853,7 @@ public class ShopBubble extends AccessibilityService {
                     for (Data.Entry x : Data.load(ShopBubble.this, Data.POSTS)) if (x.id.equals(dPost)) e = x;
                     if (e != null) { e.doneGroups.remove(g); Data.put(ShopBubble.this, Data.POSTS, e); }
                     Journal.w(ShopBubble.this, "✅ انحذف من «" + label(g) + "»");
+                    Stats.add(ShopBubble.this, Stats.DELETED, 1);
                     dQueue.remove(0);
                     h.postDelayed(() -> delNext(true), 1500);
                     return;
@@ -1421,7 +1422,7 @@ public class ShopBubble extends AccessibilityService {
                 Journal.w(this, "❌ خطأ: " + ex);
                 toast("افتح متجري عشان أكمّل");
             }
-        }, Publish.people(this) ? 20_000 + rnd.nextInt(40_000) : 3000 + rnd.nextInt(2000));
+        }, Publish.people(this) ? 20_000 + rnd.nextInt(40_000) : 15_000 + rnd.nextInt(25_000));
     }
 
     /** A list row whose text is the group name (compared without emoji / tatweel), not the search box. */
@@ -1810,6 +1811,21 @@ public class ShopBubble extends AccessibilityService {
             }), ap);
         }
         box.addView(rowC);
+        if (!chat.isEmpty() && !isGroupChat(chat)) {
+            LinearLayout rowA = new LinearLayout(this);
+            rowA.setPadding(0, px(6), 0, 0);
+            rowA.addView(button(this, "💬 اقترح رد", OK, WHITE, v -> { hidePanel(); suggestReply(chat); }),
+                    new LinearLayout.LayoutParams(0, px(42), 1.4f));
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, px(42), 1);
+            bp.setMarginStart(px(6));
+            rowA.addView(button(this, "🚫 لا ترسل له", PALE, RED, v -> {
+                hidePanel();
+                String who = chatNumber(chat);
+                toast(Publish.block(this, who) ? "🚫 ما عاد يوصله شي: " + chat : "✓ موجود من قبل في «لا ترسل له»");
+                Journal.w(this, "🚫 لا ترسل له: " + chat + (who.equals(chat) ? "" : " (" + who + ")"));
+            }), bp);
+            box.addView(rowA);
+        }
         LinearLayout row3 = new LinearLayout(this);
         row3.setPadding(0, px(6), 0, 0);
         row3.addView(button(this, "🙈 إخفاء لين أطلع", PALE, INK, v -> {
@@ -1833,6 +1849,153 @@ public class ShopBubble extends AccessibilityService {
         p.gravity = Gravity.CENTER;
         panel = box;
         try { wm.addView(panel, p); } catch (Exception ex) { panel = null; }
+    }
+
+    // ------------------------------------------------------------------ smart reply in private chats
+
+    /** A group of yours, or a chat whose messages carry the sender's name (a group). */
+    private boolean isGroupChat(String title) {
+        for (String g : Data.groups(this)) if (sameName(title, norm(g))) return true;
+        AccessibilityNodeInfo chat = chatRoot();
+        if (chat == null) return false;
+        List<AccessibilityNodeInfo> l = chat.findAccessibilityNodeInfosByViewId(waPkg + ":id/name_in_group");
+        return l != null && !l.isEmpty();
+    }
+
+    /** The open chat's number when it can be known (title is a number, a person in your lists, or a saved contact), else its title. */
+    private String chatNumber(String title) {
+        String d = title.replaceAll("[^0-9٠-٩+]", "");
+        if (d.length() >= 9) return Num.canon(d);
+        for (Data.Person pp : Data.persons(this)) if (!pp.name.isEmpty() && pp.name.trim().equals(title.trim())) return pp.num;
+        try { String n = numberByName(title); if (n != null && !n.isEmpty()) return Num.canon(n); } catch (Exception ignored) {}
+        return title;
+    }
+
+    /** The messages on screen in the open chat, oldest first: {"me"|"them", text}. */
+    private ArrayList<String[]> readChat() {
+        ArrayList<String[]> out = new ArrayList<>();
+        AccessibilityNodeInfo chat = chatRoot();
+        if (chat == null) return out;
+        AccessibilityNodeInfo list = messageList(chat);
+        if (list == null) return out;
+        for (int i = 0; i < list.getChildCount(); i++) {
+            AccessibilityNodeInfo row = list.getChild(i);
+            if (row == null) continue;
+            boolean mine = byIdSuffix(row, ":id/status") != null;
+            StringBuilder sb = new StringBuilder();
+            ArrayList<AccessibilityNodeInfo> stack = new ArrayList<>();
+            stack.add(row);
+            int guard = 0;
+            while (!stack.isEmpty() && guard++ < 300) {
+                AccessibilityNodeInfo n = stack.remove(stack.size() - 1);
+                if (n == null) continue;
+                for (int k = n.getChildCount() - 1; k >= 0; k--) stack.add(n.getChild(k));
+                String id = n.getViewIdResourceName() == null ? "" : n.getViewIdResourceName();
+                if (n.getText() == null || id.endsWith(":id/date") || id.endsWith(":id/status")) continue;
+                if (id.endsWith("message_text") || id.endsWith("caption") || id.endsWith(":id/text")) sb.append(n.getText()).append(' ');
+            }
+            String t = sb.toString().trim();
+            if (t.isEmpty()) {
+                CharSequence d = row.getContentDescription();
+                if (d != null) t = d.toString().trim();
+            }
+            if (t.isEmpty() || t.length() > 1200) continue;
+            out.add(new String[]{mine ? "me" : "them", t});
+        }
+        while (out.size() > 14) out.remove(0);
+        return out;
+    }
+
+    private void suggestReply(String customer) {
+        ArrayList<String[]> msgs = readChat();
+        boolean any = false;
+        for (String[] m : msgs) if ("them".equals(m[0])) any = true;
+        if (!any) { toast("ما لقيت رسالة من العميل على الشاشة — انزل لآخر المحادثة"); return; }
+        if (Ai.key(this).isEmpty()) { toast("حط مفتاح Claude في متجري ← الإعداد ← 💬 الرد الذكي"); return; }
+        showReply(customer, msgs, null, null);
+        new Thread(() -> {
+            String txt = null, err = null;
+            try { txt = Ai.suggest(this, msgs, customer); } catch (Exception ex) { err = ex.getMessage() == null ? ex.toString() : ex.getMessage(); }
+            String ft = txt, fe = err;
+            h.post(() -> { if (replyBox != null) showReply(customer, msgs, ft, fe); });
+        }).start();
+    }
+
+    private View replyBox;
+
+    /** The suggestion window: nothing goes out until the owner presses Send in WhatsApp. */
+    private void showReply(String customer, ArrayList<String[]> msgs, String text, String err) {
+        hidePanel();
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        box.setBackground(round(this, CREAM, 18));
+        box.setElevation(px(12));
+        box.setPadding(px(14), px(12), px(14), px(12));
+        box.addView(tv(this, "💬 رد مقترح" + (customer.isEmpty() ? "" : " لـ" + customer), 17, INK, true));
+        String body = text != null ? text : err != null ? "⚠️ " + err : "⏳ أقرأ المحادثة وأكتب رد…";
+        TextView t = tv(this, body, 16, err != null ? RED : INK, false);
+        t.setTextIsSelectable(false);
+        t.setPadding(px(10), px(10), px(10), px(10));
+        t.setBackground(round(this, WHITE, 12));
+        ScrollView sv = new ScrollView(this);
+        sv.addView(t);
+        LinearLayout.LayoutParams svp = new LinearLayout.LayoutParams(-1, -2);
+        svp.topMargin = px(8);
+        box.addView(sv, svp);
+        if (text != null) {
+            LinearLayout r1 = new LinearLayout(this);
+            r1.setPadding(0, px(10), 0, 0);
+            r1.addView(button(this, "✍️ حطه في الرسالة", OK, WHITE, v -> {
+                hidePanel();
+                setEntry(text);
+                Journal.w(this, "💬 حطيت رد مقترح لـ" + customer);
+            }), new LinearLayout.LayoutParams(0, px(46), 1.4f));
+            LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(0, px(46), 1);
+            p2.setMarginStart(px(6));
+            r1.addView(button(this, "📋 انسخ", PALE, INK, v -> {
+                getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("متجري", text));
+                hidePanel();
+                toast("نسخته");
+            }), p2);
+            box.addView(r1);
+        }
+        LinearLayout r2 = new LinearLayout(this);
+        r2.setPadding(0, px(6), 0, 0);
+        if (text != null || err != null) {
+            r2.addView(button(this, "🔄 اقتراح ثاني", PALE, INK, v -> { hidePanel(); suggestReply(customer); }),
+                    new LinearLayout.LayoutParams(0, px(42), 1));
+        }
+        LinearLayout.LayoutParams p3 = new LinearLayout.LayoutParams(0, px(42), 1);
+        p3.setMarginStart(px(6));
+        r2.addView(button(this, "إغلاق", GREEN2, 0xFFF3E9D2, v -> { hidePanel(); replyBox = null; }), p3);
+        box.addView(r2);
+        WindowManager.LayoutParams p = new WindowManager.LayoutParams((int) (dm.widthPixels * 0.9), WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+                PixelFormat.TRANSLUCENT);
+        p.gravity = Gravity.CENTER;
+        panel = box;
+        replyBox = box;
+        try { wm.addView(panel, p); } catch (Exception ex) { panel = null; replyBox = null; }
+    }
+
+    /** Puts text in WhatsApp's message box in place of what's there; the owner edits it and presses Send. */
+    private void setEntry(String text) {
+        AccessibilityNodeInfo chat = chatRoot();
+        AccessibilityNodeInfo entry = null;
+        if (chat != null) {
+            List<AccessibilityNodeInfo> l = chat.findAccessibilityNodeInfosByViewId(waPkg + ":id/entry");
+            if (l != null && !l.isEmpty()) entry = l.get(0);
+        }
+        if (entry != null) {
+            Bundle b = new Bundle();
+            b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
+            if (entry.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b)) { toast("✅ انكتب — عدّله إذا تبي واضغط إرسال"); return; }
+        }
+        getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("متجري", text));
+        toast("نسخته — الصقه في الرسالة");
     }
 
     private static String photosLabel(Data.Entry e) { return e.images.isEmpty() ? "" : "📷 " + e.images.size(); }

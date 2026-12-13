@@ -63,7 +63,36 @@ final class Publish {
     }
 
     /** Rest between rounds: a few seconds for groups, 20–60 s between people (WhatsApp watches private chats more). */
-    static long gap(Context c) { return people(c) ? 20_000 : 4_000; }
+    static long gap(Context c) { return people(c) ? 20_000 : 12_000; }
+
+    /** «لا ترسل له»: numbers (and names) the owner never sends offers to. */
+    static java.util.HashSet<String> blocked(Context c) {
+        java.util.HashSet<String> out = new java.util.HashSet<>();
+        for (String l : p(c).getString("blocked", "").split("\n")) {
+            String t = l.trim();
+            if (t.isEmpty()) continue;
+            String digits = t.replaceAll("[^0-9٠-٩+]", "");
+            out.add(digits.length() >= 9 ? Num.canon(digits) : t);
+        }
+        return out;
+    }
+
+    static boolean isBlocked(Context c, Data.Person pp) {
+        java.util.HashSet<String> b = blocked(c);
+        return b.contains(pp.num) || (!pp.name.isEmpty() && b.contains(pp.name));
+    }
+
+    /** Adds a number or a name to «لا ترسل له»; false when it was there already. */
+    static boolean block(Context c, String who) {
+        String t = who.trim();
+        if (t.isEmpty()) return false;
+        String digits = t.replaceAll("[^0-9٠-٩+]", "");
+        String k = digits.length() >= 9 ? Num.canon(digits) : t;
+        if (blocked(c).contains(k)) return false;
+        String cur = p(c).getString("blocked", "").trim();
+        p(c).edit().putString("blocked", cur.isEmpty() ? k : cur + "\n" + k).apply();
+        return true;
+    }
 
     /** Keys of everyone to reach: group names, or "p:" + number for people. */
     static ArrayList<String> targets(Context c) {
@@ -71,7 +100,7 @@ final class Publish {
         if (people(c)) {
             java.util.Set<String> only = chosen(c);
             for (Data.Person pp : Data.persons(c))
-                if (only.isEmpty() || !java.util.Collections.disjoint(only, pp.tags)) out.add("p:" + pp.num);
+                if ((only.isEmpty() || !java.util.Collections.disjoint(only, pp.tags)) && !isBlocked(c, pp)) out.add("p:" + pp.num);
         } else out.addAll(Data.groups(c));
         return out;
     }
@@ -195,6 +224,7 @@ final class Publish {
         lastNext = System.currentTimeMillis();
         ArrayList<String> now = new ArrayList<>(rest.subList(0, n));
         e.doneGroups.addAll(now);
+        Stats.add(c, people(c) ? Stats.PEOPLE : Stats.GROUPS, now.size());
         e.published++;
         e.lastPublished = System.currentTimeMillis();
         Data.put(c, Data.POSTS, e);

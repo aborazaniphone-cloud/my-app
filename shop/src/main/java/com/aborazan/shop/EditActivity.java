@@ -68,6 +68,14 @@ public class EditActivity extends Activity {
         c.addView(gap(tv(this, item ? "الوصف" : "نص العرض (هذا اللي ينرسل)", 14, MUTED, false)));
         desc = input(this, e.desc, item ? "مثال: تولة 12 جرام، ريحة ثقيلة، أصلي 100%" : "اكتب العرض كامل…", true);
         c.addView(desc, lp(-2));
+        if (!item) {
+            LinearLayout tr = new LinearLayout(this);
+            tr.addView(button(this, "📝 قالب جاهز", PALE, INK, v -> pickTemplate()), new LinearLayout.LayoutParams(0, dp(this, 42), 1));
+            LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, dp(this, 42), 1);
+            sp.setMarginStart(dp(this, 6));
+            tr.addView(button(this, "⭐ احفظه قالب", PALE, INK, v -> saveTemplate()), sp);
+            c.addView(tr, lp(-2));
+        }
         if (item) {
             c.addView(gap(tv(this, "السعر", 14, MUTED, false)));
             price = input(this, e.price, "مثال: 1500 ريال", false);
@@ -112,6 +120,88 @@ public class EditActivity extends Activity {
         }
         root.addView(bar);
         setContentView(root);
+    }
+
+    // ------------------------------------------------------------------ ready-made offer texts
+
+    private static final String[][] TEMPLATES = {
+        {"🔥 عرض اليوم", "🔥 عرض اليوم فقط 🔥\n\n[اسم الصنف]\n[الوصف]\n\n💰 السعر: [السعر] ريال بدل [السعر القديم]\n⏳ العرض ينتهي الليلة\n\n📩 للطلب راسلني خاص"},
+        {"⚡ كمية محدودة", "⚡ كمية محدودة ⚡\n\n[اسم الصنف]\n[الكمية] فقط\n\n💰 [السعر] ريال\nاللي يحجز أول ياخذ 👌\n\n📩 للحجز خاص"},
+        {"🚚 توصيل مجاني", "🚚 توصيل مجاني 🚚\n\nلكل طلب فوق [المبلغ] ريال\n\n[اسم الصنف] — [السعر] ريال\n[اسم الصنف] — [السعر] ريال\n\n📩 اطلب الحين خاص"},
+        {"🆕 وصلنا جديد", "🆕 وصلنا جديد 🆕\n\n[اسم الصنف]\n[الوصف]\n\n💰 [السعر] ريال\nشوف المقطع 👆\n\n📩 للطلب خاص"},
+        {"🌙 عرض الجمعة", "🌙 جمعة مباركة 🌙\n\nعرض خاص لعملائنا:\n[اسم الصنف] — [السعر] ريال\n\nالعرض لين المغرب بإذن الله\n📩 للطلب خاص"},
+        {"🎁 اشتر واحد والثاني", "🎁 عرض الهدية 🎁\n\nاشتر [اسم الصنف] بـ[السعر] ريال\nوخذ [الهدية] هدية مجاناً\n\nلين نفاد الكمية\n📩 للطلب خاص"},
+        {"💯 تصفية", "💯 تصفية 💯\n\n[اسم الصنف]\nكان بـ[السعر القديم] — الحين [السعر] ريال فقط\n\nآخر الكمية\n📩 خاص"},
+    };
+
+    private ArrayList<String[]> templates() {
+        ArrayList<String[]> out = new ArrayList<>();
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(Data.prefs(this).getString("templates", "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                org.json.JSONObject o = a.getJSONObject(i);
+                out.add(new String[]{"⭐ " + o.optString("n"), o.optString("t"), "mine"});
+            }
+        } catch (Exception ignored) {}
+        for (String[] t : TEMPLATES) out.add(new String[]{t[0], t[1], ""});
+        return out;
+    }
+
+    private void pickTemplate() {
+        ArrayList<String[]> all = templates();
+        String[] names = new String[all.size()];
+        for (int i = 0; i < names.length; i++) names[i] = all.get(i)[0];
+        new AlertDialog.Builder(this).setTitle("📝 اختر قالب")
+                .setItems(names, (d, w) -> {
+                    String t = all.get(w)[1];
+                    Runnable put = () -> {
+                        desc.setText(t);
+                        int at = t.indexOf('[');
+                        desc.requestFocus();
+                        if (at >= 0) desc.setSelection(at, Math.max(at, t.indexOf(']', at) + 1)); else desc.setSelection(t.length());
+                        Toast.makeText(this, "غيّر الكلام اللي بين [ ] بمعلومات عرضك", Toast.LENGTH_LONG).show();
+                    };
+                    if (desc.getText().toString().trim().isEmpty()) put.run();
+                    else new AlertDialog.Builder(this).setMessage("بيمسح النص اللي كاتبه ويحط القالب. أكمل؟")
+                            .setPositiveButton("نعم", (x, y) -> put.run()).setNegativeButton("لا", null).show();
+                })
+                .setNeutralButton("🗑 احذف قوالبي", (d, w) -> deleteTemplates())
+                .setNegativeButton("إلغاء", null).show();
+    }
+
+    private void saveTemplate() {
+        String t = desc.getText().toString().trim();
+        if (t.isEmpty()) { Toast.makeText(this, "اكتب نص العرض أول", Toast.LENGTH_SHORT).show(); return; }
+        EditText name = input(this, title.getText().toString().trim(), "اسم القالب", false);
+        new AlertDialog.Builder(this).setTitle("⭐ احفظه قالب").setView(name)
+                .setPositiveButton("احفظ", (d, w) -> {
+                    try {
+                        org.json.JSONArray a = new org.json.JSONArray(Data.prefs(this).getString("templates", "[]"));
+                        String n = name.getText().toString().trim();
+                        a.put(new org.json.JSONObject().put("n", n.isEmpty() ? "قالبي " + (a.length() + 1) : n).put("t", t));
+                        Data.prefs(this).edit().putString("templates", a.toString()).apply();
+                        Toast.makeText(this, "انحفظ ✅ — تلقاه في 📝 قالب جاهز", Toast.LENGTH_SHORT).show();
+                    } catch (Exception ignored) {}
+                }).setNegativeButton("إلغاء", null).show();
+    }
+
+    private void deleteTemplates() {
+        ArrayList<String[]> mine = new ArrayList<>();
+        for (String[] t : templates()) if ("mine".equals(t[2])) mine.add(t);
+        if (mine.isEmpty()) { Toast.makeText(this, "ما عندك قوالب محفوظة", Toast.LENGTH_SHORT).show(); return; }
+        String[] names = new String[mine.size()];
+        boolean[] del = new boolean[mine.size()];
+        for (int i = 0; i < names.length; i++) names[i] = mine.get(i)[0];
+        new AlertDialog.Builder(this).setTitle("🗑 اختر اللي تحذفه")
+                .setMultiChoiceItems(names, del, (d, w, on) -> del[w] = on)
+                .setPositiveButton("احذف", (d, w) -> {
+                    org.json.JSONArray keep = new org.json.JSONArray();
+                    try {
+                        org.json.JSONArray a = new org.json.JSONArray(Data.prefs(this).getString("templates", "[]"));
+                        for (int i = 0; i < a.length(); i++) if (i >= del.length || !del[i]) keep.put(a.get(i));
+                    } catch (Exception ignored) {}
+                    Data.prefs(this).edit().putString("templates", keep.toString()).apply();
+                }).setNegativeButton("إلغاء", null).show();
     }
 
     private LinearLayout.LayoutParams lp(int h) {
