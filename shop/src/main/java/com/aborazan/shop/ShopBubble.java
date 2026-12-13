@@ -1862,7 +1862,24 @@ public class ShopBubble extends AccessibilityService {
     // are saved as «<group> 1», «<group> 2»… — skipping any number already in the contacts and your own.
 
     private static final java.util.regex.Pattern PHONE = java.util.regex.Pattern.compile("^\\s*\\u202A?\\+?[0-9٠-٩][0-9٠-٩ \\-\\u00A0()]{7,}[0-9٠-٩]\\u202C?\\s*$");
-    private int mStage, mTries, mStill, mScrolls;
+    private int mStage, mTries, mStill, mScrolls, mSame;
+    private String mSig = "";
+
+    /** What the members list shows right now (all its texts): unchanged after a scroll = the end. */
+    private static String screenSig(AccessibilityNodeInfo list) {
+        if (list == null) return "";
+        StringBuilder sb = new StringBuilder();
+        ArrayList<AccessibilityNodeInfo> st = new ArrayList<>();
+        st.add(list);
+        int guard = 0;
+        while (!st.isEmpty() && guard++ < 3000) {
+            AccessibilityNodeInfo n = st.remove(st.size() - 1);
+            if (n == null) continue;
+            for (int i = n.getChildCount() - 1; i >= 0; i--) st.add(n.getChild(i));
+            if (n.getText() != null && n.isVisibleToUser()) sb.append(n.getText()).append('|');
+        }
+        return sb.toString();
+    }
     private boolean mViewAll;
     private String mGroup = "";
     /** number -> the name they wrote for themselves in WhatsApp («~ …»), or "" */
@@ -1914,7 +1931,7 @@ public class ShopBubble extends AccessibilityService {
         }
         mGroup = group.replaceAll("[\\p{So}\\p{Cn}\\u200d\\ufe0f]", "").replaceAll("\\s+", " ").trim();
         if (mGroup.isEmpty()) mGroup = "جروب";
-        mNums.clear(); mStage = 1; mTries = 0; mStill = 0; mScrolls = 0; mViewAll = false;
+        mNums.clear(); mStage = 1; mTries = 0; mStill = 0; mScrolls = 0; mSame = 0; mSig = ""; mViewAll = false;
         Journal.w(this, "━━ 📇 أجمع أرقام «" + group + "»");
         toast("📇 أفتح معلومات الجروب… لا تلمس الشاشة");
         h.removeCallbacks(members);
@@ -1986,11 +2003,15 @@ public class ShopBubble extends AccessibilityService {
                     }
                 }
             }
-            mStill = got > 0 ? 0 : mStill + 1;
             AccessibilityNodeInfo list = null;
             for (AccessibilityNodeInfo w : waRoots()) { list = biggestScrollable(w); if (list != null) break; }
-            boolean moved = list != null && list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
-            if ((!moved && mStill >= 2) || mStill >= 4 || ++mScrolls > 400) { membersDone(); return; }
+            // the end is when the list itself stops changing — not when a page has no new numbers (saved members show names)
+            String sig = screenSig(list);
+            mSame = sig.equals(mSig) ? mSame + 1 : 0;
+            mSig = sig;
+            Journal.w(ShopBubble.this, "📇 نزلة " + mScrolls + ": +" + got + " رقم (المجموع " + mNums.size() + ")" + (mSame > 0 ? " — الشاشة ما تغيّرت" : ""));
+            if (mSame >= 2 || list == null && ++mStill >= 3 || ++mScrolls > 400) { membersDone(); return; }
+            if (list != null) list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
             h.postDelayed(this, 1200 + rnd.nextInt(900)); // about a hand's pace, never the same twice
         }
     };
