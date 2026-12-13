@@ -1,0 +1,7 @@
+#استكشاف: products?legacy=0
+#كم: *
+#كم: table tr
+#كم: input
+#كم: button
+#كم: a
+#كم: iframe
