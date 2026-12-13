@@ -1,0 +1,4 @@
+#استكشاف: products?legacy=1
+#كم: li.item-entry
+#كم: div.product-box
+#كم: a.products-migration-banner__cta
