@@ -56,16 +56,21 @@ final class LogSync {
         synchronized (LogSync.class) { if (busy) return; busy = true; }
         new Thread(() -> {
             try {
-                File[] fs = dir(app).listFiles((d, n) -> n.endsWith(".q"));
-                if (fs == null) return;
-                Arrays.sort(fs, (a, b) -> Long.compare(a.lastModified(), b.lastModified()));
-                for (File f : fs) {
-                    String all = read(f);
-                    int nl = all.indexOf('\n');
-                    if (nl <= 0) { f.delete(); continue; }
-                    int r = send(app, all.substring(0, nl), all.substring(nl + 1));
-                    if (r == 0) break;           // offline: later
-                    if (r > 0 || r == -2) f.delete(); // sent, or refused for good (no point retrying)
+                // again while files keep coming (one queued during a send would wait for the next put otherwise)
+                for (int pass = 0; pass < 6; pass++) {
+                    File[] fs = dir(app).listFiles((d, n) -> n.endsWith(".q"));
+                    if (fs == null || fs.length == 0) return;
+                    Arrays.sort(fs, (a, b) -> Long.compare(a.lastModified(), b.lastModified()));
+                    for (File f : fs) {
+                        long stamp = f.lastModified(), size = f.length();
+                        String all = read(f);
+                        int nl = all.indexOf('\n');
+                        if (nl <= 0) { f.delete(); continue; }
+                        int r = send(app, all.substring(0, nl), all.substring(nl + 1));
+                        if (r == 0) return;          // offline: later
+                        // sent, or refused for good — unless a newer text for the same path was queued meanwhile (it goes next pass)
+                        if ((r > 0 || r == -2) && f.lastModified() == stamp && f.length() == size) f.delete();
+                    }
                 }
             } finally { synchronized (LogSync.class) { busy = false; } }
         }).start();

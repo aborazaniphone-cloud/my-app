@@ -21,6 +21,11 @@ import org.json.JSONObject;
  *   #إعداد: key = value    a setting (store./follow./report./support. as #حالة lists them; store. by default)
  *   #دولي: 303938048 …     international orders by number;  #شركة: أرامكس
  *   #بوليصة_رقم: 305023153 a label for an order already made
+ *   #منتجات                the store's products read from Salla's products page (nothing touched)
+ *   #استكشاف: products     a dashboard page opened and read, for building new steps: then, in order, any of
+ *       #اضغط: css|k  /  #لمس: css|k   (refused on anything that changes the store)   #حوم: css|k   #مرر: 3   #انتظر: 2
+ *       #كم: css   #كود: css|k 6000   #نص: css|k   #شكل: [css]   #تكرارات   #حد: 800
+ *     (css|k = the k-th element matching; «text:الكلام|k» = by its words). The answer: logs/…/<time> استكشاف <id>.txt
  * The answer (and the state after it) goes back to inbox-done/<code>/<id>.txt.
  */
 public class RemoteActivity extends Activity {
@@ -44,7 +49,7 @@ public class RemoteActivity extends Activity {
             String l = raw.trim();
             if (l.isEmpty()) continue;
             if (!l.startsWith("#")) return true;
-            if (l.matches("#\\s*(دولي|بوليصة_رقم|حذف|قائمة|تتبع)\\s*:.*")) return true;
+            if (l.matches("#\\s*(دولي|بوليصة_رقم|حذف|قائمة|تتبع|استكشاف)\\s*:.*") || l.matches("#\\s*(منتجات|استكشاف)\\s*")) return true;
         }
         return false;
     }
@@ -90,6 +95,8 @@ public class RemoteActivity extends Activity {
         int listLim = 0; boolean listLabels = false;
         boolean label = false, wantStatus = false;
         List<String> intl = new ArrayList<>(), sets = new ArrayList<>(), del = new ArrayList<>(), trk = new ArrayList<>();
+        String explore = null; boolean products = false;
+        JSONArray steps = new JSONArray();
         StringBuilder msg = new StringBuilder();
         for (String raw : all.split("\n")) {
             String l = raw.trim();
@@ -111,11 +118,26 @@ public class RemoteActivity extends Activity {
                 case "عدد": try { listLim = Integer.parseInt(v.replaceAll("\\D", "")); } catch (Exception ignored) {} break;
                 case "بوليصات_فقط": listLabels = true; break;
                 case "حذف": for (String n : v.split("[\\s,،#]+")) if (n.replaceAll("\\D", "").length() >= 5) del.add(n.replaceAll("\\D", "")); break;
+                case "منتجات": products = true; break;
+                case "استكشاف": explore = v.isEmpty() ? "products" : v.replaceFirst("^https://s\\.salla\\.sa/", "").replaceFirst("^/+", ""); break;
+                case "اضغط": step(steps, "click", v); break;
+                case "لمس": step(steps, "tap", v); break;
+                case "حوم": step(steps, "hover", v); break;
+                case "مرر": case "مرّر": step(steps, "scroll", v); break;
+                case "انتظر": step(steps, "wait", v); break;
+                case "كم": step(steps, "count", v); break;
+                case "كود": step(steps, "html", v); break;
+                case "نص": step(steps, "text", v); break;
+                case "شكل": step(steps, "outline", v); break;
+                case "تكرارات": step(steps, "repeats", v); break;
+                case "حد": step(steps, "cap", v); break;
                 default: say("⚠️ أمر ما أعرفه: #" + k);
             }
         }
         String fMsg = msg.toString().trim();
-        boolean work = !fMsg.isEmpty() || !intl.isEmpty() || (labelNo != null && !labelNo.isEmpty()) || !del.isEmpty() || (listSt != null && !listSt.isEmpty()) || !trk.isEmpty();
+        // a dashboard page only, and never a link that does something by being opened
+        if (explore != null && (!explore.matches("[\\w\\-./?=&%\\[\\]]{1,200}") || explore.contains("..") || explore.matches("(?i).*(logout|signout|delete|destroy|remove).*"))) { say("⛔ صفحة ما تنفتح من هنا: " + explore); done(); return; }
+        boolean work = !fMsg.isEmpty() || !intl.isEmpty() || (labelNo != null && !labelNo.isEmpty()) || !del.isEmpty() || (listSt != null && !listSt.isEmpty()) || !trk.isEmpty() || explore != null || products;
 
         // the store first (Salla's screen closes and opens again on it)
         String back = null;
@@ -137,11 +159,26 @@ public class RemoteActivity extends Activity {
         final String fBack = back, fCourier = courier, fLabelNo = labelNo;
         final boolean fLabel = label;
         final List<String> fIntl = intl, fDel = del, fTrk = trk;
-        final String fList = listSt, fPage = listPage;
+        final String fList = listSt, fPage = listPage, fExplore = explore;
+        final boolean fProducts = products; final JSONArray fSteps = steps;
         final int fLim = listLim; final boolean fLabels = listLabels;
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
             boolean started;
-            if (!fTrk.isEmpty()) {
+            if (fExplore != null) {
+                startActivity(new android.content.Intent(this, SallaWebActivity.class).putExtra("explore", fExplore).putExtra("exploreSteps", fSteps.toString()).putExtra("exploreId", id)
+                        .putExtra("bg", Order.prefs(this).getBoolean("floatOn", true) && Bubble.on())
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP | android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+                say("🔭 بدأ استكشاف «" + fExplore + "» على «" + Stores.activeName(this) + "» — " + fSteps.length() + " خطوة");
+                started = true;
+            }
+            else if (fProducts) {
+                startActivity(new android.content.Intent(this, SallaWebActivity.class).putExtra("products", true).putExtra("quiet", true).putExtra("remoteId", id)
+                        .putExtra("bg", Order.prefs(this).getBoolean("floatOn", true) && Bubble.on())
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP | android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+                say("📦 بدأ يقرأ المنتجات على «" + Stores.activeName(this) + "»");
+                started = true;
+            }
+            else if (!fTrk.isEmpty()) {
                 startActivity(new android.content.Intent(this, SallaWebActivity.class).putExtra("trackNos", new JSONArray(fTrk).toString()).putExtra("quiet", true)
                         .putExtra("bg", Order.prefs(this).getBoolean("floatOn", true) && Bubble.on())
                         .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP | android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
@@ -174,6 +211,10 @@ public class RemoteActivity extends Activity {
             } else if (fBack != null) { Stores.switchTo(this, fBack); say("🏪 رجعت إلى «" + Stores.activeName(this) + "»"); }
             done();
         }, switched ? 2000 : 0); // after a switch: Salla's old screen closes first
+    }
+
+    private static void step(JSONArray steps, String what, String v) {
+        try { steps.put(new JSONObject().put("do", what).put("v", v)); } catch (Exception ignored) {}
     }
 
     private boolean order(String t, boolean label) {

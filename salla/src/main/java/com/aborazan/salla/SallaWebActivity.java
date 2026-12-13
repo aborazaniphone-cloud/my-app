@@ -129,6 +129,7 @@ public class SallaWebActivity extends Activity {
                 maybeRunPending(url);
                 maybeRunCarts(url);
                 maybeRunProducts(url);
+                maybeRunExplore(url);
             }
         });
         root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -206,8 +207,29 @@ public class SallaWebActivity extends Activity {
         // 🧰 from the tools screen: the result opens laid out for WhatsApp when it's done
         boolean tl = i != null && i.getBooleanExtra("tools", false);
         if (i != null) i.removeExtra("tools");
+        String ex = i == null ? null : i.getStringExtra("explore");
+        if (ex != null) {
+            // 🔭 from the Claude chat: a page of Salla's dashboard opened and read (nothing that changes the store is pressed)
+            i.removeExtra("explore");
+            String steps = i.getStringExtra("exploreSteps"); i.removeExtra("exploreSteps");
+            exploreId = i.getStringExtra("exploreId"); i.removeExtra("exploreId");
+            toolsRun = false; orderId = 0; pending = null;
+            explorePath = ex;
+            pendingExplore = "SP.explore(" + (steps == null || steps.isEmpty() ? "[]" : steps) + ")";
+            startRun();
+            newRunLog();
+            note("🔭 استكشاف «" + ex + "» — 🏪 " + Stores.activeName(this));
+            aborted = false; pageRetried = false;
+            if (i.getBooleanExtra("bg", false)) { i.removeExtra("bg"); goBack(); }
+            web.loadUrl("https://s.salla.sa/" + ex);
+            root.removeCallbacks(exploreTimeout);
+            root.postDelayed(exploreTimeout, 150_000L);
+            return;
+        }
         if (i != null && i.getBooleanExtra("products", false)) {
             i.removeExtra("products");
+            productsQuiet = i.getBooleanExtra("quiet", false); i.removeExtra("quiet");
+            productsId = i.getStringExtra("remoteId"); i.removeExtra("remoteId");
             toolsRun = tl;
             orderId = 0; pending = null;
             pendingProducts = "SP.readProducts(500)";
@@ -572,6 +594,7 @@ public class SallaWebActivity extends Activity {
         @JavascriptInterface public void trackItem(String tok, String json) { lastSign = System.currentTimeMillis(); runOnUiThread(() -> trackGot(tok, json)); }
         @JavascriptInterface public void trackStuck(String tok) { lastSign = System.currentTimeMillis(); runOnUiThread(() -> { if (trackJob != null && trackTok.equals(tok)) healClose(); }); }
         @JavascriptInterface public void productsEnd(String json) { runOnUiThread(() -> productsDone(json)); }
+        @JavascriptInterface public void exploreEnd(String text) { runOnUiThread(() -> exploreDone(text)); }
         @JavascriptInterface public void healDone(String step, String sel, String result) { lastSign = System.currentTimeMillis(); runOnUiThread(() -> healed(step, sel, result)); }
         @JavascriptInterface public void trackAt(String tok, String no) { lastSign = System.currentTimeMillis(); runOnUiThread(() -> trackOpening(tok, no)); }
         @JavascriptInterface public void cancelEnd(String json) { runOnUiThread(() -> cancelDone(json)); }
@@ -1765,7 +1788,57 @@ public class SallaWebActivity extends Activity {
         } else t.append("⛔ ").append(err.isEmpty() ? "ما قريت ولا منتج" : err).append("\n\nشغّل «شكل الصفحة» وأنت على صفحة المنتجات وأرسلها لكلود.");
         note(n > 0 ? "📦 انحفظ " + n + " منتج" : "⛔ المنتجات: " + err);
         if (toolsRun) { toolsRun = false; ResultActivity.show(this, "📦 منتجاتي", t.toString()); }
+        else if (productsQuiet) {
+            productsQuiet = false;
+            LogSync.put(this, LogSync.path(this, System.currentTimeMillis(), "منتجات", productsId == null ? "" : productsId),
+                    "📦 منتجات — أمر " + productsId + " — نسخة " + verName() + " — 🏪 " + Stores.activeName(this) + "\n\n" + t + "\n===== السجل =====\n" + lines);
+        }
         else NoticeActivity.show(this, "📦 منتجاتي", t.toString(), n == 0);
+    }
+    private boolean productsQuiet; private String productsId;
+
+    // ------------------------------------------------------------------ 🔭 a page explored from the chat (17.74)
+    private String pendingExplore, explorePath, exploreId;
+
+    private void maybeRunExplore(String url) {
+        if (pendingExplore == null || url == null || !url.contains("s.salla.sa")) return;
+        String want = explorePath == null ? "" : explorePath.replaceAll("[?#].*$", "");
+        if (!want.isEmpty() && !url.contains("/" + want)) {
+            // another page finished first (the one this screen opens with, or a redirect): a little patience, then whatever is up is read
+            final String call0 = pendingExplore;
+            root.postDelayed(() -> { if (call0.equals(pendingExplore)) fireExplore(web.getUrl()); }, 9000);
+            return;
+        }
+        fireExplore(url);
+    }
+
+    private void fireExplore(String url) {
+        if (pendingExplore == null) return;
+        String call = pendingExplore;
+        pendingExplore = null;
+        startRun();
+        note("🔭 الصفحة: " + url);
+        web.postDelayed(() -> run(call), 2500);
+    }
+
+    private final Runnable exploreTimeout = new Runnable() {
+        @Override public void run() {
+            if (explorePath == null) return;
+            // still talking (each step says so): more time
+            if (System.currentTimeMillis() - lastSign < 120_000L) { root.postDelayed(this, 30_000L); return; }
+            exploreDone("⛔ الصفحة ما ردّت خلال دقيقتين (يمكن انتقلت لصفحة ثانية أو ما فتحت) — آخر رابط: " + (web == null ? "" : web.getUrl()));
+        }
+    };
+
+    private void exploreDone(String text) {
+        if (explorePath == null) return;
+        root.removeCallbacks(exploreTimeout);
+        String head = "🔭 استكشاف «" + explorePath + "» — أمر " + exploreId + " — نسخة " + verName() + " — 🏪 " + Stores.activeName(this) + "\n\n";
+        LogSync.put(this, LogSync.path(this, System.currentTimeMillis(), "استكشاف", exploreId == null ? explorePath : exploreId), head + text);
+        note("🔭 خلص الاستكشاف (" + text.length() + " حرف)" + (text.startsWith("⛔") ? " — " + text : ""));
+        explorePath = null; pendingExplore = null;
+        Bubble.progress(text.startsWith("⛔") ? -1 : 100, "استكشاف");
+        endRun();
     }
 
     // ------------------------------------------------------------------ 🧠 the order page won't close: learn its ✕ once, then go on

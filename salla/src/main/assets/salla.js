@@ -3471,5 +3471,210 @@
     finally { keepT0 = false; SLOW = 1; Pilot.productsEnd(JSON.stringify(out)); }
   }
 
-  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), labelsBatch: once(labelsBatch), cancelBatch: once(cancelBatch), deleteBatch: once(deleteBatch), listStatus: once(listStatus), couriers: once(couriers), trackBatch: once(trackBatch), readProducts: once(readProducts), outlineDialog: outlineDialog, tryCloseRun: tryCloseRun, readBatch: once(readBatch), findRecent: findRecent, reprint: reprint, followList: once(followList), followBatch: once(followBatch), carts: once(carts), cartPhone: once(cartPhone) };
+
+  // ------------------------------------------------------------------ 🔭 a page explored from the chat (17.74) — read-only
+  // steps: [{do:'click'|'tap'|'hover'|'scroll'|'wait'|'count'|'html'|'text'|'outline'|'repeats'|'cap', v:'…'}]; the answer goes back as text.
+  // never pressed while exploring: anything that changes the store
+  var XDANGER = /حذف|احذف|إلغاء|الغاء|إصدار|اصدار|دفع|تأكيد|تاكيد|حفظ|احفظ|إرسال|ارسال|أرسل|نشر|نسخ|تكرار|استيراد|تصدير|أرشف|ارشف|تفعيل|تعطيل|إخفاء|اخفاء|إظهار|اظهار|إيقاف|ايقاف|خروج|delete|remove|trash|destroy|cancel|\bpay|save|submit|publish|duplicate|\bcopy\b|clone|\bimport\b|\bexport|archive|logout|signout/i;
+  function xClass(e) { return String(typeof e.className == 'string' ? e.className : (e.getAttribute && e.getAttribute('class')) || ''); }
+  function xDesc(e) {
+    var tg = String(e.tagName || '').toLowerCase();
+    var cls = xClass(e).split(/\s+/).filter(Boolean).slice(0, 4).join('.');
+    return tg + (e.id ? '#' + e.id : '') + (cls ? '.' + cls : '');
+  }
+  // '' = fine to press; otherwise why not
+  function xSafe(e) {
+    var tg = String(e.tagName || '').toLowerCase();
+    if (/^(input|select|textarea|option|label|form)$/.test(tg)) return 'حقل (' + tg + ')';
+    var role = (e.getAttribute && e.getAttribute('role')) || '';
+    if (/switch|checkbox|radio|option|menuitem/.test(role)) return 'role=' + role;
+    if ((e.type == 'submit' || (tg == 'button' && !e.getAttribute('type'))) && (e.form || (e.closest && e.closest('form')))) return 'زر يرسل نموذج';
+    var g = function (n) { return (e.getAttribute && e.getAttribute(n)) || ''; };
+    var words = [clean(e.innerText), g('aria-label'), g('title'), typeof e.value == 'string' ? e.value : '', xClass(e), e.id || '', g('name'), g('data-action'), g('onclick'), g('href')].join(' ');
+    var m = (words + ' ' + String(e.innerHTML || '').slice(0, 600)).match(XDANGER);
+    return m ? 'فيه «' + m[0] + '»' : '';
+  }
+  // "css|k" or "text:الكلام|k" (k: which one of the matches, -1 = last) → the matches and the one meant
+  function xFind(h) {
+    h = String(h || '').trim();
+    var k = 0, m = h.match(/\|(-?\d+)$/);
+    if (m) { k = +m[1]; h = h.slice(0, m.index).trim(); }
+    var list;
+    if (h.indexOf('text:') == 0) {
+      var w = clean(h.slice(5));
+      var same = function (e) { return clean(e.innerText) == w || clean(e.getAttribute && e.getAttribute('aria-label')) == w || (typeof e.value == 'string' && clean(e.value) == w); };
+      list = all().filter(function (e) { return vis(e) && same(e); });
+      list = list.filter(function (e) { return !list.some(function (c) { return c !== e && e.contains(c); }); }); // the innermost ones
+    } else list = all().filter(function (e) { try { return e.matches && e.matches(h); } catch (x) { return false; } });
+    return { list: list, el: list[k < 0 ? list.length + k : k] || null };
+  }
+  function xLine(e) {
+    var r = rect(e);
+    var v = (r.width > 0 && r.height > 0) ? (r.top < innerHeight && r.bottom > 0 ? '👁' : '↕') : '∅';
+    var tg = String(e.tagName || '').toLowerCase();
+    var field = /^(input|textarea|select)$/.test(tg);
+    var ty = (typeof e.type == 'string' && e.type && /^(input|button)$/.test(tg)) ? '[' + e.type + ']' : '';
+    var role = e.getAttribute && e.getAttribute('role');
+    var t = clean(field ? (e.value || '') : (e.innerText || '')).slice(0, 70);
+    var ph = field && e.placeholder ? ' ph=«' + clean(e.placeholder).slice(0, 30) + '»' : '';
+    var al = clean((e.getAttribute && (e.getAttribute('aria-label') || e.getAttribute('title'))) || '').slice(0, 40);
+    var href = tg == 'a' && e.getAttribute('href') ? ' →' + String(e.getAttribute('href')).slice(0, 70) : '';
+    var ic = '';
+    if (!field) { var icon = all(e).filter(function (c) { return /^(i|svg)$/i.test(c.tagName) || /(^|\s)(sicon|icon|fa|hgi|ri|ti)-/.test(xClass(c)); })[0]; if (icon) ic = ' ico=' + (xClass(icon).split(/\s+/).slice(0, 3).join('.') || String(icon.tagName).toLowerCase()); }
+    var sr = e.getRootNode && e.getRootNode() !== document ? ' ⊂' : '';
+    return v + ' ' + xDesc(e) + ty + (role ? '{' + role + '}' : '') + (e.checked === true ? ' ✔' : '') + (e.disabled === true ? ' ⛔' : '')
+      + ' @' + Math.round(r.left) + ',' + Math.round(r.top) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' «' + t + '»' + ph + (al ? ' aria=«' + al + '»' : '') + href + ic + sr;
+  }
+  function xWanted(e) {
+    var tg = String(e.tagName || '').toLowerCase();
+    if (!tg || /^(script|style|noscript|path|g|defs|circle|rect|line|polyline|polygon|use|br|hr|head|meta|link|title|html|body)$/.test(tg)) return false;
+    var g = function (n) { return e.getAttribute && e.getAttribute(n); };
+    if (clickable(e) || /^(input|textarea|select|label|h1|h2|h3|h4|th|summary)$/.test(tg) || tg.indexOf('s-') == 0 || g('role') || e.id || g('onclick') || g('data-toggle') || g('aria-haspopup') || g('aria-label')) return true;
+    try { return getComputedStyle(e).cursor == 'pointer' && !(e.parentElement && getComputedStyle(e.parentElement).cursor == 'pointer'); } catch (x) { return false; }
+  }
+  function xOutline(root, cap) {
+    var out = [], more = 0;
+    all(root).forEach(function (e) {
+      if (!xWanted(e)) return;
+      if (out.length >= cap) { more++; return; }
+      try { out.push(xLine(e)); } catch (x) {}
+    });
+    if (more) out.push('… و' + more + ' عنصر زيادة (ارفع #حد)');
+    return out.join('\n');
+  }
+  // the element as indented tags (no closing tags): its own attributes, live values, shadow roots; ∅ = not shown
+  function xHtml(el, max) {
+    var out = [], len = 0, cut = false;
+    var KEEP = ['id', 'class', 'type', 'name', 'placeholder', 'href', 'role', 'title', 'for', 'value', 'tabindex', 'contenteditable', 'disabled', 'readonly', 'hidden', 'slot', 'src'];
+    function pad(d) { return '                    '.slice(0, Math.min(d, 20)); }
+    function attrs(e) {
+      var s = '';
+      for (var i = 0; i < e.attributes.length; i++) {
+        var a = e.attributes[i], n = a.name;
+        if (/^data-v-/.test(n) || !(KEEP.indexOf(n) >= 0 || n.indexOf('aria-') == 0 || n.indexOf('data-') == 0)) continue;
+        s += ' ' + n + (a.value === '' ? '' : '="' + String(a.value).replace(/\s+/g, ' ').slice(0, n == 'class' ? 120 : 70) + '"');
+      }
+      var tg = String(e.tagName).toLowerCase();
+      if (/^(input|textarea|select)$/.test(tg) && typeof e.value == 'string' && e.value !== e.getAttribute('value')) s += ' value*="' + e.value.replace(/\s+/g, ' ').slice(0, 80) + '"';
+      if (e.checked === true) s += ' checked*';
+      var r = rect(e); if (!(r.width > 0 && r.height > 0)) s += ' ∅';
+      return s;
+    }
+    function push(line) { out.push(line); len += line.length + 1; }
+    function walk(n, d) {
+      if (cut) return;
+      if (len > max) { cut = true; out.push('…✂ (ارفع الحد)'); return; }
+      if (n.nodeType == 3) { var t = clean(n.nodeValue); if (t) push(pad(d) + '"' + t.slice(0, 100) + '"'); return; }
+      if (n.nodeType != 1) return;
+      var tg = String(n.tagName).toLowerCase();
+      if (tg == 'script' || tg == 'style' || tg == 'noscript') return;
+      push(pad(d) + '<' + tg + attrs(n) + (tg == 'svg' ? '/>' : '>'));
+      if (tg == 'svg') return;
+      if (n.shadowRoot) { push(pad(d + 1) + '#shadow'); for (var c = n.shadowRoot.firstChild; c; c = c.nextSibling) walk(c, d + 2); }
+      for (var c2 = n.firstChild; c2; c2 = c2.nextSibling) walk(c2, d + 1);
+    }
+    walk(el, 0);
+    return out.join('\n');
+  }
+  function xScrollers() {
+    return all().filter(function (e) {
+      if (!e.clientHeight || e.clientHeight < 200 || e.scrollHeight <= e.clientHeight + 40) return false;
+      try { return /auto|scroll/.test(getComputedStyle(e).overflowY); } catch (x) { return false; }
+    }).slice(0, 6);
+  }
+  function xRepeats() {
+    var groups = {};
+    all().forEach(function (e) {
+      if (!e.tagName || !vis(e) || /^(BODY|HTML|SCRIPT|STYLE|svg|path|g)$/i.test(e.tagName)) return;
+      var t = clean(e.innerText);
+      var fields = e.querySelector ? e.querySelector('input,textarea,select') : null;
+      if ((t.length < 2 && !fields) || t.length > 800) return;
+      var k = sigOf(e); (groups[k] = groups[k] || []).push(e);
+    });
+    return Object.keys(groups).filter(function (k) { return groups[k].length >= 3; })
+      .map(function (k) { var g = groups[k].filter(function (e) { return !groups[k].some(function (o) { return o !== e && o.contains(e); }); }); return { k: k, g: g }; })
+      .filter(function (x) { return x.g.length >= 3; })
+      .sort(function (a, b) { return b.g.length - a.g.length; }).slice(0, 30)
+      .map(function (x) { var r = rect(x.g[0]); return x.k + ' ×' + x.g.length + ' — ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' — «' + clean(x.g[0].innerText).slice(0, 110) + '»'; }).join('\n');
+  }
+  async function explore(steps) {
+    keepT0 = true; T0 = Date.now(); window.__abort = 0;
+    var o = [];
+    function say(s) { o.push(s); }
+    try {
+      await until(function () { return document.body && clean(document.body.innerText).length > 150 ? 1 : null; }, 20000, null);
+      // settled: the number of elements stops changing
+      var last = -1, same = 0;
+      for (var k = 0; k < 30 && same < 3; k++) { var c = all().length; if (c == last) same++; else { same = 0; last = c; } await sleep(500); }
+      say('URL ' + location.href);
+      say('العنوان: ' + document.title + ' — عناصر: ' + last + ' — نص: ' + clean(document.body.innerText).length + ' حرف — ارتفاع: ' + document.documentElement.scrollHeight + ' — شاشة: ' + innerWidth + 'x' + innerHeight);
+      say('أول الصفحة: ' + clean(document.body.innerText).slice(0, 700));
+      var cap = 400, reported = false;
+      steps = steps || [];
+      for (var i = 0; i < steps.length; i++) {
+        var st = steps[i] || {}, what = String(st.do || ''), v = String(st.v == null ? '' : st.v).trim();
+        try { Pilot.progress(Math.round(10 + 80 * i / steps.length), 'استكشاف ' + (i + 1) + '/' + steps.length); } catch (e0) {}
+        say(''); say('===== ' + (i + 1) + ') ' + what + (v ? ': ' + v : '') + ' =====');
+        if (what == 'cap') { cap = Math.max(50, Math.min(3000, +v || 400)); say('الحد ' + cap); continue; }
+        if (what == 'wait') { await sleep(Math.max(0.2, Math.min(15, +v || 1)) * 1000); say('انتظرت'); continue; }
+        if (what == 'scroll') {
+          if (v == 'فوق') { window.scrollTo(0, 0); xScrollers().forEach(function (s) { s.scrollTop = 0; }); await sleep(700); say('رجعت فوق'); continue; }
+          var times = Math.max(1, Math.min(40, +v || 1)), h0 = document.documentElement.scrollHeight, n0 = all().length;
+          for (var q = 0; q < times; q++) {
+            window.scrollTo(0, document.documentElement.scrollHeight);
+            xScrollers().forEach(function (s) { s.scrollTop = s.scrollHeight; });
+            await sleep(1500);
+          }
+          say('مرّرت ' + times + ' — الارتفاع: ' + h0 + ' ← ' + document.documentElement.scrollHeight + ' — عناصر: ' + n0 + ' ← ' + all().length + ' — صناديق تمرير: ' + xScrollers().map(xDesc).join(' , '));
+          continue;
+        }
+        if (what == 'count') { var f1 = xFind(v); say('الكل: ' + f1.list.length + ' — الظاهر: ' + f1.list.filter(vis).length); reported = true; continue; }
+        if (what == 'click' || what == 'tap' || what == 'hover') {
+          var f2 = xFind(v), e = f2.el;
+          if (!e) { say('⛔ ما لقيته (المطابق: ' + f2.list.length + ')'); continue; }
+          if (!onScreen(e)) { try { e.scrollIntoView({ block: 'center' }); } catch (x1) {} await sleep(450); }
+          var before = location.href, shown = new Set(all().filter(vis));
+          if (what == 'hover') {
+            ['pointerover', 'pointerenter', 'mouseover', 'mouseenter', 'mousemove'].forEach(function (t) { try { e.dispatchEvent(new MouseEvent(t, { bubbles: !/enter$/.test(t), cancelable: true, view: window })); } catch (x2) {} });
+            say('حومت على: ' + xLine(e));
+          } else {
+            var why = xSafe(e);
+            if (why) { say('⛔ ما ضغطته — ممنوع في الاستكشاف: ' + why + ' — ' + xLine(e)); continue; }
+            say('ضغطت: ' + xLine(e));
+            if (what == 'tap') tap(e); else e.click();
+          }
+          await sleep(1800);
+          say('بعدها — URL ' + (location.href == before ? 'نفسه' : location.href));
+          // what came up: the elements shown now that weren't before, by their top-most boxes
+          var fresh = all().filter(function (x) { return vis(x) && !shown.has(x); });
+          var set = new Set(fresh);
+          var tops = fresh.filter(function (x) { var p = x.parentNode; if (p && p.nodeType == 11) p = p.host; return !(p && set.has(p)); });
+          say('ظهر ' + fresh.length + ' عنصر جديد في ' + tops.length + ' صندوق');
+          tops.slice(0, 4).forEach(function (t, ti) { say('--- صندوق جديد ' + (ti + 1) + ': ' + xLine(t)); say(xHtml(t, 3000)); });
+          continue;
+        }
+        if (what == 'html') {
+          var mm = v.match(/^(.*?)(?:\s+(\d{3,6}))?$/), f3 = xFind(mm[1]);
+          say('المطابق: ' + f3.list.length + (f3.el ? '' : ' — ⛔ ما لقيته'));
+          if (f3.el) say(xHtml(f3.el, Math.min(60000, +(mm[2] || 4000))));
+          reported = true; continue;
+        }
+        if (what == 'text') {
+          var f4 = xFind(v);
+          if (!f4.el) { say('⛔ ما لقيته (المطابق: ' + f4.list.length + ')'); continue; }
+          say(String(f4.el.innerText || '').replace(/\n{2,}/g, '\n').slice(0, 3000));
+          var vals = all(f4.el).filter(function (x) { return /^(INPUT|TEXTAREA|SELECT)$/.test(x.tagName) && x.value; }).slice(0, 60).map(function (x) { return '  ⌨ ' + xDesc(x) + ' = «' + String(x.value).slice(0, 80) + '»'; });
+          if (vals.length) say(vals.join('\n'));
+          reported = true; continue;
+        }
+        if (what == 'outline') { var rt = v ? xFind(v).el : document; if (!rt) { say('⛔ ما لقيت الجذر'); continue; } say(xOutline(rt, cap)); reported = true; continue; }
+        if (what == 'repeats') { say(xRepeats()); reported = true; continue; }
+        say('⚠️ خطوة ما أعرفها');
+      }
+      if (!reported) { say(''); say('===== شكل الصفحة ====='); say(xOutline(document, cap)); say(''); say('===== تكرارات ====='); say(xRepeats()); }
+    } catch (err) { say('⛔ ' + err); }
+    finally { keepT0 = false; try { Pilot.exploreEnd(o.join('\n')); } catch (e2) {} }
+  }
+
+  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), labelsBatch: once(labelsBatch), cancelBatch: once(cancelBatch), deleteBatch: once(deleteBatch), listStatus: once(listStatus), couriers: once(couriers), trackBatch: once(trackBatch), readProducts: once(readProducts), explore: once(explore), outlineDialog: outlineDialog, tryCloseRun: tryCloseRun, readBatch: once(readBatch), findRecent: findRecent, reprint: reprint, followList: once(followList), followBatch: once(followBatch), carts: once(carts), cartPhone: once(cartPhone) };
 })();
