@@ -1865,7 +1865,40 @@ public class ShopBubble extends AccessibilityService {
     private int mStage, mTries, mStill, mScrolls;
     private boolean mViewAll;
     private String mGroup = "";
-    private final java.util.LinkedHashSet<String> mNums = new java.util.LinkedHashSet<>();
+    /** number -> the name they wrote for themselves in WhatsApp («~ …»), or "" */
+    private final java.util.LinkedHashMap<String, String> mNums = new java.util.LinkedHashMap<>();
+
+    /** The contact name from the owner's pattern: {جروب} {رقم} {اسمه}. */
+    static String contactName(android.content.Context c, String group, int n, String own) {
+        String pat = Data.prefs(c).getString("cnPattern", "{جروب} {رقم} {اسمه}");
+        if (pat.trim().isEmpty()) pat = "{جروب} {رقم} {اسمه}";
+        String s = pat.replace("{جروب}", group).replace("{رقم}", String.valueOf(n)).replace("{اسمه}", own == null ? "" : own);
+        s = s.replaceAll("\\s+", " ").replaceAll("^[\\s\\-–|•]+|[\\s\\-–|•]+$", "").trim();
+        return s.isEmpty() ? group + " " + n : s;
+    }
+
+    /** The «~ name» written next to a member's number in the same row. */
+    private static String ownName(AccessibilityNodeInfo numNode) {
+        AccessibilityNodeInfo row = numNode.getParent();
+        for (int up = 0; up < 3 && row != null; up++) {
+            ArrayList<AccessibilityNodeInfo> st = new ArrayList<>();
+            st.add(row);
+            int guard = 0;
+            while (!st.isEmpty() && guard++ < 60) {
+                AccessibilityNodeInfo n = st.remove(st.size() - 1);
+                if (n == null) continue;
+                for (int i = 0; i < n.getChildCount(); i++) st.add(n.getChild(i));
+                if (n.getText() == null) continue;
+                String t = n.getText().toString().trim();
+                if (t.startsWith("~")) {
+                    t = t.replaceFirst("^~\\s*", "").replaceAll("[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]", "").trim();
+                    return t.length() > 40 ? t.substring(0, 40) : t;
+                }
+            }
+            row = row.getParent();
+        }
+        return "";
+    }
 
     private void startMembers(String group) {
         Journal.w(this, "📇 ضغطت «احفظ أرقام أعضاء الجروب» في «" + group + "»");
@@ -1913,7 +1946,8 @@ public class ShopBubble extends AccessibilityService {
                 String num = Num.canon(t.replaceAll("[^0-9٠-٩+]", ""));
                 if (num.replace("+", "").length() < 9) continue;
                 if (!me.isEmpty() && num.replace("+", "").endsWith(me.length() > 9 ? me.substring(me.length() - 9) : me)) continue;
-                mNums.add(num);
+                String own = ownName(n);
+                if (!mNums.containsKey(num) || (mNums.get(num).isEmpty() && !own.isEmpty())) mNums.put(num, own);
             }
         }
         return mNums.size() - before;
@@ -1964,7 +1998,10 @@ public class ShopBubble extends AccessibilityService {
     private void membersDone() {
         mStage = 0;
         paintBubble();
-        ArrayList<String> nums = new ArrayList<>(mNums);
+        ArrayList<String> nums = new ArrayList<>(mNums.keySet());
+        java.util.HashMap<String, String> owns = new java.util.HashMap<>(mNums);
+        int start = Data.prefs(this).getInt("cn:" + mGroup, 0) + 1;
+        String ex = contactName(this, mGroup, start, owns.getOrDefault(nums.isEmpty() ? "" : nums.get(0), ""));
         Journal.w(this, "📇 لقيت " + nums.size() + " رقم غير محفوظ في «" + mGroup + "»");
         if (nums.isEmpty()) { toast("ما لقيت أرقام غير محفوظة — كلهم عندك"); return; }
         DisplayMetrics dm = getResources().getDisplayMetrics();
@@ -1975,11 +2012,11 @@ public class ShopBubble extends AccessibilityService {
         box.setElevation(px(12));
         box.setPadding(px(14), px(12), px(14), px(12));
         box.addView(tv(this, "📇 لقيت " + nums.size() + " رقم غير محفوظ", 17, INK, true));
-        box.addView(tv(this, "بتنحفظ في جهات الاتصال بأسماء: «" + mGroup + " 1»، «" + mGroup + " 2»…\n"
+        box.addView(tv(this, "بتنحفظ في جهات الاتصال بأسماء مثل: «" + ex + "»\n(تغيّر طريقة الاسم من متجري ← الإعداد ← 📇)\n"
                 + "عشان يشوفون حالتك لازم هم بعد يكونون حافظين رقمك.", 13, MUTED, false));
         LinearLayout r = new LinearLayout(this);
         r.setPadding(0, px(10), 0, 0);
-        r.addView(button(this, "💾 احفظهم", OK, WHITE, v -> { hidePanel(); saveContacts(nums, mGroup); }), new LinearLayout.LayoutParams(0, px(46), 1.4f));
+        r.addView(button(this, "💾 احفظهم", OK, WHITE, v -> { hidePanel(); saveContacts(nums, owns, mGroup); }), new LinearLayout.LayoutParams(0, px(46), 1.4f));
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, px(46), 1);
         cp.setMarginStart(px(6));
         r.addView(button(this, "إلغاء", GREEN2, 0xFFF3E9D2, v -> hidePanel()), cp);
@@ -2000,7 +2037,7 @@ public class ShopBubble extends AccessibilityService {
         } catch (Exception e) { return false; }
     }
 
-    private void saveContacts(ArrayList<String> nums, String group) {
+    private void saveContacts(ArrayList<String> nums, java.util.Map<String, String> owns, String group) {
         toast("💾 أحفظ…");
         new Thread(() -> {
             int saved = 0, had = 0;
@@ -2019,7 +2056,7 @@ public class ShopBubble extends AccessibilityService {
                     ops.add(android.content.ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
                             .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, back)
                             .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE)
-                            .withValue(ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, group + " " + next).build());
+                            .withValue(ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, contactName(this, group, next, owns.get(n))).build());
                     ops.add(android.content.ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
                             .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, back)
                             .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE)

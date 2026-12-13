@@ -615,6 +615,28 @@ public class MainActivity extends Activity {
         }
         col.addView(b1);
 
+        LinearLayout bc = card(this);
+        bc.addView(tv(this, "📇 اسم الأرقام اللي تنحفظ من الجروب", 17, INK, true));
+        bc.addView(tv(this, "اكتب الاسم بالطريقة اللي تبيها، واستخدم:\n{جروب} اسم الجروب • {رقم} الترقيم 1، 2، 3… • {اسمه} الاسم اللي هو كاتبه في الواتساب (اسم متجره مثلاً)\n"
+                + "مثال: «عملاء {جروب} {رقم} - {اسمه}» أو «🛍️ {اسمه} ({جروب})»", 13, MUTED, false));
+        EditText pat = input(this, Data.prefs(this).getString("cnPattern", "{جروب} {رقم} {اسمه}"), "{جروب} {رقم} {اسمه}", false);
+        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, -2);
+        pp.topMargin = dp(this, 8);
+        bc.addView(pat, pp);
+        TextView prev = tv(this, "", 13, GREEN, false);
+        Runnable upd = () -> {
+            Data.prefs(this).edit().putString("cnPattern", pat.getText().toString()).apply();
+            prev.setText("يطلع كذا: «" + ShopBubble.contactName(this, "رواد العود", 7, "متجر الطيب") + "»");
+        };
+        upd.run();
+        pat.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            public void afterTextChanged(android.text.Editable s) { upd.run(); }
+        });
+        bc.addView(prev);
+        col.addView(bc);
+
         LinearLayout b2 = card(this);
         b2.addView(tv(this, "💬 أرسل من:", 17, INK, true));
         LinearLayout r = new LinearLayout(this);
