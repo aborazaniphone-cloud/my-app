@@ -1,0 +1,143 @@
+🔭 استكشاف «products?legacy=0» — أمر 20261214-023554 — نسخة 17.74 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/products?legacy=0
+العنوان: سلة | لوحة تحكم التاجر — عناصر: 2520 — نص: 591 حرف — ارتفاع: 6808 — شاشة: 369x634
+أول الصفحة: المنتجات منتج جديد منتجات غير مسعرة منتجات مثبتة منتجات مخفية منتجات مخفية من تطبيق المتجر منتجات مخفضة منتجات نفدت منتجات للبيع منتجات غير مصنفة منتجات غير مصنفة في قوقل منتجات بأوزان غير صحيحة منتجات خاضعة للضريبة منتجات تتطلب شحن منتجات قاربت على النفاد منتجات بدون وصف الكل منتج ملموس 63 منتج ملموس 47 منتج ملموس 449 منتج ملموس 91 منتج ملموس 98 منتج ملموس 25 منتج ملموس 46 منتج ملموس 28 منتج ملموس 28 منتج ملموس 29 منتج ملموس 27 منتج ملموس 15 منتج ملموس 14 منتج ملموس 13 منتج ملموس 15 منتج ملموس 45 منتج ملموس 99 منتج ملموس 99 منتج ملموس 0 منتج ملموس 0 الرئيسية الطلبات المنتجات التقارير
+
+===== 1) click: i.hgi-more-horizontal|0 =====
+ضغطت: 👁 i.leading-none.hgi-stroke.hgi-more-horizontal @42,228 15x15 «» ⊂
+بعدها — URL نفسه
+ظهر 77 عنصر جديد في 2 صندوق
+--- صندوق جديد 1: 👁 div.drawer__overlay.bg-gray/80.dark:bg-white-300/80 @0,0 369x634 «»
+<div class="drawer__overlay bg-gray/80 dark:bg-white-300/80 " data-aria-hidden="true" aria-hidden="true">
+--- صندوق جديد 2: ↕ div#radix-:r1b:.drawer.fixed.drawer--sheet.bottom-0{dialog} @0,634 369x508 «إجراءات المنتج نسخ رابط المنتج نسخ رابط المنتج رابط شراء فوري رابط شرا» ico=leading-none.hgi-stroke.hgi-cancel-01
+<div role="dialog" id="radix-:r1b:" data-state="open" data-vaul-drawer-direction="bottom" data-vaul-drawer data-vaul-delayed-snap-points="false" data-vaul-snap-points="false" data-vaul-custom-container="false" data-vaul-animate="true" class="drawer fixed drawer--sheet bottom-0 end-0 lg:max-w-lg" aria-labelledby="radix-:r1a:" aria-describedby="radix-:r7i:">
+ <h2 id="radix-:r1a:" ∅>
+ <p id="radix-:r7i:" ∅>
+ <header class="drawer__header">
+  <div data-vaul-drawer-visible="true" data-vaul-handle aria-hidden="true" class="cursor-pointer">
+   <span data-vaul-handle-hitarea aria-hidden="true">
+  <div class="flex flex-col gap-1">
+   <h2 id="radix-:r1a:" class="drawer__header__title">
+    "إجراءات المنتج"
+  <s-button class="w-10 !h-10 s-btn s-btn--white default md outlined rtl h-auto hydrated">
+   #shadow
+    <button class="s-btn__wrapper h-full" role="button" type="button">
+     <span class="s-btn__label text-center">
+      <slot ∅>
+   <s-icon class="hydrated">
+    #shadow
+     <i class="leading-none hgi-stroke hgi-cancel-01">
+ <main class="drawer__slot scrollable scrollable--y ">
+  <div class="flex flex-col divide-y border-b -mb-3">
+   <p class="h-[52px] flex items-center text-primary p-4 font-medium">
+    "نسخ رابط المنتج"
+   <s-button type="button" class="h-[52px] text-start flex items-center gap-2 p-4 s-btn s-btn--transparent default md !w-full rtl hydrated ">
+    #shadow
+     <button class="s-btn__wrapper !w-full !h-[calc(var(--md-height)-0.65rem)]" role="button" type="button">
+      <span class="s-btn__label text-center">
+       <slot ∅>
+    <i class="hgi-stroke hgi-copy-01">
+    "نسخ رابط المنتج"
+  <div class="flex flex-col divide-y border-b -mb-3">
+   <p class="h-[52px] flex items-center text-primary p-4 font-medium">
+    "رابط شراء فوري"
+   <s-button type="button" class="h-[52px] text-start flex items-center gap-2 p-4 s-btn s-btn--transparent default md !w-full rtl hydrated ">
+    #shadow
+     <button class="s-btn__wrapper !w-full !h-[calc(var(--md-height)-0.65rem)]" role="button" type="button">
+      <span class="s-btn__label text-center">
+       <slot ∅>
+    <i class="hgi hgi-stroke hgi-credit-card">
+    "رابط شراء فوري"
+  <div class="flex flex-col divide-y border-b -mb-3">
+   <p class="h-[52px] flex items-center text-primary p-4 font-medium">
+    "مشاركة"
+   <s-button type="button" class="h-[52px] text-start flex items-center gap-2 p-4 s-btn s-btn--transparent default md !w-full rtl hydrated ">
+    #shadow
+     <button class="s-btn__wrapper !w-full !h-[calc(var(--md-height)-0.65rem)]" role="button" type="button">
+      <span class="s-btn__label text-center">
+       <slot ∅>
+    <i class="hgi-stroke hgi-whatsapp">
+    "واتساب"
+   <s-button type="button" class="h-[52px] text-start flex items-center gap-2 p-4 s-btn s-btn--transparent default md !w-full rtl hydrated ">
+    #shadow
+     <button class="s-btn__wrapper !w-full !h-[calc(var(--md-height)-0.65rem)]" role="button" type="button">
+      <span class="s-btn__label text-center">
+       <slot ∅>
+…✂ (ارفع الحد)
+
+===== 2) text: div[data-vaul-drawer]|0 =====
+إجراءات المنتج
+نسخ رابط المنتج
+نسخ رابط المنتج
+رابط شراء فوري
+رابط شراء فوري
+مشاركة
+واتساب
+تيليجرام
+إكس (تويتر)
+فيسبوك
+أخرى
+إحصائيات المنتج
+تكرار المنتج
+الطلبات
+التقييمات
+تقارير المنتج
+تثبيت المنتج
+طباعة باركود المنتج
+حذف المنتج
+
+===== 3) cap: 120 =====
+الحد 120
+
+===== 4) outline: div[data-vaul-drawer]|0 =====
+∅ h2#radix-:r1a: @0,634 369x0 «»
+∅ p#radix-:r7i: @0,634 369x0 «»
+↕ div.cursor-pointer @0,634 369x68 «»
+↕ h2#radix-:r1a:.drawer__header__title @240,654 114x28 «إجراءات المنتج»
+↕ s-button.w-10.!h-10.s-btn.s-btn--white @15,649 38x38 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+↕ button.s-btn__wrapper.h-full[button]{button} @15,649 38x38 «» ⊂
+↕ s-icon.hydrated @24,659 19x19 «»
+↕ i.leading-none.hgi-stroke.hgi-cancel-01 @24,659 19x19 «» ⊂
+↕ s-button.h-[52px].text-start.flex.items-center @0,754 369x52 «نسخ رابط المنتج» ico=hgi-stroke.hgi-copy-01
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--md-height)-0.65rem)][button]{button} @15,767 339x28 «» ⊂
+↕ i.hgi-stroke.hgi-copy-01 @228,773 15x15 «»
+↕ s-button.h-[52px].text-start.flex.items-center @0,863 369x52 «رابط شراء فوري» ico=hgi.hgi-stroke.hgi-credit-card
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--md-height)-0.65rem)][button]{button} @15,875 339x28 «» ⊂
+↕ i.hgi.hgi-stroke.hgi-credit-card @226,882 15x15 «»
+↕ s-button.h-[52px].text-start.flex.items-center @0,971 369x52 «واتساب» ico=hgi-stroke.hgi-whatsapp
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--md-height)-0.65rem)][button]{button} @15,984 339x28 «» ⊂
+↕ i.hgi-stroke.hgi-whatsapp @203,990 15x15 «»
+↕ s-button.h-[52px].text-start.flex.items-center @0,1023 369x52 «تيليجرام» ico=hgi-solid.hgi-telegram
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--md-height)-0.65rem)][button]{button} @15,1036 339x28 «» ⊂
+↕ i.hgi-solid.hgi-telegram @205,1042 15x15 «»
+↕ s-button.h-[52px].text-start.flex.items-center @0,1075 369x52 «إكس (تويتر)» ico=hgi-solid.hgi-new-twitter
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--md-height)-0.65rem)][button]{button} @15,1088 339x28 «» ⊂
+↕ i.hgi-solid.hgi-new-twitter @215,1094 15x15 «»
+↕ s-button.h-[52px].text-start.flex.items-center @0,1127 369x52 «فيسبوك» ico=hgi-stroke.hgi-facebook-02
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--md-height)-0.65rem)][button]{button} @15,1140 339x28 «» ⊂
+↕ i.hgi-stroke.hgi-facebook-02 @206,1146 15x15 «»
+↕ s-button.h-[52px].text-start.flex.items-center @0,1236 369x52 «إحصائيات المنتج» ico=hgi.hgi-stroke.hgi-rounded
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--md-height)-0.65rem)][button]{button} @15,1249 339x28 «» ⊂
+↕ i.hgi.hgi-stroke.hgi-rounded.hgi-pie-chart @230,1255 15x15 «»
+↕ s-button.h-[52px].text-start.flex.items-center @0,1288 369x52 «تكرار المنتج» ico=hgi-stroke.hgi-copy-01
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--md-height)-0.65rem)][button]{button} @15,1301 339x28 «» ⊂
+↕ i.hgi-stroke.hgi-copy-01 @214,1307 15x15 «»
+↕ s-button.h-[52px].text-start.flex.items-center @0,1340 369x52 «الطلبات» ico=hgi-stroke.hgi-shopping-bag-02
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--md-height)-0.65rem)][button]{button} @15,1353 339x28 «» ⊂
+↕ i.hgi-stroke.hgi-shopping-bag-02 @203,1359 15x15 «»
+↕ s-button.h-[52px].text-start.flex.items-center @0,1392 369x52 «التقييمات» ico=hgi-stroke.hgi-comment-01
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--md-height)-0.65rem)][button]{button} @15,1405 339x28 «» ⊂
+↕ i.hgi-stroke.hgi-comment-01 @209,1411 15x15 «»
+↕ s-button.h-[52px].text-start.flex.items-center @0,1444 369x52 «تقارير المنتج» ico=hgi-stroke.hgi-pie-chart
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--md-height)-0.65rem)][button]{button} @15,1457 339x28 «» ⊂
+↕ i.hgi-stroke.hgi-pie-chart @216,1463 15x15 «»
+↕ s-button.h-[52px].text-start.flex.items-center @0,1496 369x52 «تثبيت المنتج» ico=hgi-stroke.hgi-stroke.hgi-pin
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--md-height)-0.65rem)][button]{button} @15,1509 339x28 «» ⊂
+↕ i.hgi-stroke.hgi-stroke.hgi-pin @217,1515 15x15 «»
+↕ s-button.h-[52px].text-start.flex.items-center @0,1548 369x52 «طباعة باركود المنتج» ico=hgi-stroke.hgi-printer
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--md-height)-0.65rem)][button]{button} @15,1561 339x28 «» ⊂
+↕ i.hgi-stroke.hgi-printer @238,1567 15x15 «»
+↕ s-button.h-[52px].text-start.flex.items-center @0,1600 369x52 «حذف المنتج» ico=hgi-stroke.hgi-delete-02
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--md-height)-0.65rem)][button]{button} @15,1613 339x28 «» ⊂
+↕ i.hgi-stroke.hgi-delete-02 @218,1619 15x15 «»
