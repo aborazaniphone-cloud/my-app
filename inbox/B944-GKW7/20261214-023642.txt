@@ -1,0 +1,5 @@
+#استكشاف: products?legacy=0
+#مرر: 3
+#كم: li.item-entry
+#حد: 2500
+#شكل
