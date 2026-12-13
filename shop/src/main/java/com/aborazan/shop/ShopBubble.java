@@ -1950,7 +1950,7 @@ public class ShopBubble extends AccessibilityService {
             for (AccessibilityNodeInfo w : waRoots()) { list = biggestScrollable(w); if (list != null) break; }
             boolean moved = list != null && list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
             if ((!moved && mStill >= 2) || mStill >= 4 || ++mScrolls > 400) { membersDone(); return; }
-            h.postDelayed(this, 650);
+            h.postDelayed(this, 1200 + rnd.nextInt(900)); // about a hand's pace, never the same twice
         }
     };
 
