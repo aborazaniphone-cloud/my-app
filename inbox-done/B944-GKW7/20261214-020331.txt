@@ -1,1 +1,25 @@
-⏳ استلمه الجهاز B944-GKW7
+===== حالة الجهاز =====
+الجهاز: B944-GKW7 — نسخة 17.74
+المتجر المفتوح: النوار للطيب
+  • كسرة عودة
+  • النوار للطيب
+فيه شغل الحين: لا
+
+===== إعدادات المتجر المفتوح (store.) =====
+bx = 620
+by = 870
+cx = 118
+cy = 305
+floatOn = true
+noDup = false
+sendConfirm = false
+sendInvoice = false
+storeV1 = true
+waPkg = com.whatsapp.w4b
+
+===== المتابعة (follow.) =====
+
+===== التقارير (report.) =====
+
+===== الدعم (support.) =====
+claude = https://claude.ai/code/session_0158fEKbhUzy9YhvGA2ysZqD
