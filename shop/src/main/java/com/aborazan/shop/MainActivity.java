@@ -134,6 +134,8 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         if (i.hasExtra("tab")) tab = i.getIntExtra("tab", 0);
+        if (i.getBooleanExtra("askContacts", false))
+            requestPermissions(new String[]{Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS}, 5);
     }
 
     @Override
