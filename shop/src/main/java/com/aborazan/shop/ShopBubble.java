@@ -2001,7 +2001,7 @@ public class ShopBubble extends AccessibilityService {
         ArrayList<String> nums = new ArrayList<>(mNums.keySet());
         java.util.HashMap<String, String> owns = new java.util.HashMap<>(mNums);
         int start = Data.prefs(this).getInt("cn:" + mGroup, 0) + 1;
-        String ex = contactName(this, mGroup, start, owns.getOrDefault(nums.isEmpty() ? "" : nums.get(0), ""));
+        String exName = contactName(this, mGroup, start, owns.getOrDefault(nums.isEmpty() ? "" : nums.get(0), ""));
         Journal.w(this, "📇 لقيت " + nums.size() + " رقم غير محفوظ في «" + mGroup + "»");
         if (nums.isEmpty()) { toast("ما لقيت أرقام غير محفوظة — كلهم عندك"); return; }
         DisplayMetrics dm = getResources().getDisplayMetrics();
@@ -2012,7 +2012,7 @@ public class ShopBubble extends AccessibilityService {
         box.setElevation(px(12));
         box.setPadding(px(14), px(12), px(14), px(12));
         box.addView(tv(this, "📇 لقيت " + nums.size() + " رقم غير محفوظ", 17, INK, true));
-        box.addView(tv(this, "بتنحفظ في جهات الاتصال بأسماء مثل: «" + ex + "»\n(تغيّر طريقة الاسم من متجري ← الإعداد ← 📇)\n"
+        box.addView(tv(this, "بتنحفظ في جهات الاتصال بأسماء مثل: «" + exName + "»\n(تغيّر طريقة الاسم من متجري ← الإعداد ← 📇)\n"
                 + "عشان يشوفون حالتك لازم هم بعد يكونون حافظين رقمك.", 13, MUTED, false));
         LinearLayout r = new LinearLayout(this);
         r.setPadding(0, px(10), 0, 0);
