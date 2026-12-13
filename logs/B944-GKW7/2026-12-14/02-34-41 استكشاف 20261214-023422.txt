@@ -1,0 +1,294 @@
+🔭 استكشاف «products?legacy=0» — أمر 20261214-023422 — نسخة 17.74 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/products?legacy=0
+العنوان: سلة | لوحة تحكم التاجر — عناصر: 2520 — نص: 591 حرف — ارتفاع: 6808 — شاشة: 369x634
+أول الصفحة: المنتجات منتج جديد منتجات غير مسعرة منتجات مثبتة منتجات مخفية منتجات مخفية من تطبيق المتجر منتجات مخفضة منتجات نفدت منتجات للبيع منتجات غير مصنفة منتجات غير مصنفة في قوقل منتجات بأوزان غير صحيحة منتجات خاضعة للضريبة منتجات تتطلب شحن منتجات قاربت على النفاد منتجات بدون وصف الكل منتج ملموس 63 منتج ملموس 47 منتج ملموس 449 منتج ملموس 91 منتج ملموس 98 منتج ملموس 25 منتج ملموس 46 منتج ملموس 28 منتج ملموس 28 منتج ملموس 29 منتج ملموس 27 منتج ملموس 15 منتج ملموس 14 منتج ملموس 13 منتج ملموس 15 منتج ملموس 45 منتج ملموس 99 منتج ملموس 99 منتج ملموس 0 منتج ملموس 0 الرئيسية الطلبات المنتجات التقارير
+
+===== 1) cap: 260 =====
+الحد 260
+
+===== 2) outline =====
+👁 div#main @0,0 369x6809 «المنتجات منتج جديد منتجات غير مسعرة منتجات مثبتة منتجات مخفية منتجات م» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+∅ div#header @0,0 0x0 «المنتجات منتج جديد» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 header#header-container.header__main @0,0 369x75 «المنتجات منتج جديد» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 div.cursor-pointer @240,23 114x30 «المنتجات» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 h2.flex.items-center.justify-center.gap-2 @240,23 114x30 «المنتجات» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 s-button#sub-nav-dropdown-0.s-btn.s-btn--white.default.lg @15,15 117x45 «منتج جديد» ico=hgi-stroke.hgi-add-01
+👁 button#sub-nav-dropdown-0.s-btn__wrapper.!h-[calc(var(--lg-height)-0.65rem)].shadow-sm[button]{button} @15,15 117x45 «» ⊂
+👁 i.hgi-stroke.hgi-add-01 @102,30 15x15 «»
+👁 div#app.products @0,75 369x6734 «منتجات غير مسعرة منتجات مثبتة منتجات مخفية منتجات مخفية من تطبيق المتج» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ div#page-header-slot @0,75 369x0 «»
+∅ s-tooltip#tooltip.s-tooltip.s-tooltip--feature.rtl.hydrated @0,0 0x0 «»
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+∅ s-modal.h-full.s-modal.s-modal--default.closable{dialog} @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ div @0,0 0x0 «» ⊂
+∅ s-modal-head.hydrated @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ s-button.s-btn.s-btn--transparent.default.sm @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @0,0 0x0 «» ⊂
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ i.leading-none.hgi-stroke.hgi-cancel-01 @0,0 0x0 «» ⊂
+∅ s-modal-body.hydrated @0,0 0x0 «»
+👁 button.filter-entry.md:rounded-t-xl[submit] @232,75 138x51 «منتجات غير مسعرة»
+👁 button.filter-entry[submit] @125,75 106x51 «منتجات مثبتة»
+👁 button.filter-entry[submit] @10,75 115x51 «منتجات مخفية»
+👁 button.filter-entry[submit] @-203,75 213x51 «منتجات مخفية من تطبيق المتجر»
+👁 button.filter-entry[submit] @-327,75 124x51 «منتجات مخفضة»
+👁 button.filter-entry[submit] @-436,75 109x51 «منتجات نفدت»
+👁 button.filter-entry[submit] @-539,75 103x51 «منتجات للبيع»
+👁 button.filter-entry[submit] @-677,75 138x51 «منتجات غير مصنفة»
+👁 button.filter-entry[submit] @-864,75 187x51 «منتجات غير مصنفة في قوقل»
+👁 button.filter-entry[submit] @-1044,75 180x51 «منتجات بأوزان غير صحيحة»
+👁 button.filter-entry[submit] @-1210,75 166x51 «منتجات خاضعة للضريبة»
+👁 button.filter-entry[submit] @-1358,75 148x51 «منتجات تتطلب شحن»
+👁 button.filter-entry[submit] @-1525,75 167x51 «منتجات قاربت على النفاد»
+👁 button.filter-entry.md:rounded-b-xl[submit] @-1669,75 144x51 «منتجات بدون وصف»
+∅ s-button.filters__expander-toggle.s-btn.s-btn--default.circular @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-arrow-left-01
+∅ button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @0,0 0x0 «» ⊂
+∅ s-icon.rotate-180.hydrated @0,0 0x0 «»
+∅ i.leading-none.hgi-stroke.hgi-arrow-left-01 @0,0 0x0 «» ⊂
+👁 s-checkbox.text-sm.font-normal.text-dark-100.s-checkbox @330,152 24x24 «»
+∅ input#option_0.input[checkbox] @0,0 0x0 «undefined» ⊂
+👁 label @320,142 44x44 «» ⊂
+👁 s-input#resource-search.w-full.lg.rtl.hydrated @124,141 168x45 «» ico=hgi-stroke.hgi-search-01
+👁 input#resource-search.input.text-start[search] @162,142 87x43 «» ph=«ابحث» ⊂
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «» ico=hgi-stroke.hgi-information-circle.text-primary
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+👁 i.hgi-stroke.hgi-information-circle.text-primary @140,151 15x23 «»
+👁 s-button.resource__advanced-filters.s-btn.s-btn--white.default @69,141 47x45 «» ico=hgi-stroke.hgi-filter
+👁 button.s-btn__wrapper.!h-[calc(var(--lg-height)-0.65rem)][button]{button} @69,141 47x45 «» ⊂
+👁 i.hgi-stroke.hgi-filter @85,156 15x15 «»
+👁 s-dropdown.sheet.end.rtl.hydrated @15,141 47x45 «» ico=hgi-solid.hgi-arrow-up-down
+👁 s-button.s-btn.s-btn--white.default.lg @15,141 47x45 «» ico=hgi-solid.hgi-arrow-up-down
+👁 button.s-btn__wrapper.!h-[calc(var(--lg-height)-0.65rem)][button]{button} @15,141 47x45 «» ⊂
+👁 i.hgi-solid.hgi-arrow-up-down @31,156 15x15 «»
+👁 s-panel.h-auto.z-[11].s-panel.no-padding @0,201 369x6509 «منتج ملموس 63 منتج ملموس 47 منتج ملموس 449 منتج ملموس 91 منتج ملموس 98» ico=leading-none.hgi.hgi-stroke
+👁 s-panel-body.hydrated @0,201 369x6509 «منتج ملموس 63 منتج ملموس 47 منتج ملموس 449 منتج ملموس 91 منتج ملموس 98» ico=leading-none.hgi.hgi-stroke
+👁 li.item-entry{button} @0,201 369x317 «منتج ملموس 63» ico=leading-none.hgi.hgi-stroke
+👁 s-checkbox.shrink.s-checkbox.s-checkbox--default.rtl @314,224 24x24 «»
+∅ input#option_0.input[checkbox] @0,0 0x0 «undefined» ⊂
+👁 label @304,214 44x44 «» ⊂
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «» ico=leading-none.hgi.hgi-stroke
+👁 div @190,217 38x38 «» ⊂
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+👁 s-button.!h-10.!w-10.aspect-square.s-btn @190,217 38x38 «» aria=«مخفي من قنوات العرض التالية: تطبيق المتج» ico=leading-none.hgi.hgi-stroke
+👁 button.s-btn__wrapper.h-full.!p-0[button]{button} @190,217 38x38 «» aria=«مخفي من قنوات العرض التالية: تطبيق المتج» ⊂
+👁 s-icon.hydrated @201,228 15x15 «»
+👁 i.leading-none.hgi.hgi-stroke.hgi-view-off @201,228 15x15 «» ⊂
+👁 s-button.!h-10.!w-10.aspect-square.s-btn @121,217 38x38 «» ico=leading-none.hgi-stroke.hgi-view
+👁 button.s-btn__wrapper.h-full[button]{button} @121,217 38x38 «» ⊂
+👁 s-icon.hydrated @132,228 15x15 «»
+👁 i.leading-none.hgi-stroke.hgi-view @132,228 15x15 «» ⊂
+👁 s-button.!h-10.!w-10.aspect-square.s-btn @76,217 38x38 «» ico=leading-none.hgi-stroke.hgi-pencil-edit-01
+👁 button.s-btn__wrapper.h-full[button]{button} @76,217 38x38 «» ⊂
+👁 s-icon.hydrated @87,228 15x15 «»
+👁 i.leading-none.hgi-stroke.hgi-pencil-edit-01 @87,228 15x15 «» ⊂
+👁 s-button.!h-10.!w-10.aspect-square.s-btn @31,217 38x38 «» ico=leading-none.hgi-stroke.hgi-more-horizontal
+👁 button.s-btn__wrapper.h-full[button]{button} @31,217 38x38 «» ⊂
+👁 s-icon.hydrated @42,228 15x15 «»
+👁 i.leading-none.hgi-stroke.hgi-more-horizontal @42,228 15x15 «» ⊂
+👁 s-button.!w-[4.5rem].!min-w-[4.5rem].!h-[4.5rem].aspect-square @196,270 68x68 «» aria=«إرفاق صورة» ico=leading-none.hgi-stroke.hgi-add-01
+👁 button.s-btn__wrapper.h-full.!p-0[button]{button} @196,270 68x68 «» aria=«إرفاق صورة» ⊂
+👁 s-icon.hydrated @218,292 23x23 «»
+👁 i.leading-none.hgi-stroke.hgi-add-01 @218,292 23x23 «» ⊂
+👁 s-input.w-full.md.rtl.hydrated @31,352 307x38 «» ico=hgi-stroke.hgi-note-02
+👁 div.input-wrapper @31,352 307x38 «» ⊂
+👁 input.input.text-start[text] @47,353 249x36 «أعواد الند + مبخرة» ph=«Product Name» ⊂
+👁 s-input.w-full.md.rtl.hydrated @188,405 150x38 «» ico=hgi-stroke.hgi-coins-01
+👁 input.input.text-start[text] @225,405 70x36 «29» ph=«price» ⊂
+👁 s-icon.inline-block.align-middle.scale-[0.85].hydrated @205,414 11x19 «»
+👁 s-button.s-btn.s-btn--white.default.md @31,405 150x38 «63» ico=hgi-stroke.hgi-package
+👁 button.s-btn__wrapper.!w-full.!h-[calc(var(--md-height)-0.65rem)][button]{button} @31,405 150x38 «» ⊂
+👁 s-select.block.w-full.max-w-full.md @85,457 253x38 «»
+👁 div @85,457 253x38 «أعواد الند» ico=leading-none.hgi-stroke.hgi-arrow-down-01 ⊂
+∅ select.hidden @0,0 0x0 «397673240» aria=«select dropdown» ⊂
+∅ option#329966023 @0,0 0x0 «توزيعات العيد» ⊂
+∅ option#7520198 @0,0 0x0 «دهن العود» ⊂
+∅ option#680306223 @0,0 0x0 «خشب العود الطبيعي» ⊂
+∅ option#1770557238 @0,0 0x0 «خشب العود المحسن» ⊂
+∅ option#1228622672 @0,0 0x0 «تركيبات طبيعية» ⊂
+∅ option#1193206636 @0,0 0x0 «المستكه الإندونيسية» ⊂
+∅ option#2117262131 @0,0 0x0 «بخور مسقى» ⊂
+∅ option#397673240 @0,0 0x0 «أعواد الند» ⊂
+👁 div.input-wrapper{button} @85,457 253x38 «أعواد الند» aria=«Select dropdown» ico=leading-none.hgi-stroke.hgi-arrow-down-01 ⊂
+👁 s-tag#397673240.s-tag.s-tag--default.whitespace-nowrap.outlined @251,463 72x26 «أعواد الند» ⊂
+∅ slot @0,0 0x0 «» ⊂
+👁 s-icon.hydrated @101,468 15x15 «» ⊂
+👁 i.leading-none.hgi-stroke.hgi-arrow-down-01 @101,468 15x15 «» ⊂
+∅ slot @0,0 0x0 «» ⊂
+👁 s-button.shrink-0.s-btn.s-btn--secondary.default @31,457 47x38 «» ico=leading-none.hgi-stroke.hgi-plus-sign
+👁 button.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} @31,457 47x38 «» ⊂
+👁 s-icon.text-primary.text-sm.hydrated @47,468 15x15 «»
+👁 i.leading-none.hgi-stroke.hgi-plus-sign @47,468 15x15 «» ⊂
+👁 li.item-entry{button} @0,518 369x324 «منتج ملموس 47» ico=leading-none.hgi.hgi-stroke
+👁 s-checkbox.shrink.s-checkbox.s-checkbox--default.rtl @314,548 24x24 «»
+∅ input#option_0.input[checkbox] @0,0 0x0 «undefined» ⊂
+👁 label @304,538 44x44 «» ⊂
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «» ico=leading-none.hgi.hgi-stroke
+👁 div @190,541 38x38 «» ⊂
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+👁 s-button.!h-10.!w-10.aspect-square.s-btn @190,541 38x38 «» aria=«مخفي من قنوات العرض التالية: تطبيق المتج» ico=leading-none.hgi.hgi-stroke
+👁 button.s-btn__wrapper.h-full.!p-0[button]{button} @190,541 38x38 «» aria=«مخفي من قنوات العرض التالية: تطبيق المتج» ⊂
+👁 s-icon.hydrated @201,553 15x15 «»
+👁 i.leading-none.hgi.hgi-stroke.hgi-view-off @201,553 15x15 «» ⊂
+👁 s-button.!h-10.!w-10.aspect-square.s-btn @121,541 38x38 «» ico=leading-none.hgi-stroke.hgi-view
+👁 button.s-btn__wrapper.h-full[button]{button} @121,541 38x38 «» ⊂
+👁 s-icon.hydrated @132,553 15x15 «»
+👁 i.leading-none.hgi-stroke.hgi-view @132,553 15x15 «» ⊂
+👁 s-button.!h-10.!w-10.aspect-square.s-btn @76,541 38x38 «» ico=leading-none.hgi-stroke.hgi-pencil-edit-01
+👁 button.s-btn__wrapper.h-full[button]{button} @76,541 38x38 «» ⊂
+👁 s-icon.hydrated @87,553 15x15 «»
+👁 i.leading-none.hgi-stroke.hgi-pencil-edit-01 @87,553 15x15 «» ⊂
+👁 s-button.!h-10.!w-10.aspect-square.s-btn @31,541 38x38 «» ico=leading-none.hgi-stroke.hgi-more-horizontal
+👁 button.s-btn__wrapper.h-full[button]{button} @31,541 38x38 «» ⊂
+👁 s-icon.hydrated @42,553 15x15 «»
+👁 i.leading-none.hgi-stroke.hgi-more-horizontal @42,553 15x15 «» ⊂
+👁 s-button.!w-[4.5rem].!min-w-[4.5rem].!h-[4.5rem].aspect-square @196,594 68x68 «» aria=«إرفاق صورة» ico=leading-none.hgi-stroke.hgi-add-01
+👁 button.s-btn__wrapper.h-full.!p-0[button]{button} @196,594 68x68 «» aria=«إرفاق صورة» ⊂
+👁 s-icon.hydrated @218,616 23x23 «»
+👁 i.leading-none.hgi-stroke.hgi-add-01 @218,616 23x23 «» ⊂
+↕ s-input.w-full.md.rtl.hydrated @31,676 307x38 «» ico=hgi-stroke.hgi-note-02
+↕ div.input-wrapper @31,676 307x38 «» ⊂
+↕ input.input.text-start[text] @47,677 249x36 «ميني بخور ( قصّة )» ph=«Product Name» ⊂
+↕ s-input.w-full.md.rtl.hydrated @188,729 150x38 «» ico=hgi-stroke.hgi-coins-01
+↕ input.input.text-start[text] @225,730 70x36 «35» ph=«price» ⊂
+↕ s-icon.inline-block.align-middle.scale-[0.85].hydrated @205,738 11x19 «»
+↕ s-button.s-btn.s-btn--white.default.md @31,729 150x38 «47» ico=hgi-stroke.hgi-package
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--md-height)-0.65rem)][button]{button} @31,729 150x38 «» ⊂
+↕ s-select.block.w-full.max-w-full.md @85,781 253x38 «»
+↕ div @85,781 253x38 «بخور مسقى» ico=leading-none.hgi-stroke.hgi-arrow-down-01 ⊂
+∅ select.hidden @0,0 0x0 «2117262131» aria=«select dropdown» ⊂
+∅ option#329966023 @0,0 0x0 «توزيعات العيد» ⊂
+∅ option#7520198 @0,0 0x0 «دهن العود» ⊂
+∅ option#680306223 @0,0 0x0 «خشب العود الطبيعي» ⊂
+∅ option#1770557238 @0,0 0x0 «خشب العود المحسن» ⊂
+∅ option#1228622672 @0,0 0x0 «تركيبات طبيعية» ⊂
+∅ option#1193206636 @0,0 0x0 «المستكه الإندونيسية» ⊂
+∅ option#2117262131 @0,0 0x0 «بخور مسقى» ⊂
+∅ option#397673240 @0,0 0x0 «أعواد الند» ⊂
+↕ div.input-wrapper{button} @85,781 253x38 «بخور مسقى» aria=«Select dropdown» ico=leading-none.hgi-stroke.hgi-arrow-down-01 ⊂
+↕ s-tag#2117262131.s-tag.s-tag--default.whitespace-nowrap.outlined @236,787 86x26 «بخور مسقى» ⊂
+∅ slot @0,0 0x0 «» ⊂
+↕ s-icon.hydrated @101,793 15x15 «» ⊂
+↕ i.leading-none.hgi-stroke.hgi-arrow-down-01 @101,793 15x15 «» ⊂
+∅ slot @0,0 0x0 «» ⊂
+↕ s-button.shrink-0.s-btn.s-btn--secondary.default @31,781 47x38 «» ico=leading-none.hgi-stroke.hgi-plus-sign
+↕ button.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} @31,781 47x38 «» ⊂
+↕ s-icon.text-primary.text-sm.hydrated @47,793 15x15 «»
+↕ i.leading-none.hgi-stroke.hgi-plus-sign @47,793 15x15 «» ⊂
+↕ li.item-entry{button} @0,842 369x324 «منتج ملموس 449» ico=leading-none.hgi.hgi-stroke
+↕ s-checkbox.shrink.s-checkbox.s-checkbox--default.rtl @314,873 24x24 «»
+∅ input#option_0.input[checkbox] @0,0 0x0 «undefined» ⊂
+↕ label @304,863 44x44 «» ⊂
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «» ico=leading-none.hgi.hgi-stroke
+↕ div @190,866 38x38 «» ⊂
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+↕ s-button.!h-10.!w-10.aspect-square.s-btn @190,866 38x38 «» aria=«مخفي من قنوات العرض التالية: تطبيق المتج» ico=leading-none.hgi.hgi-stroke
+↕ button.s-btn__wrapper.h-full.!p-0[button]{button} @190,866 38x38 «» aria=«مخفي من قنوات العرض التالية: تطبيق المتج» ⊂
+↕ s-icon.hydrated @201,877 15x15 «»
+↕ i.leading-none.hgi.hgi-stroke.hgi-view-off @201,877 15x15 «» ⊂
+↕ s-button.!h-10.!w-10.aspect-square.s-btn @121,866 38x38 «» ico=leading-none.hgi-stroke.hgi-view
+↕ button.s-btn__wrapper.h-full[button]{button} @121,866 38x38 «» ⊂
+↕ s-icon.hydrated @132,877 15x15 «»
+↕ i.leading-none.hgi-stroke.hgi-view @132,877 15x15 «» ⊂
+↕ s-button.!h-10.!w-10.aspect-square.s-btn @76,866 38x38 «» ico=leading-none.hgi-stroke.hgi-pencil-edit-01
+↕ button.s-btn__wrapper.h-full[button]{button} @76,866 38x38 «» ⊂
+↕ s-icon.hydrated @87,877 15x15 «»
+↕ i.leading-none.hgi-stroke.hgi-pencil-edit-01 @87,877 15x15 «» ⊂
+↕ s-button.!h-10.!w-10.aspect-square.s-btn @31,866 38x38 «» ico=leading-none.hgi-stroke.hgi-more-horizontal
+↕ button.s-btn__wrapper.h-full[button]{button} @31,866 38x38 «» ⊂
+↕ s-icon.hydrated @42,877 15x15 «»
+↕ i.leading-none.hgi-stroke.hgi-more-horizontal @42,877 15x15 «» ⊂
+↕ s-button.!w-[4.5rem].!min-w-[4.5rem].!h-[4.5rem].aspect-square @196,918 68x68 «» aria=«إرفاق صورة» ico=leading-none.hgi-stroke.hgi-add-01
+↕ button.s-btn__wrapper.h-full.!p-0[button]{button} @196,918 68x68 «» aria=«إرفاق صورة» ⊂
+↕ s-icon.hydrated @218,941 23x23 «»
+↕ i.leading-none.hgi-stroke.hgi-add-01 @218,941 23x23 «» ⊂
+↕ s-input.w-full.md.rtl.hydrated @31,1001 307x38 «» ico=hgi-stroke.hgi-note-02
+↕ div.input-wrapper @31,1001 307x38 «» ⊂
+↕ input.input.text-start[text] @47,1002 249x36 «ميني مستكه» ph=«Product Name» ⊂
+↕ s-input.w-full.md.rtl.hydrated @188,1053 150x38 «» ico=hgi-stroke.hgi-coins-01
+↕ input.input.text-start[text] @225,1054 70x36 «35» ph=«price» ⊂
+↕ s-icon.inline-block.align-middle.scale-[0.85].hydrated @205,1062 11x19 «»
+↕ s-button.s-btn.s-btn--white.default.md @31,1053 150x38 «449» ico=hgi-stroke.hgi-package
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--md-height)-0.65rem)][button]{button} @31,1053 150x38 «» ⊂
+↕ s-select.block.w-full.max-w-full.md @85,1106 253x38 «»
+↕ div @85,1106 253x38 «المستكه الإندونيسية» ico=leading-none.hgi-stroke.hgi-arrow-down-01 ⊂
+∅ select.hidden @0,0 0x0 «1193206636» aria=«select dropdown» ⊂
+∅ option#329966023 @0,0 0x0 «توزيعات العيد» ⊂
+∅ option#7520198 @0,0 0x0 «دهن العود» ⊂
+∅ option#680306223 @0,0 0x0 «خشب العود الطبيعي» ⊂
+∅ option#1770557238 @0,0 0x0 «خشب العود المحسن» ⊂
+∅ option#1228622672 @0,0 0x0 «تركيبات طبيعية» ⊂
+∅ option#1193206636 @0,0 0x0 «المستكه الإندونيسية» ⊂
+∅ option#2117262131 @0,0 0x0 «بخور مسقى» ⊂
+∅ option#397673240 @0,0 0x0 «أعواد الند» ⊂
+↕ div.input-wrapper{button} @85,1106 253x38 «المستكه الإندونيسية» aria=«Select dropdown» ico=leading-none.hgi-stroke.hgi-arrow-down-01 ⊂
+↕ s-tag#1193206636.s-tag.s-tag--default.whitespace-nowrap.outlined @193,1111 130x26 «المستكه الإندونيسية» ⊂
+∅ slot @0,0 0x0 «» ⊂
+↕ s-icon.hydrated @101,1117 15x15 «» ⊂
+↕ i.leading-none.hgi-stroke.hgi-arrow-down-01 @101,1117 15x15 «» ⊂
+∅ slot @0,0 0x0 «» ⊂
+↕ s-button.shrink-0.s-btn.s-btn--secondary.default @31,1106 47x38 «» ico=leading-none.hgi-stroke.hgi-plus-sign
+↕ button.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} @31,1106 47x38 «» ⊂
+↕ s-icon.text-primary.text-sm.hydrated @47,1117 15x15 «»
+↕ i.leading-none.hgi-stroke.hgi-plus-sign @47,1117 15x15 «» ⊂
+↕ li.item-entry{button} @0,1167 369x324 «منتج ملموس 91» ico=leading-none.hgi.hgi-stroke
+↕ s-checkbox.shrink.s-checkbox.s-checkbox--default.rtl @314,1197 24x24 «»
+∅ input#option_0.input[checkbox] @0,0 0x0 «undefined» ⊂
+↕ label @304,1187 44x44 «» ⊂
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «» ico=leading-none.hgi.hgi-stroke
+↕ div @190,1190 38x38 «» ⊂
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+↕ s-button.!h-10.!w-10.aspect-square.s-btn @190,1190 38x38 «» aria=«مخفي من قنوات العرض التالية: تطبيق المتج» ico=leading-none.hgi.hgi-stroke
+↕ button.s-btn__wrapper.h-full.!p-0[button]{button} @190,1190 38x38 «» aria=«مخفي من قنوات العرض التالية: تطبيق المتج» ⊂
+↕ s-icon.hydrated @201,1201 15x15 «»
+↕ i.leading-none.hgi.hgi-stroke.hgi-view-off @201,1201 15x15 «» ⊂
+↕ s-button.!h-10.!w-10.aspect-square.s-btn @121,1190 38x38 «» ico=leading-none.hgi-stroke.hgi-view
+↕ button.s-btn__wrapper.h-full[button]{button} @121,1190 38x38 «» ⊂
+↕ s-icon.hydrated @132,1201 15x15 «»
+↕ i.leading-none.hgi-stroke.hgi-view @132,1201 15x15 «» ⊂
+↕ s-button.!h-10.!w-10.aspect-square.s-btn @76,1190 38x38 «» ico=leading-none.hgi-stroke.hgi-pencil-edit-01
+↕ button.s-btn__wrapper.h-full[button]{button} @76,1190 38x38 «» ⊂
+↕ s-icon.hydrated @87,1201 15x15 «»
+↕ i.leading-none.hgi-stroke.hgi-pencil-edit-01 @87,1201 15x15 «» ⊂
+↕ s-button.!h-10.!w-10.aspect-square.s-btn @31,1190 38x38 «» ico=leading-none.hgi-stroke.hgi-more-horizontal
+↕ button.s-btn__wrapper.h-full[button]{button} @31,1190 38x38 «» ⊂
+↕ s-icon.hydrated @42,1201 15x15 «»
+↕ i.leading-none.hgi-stroke.hgi-more-horizontal @42,1201 15x15 «» ⊂
+↕ s-button.!w-[4.5rem].!min-w-[4.5rem].!h-[4.5rem].aspect-square @196,1243 68x68 «» aria=«إرفاق صورة» ico=leading-none.hgi-stroke.hgi-add-01
+↕ button.s-btn__wrapper.h-full.!p-0[button]{button} @196,1243 68x68 «» aria=«إرفاق صورة» ⊂
+↕ s-icon.hydrated @218,1265 23x23 «»
+↕ i.leading-none.hgi-stroke.hgi-add-01 @218,1265 23x23 «» ⊂
+↕ s-input.w-full.md.rtl.hydrated @31,1325 307x38 «» ico=hgi-stroke.hgi-note-02
+↕ div.input-wrapper @31,1325 307x38 «» ⊂
+↕ input.input.text-start[text] @47,1326 249x36 «12 عبوة مستكه للهدايا و التوزيعات» ph=«Product Name» ⊂
+↕ s-input.w-full.md.rtl.hydrated @188,1378 150x38 «» ico=hgi-stroke.hgi-coins-01
+… و930 عنصر زيادة (ارفع #حد)
+
+===== 3) repeats =====
+div.input-wrapper ×61 — 168x45 — «»
+div.w-full.flex ×38 — 307x120 — «منتج ملموس»
+div.flex.items-center ×23 — 114x30 — «المنتجات»
+div ×21 — 369x6809 — «المنتجات منتج جديد منتجات غير مسعرة منتجات مثبتة منتجات مخفية منتجات مخفية من تطبيق المتجر منتجات مخفضة منتجات»
+li.item-entry ×20 — 369x317 — «منتج ملموس 63»
+div.flex-1 ×20 — 339x309 — «منتج ملموس 63»
+article.border.rounded-2xl ×20 — 339x309 — «منتج ملموس 63»
+b.text-sm ×20 — 72x19 — «منتج ملموس»
+s-button.s-btn.s-btn--white ×19 — 117x45 — «منتج جديد»
+div.min-w-0.flex ×18 — 307x143 — «63»
+div.flex.flex-col ×18 — 307x143 — «63»
+div.grid.grid-cols-2 ×18 — 307x38 — «63»
+div.flex.gap-2 ×18 — 39x15 — «63»
+span.flex.input ×17 — 172x34 — «أعواد الند»
+s-tag.s-tag.s-tag--default ×17 — 72x26 — «أعواد الند»
+li.max-w-full.flex ×14 — 138x51 — «منتجات غير مسعرة»
+div.truncate ×14 — 108x19 — «منتجات غير مسعرة»
+button.filter-entry ×12 — 106x51 — «منتجات مثبتة»
+li ×4 — 52x58 — «الرئيسية»
+a.w-full.h-full ×4 — 52x58 — «الرئيسية»
+label.input.py-1 ×3 — 199x23 — «اختر التصنيفات»
