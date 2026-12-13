@@ -1,0 +1,5 @@
+#استكشاف: products?legacy=0
+#اضغط: i.hgi-more-horizontal|0
+#نص: div[data-vaul-drawer]|0
+#حد: 120
+#شكل: div[data-vaul-drawer]|0
