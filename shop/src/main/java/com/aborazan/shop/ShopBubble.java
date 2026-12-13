@@ -1745,6 +1745,7 @@ public class ShopBubble extends AccessibilityService {
     private void showPanel() {
         if (collecting) { stopCollecting(); return; }
         if (dStage != D_OFF) { delStop(); return; }
+        if (mStage != 0) { membersStop(null); membersDone(); return; }
         ArrayList<Data.Entry> items = Data.load(this, Data.ITEMS), posts = Data.load(this, Data.POSTS);
         DisplayMetrics dm = getResources().getDisplayMetrics();
 
@@ -1811,6 +1812,9 @@ public class ShopBubble extends AccessibilityService {
             }), ap);
         }
         box.addView(rowC);
+        if (!chat.isEmpty() && isGroupChat(chat)) {
+            box.addView(button(this, "📇 احفظ أرقام أعضاء الجروب", PALE, INK, v -> { hidePanel(); startMembers(chat); }), full(this, 42, 6));
+        }
         if (!chat.isEmpty() && !isGroupChat(chat)) {
             LinearLayout rowA = new LinearLayout(this);
             rowA.setPadding(0, px(6), 0, 0);
@@ -1849,6 +1853,186 @@ public class ShopBubble extends AccessibilityService {
         p.gravity = Gravity.CENTER;
         panel = box;
         try { wm.addView(panel, p); } catch (Exception ex) { panel = null; }
+    }
+
+    // ------------------------------------------------------------------ saving a group's members to the phone's contacts
+    //
+    // From the open group: tap its name (group info), tap «View all» if there, scroll the members to the end and keep
+    // every number shown (saved contacts show a name, so only unsaved numbers come). Then the owner confirms, and they
+    // are saved as «<group> 1», «<group> 2»… — skipping any number already in the contacts and your own.
+
+    private static final java.util.regex.Pattern PHONE = java.util.regex.Pattern.compile("^\\s*\\u202A?\\+?[0-9٠-٩][0-9٠-٩ \\-\\u00A0()]{7,}[0-9٠-٩]\\u202C?\\s*$");
+    private int mStage, mTries, mStill, mScrolls;
+    private boolean mViewAll;
+    private String mGroup = "";
+    private final java.util.LinkedHashSet<String> mNums = new java.util.LinkedHashSet<>();
+
+    private void startMembers(String group) {
+        if (checkSelfPermission(Manifest.permission.WRITE_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            toast("افتح متجري ← الإعداد ← اسمح بجهات الاتصال");
+            return;
+        }
+        mGroup = group.replaceAll("[\\p{So}\\p{Cn}\\u200d\\ufe0f]", "").replaceAll("\\s+", " ").trim();
+        if (mGroup.isEmpty()) mGroup = "جروب";
+        mNums.clear(); mStage = 1; mTries = 0; mStill = 0; mScrolls = 0; mViewAll = false;
+        Journal.w(this, "━━ 📇 أجمع أرقام «" + group + "»");
+        toast("📇 أفتح معلومات الجروب… لا تلمس الشاشة");
+        h.removeCallbacks(members);
+        h.postDelayed(members, 300);
+    }
+
+    private void membersStop(String why) {
+        mStage = 0;
+        h.removeCallbacks(members);
+        paintBubble();
+        if (why != null) { Journal.w(this, "❌ " + why); toast(why); }
+    }
+
+    /** Every phone number written on screen right now. */
+    private int grabNumbers() {
+        int before = mNums.size();
+        String me = Publish.myNum(this);
+        for (AccessibilityNodeInfo w : waRoots()) {
+            ArrayList<AccessibilityNodeInfo> st = new ArrayList<>();
+            st.add(w);
+            int guard = 0;
+            while (!st.isEmpty() && guard++ < 4000) {
+                AccessibilityNodeInfo n = st.remove(st.size() - 1);
+                if (n == null) continue;
+                for (int i = 0; i < n.getChildCount(); i++) st.add(n.getChild(i));
+                if (n.getText() == null || n.isEditable()) continue;
+                String t = n.getText().toString();
+                if (!PHONE.matcher(t).matches()) continue;
+                String num = Num.canon(t.replaceAll("[^0-9٠-٩+]", ""));
+                if (num.replace("+", "").length() < 9) continue;
+                if (!me.isEmpty() && num.replace("+", "").endsWith(me.length() > 9 ? me.substring(me.length() - 9) : me)) continue;
+                mNums.add(num);
+            }
+        }
+        return mNums.size() - before;
+    }
+
+    private final Runnable members = new Runnable() {
+        @Override public void run() {
+            if (mStage == 0) return;
+            if (bubble != null) { bubble.setText("📇\n" + mNums.size()); bubble.setTextSize(13); }
+            if (mStage == 1) { // open group info by tapping the chat's title
+                AccessibilityNodeInfo chat = chatRoot();
+                if (chat == null) { mStage = 2; h.postDelayed(this, 1200); return; }
+                AccessibilityNodeInfo t = null;
+                for (AccessibilityNodeInfo w : waRoots()) {
+                    List<AccessibilityNodeInfo> l = w.findAccessibilityNodeInfosByViewId(waPkg + ":id/conversation_contact_name");
+                    if (l != null && !l.isEmpty()) { t = l.get(0); break; }
+                }
+                if (t != null) tap(t);
+                else if (++mTries > 4) { membersStop("ما قدرت أفتح معلومات الجروب — افتحها بنفسك وضغط الفقاعة ← 📇 مرة ثانية"); return; }
+                h.postDelayed(this, 1600);
+                return;
+            }
+            // mStage 2: on the info / members screen
+            if (chatRoot() != null) { if (++mTries > 8) { membersStop("ما انفتحت معلومات الجروب"); return; } h.postDelayed(this, 900); return; }
+            int got = grabNumbers();
+            if (!mViewAll) {
+                for (AccessibilityNodeInfo w : waRoots()) for (String word : new String[]{"View all", "See all", "عرض الكل", "عرض جميع", "مشاهدة الكل"}) {
+                    List<AccessibilityNodeInfo> l = w.findAccessibilityNodeInfosByText(word);
+                    if (l == null) continue;
+                    for (AccessibilityNodeInfo n : l) if (n.isVisibleToUser()) {
+                        mViewAll = true;
+                        Journal.w(ShopBubble.this, "📋 ضغطت «" + n.getText() + "»");
+                        tap(n);
+                        h.postDelayed(this, 1800);
+                        return;
+                    }
+                }
+            }
+            mStill = got > 0 ? 0 : mStill + 1;
+            AccessibilityNodeInfo list = null;
+            for (AccessibilityNodeInfo w : waRoots()) { list = biggestScrollable(w); if (list != null) break; }
+            boolean moved = list != null && list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+            if ((!moved && mStill >= 2) || mStill >= 4 || ++mScrolls > 400) { membersDone(); return; }
+            h.postDelayed(this, 650);
+        }
+    };
+
+    private void membersDone() {
+        mStage = 0;
+        paintBubble();
+        ArrayList<String> nums = new ArrayList<>(mNums);
+        Journal.w(this, "📇 لقيت " + nums.size() + " رقم غير محفوظ في «" + mGroup + "»");
+        if (nums.isEmpty()) { toast("ما لقيت أرقام غير محفوظة — كلهم عندك"); return; }
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        box.setBackground(round(this, CREAM, 18));
+        box.setElevation(px(12));
+        box.setPadding(px(14), px(12), px(14), px(12));
+        box.addView(tv(this, "📇 لقيت " + nums.size() + " رقم غير محفوظ", 17, INK, true));
+        box.addView(tv(this, "بتنحفظ في جهات الاتصال بأسماء: «" + mGroup + " 1»، «" + mGroup + " 2»…\n"
+                + "عشان يشوفون حالتك لازم هم بعد يكونون حافظين رقمك.", 13, MUTED, false));
+        LinearLayout r = new LinearLayout(this);
+        r.setPadding(0, px(10), 0, 0);
+        r.addView(button(this, "💾 احفظهم", OK, WHITE, v -> { hidePanel(); saveContacts(nums, mGroup); }), new LinearLayout.LayoutParams(0, px(46), 1.4f));
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, px(46), 1);
+        cp.setMarginStart(px(6));
+        r.addView(button(this, "إلغاء", GREEN2, 0xFFF3E9D2, v -> hidePanel()), cp);
+        box.addView(r);
+        WindowManager.LayoutParams p = new WindowManager.LayoutParams((int) (dm.widthPixels * 0.9), WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH, PixelFormat.TRANSLUCENT);
+        p.gravity = Gravity.CENTER;
+        hidePanel();
+        panel = box;
+        try { wm.addView(panel, p); } catch (Exception ex) { panel = null; }
+    }
+
+    private boolean inContacts(String num) {
+        try (Cursor c = getContentResolver().query(android.net.Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, android.net.Uri.encode(num)),
+                new String[]{ContactsContract.PhoneLookup._ID}, null, null, null)) {
+            return c != null && c.moveToFirst();
+        } catch (Exception e) { return false; }
+    }
+
+    private void saveContacts(ArrayList<String> nums, String group) {
+        toast("💾 أحفظ…");
+        new Thread(() -> {
+            int saved = 0, had = 0;
+            String err = null;
+            // continue numbering after what's already saved under this name
+            int next = Data.prefs(this).getInt("cn:" + group, 0) + 1;
+            try {
+                ArrayList<android.content.ContentProviderOperation> ops = new ArrayList<>();
+                for (String n : nums) {
+                    String num = n.startsWith("+") ? n : "+" + n;
+                    if (inContacts(num)) { had++; continue; }
+                    int back = ops.size();
+                    ops.add(android.content.ContentProviderOperation.newInsert(ContactsContract.RawContacts.CONTENT_URI)
+                            .withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, null)
+                            .withValue(ContactsContract.RawContacts.ACCOUNT_NAME, null).build());
+                    ops.add(android.content.ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                            .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, back)
+                            .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE)
+                            .withValue(ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, group + " " + next).build());
+                    ops.add(android.content.ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                            .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, back)
+                            .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE)
+                            .withValue(ContactsContract.CommonDataKinds.Phone.NUMBER, num)
+                            .withValue(ContactsContract.CommonDataKinds.Phone.TYPE, ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE).build());
+                    next++; saved++;
+                    if (ops.size() >= 300) { getContentResolver().applyBatch(ContactsContract.AUTHORITY, ops); ops.clear(); }
+                }
+                if (!ops.isEmpty()) getContentResolver().applyBatch(ContactsContract.AUTHORITY, ops);
+                Data.prefs(this).edit().putInt("cn:" + group, next - 1).apply();
+            } catch (Exception ex) { err = ex.getMessage() == null ? ex.toString() : ex.getMessage(); }
+            int s = saved, hd = had;
+            String e = err;
+            h.post(() -> {
+                String msg = e != null ? "❌ ما انحفظوا كلهم (" + s + " انحفظ): " + e
+                        : "✅ انحفظ " + s + " رقم باسم «" + group + "»" + (hd > 0 ? " — و" + hd + " موجودين من قبل" : "");
+                Journal.w(this, "📇 " + msg);
+                toast(msg);
+            });
+        }).start();
     }
 
     // ------------------------------------------------------------------ smart reply in private chats

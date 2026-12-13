@@ -603,10 +603,11 @@ public class MainActivity extends Activity {
             b1.addView(show, sp);
             b1.addView(tv(this, "وقت النشر في الجروبات تظهر لحالها حتى لو مخفية.", 12, MUTED, false));
         }
-        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-            b1.addView(tv(this, "\nلو سمحت بجهات الاتصال، الفقاعة ترسل الصور على طول لنفس المحادثة بدون ما تختارها.", 13, MUTED, false));
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED
+                || checkSelfPermission(Manifest.permission.WRITE_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            b1.addView(tv(this, "\nلو سمحت بجهات الاتصال: الفقاعة ترسل الصور على طول لنفس المحادثة، وتقدر تحفظ أرقام أعضاء الجروب (📇).", 13, MUTED, false));
             b1.addView(button(this, "اسمح بجهات الاتصال", PALE, INK,
-                    v -> requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 4)), full(this, 44, 6));
+                    v -> requestPermissions(new String[]{Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS}, 4)), full(this, 44, 6));
         }
         col.addView(b1);
 
