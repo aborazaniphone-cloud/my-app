@@ -188,6 +188,8 @@ public class SallaWebActivity extends Activity {
             a.run("window.__abort=1");
             a.note("⏹ أوقفت التنفيذ من الشريط");
             a.endRun();
+            // 🗑 a delete job: its report anyway (the page answers when it stops; if it doesn't, in 4 s)
+            if (a.prodTargets != null) a.root.postDelayed(() -> a.prodReport(null, -1, "⏹ أوقفته قبل ما يخلص"), 4000);
         });
     }
 
@@ -226,20 +228,45 @@ public class SallaWebActivity extends Activity {
             root.postDelayed(exploreTimeout, 150_000L);
             return;
         }
+        String pd = i == null ? null : i.getStringExtra("prodDelete");
+        if (pd != null) {
+            // 🗑 the products he chose on the delete screen (after a whole read), each one deleted by its own menu
+            i.removeExtra("prodDelete");
+            String st = i.getStringExtra("prodStore"); i.removeExtra("prodStore");
+            boolean bg = i.getBooleanExtra("bg", false); i.removeExtra("bg");
+            toolsRun = tl; orderId = 0; pending = null;
+            newRunLog();
+            org.json.JSONArray t;
+            try { t = new org.json.JSONArray(pd); } catch (Exception e) { t = new org.json.JSONArray(); }
+            String no = t.length() == 0 ? "ما فيه منتجات محددة" : st == null || !st.equals(Stores.active(this)) ? "المتجر المفتوح تغيّر — ما حذفت شي" : null;
+            if (no != null) {
+                note("⛔ حذف المنتجات: " + no);
+                if (toolsRun) { toolsRun = false; ResultActivity.show(this, "🗑 حذف المنتجات", "⛔ " + no); }
+                return;
+            }
+            prodTargets = t; prodOkIds.clear(); prodOut = null; prodVerifying = false;
+            prodTok = String.valueOf(System.currentTimeMillis());
+            startRun();
+            note("🗑 حذف " + t.length() + " منتج — 🏪 " + Stores.activeName(this));
+            aborted = false; pageRetried = false;
+            if (bg) goBack();
+            startProducts("SP.prodDelete(" + t + "," + org.json.JSONObject.quote(prodTok) + ")");
+            return;
+        }
         if (i != null && i.getBooleanExtra("products", false)) {
             i.removeExtra("products");
             productsQuiet = i.getBooleanExtra("quiet", false); i.removeExtra("quiet");
             productsId = i.getStringExtra("remoteId"); i.removeExtra("remoteId");
+            productsForDelete = "delete".equals(i.getStringExtra("prodPurpose")); i.removeExtra("prodPurpose");
             toolsRun = tl;
             orderId = 0; pending = null;
-            pendingProducts = "SP.readProducts(500)";
-            productsHealed = false;
+            prodTargets = null; prodVerifying = false;
             startRun();
             newRunLog();
             note("📦 يقرأ المنتجات — 🏪 " + Stores.activeName(this));
             aborted = false; pageRetried = false;
             if (i.getBooleanExtra("bg", false)) { i.removeExtra("bg"); goBack(); }
-            web.loadUrl(PRODUCTS);
+            startProducts("SP.readProducts(5000)");
             return;
         }
         if (i != null && i.getBooleanExtra("couriers", false)) {
@@ -594,6 +621,8 @@ public class SallaWebActivity extends Activity {
         @JavascriptInterface public void trackItem(String tok, String json) { lastSign = System.currentTimeMillis(); runOnUiThread(() -> trackGot(tok, json)); }
         @JavascriptInterface public void trackStuck(String tok) { lastSign = System.currentTimeMillis(); runOnUiThread(() -> { if (trackJob != null && trackTok.equals(tok)) healClose(); }); }
         @JavascriptInterface public void productsEnd(String json) { runOnUiThread(() -> productsDone(json)); }
+        @JavascriptInterface public void prodDeleted(String tok, String id, String how) { lastSign = System.currentTimeMillis(); runOnUiThread(() -> { if (prodTargets != null && prodTok.equals(tok)) prodOkIds.add(id); }); }
+        @JavascriptInterface public void prodDeleteEnd(String tok, String json) { runOnUiThread(() -> prodDeleteDone(tok, json)); }
         @JavascriptInterface public void exploreEnd(String text) { runOnUiThread(() -> exploreDone(text)); }
         @JavascriptInterface public void healDone(String step, String sel, String result) { lastSign = System.currentTimeMillis(); runOnUiThread(() -> healed(step, sel, result)); }
         @JavascriptInterface public void trackAt(String tok, String no) { lastSign = System.currentTimeMillis(); runOnUiThread(() -> trackOpening(tok, no)); }
@@ -1732,10 +1761,17 @@ public class SallaWebActivity extends Activity {
     }
 
     /** 🚚 this store's couriers from Salla's filter, kept for the tools screen */
-    // ------------------------------------------------------------------ 📦 منتجاتي (17.72)
+    // ------------------------------------------------------------------ 📦 منتجاتي: Salla's products page read whole (17.75)
     static final String PRODUCTS = "https://s.salla.sa/products";
-    private String pendingProducts;
-    private boolean productsHealed;
+    private String pendingProducts, productsCall, productsId;
+    private boolean productsQuiet, productsForDelete, productsSwitched;
+
+    /** A products job: the page as it opens; Salla's old products page → its new one (the one being kept), once. */
+    private void startProducts(String call) {
+        productsCall = call; pendingProducts = call;
+        productsSwitched = false;
+        web.loadUrl(PRODUCTS);
+    }
 
     private void maybeRunProducts(String url) {
         if (pendingProducts == null || url == null || !url.contains("s.salla.sa/products")) return;
@@ -1745,57 +1781,143 @@ public class SallaWebActivity extends Activity {
         web.postDelayed(() -> run(call), 2000);
     }
 
+    /** The page was Salla's old products page (it says it will stop soon): the new one from now on. false = tried already. */
+    private boolean switchToNew() {
+        if (productsSwitched) return false;
+        productsSwitched = true;
+        note("↪️ هذي صفحة المنتجات القديمة — أفتح الجديدة (وتبقى عليها)");
+        pendingProducts = productsCall;
+        web.loadUrl(PRODUCTS + "?legacy=0");
+        return true;
+    }
+
     private void productsDone(String json) {
         org.json.JSONObject j;
         try { j = new org.json.JSONObject(json); } catch (Exception e) { j = new org.json.JSONObject(); }
-        org.json.JSONArray rows = j.optJSONArray("rows");
-        int n = rows == null ? 0 : rows.length();
-        if (n == 0 && !productsHealed && Brain.ready(this) && j.optJSONArray("outline") != null && j.optJSONArray("outline").length() > 0) {
-            // 🧠 Salla's page wasn't read: Claude picks which repeated box is a product, learned for next time
-            productsHealed = true;
-            note("🧠 ما قريت المنتجات — أسأل الذكاء عن شكل الصفحة");
-            final String outline = j.optJSONArray("outline").toString();
-            new Thread(() -> {
-                String[] err = new String[1];
-                String r = Brain.ask(this, "You look at a summary of repeated boxes on the Salla merchant dashboard's PRODUCTS list page (Arabic). Each item: i, sel (CSS), n (how many), sample (text of the first). Pick the box that is ONE product row (has the product name and its price). Reply JSON only: {\"i\": number or -1, \"why\": \"short Arabic\"}.", outline, 150, err);
-                org.json.JSONObject a = Brain.json(r);
-                runOnUiThread(() -> {
-                    int k = a == null ? -1 : a.optInt("i", -1);
-                    String sel = null;
-                    try { org.json.JSONArray o = new org.json.JSONArray(outline); for (int x = 0; x < o.length(); x++) if (o.getJSONObject(x).optInt("i") == k) sel = o.getJSONObject(x).optString("sel"); } catch (Exception ignored) {}
-                    if (sel == null || sel.isEmpty()) { note("🧠 الذكاء ما عرف" + (err[0] == null ? "" : " (" + err[0] + ")")); productsShow(new org.json.JSONArray(), "ما لقيت المنتجات في الصفحة"); return; }
-                    Brain.learn(this, "products", sel);
-                    note("🧠 جرّبت اللي قاله الذكاء: " + sel);
-                    run("SP.readProducts(500)");
-                });
-            }).start();
-            return;
+        String err = j.optString("err");
+        if ("legacy".equals(j.optString("kind"))) {
+            if (switchToNew()) return;
+            err = "سلة ما فتحت صفحة المنتجات الجديدة";
         }
-        if (n == 0 && productsHealed) Brain.forget(this, "products"); // what it learned didn't read anything: not kept
-        else if (n > 0 && productsHealed) note("🧠 تعلمت شكل صفحة المنتجات — المرة الجاية أقراها على طول");
-        productsShow(rows == null ? new org.json.JSONArray() : rows, j.optString("err"));
+        org.json.JSONArray rows = j.optJSONArray("rows");
+        if (rows == null) rows = new org.json.JSONArray();
+        boolean read = "new".equals(j.optString("kind")) && !err.startsWith("النت");   // the list itself was reached
+        boolean complete = read && j.optBoolean("complete") && err.isEmpty();
+        int total = j.isNull("total") ? -1 : j.optInt("total", -1);
+        org.json.JSONArray urls = j.optJSONArray("urls");
+        if (urls != null && urls.length() > 0) note("🔗 " + urls);
+        if (prodVerifying) { prodVerified(read ? rows : null, err); return; }
+        if (read) Products.save(this, rows, complete, total);
+        productsShow(rows, read, complete, total, err);
     }
 
-    private void productsShow(org.json.JSONArray rows, String err) {
+    private void productsShow(org.json.JSONArray rows, boolean read, boolean complete, int total, String err) {
         endRun();
         int n = rows.length();
-        if (n > 0) Products.save(this, rows);
-        Bubble.progress(n > 0 ? 100 : -1, n > 0 ? "📦 " + n + " منتج" : "المنتجات");
+        boolean ok = read && (n > 0 || err.isEmpty());
+        Bubble.progress(ok ? 100 : -1, ok ? "📦 " + n + " منتج" : "المنتجات");
         StringBuilder t = new StringBuilder();
-        if (n > 0) {
-            t.append("✅ انحفظ ").append(n).append(" منتج — 🏪 ").append(Stores.activeName(this)).append("\n\n");
+        if (ok) {
+            t.append(complete ? "✅ قريت كل المنتجات: " : "⚠️ قراءة ناقصة: ").append(n).append(" منتج — 🏪 ").append(Stores.activeName(this));
+            if (total >= 0) t.append(" — سلة تقول ").append(total);
+            if (!err.isEmpty()) t.append("\n⚠️ ").append(err);
+            t.append("\n\n");
             for (int k = 0; k < n; k++) { org.json.JSONObject p = rows.optJSONObject(k); if (p != null) t.append("• ").append(Products.line(p)).append('\n'); }
-        } else t.append("⛔ ").append(err.isEmpty() ? "ما قريت ولا منتج" : err).append("\n\nشغّل «شكل الصفحة» وأنت على صفحة المنتجات وأرسلها لكلود.");
-        note(n > 0 ? "📦 انحفظ " + n + " منتج" : "⛔ المنتجات: " + err);
-        if (toolsRun) { toolsRun = false; ResultActivity.show(this, "📦 منتجاتي", t.toString()); }
-        else if (productsQuiet) {
-            productsQuiet = false;
+        } else t.append("⛔ ").append(err.isEmpty() ? "ما قريت المنتجات" : err);
+        note(ok ? "📦 انحفظ " + n + " منتج" + (complete ? " (كاملة)" : " (ناقصة)") + (total >= 0 ? " — سلة تقول " + total : "") : "⛔ المنتجات: " + err);
+        boolean del = productsForDelete;
+        productsForDelete = false;
+        if (productsQuiet) {
+            productsQuiet = false; toolsRun = false;
             LogSync.put(this, LogSync.path(this, System.currentTimeMillis(), "منتجات", productsId == null ? "" : productsId),
                     "📦 منتجات — أمر " + productsId + " — نسخة " + verName() + " — 🏪 " + Stores.activeName(this) + "\n\n" + t + "\n===== السجل =====\n" + lines);
         }
-        else NoticeActivity.show(this, "📦 منتجاتي", t.toString(), n == 0);
+        else if (del) { toolsRun = false; ProductsDeleteActivity.open(this, ok && complete ? "" : ok ? "القراءة ناقصة" + (err.isEmpty() ? "" : ": " + err) : t.toString()); }
+        else if (toolsRun) { toolsRun = false; ResultActivity.show(this, "📦 منتجاتي", t.toString()); }
+        else NoticeActivity.show(this, "📦 منتجاتي", t.toString(), !ok);
     }
-    private boolean productsQuiet; private String productsId;
+
+    // ------------------------------------------------------------------ 🗑 حذف المنتجات (17.75)
+    private org.json.JSONArray prodTargets;      // [{id,n}]: chosen by him on the delete screen, from a whole read
+    private final java.util.Set<String> prodOkIds = new java.util.LinkedHashSet<>();   // what the page said it deleted, as it went
+    private org.json.JSONObject prodOut;
+    private boolean prodVerifying;
+    private String prodTok = "";
+
+    private void prodDeleteDone(String tok, String json) {
+        if (prodTargets == null || !prodTok.equals(tok)) return;
+        org.json.JSONObject j;
+        try { j = new org.json.JSONObject(json); } catch (Exception e) { j = new org.json.JSONObject(); }
+        if ("legacy".equals(j.optString("kind"))) {
+            if (switchToNew()) return;
+            try { j.put("err", "سلة ما فتحت صفحة المنتجات الجديدة — ما حذفت شي"); } catch (Exception ignored) {}
+        }
+        prodOut = j;
+        org.json.JSONArray ok = j.optJSONArray("ok");
+        for (int k = 0; ok != null && k < ok.length(); k++) prodOkIds.add(ok.optString(k));
+        String err = j.optString("err");
+        if (aborted || err.contains("أوقفته")) { prodReport(null, -1, "⏹ أوقفته قبل ما يخلص"); return; }
+        if (!err.isEmpty() && prodOkIds.isEmpty()) { prodReport(null, -1, "⛔ " + err); return; }
+        // the truth: the list read again from the top
+        note("🔎 خلص الحذف — أقرأ القائمة من جديد عشان أتأكد");
+        Bubble.progress(96, "يتأكد من القائمة");
+        prodVerifying = true;
+        productsCall = "SP.readProducts(5000)";
+        pendingProducts = productsCall;
+        productsSwitched = false;
+        web.loadUrl(PRODUCTS);
+    }
+
+    /** rows = the list after the deleting (null: it couldn't be read). */
+    private void prodVerified(org.json.JSONArray rows, String err) {
+        prodVerifying = false;
+        if (rows == null) { prodReport(null, -1, "⚠️ ما قدرت أقرأ القائمة بعد الحذف" + (err.isEmpty() ? "" : " (" + err + ")")); return; }
+        java.util.Set<String> still = new java.util.HashSet<>();
+        for (int k = 0; k < rows.length(); k++) { org.json.JSONObject p = rows.optJSONObject(k); if (p != null) still.add(p.optString("id")); }
+        Products.save(this, rows, err.isEmpty(), -1);
+        prodReport(still, rows.length(), err.isEmpty() ? "" : "⚠️ " + err);
+    }
+
+    /** still = the ids in Salla after the job (null = not checked: then what the page said as it went). */
+    private void prodReport(java.util.Set<String> still, int left, String why) {
+        if (prodTargets == null) return;
+        org.json.JSONArray targets = prodTargets;
+        prodTargets = null; prodVerifying = false; pendingProducts = null;
+        endRun();
+        java.util.Map<String, String> whys = new java.util.HashMap<>();
+        for (String key : new String[]{"bad", "unsure"}) {
+            org.json.JSONArray a = prodOut == null ? null : prodOut.optJSONArray(key);
+            for (int k = 0; a != null && k < a.length(); k++) { org.json.JSONObject o = a.optJSONObject(k); if (o != null) whys.put(o.optString("id"), o.optString("why")); }
+        }
+        java.util.List<String> gone = new java.util.ArrayList<>(), stay = new java.util.ArrayList<>();
+        for (int k = 0; k < targets.length(); k++) {
+            org.json.JSONObject t = targets.optJSONObject(k);
+            if (t == null) continue;
+            String id = t.optString("id"), name = t.optString("n").isEmpty() ? "(بدون اسم)" : t.optString("n");
+            boolean deleted = still != null ? !still.contains(id) : prodOkIds.contains(id);
+            if (deleted) gone.add(name);
+            else stay.add(name + " — " + (whys.containsKey(id) ? whys.get(id) : still != null && prodOkIds.contains(id) ? "سلة قالت انحذف بس هو باقي في القائمة" : "ما وصله الدور"));
+        }
+        StringBuilder t = new StringBuilder("🗑 *حذف المنتجات — " + Stores.activeName(this) + "*\n");
+        if (!why.isEmpty()) t.append(why).append('\n');
+        t.append("\n✅ انحذف: ").append(gone.size()).append(" من ").append(targets.length());
+        if (!stay.isEmpty()) {
+            t.append("\n⛔ ما انحذف: ").append(stay.size());
+            for (int k = 0; k < stay.size() && k < 40; k++) t.append("\n• ").append(stay.get(k));
+            if (stay.size() > 40) t.append("\n… و").append(stay.size() - 40).append(" غيرها");
+        }
+        if (left >= 0) t.append("\n\n📦 الباقي في المتجر الحين: ").append(left).append(" منتج");
+        else t.append("\n\n(الأرقام حسب اللي قالته سلة وقت الحذف — اضغط «جيب منتجاتي» للتأكد)");
+        if (!gone.isEmpty()) {
+            t.append("\n\nاللي انحذف:");
+            for (int k = 0; k < gone.size() && k < 60; k++) t.append("\n• ").append(gone.get(k));
+            if (gone.size() > 60) t.append("\n… و").append(gone.size() - 60).append(" غيرها");
+        }
+        note(t.toString());
+        Bubble.progress(stay.isEmpty() && why.isEmpty() ? 100 : -1, "حذف المنتجات: " + gone.size() + "/" + targets.length());
+        if (toolsRun) { toolsRun = false; ResultActivity.show(this, "🗑 حذف المنتجات", t.toString()); }
+        else NoticeActivity.show(this, "🗑 حذف المنتجات", t.toString(), !stay.isEmpty());
+    }
 
     // ------------------------------------------------------------------ 🔭 a page explored from the chat (17.74)
     private String pendingExplore, explorePath, exploreId;
@@ -2094,6 +2216,7 @@ public class SallaWebActivity extends Activity {
                 note("⛔ الصفحة سكتت دقيقتين ونص — وقّفت الشغل بنفسي (اللي قبلها في السجل)");
                 Bubble.progress(-1, "وقف: الصفحة سكتت");
                 endRun();
+                if (prodTargets != null) prodReport(null, -1, "⛔ صفحة سلة سكتت — وقّفت");
                 return;
             }
             root.postDelayed(this, 15000);

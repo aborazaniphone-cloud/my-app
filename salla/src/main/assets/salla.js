@@ -3393,82 +3393,253 @@
   }
   async function tryCloseRun(sel) { var r = await tryClose(sel); try { Pilot.healDone('close', sel, r); } catch (e) {} }
 
-  // 📦 the products page: rows found by repeat (the most repeated box with a price in it), or the learned selector
-  var PRICE = /([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:ر\.?\s?س|SAR|﷼)/;
-  function productRows() {
-    var sel = learned('products');
-    if (sel) return pick(sel);
-    var groups = {};
-    all().forEach(function (e) {
-      if (!vis(e) || !e.tagName || /^(BODY|HTML|MAIN|SCRIPT|STYLE|svg)$/i.test(e.tagName)) return;
-      var t = digits(clean(e.innerText));
-      if (t.length < 4 || t.length > 500 || !PRICE.test(t)) return;
-      var k = sigOf(e); (groups[k] = groups[k] || []).push(e);
-    });
-    var best = null;
-    Object.keys(groups).forEach(function (k) {
-      var g = groups[k].filter(function (e) { return !groups[k].some(function (o) { return o !== e && o.contains(e); }); });
-      if (g.length < 2) return;
-      // the row: many of them, each holding a single price
-      var one = g.filter(function (e) { return (digits(clean(e.innerText)).match(new RegExp(PRICE.source, 'g')) || []).length <= 2; }).length;
-      var score = one * 10 - (k.indexOf('.') < 0 ? 5 : 0);
-      if (!best || score > best.score) best = { k: k, g: g, score: score };
-    });
-    return best ? best.g : [];
+  // ------------------------------------------------------------------ 📦 Salla's products page (the new one), read whole and deleted from (17.75)
+  // one product = li.item-entry[data-id]: name and price are s-input values, the stock a button's words, its menu the «⋯» button
+  function prodKind() {
+    if (document.querySelector('li.item-entry[data-id]') || document.querySelector('#resource-search')) return 'new';
+    if (document.querySelector('div.product-box, #products_div, a.products-migration-banner__cta')) return 'legacy';
+    return null;
   }
-  function outlineRepeats() {
-    var groups = {};
-    all().forEach(function (e) {
-      if (!vis(e) || !e.tagName || /^(BODY|HTML|SCRIPT|STYLE)$/i.test(e.tagName)) return;
-      var t = clean(e.innerText); if (t.length < 4 || t.length > 600 || !/\d/.test(t)) return;
-      var k = sigOf(e); (groups[k] = groups[k] || []).push(t);
-    });
-    return Object.keys(groups).filter(function (k) { return groups[k].length >= 3 && groups[k].length <= 400; })
-      .sort(function (a, b) { return groups[b].length - groups[a].length; }).slice(0, 15)
-      .map(function (k, i) { return { i: i, sel: k, n: groups[k].length, sample: groups[k][0].slice(0, 140) }; });
+  function prodRows() { return Array.prototype.slice.call(document.querySelectorAll('li.item-entry[data-id]')); }
+  function prodRow(id) { return document.querySelector('li.item-entry[data-id="' + String(id).replace(/[^\w-]/g, '') + '"]'); }
+  // an s-input's words: its inner field's, else its own value
+  function sVal(h) {
+    if (!h) return '';
+    var inner = h.shadowRoot && h.shadowRoot.querySelector('input,textarea');
+    if (inner && typeof inner.value == 'string' && inner.value !== '') return clean(inner.value);
+    if (typeof h.value == 'string' && h.value !== '') return clean(h.value);
+    return clean(h.getAttribute('value') || '');
   }
-  function productOf(e) {
-    var t = digits(clean(e.innerText));
-    var lines = String(e.innerText || '').split(/\n+/).map(clean).filter(function (l) { return l && l.length > 1; });
-    var nameEl = e.querySelector('a[href*="product"], h1, h2, h3, h4, strong, b');
-    var name = nameEl ? clean(nameEl.innerText) : '';
-    if (!name || PRICE.test(digits(name))) name = lines.filter(function (l) { return !/^[0-9٠-٩.,\s%#-]+$/.test(l) && !PRICE.test(digits(l)) && !/^(السعر|الكمية|المخزون|متوفر|مخفي|غير متوفر|نفذ|نفدت|منتج|تعديل|نسخ|عرض|غير محدود)/.test(l); })[0] || '';
-    var pm = t.match(PRICE);
-    var qm = t.match(/(?:الكمية|المخزون|متوفر|المتبقي)\s*:?\s*([0-9]+)/) || t.match(/([0-9]+)\s*(?:قطعة|حبة)/);
-    var st = /مخفي|غير ظاهر|غير متاح/.test(t) ? 'مخفي' : /نفذ|نفدت|نفذت|غير متوفر|خلصان/.test(t) ? 'خلصان' : '';
-    return { n: name.slice(0, 120), p: pm ? pm[1].replace(/,/g, '') : '', q: qm ? qm[1] : (/غير محدود/.test(t) ? 'غير محدود' : ''), s: st };
+  function prodOf(li) {
+    var ins = Array.prototype.slice.call(li.querySelectorAll('s-input'));
+    var priceEl = ins.filter(function (h) { return h.getAttribute('type') == 'number' || /price|السعر/i.test(h.getAttribute('placeholder') || ''); })[0] || null;
+    var nameEl = ins.filter(function (h) { return h !== priceEl; })[0] || null;
+    var qb = Array.prototype.slice.call(li.querySelectorAll('s-button')).filter(function (b) { return b.querySelector('i.hgi-package'); })[0];
+    var ty = li.querySelector('b');
+    var hid = li.querySelector('[data-testid="product-visibility-icon"]');
+    var q = qb ? clean(qb.innerText) : '', s = [];
+    if (/^0+$/.test(digits(q))) s.push('خلصان');
+    if (hid) { var al = clean(hid.getAttribute('aria-label') || ''); if (/مخفي/.test(al)) s.push(al.replace(/^مخفي من قنوات العرض التالية:\s*/, 'مخفي من ')); }
+    return { id: String(li.getAttribute('data-id') || ''), n: sVal(nameEl), p: sVal(priceEl), q: q, t: ty ? clean(ty.innerText) : '', s: s.join('، ') };
+  }
+  // the list's own requests, watched while a products job runs: is a page of it on its way, and Salla's total when an answer carries one
+  function prodHook() {
+    if (window.__pNet) return window.__pNet;
+    var st = window.__pNet = { busy: 0, last: 0, total: null, urls: [] };
+    function isList(u) { return /\/products(\?|$)/.test(String(u || '')); }
+    function note(u) { var s = String(u || '').replace(/^https?:\/\//, '').replace(/\?.*$/, '').slice(0, 90); if (st.urls.length < 5 && st.urls.indexOf(s) < 0) st.urls.push(s); }
+    function totalIn(o) {
+      try {
+        if (!o || typeof o != 'object' || !Array.isArray(o.data)) return null;
+        var c = [o.pagination, o.meta && o.meta.pagination, o.meta];
+        for (var i = 0; i < c.length; i++) if (c[i] && typeof c[i] == 'object' && typeof c[i].total == 'number') return c[i].total;
+        if (typeof o.total == 'number') return o.total;
+      } catch (e) {}
+      return null;
+    }
+    function done(u, json) { st.busy = Math.max(0, st.busy - 1); st.last = Date.now(); if (json) { var t = totalIn(json); if (t != null) st.total = t; } }
+    try {
+      var of = window.fetch;
+      if (of) window.fetch = function (input) {
+        var u = typeof input == 'string' ? input : (input && input.url) || '';
+        var mine = isList(u);
+        if (mine) { st.busy++; st.last = Date.now(); note(u); }
+        var p = of.apply(this, arguments);
+        if (mine) p.then(function (r) { try { r.clone().json().then(function (o) { done(u, o); }, function () { done(u, null); }); } catch (e) { done(u, null); } }, function () { done(u, null); });
+        return p;
+      };
+    } catch (e) {}
+    try {
+      var xo = XMLHttpRequest.prototype.open, xs = XMLHttpRequest.prototype.send;
+      XMLHttpRequest.prototype.open = function (m, u) { try { this.__pu = u; } catch (e) {} return xo.apply(this, arguments); };
+      XMLHttpRequest.prototype.send = function () {
+        var x = this, u = x.__pu;
+        if (isList(u)) {
+          st.busy++; st.last = Date.now(); note(u);
+          try { x.addEventListener('loadend', function () {
+            var o = null;
+            try { o = x.responseType == 'json' ? x.response : (x.responseType == '' || x.responseType == 'text') ? JSON.parse(x.responseText) : null; } catch (e) {}
+            done(u, o);
+          }); } catch (e) { done(u, null); }
+        }
+        return xs.apply(this, arguments);
+      };
+    } catch (e) {}
+    return st;
+  }
+  // the list loads as it scrolls: down until nothing more comes (or stop() says enough). true = stop() got what it wanted
+  async function prodLoadAll(limit, stop, tell) {
+    var st = prodHook(), n = -1, still = 0;
+    for (var r = 0; r < 800; r++) {
+      if (stop && stop()) return true;
+      var rows = prodRows(), cur = rows.length;
+      if (cur >= limit) break;
+      if (cur != n) { still = 0; n = cur; if (tell) tell(cur); } else still++;
+      if (still >= 4 && !st.busy) break;     // four tries, nothing new, nothing on its way
+      if (still >= 12) break;
+      var last = rows[cur - 1];
+      if (last) { try { last.scrollIntoView({ block: 'end' }); } catch (e) {} }
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      if (still == 2) xScrollers().forEach(function (s) { s.scrollTop = s.scrollHeight; });
+      await sleep((still ? 1300 : 800) * SLOW);
+      var t0 = Date.now();
+      while (st.busy && Date.now() - t0 < 20000) await sleep(250);          // a page of the list on its way
+      if (st.last && Date.now() - st.last < 500) await sleep(600);           // just landed: let it draw
+    }
+    return stop ? !!stop() : true;
   }
   async function readProducts(limit) {
     keepT0 = true; T0 = Date.now(); window.__abort = 0;
-    limit = +limit || 500;
-    var out = { rows: [], err: '', outline: [], how: learned('products') ? 'learned' : 'guess' };
+    limit = +limit || 5000;
+    var out = { rows: [], err: '', total: null, complete: false, kind: '', urls: [] };
     try {
       var net = await netCheck();
       if (net < 0) { out.err = 'النت مقطوع'; return; }
       SLOW = net < 500 ? 1 : net < 2000 ? 1.5 : 2.5;
-      var got = await until(function () { return productRows().length ? 1 : null; }, 20000, null);
-      if (!got) { out.err = 'ما لقيت المنتجات في الصفحة'; out.outline = outlineRepeats(); return; }
-      var n = -1, still = 0;
-      for (var r = 0; r < 60 && still < 3; r++) {
-        var cur = productRows().length;
-        if (cur >= limit) break;
-        if (cur == n) still++; else { still = 0; n = cur; }
-        var last = productRows().pop(); if (last) { try { last.scrollIntoView({ block: 'end' }); } catch (e) {} }
-        window.scrollTo(0, document.body.scrollHeight);
-        var more = buttons('عرض المزيد')[0] || buttons('تحميل المزيد')[0]; if (more) { try { more.click(); } catch (e) {} }
-        await sleep(1500);
-        try { Pilot.progress(Math.min(90, 10 + cur), 'المنتجات ' + cur); } catch (e) {}
-      }
+      var kind = await until(prodKind, 25000, null);
+      out.kind = kind || '';
+      if (kind == 'legacy') return;                 // the app opens the new page and asks again
+      if (!kind) { out.err = 'ما لقيت صفحة المنتجات'; return; }
+      var st = prodHook();
+      // the first rows (an empty store has none)
+      await until(function () { return prodRows().length ? 1 : null; }, 12000, null);
+      await prodLoadAll(limit, null, function (c) { try { Pilot.progress(Math.min(92, 8 + Math.round(c / 3)), 'المنتجات ' + c); } catch (e) {} });
       var seen = {};
-      productRows().forEach(function (e) {
-        if (out.rows.length >= limit) return;
-        var p = productOf(e); if (!p.n || seen[p.n + '|' + p.p]) return; seen[p.n + '|' + p.p] = 1;
-        out.rows.push(p);
-      });
-      if (!out.rows.length) { out.err = 'لقيت صفوف بس ما قريت منها أسماء'; out.outline = outlineRepeats(); }
-      L('📦 قريت ' + out.rows.length + ' منتج');
+      prodRows().forEach(function (li) { var p = prodOf(li); if (!p.id || seen[p.id]) return; seen[p.id] = 1; out.rows.push(p); });
+      out.total = typeof st.total == 'number' ? st.total : null;
+      out.urls = st.urls;
+      if (out.rows.length >= limit) out.err = 'المنتجات أكثر من ' + limit + ' — ما قريتها كلها';
+      else if (out.total != null && out.total != out.rows.length) out.err = 'قريت ' + out.rows.length + ' وسلة تقول ' + out.total;
+      else out.complete = true;
+      L('📦 قريت ' + out.rows.length + ' منتج' + (out.total != null ? ' — سلة تقول ' + out.total : ' — لآخر القائمة'));
     } catch (e) { out.err = String(e); }
     finally { keepT0 = false; SLOW = 1; Pilot.productsEnd(JSON.stringify(out)); }
+  }
+
+  // --- 🗑 deleting products: each one by its own «⋯» → «حذف المنتج» → Salla's question, its name checked first
+  function prodDlgs(base) {
+    return all().filter(function (e) {
+      var tg = String(e.tagName || '').toLowerCase(), role = (e.getAttribute && e.getAttribute('role')) || '';
+      if (!(tg == 's-modal' || tg == 'dialog' || role == 'dialog' || role == 'alertdialog')) return false;
+      if (e.getAttribute('data-state') == 'closed' || (base && base.has(e))) return false;
+      return vis(e);
+    });
+  }
+  function prodDlgDump(base) {
+    return prodDlgs(base).map(function (d) {
+      return '«' + clean(d.innerText).slice(0, 160) + '» أزرار: ' + all(d).filter(function (b) { return clickable(b) && vis(b) && label(b); }).map(label).filter(function (t, i, a) { return a.indexOf(t) == i; }).slice(0, 14).join(' | ');
+    }).join(' ‖ ') || '(ما فيه نافذة مفتوحة)';
+  }
+  async function prodCloseAll(base) {
+    for (var k = 0; k < 4; k++) {
+      var open = prodDlgs(base);
+      if (!open.length) return true;
+      esc();
+      await sleep(650);
+      open = prodDlgs(base);
+      if (!open.length) return true;
+      var x = all(open[open.length - 1]).filter(function (e) { return e.tagName == 'I' && /hgi-cancel/.test(xClass(e)); })[0];   // its own ✕
+      if (x) { try { x.click(); } catch (e) {} }
+      await sleep(750);
+    }
+    return !prodDlgs(base).length;
+  }
+  var PROD_YES = /^(حذف|حذف المنتج|حذف نهائي|حذف نهائيا|حذف نهائياً|تأكيد|تأكيد الحذف|نعم|نعم، احذف|نعم احذف|نعم، حذف|موافق|احذف)$/;
+  async function prodDeleteOne(t, base) {
+    // 1) its row (the list loads as it scrolls: down until it shows)
+    var li = prodRow(t.id);
+    if (!li) { await prodLoadAll(1e9, function () { return prodRow(t.id); }, null); li = prodRow(t.id); }
+    if (!li) return { r: 'bad', why: 'ما لقيته في القائمة' };
+    var now = prodOf(li);
+    if (!sameName(now.n, t.n)) return { r: 'bad', why: 'اسمه في سلة صار «' + now.n + '» — ما حذفته' };
+    // 2) nothing open from before
+    await prodCloseAll(base);
+    if (prodDlgs(base).length) return { r: 'bad', why: 'فيه نافذة مفتوحة ما تسكّرت — ما حذفته' };
+    // 3) «⋯» → إجراءات المنتج
+    var ic = all(li).filter(function (e) { return e.tagName == 'I' && /hgi-more-horizontal/.test(xClass(e)); })[0];
+    if (!ic) return { r: 'bad', why: 'ما لقيت زر «⋯» حق المنتج' };
+    try { li.scrollIntoView({ block: 'center' }); } catch (e0) {}
+    await sleep(300);
+    var findDel = function () {
+      var ds = prodDlgs(base).filter(function (d) { return clean(d.innerText).indexOf('إجراءات المنتج') >= 0; });
+      if (ds.length != 1) return null;
+      return all(ds[0]).filter(function (b) { return clickable(b) && label(b) == 'حذف المنتج' && String(b.tagName).toLowerCase() != 'button'; })[0]
+        || all(ds[0]).filter(function (b) { return clickable(b) && label(b) == 'حذف المنتج'; })[0] || null;
+    };
+    ic.click();
+    var del = await until(findDel, 6000, null);
+    if (!del) { var host = xHost(ic, 's-button'); if (host) { tap(host); del = await until(findDel, 6000, null); } }
+    if (!del) { var seen = prodDlgDump(base); await prodCloseAll(base); return { r: 'bad', why: 'ما طلعت «إجراءات المنتج» وفيها «حذف المنتج» — اللي طلع: ' + seen }; }
+    if (del.disabled === true || (del.hasAttribute && del.hasAttribute('disabled') && del.getAttribute('disabled') != 'false')) { await prodCloseAll(base); return { r: 'bad', why: 'سلة ما تسمح بحذفه (الزر مقفل)' }; }
+    await sleep(400);
+    del.click();
+    // 4) Salla's own question: its yes button — never one that wants something typed
+    var findAsk = function () {
+      var d = prodDlgs(base).filter(function (x) { var tx = clean(x.innerText); return /حذف/.test(tx) && tx.indexOf('إجراءات المنتج') < 0; }).pop();
+      if (!d) return null;
+      var yes = all(d).filter(function (b) { return clickable(b) && vis(b) && PROD_YES.test(label(b) || ''); }).pop();
+      return yes ? { d: d, yes: yes } : null;
+    };
+    var ask = await until(function () { return findAsk() || (prodRow(t.id) ? null : 'gone'); }, 9000, null);
+    if (ask == 'gone') { await prodCloseAll(base); return { r: 'ok', how: 'راح من القائمة بدون سؤال' }; }
+    if (!ask) { var seen2 = prodDlgDump(base); await prodCloseAll(base); return { r: 'bad', why: 'ما لقيت زر تأكيد الحذف — ما حذفته. اللي طلع: ' + seen2 }; }
+    var typing = all(ask.d).filter(function (e) { return (e.tagName == 'TEXTAREA' || (e.tagName == 'INPUT' && /^(text|search|)$/.test(e.type || ''))) && vis(e); });
+    if (typing.length) { var q0 = clean(ask.d.innerText).slice(0, 120); await prodCloseAll(base); return { r: 'bad', why: 'سلة تطلب كتابة شي قبل الحذف («' + q0 + '») — ما حذفته' }; }
+    L('سؤال سلة: «' + clean(ask.d.innerText).slice(0, 140) + '» ← «' + label(ask.yes) + '»');
+    await sleep(350);
+    ask.yes.click();
+    // 5) done = its row leaves the list, or at least the question closes
+    var askOpen = function () { return ask.d.isConnected && ask.d.getAttribute('data-state') != 'closed' && vis(ask.d); };
+    var closedAt = 0;
+    var end = await until(function () {
+      if (!prodRow(t.id)) return 'gone';
+      if (!askOpen()) { if (!closedAt) closedAt = Date.now(); if (Date.now() - closedAt > 3000) return 'closed'; }   // the question closed; the row may stay on screen
+      return null;
+    }, 15000, null);
+    // what Salla said after (a toast / an alert)
+    var said = all().filter(function (e) { var k = xClass(e) + ' ' + ((e.getAttribute && e.getAttribute('role')) || ''); return /toast|alert|notif|snack/i.test(k) && vis(e) && clean(e.innerText).length > 2 && clean(e.innerText).length < 200; }).map(function (e) { return clean(e.innerText); }).filter(function (x, i, a) { return a.indexOf(x) == i; }).slice(0, 2).join(' / ');
+    if (said) L('📣 سلة: ' + said);
+    await prodCloseAll(base);
+    if (end == 'gone') return { r: 'ok', how: 'راح من القائمة' };
+    if (/تعذ|خطأ|خطا|فشل|لا يمكن|غير مسموح|لم يتم|error|fail/i.test(said)) return { r: 'bad', why: 'سلة رفضت: ' + said };
+    if (end == 'closed') return { r: 'ok', how: 'سلة قبلت الحذف (السطر باقي على الشاشة)' };
+    return { r: 'unsure', why: 'ضغطت تأكيد الحذف بس سؤال سلة ما سكّر' + (said ? ' — ' + said : '') };
+  }
+  // the nearest <tag> around e, through shadow roots
+  function xHost(e, tag) {
+    for (var n = e; n; n = (n.parentNode && n.parentNode.nodeType == 11) ? n.parentNode.host : n.parentNode) if (n.tagName && String(n.tagName).toLowerCase() == tag) return n;
+    return null;
+  }
+  // targets: [{id, n}] (as read just before, chosen by him). Each one's end goes to the app as it happens.
+  async function prodDelete(targets, tok) {
+    keepT0 = true; T0 = Date.now(); window.__abort = 0;
+    tok = String(tok || '');
+    var out = { ok: [], bad: [], unsure: [], err: '', kind: '' };
+    try {
+      var net = await netCheck();
+      if (net < 0) { out.err = 'النت مقطوع — ما حذفت شي'; return; }
+      SLOW = net < 500 ? 1 : net < 2000 ? 1.5 : 2.5;
+      var kind = await until(prodKind, 25000, null);
+      out.kind = kind || '';
+      if (kind == 'legacy') return;                 // the app opens the new page and asks again
+      if (!kind) { out.err = 'ما لقيت صفحة المنتجات — ما حذفت شي'; return; }
+      prodHook();
+      await until(function () { return prodRows().length ? 1 : null; }, 12000, null);
+      await sleep(600);
+      var base = new Set(prodDlgs(null));          // whatever is always up on this page: not ours to close
+      for (var i = 0; i < targets.length; i++) {
+        var t = targets[i] || {};
+        try { Pilot.progress(Math.round(i * 100 / targets.length), 'حذف ' + (i + 1) + '/' + targets.length); } catch (e) {}
+        L('🗑 ' + (i + 1) + ' من ' + targets.length + ': ' + t.n + ' (' + t.id + ')');
+        var r;
+        try { r = await prodDeleteOne(t, base); } catch (e) { if (String(e).indexOf('أوقفته') >= 0) throw e; r = { r: 'bad', why: String(e) }; }
+        if (r.r == 'ok') { out.ok.push(String(t.id)); L('✅ انحذف: ' + t.n + ' — ' + r.how); try { Pilot.prodDeleted(tok, String(t.id), r.how); } catch (e) {} }
+        else if (r.r == 'unsure') { out.unsure.push({ id: String(t.id), n: t.n, why: r.why }); L('⚠️ ' + t.n + ': ' + r.why); }
+        else { out.bad.push({ id: String(t.id), n: t.n, why: r.why }); L('⛔ ' + t.n + ': ' + r.why); }
+        await sleep(700);
+      }
+    } catch (e) { out.err = String(e); try { esc(); } catch (e2) {} }
+    finally { keepT0 = false; SLOW = 1; try { Pilot.prodDeleteEnd(tok, JSON.stringify(out)); } catch (e3) {} }
   }
 
 
@@ -3676,5 +3847,5 @@
     finally { keepT0 = false; try { Pilot.exploreEnd(o.join('\n')); } catch (e2) {} }
   }
 
-  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), labelsBatch: once(labelsBatch), cancelBatch: once(cancelBatch), deleteBatch: once(deleteBatch), listStatus: once(listStatus), couriers: once(couriers), trackBatch: once(trackBatch), readProducts: once(readProducts), explore: once(explore), outlineDialog: outlineDialog, tryCloseRun: tryCloseRun, readBatch: once(readBatch), findRecent: findRecent, reprint: reprint, followList: once(followList), followBatch: once(followBatch), carts: once(carts), cartPhone: once(cartPhone) };
+  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), labelsBatch: once(labelsBatch), cancelBatch: once(cancelBatch), deleteBatch: once(deleteBatch), listStatus: once(listStatus), couriers: once(couriers), trackBatch: once(trackBatch), readProducts: once(readProducts), prodDelete: once(prodDelete), explore: once(explore), outlineDialog: outlineDialog, tryCloseRun: tryCloseRun, readBatch: once(readBatch), findRecent: findRecent, reprint: reprint, followList: once(followList), followBatch: once(followBatch), carts: once(carts), cartPhone: once(cartPhone) };
 })();

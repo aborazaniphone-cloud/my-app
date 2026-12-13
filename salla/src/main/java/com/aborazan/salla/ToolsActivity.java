@@ -158,6 +158,13 @@ public class ToolsActivity extends Activity {
         }), full(this, 46, 6));
         col.addView(c6);
 
+        // 🗑 products deleted from Salla: read whole first, then all / some / all but some
+        LinearLayout c8 = card(this);
+        c8.addView(tv(this, "🗑 حذف منتجات", 16, RED, true));
+        c8.addView(tv(this, "يقرأ كل منتجات المتجر من سلة أول، وبعدها تختار: الكل، أو منتجات معيّنة، أو الكل إلا اللي تحدده. الحذف نهائي وما يرجع.", 13, MUTED, false));
+        c8.addView(button(this, "🗑 حذف المنتجات…", PALE, RED, v -> go(run().putExtra("products", true).putExtra("prodPurpose", "delete"), "📦 يقرأ المنتجات أول")), full(this, 46, 8));
+        col.addView(c8);
+
         // 🚚 couriers of this store
         LinearLayout c5 = card(this);
         c5.addView(tv(this, "🚚 شركات الشحن في هذا المتجر", 16, INK, true));

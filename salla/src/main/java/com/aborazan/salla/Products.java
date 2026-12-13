@@ -16,27 +16,28 @@ final class Products {
         return new File(c.getFilesDir(), "products-" + Integer.toHexString((s == null ? "" : s).hashCode()) + ".json");
     }
 
-    static void save(Context c, JSONArray rows) {
+    /** The list as read just now; complete = down to the end of Salla's list (and its own total, when it gave one: -1 = it didn't). */
+    static void save(Context c, JSONArray rows, boolean complete, int total) {
         try {
-            JSONObject o = new JSONObject().put("at", System.currentTimeMillis()).put("rows", rows);
+            JSONObject o = new JSONObject().put("at", System.currentTimeMillis()).put("rows", rows)
+                    .put("complete", complete).put("total", total).put("store", Stores.active(c));
             try (FileOutputStream f = new FileOutputStream(file(c))) { f.write(o.toString().getBytes(StandardCharsets.UTF_8)); }
         } catch (Exception ignored) {}
     }
 
-    static JSONArray all(Context c) {
+    private static JSONObject read(Context c) {
         try {
             File f = file(c);
-            if (!f.exists()) return new JSONArray();
-            return new JSONObject(new String(java.nio.file.Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8)).optJSONArray("rows");
-        } catch (Exception e) { return new JSONArray(); }
+            if (!f.exists()) return new JSONObject();
+            return new JSONObject(new String(java.nio.file.Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+        } catch (Exception e) { return new JSONObject(); }
     }
 
-    static long at(Context c) {
-        try {
-            File f = file(c);
-            return f.exists() ? new JSONObject(new String(java.nio.file.Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8)).optLong("at") : 0;
-        } catch (Exception e) { return 0; }
-    }
+    static JSONArray all(Context c) { JSONArray a = read(c).optJSONArray("rows"); return a == null ? new JSONArray() : a; }
+    static long at(Context c) { return read(c).optLong("at"); }
+    /** Was the last read whole, and of the store open now? */
+    static boolean complete(Context c) { JSONObject o = read(c); return o.optBoolean("complete") && Stores.active(c).equals(o.optString("store")); }
+    static int total(Context c) { return read(c).optInt("total", -1); }
 
     /** One line a product: «name — price ر.س — stock — state». */
     static String line(JSONObject p) {
