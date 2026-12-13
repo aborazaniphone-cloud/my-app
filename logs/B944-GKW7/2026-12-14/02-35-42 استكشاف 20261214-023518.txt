@@ -1,0 +1,221 @@
+🔭 استكشاف «products?legacy=0» — أمر 20261214-023518 — نسخة 17.74 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/products?legacy=0
+العنوان: سلة | لوحة تحكم التاجر — عناصر: 2520 — نص: 591 حرف — ارتفاع: 6808 — شاشة: 369x634
+أول الصفحة: المنتجات منتج جديد منتجات غير مسعرة منتجات مثبتة منتجات مخفية منتجات مخفية من تطبيق المتجر منتجات مخفضة منتجات نفدت منتجات للبيع منتجات غير مصنفة منتجات غير مصنفة في قوقل منتجات بأوزان غير صحيحة منتجات خاضعة للضريبة منتجات تتطلب شحن منتجات قاربت على النفاد منتجات بدون وصف الكل منتج ملموس 63 منتج ملموس 47 منتج ملموس 449 منتج ملموس 91 منتج ملموس 98 منتج ملموس 25 منتج ملموس 46 منتج ملموس 28 منتج ملموس 28 منتج ملموس 29 منتج ملموس 27 منتج ملموس 15 منتج ملموس 14 منتج ملموس 13 منتج ملموس 15 منتج ملموس 45 منتج ملموس 99 منتج ملموس 99 منتج ملموس 0 منتج ملموس 0 الرئيسية الطلبات المنتجات التقارير
+
+===== 1) html: li.item-entry|0 9000 =====
+المطابق: 20
+<li data-id="532026622" role="button" class="item-entry ">
+ <div class="flex-1">
+  <article class="max-w-[calc(100vw_-_2rem)] border border-gray-400 dark:border-gray-400/50 rounded-2xl p-4 bg-white-100 flex flex-col gap">
+   <div class="w-full flex flex-col gap-4">
+    <div class="flex items-center gap-2 justify-between">
+     <div class="flex items-center gap-2">
+      <s-checkbox name="select" data-id="532026622" class="shrink s-checkbox s-checkbox--default rtl hydrated">
+       #shadow
+        <input class="input" type="checkbox" data-id="0" hidden id="option_0" name value="undefined" ∅>
+        <label for="option_0" class>
+         <slot name="start" ∅>
+      <b class="text-sm">
+       "منتج ملموس"
+      <span class="flex items-center">
+       <s-tooltip class="s-tooltip s-tooltip--default rtl hydrated" data-toggle="click" ∅>
+        #shadow
+         <div>
+          <slot name="toggle" ∅>
+         <s-overlay class="hydrated" ∅>
+          #shadow
+           <s-click-outside class="contents hydrated" ∅>
+            <slot ∅>
+            <slot name="arrow" ∅>
+          <div class="s-tooltip__wrapper normal" ∅>
+           <slot name="title" ∅>
+           <slot ∅>
+          <div slot="arrow" class="arrow" ∅>
+        <s-button slot="toggle" type="button" data-testid="product-visibility-icon" aria-label="مخفي من قنوات العرض التالية: تطبيق المتجر" class="!h-10 !w-10 aspect-square s-btn s-btn--transparent default md rtl h-auto hydrated">
+         #shadow
+          <button class="s-btn__wrapper h-full !p-0" role="button" type="button" slot="toggle" data-testid="product-visibility-icon" aria-label="مخفي من قنوات العرض التالية: تطبيق المتجر">
+           <span class="s-btn__label text-center">
+            <slot ∅>
+         <s-icon class="hydrated">
+          #shadow
+           <i class="leading-none hgi hgi-stroke hgi-view-off">
+        <b class="text-sm font-medium" ∅>
+         "مخفي من قنوات العرض التالية:"
+        <p class="text-sm text-start" ∅>
+         "تطبيق المتجر"
+     <div class="flex items-center gap-2">
+      <s-button class="!h-10 !w-10 aspect-square s-btn s-btn--white default md outlined rtl h-auto hydrated">
+       #shadow
+        <button class="s-btn__wrapper h-full" role="button" type="button">
+         <span class="s-btn__label text-center">
+          <slot ∅>
+       <s-icon class="hydrated">
+        #shadow
+         <i class="leading-none hgi-stroke hgi-view">
+      <s-button data-edit-button="true" class="!h-10 !w-10 aspect-square s-btn s-btn--white default md outlined rtl h-auto hydrated">
+       #shadow
+        <button class="s-btn__wrapper h-full" role="button" type="button" data-edit-button="true">
+         <span class="s-btn__label text-center">
+          <slot ∅>
+       <s-icon class="hydrated">
+        #shadow
+         <i class="leading-none hgi-stroke hgi-pencil-edit-01">
+      <s-button class="!h-10 !w-10 aspect-square s-btn s-btn--white default md outlined rtl h-auto hydrated">
+       #shadow
+        <button class="s-btn__wrapper h-full" role="button" type="button">
+         <span class="s-btn__label text-center">
+          <slot ∅>
+       <s-icon class="hydrated">
+        #shadow
+         <i class="leading-none hgi-stroke hgi-more-horizontal">
+    <div class="relative">
+     <div class="flex gap-2 overflow-x-auto -mx-4 px-4">
+      <img src="https://cdn.salla.sa/bRVA/c02a0f95-084b-4eaa-a2f7-92ed472465a1-750x100" class="w-[4.5rem] min-w-[4.5rem] h-[4.5rem] object-cover rounded-xl border border-gray-400">
+      <s-button type="button" aria-label="إرفاق صورة" data-image-upload-trigger="true" class="!w-[4.5rem] !min-w-[4.5rem] !h-[4.5rem] aspect-square s-btn s-btn--white default md outlined rtl h-auto hydrated">
+       #shadow
+        <button class="s-btn__wrapper h-full !p-0" role="button" type="button" aria-label="إرفاق صورة" data-image-upload-trigger="true">
+         <span class="s-btn__label text-center">
+          <slot ∅>
+       <s-icon class="hydrated">
+        #shadow
+         <i class="leading-none hgi-stroke hgi-add-01">
+   <div class="min-w-0 flex flex-col gap-4">
+    <div class="flex flex-col gap-4">
+     <s-input placeholder="Product Name" value="أعواد الند + مبخرة" class="w-full md rtl hydrated">
+      #shadow
+       <div class="input-wrapper">
+        <slot name="start" ∅>
+        <input placeholder="Product Name" type="text" class="input text-start" value*="أعواد الند + مبخرة">
+        <slot name="end" ∅>
+      <i slot="start" class="hgi-stroke hgi-note-02">
+     <div class="grid grid-cols-2 gap-2">
+      <div class="relative">
+       <s-input placeholder="price" type="number" value="29" disabled="false" class="w-full md rtl hydrated">
+        #shadow
+         <div class="input-wrapper">
+          <slot name="start" ∅>
+          <input placeholder="price" type="text" class="input text-start" value*="29">
+          <slot name="end" ∅>
+        <div slot="start">
+         <i class="hgi-stroke hgi-coins-01">
+        <span slot="end">
+         <s-icon class="inline-block align-middle scale-[0.85] hydrated">
+          #shadow
+           <i class="leading-none sicon-light sicon-light-sar">
+      <s-button class="s-btn s-btn--white default md !w-full outlined rtl hydrated">
+       #shadow
+        <button class="s-btn__wrapper !w-full !h-[calc(var(--md-height)-0.65rem)]" role="button" type="button">
+         <span class="s-btn__label text-start">
+          <slot ∅>
+       <div class="w-full flex justify-between">
+        <div class="flex gap-2">
+         <i class="hgi-stroke hgi-package">
+         "63"
+     <div class="flex min-w-0 items-center gap-2">
+      <div class="min-w-0 flex-1">
+       <s-select name="categories" placeholder="اختر التصنيفات" class="block w-full max-w-full md rtl hydrated">
+        #shadow
+         <div class>
+          <select id name="categories" class="hidden" aria-label="select dropdown" value*="397673240" ∅>
+           <option id="329966023" value="329966023" ∅>
+            "توزيعات العيد"
+           <option id="7520198" value="7520198" ∅>
+            "دهن العود"
+           <option id="680306223" value="680306223" ∅>
+            "خشب العود الطبيعي"
+           <option id="1770557238" value="1770557238" ∅>
+            "خشب العود المحسن"
+           <option id="1228622672" value="1228622672" ∅>
+            "تركيبات طبيعية"
+           <option id="1193206636" value="1193206636" ∅>
+            "المستكه الإندونيسية"
+           <option id="2117262131" value="2117262131" ∅>
+            "بخور مسقى"
+           <option id="397673240" value="397673240" ∅>
+            "أعواد الند"
+          <slot name="toggle" ∅>
+          <div class="input-wrapper" role="button" tabindex="0" aria-label="Select dropdown" aria-expanded="false">
+           <slot name="start" ∅>
+           <span class="flex input py-1 false overflow-x-auto">
+            <s-tag id="397673240" data-id="397673240" data-value="397673240" class="s-tag s-tag--default whitespace-nowrap outlined sm rtl hydrated">
+             #shadow
+              <slot ∅>
+             "أعواد الند"
+           <span class="clear-selection flex">
+           <s-icon class="hydrated">
+            #shadow
+             <i class="leading-none hgi-stroke hgi-arrow-down-01">
+         <slot name="end" ∅>
+      <s-button name="new_category" slot="end" class="shrink-0 s-btn s-btn--secondary default md outlined rtl hydrated">
+       #shadow
+        <button class="s-btn__wrapper !h-[calc(var(--md-height)-0.65rem)]" role="button" type="button" name="new_category" slot="end">
+         <span class="s-btn__label text-center">
+          <slot ∅>
+       <s-icon class="text-primary text-sm hydrated">
+        #shadow
+         <i class="leading-none hgi-stroke hgi-plus-sign">
+
+===== 2) click: i.hgi-more-horizontal|0 =====
+ضغطت: 👁 i.leading-none.hgi-stroke.hgi-more-horizontal @42,228 15x15 «» ⊂
+بعدها — URL نفسه
+ظهر 77 عنصر جديد في 2 صندوق
+--- صندوق جديد 1: 👁 div.drawer__overlay.bg-gray/80.dark:bg-white-300/80 @0,0 369x634 «»
+<div class="drawer__overlay bg-gray/80 dark:bg-white-300/80 " data-aria-hidden="true" aria-hidden="true">
+--- صندوق جديد 2: ↕ div#radix-:rs:.drawer.fixed.drawer--sheet.bottom-0{dialog} @0,634 369x508 «إجراءات المنتج نسخ رابط المنتج نسخ رابط المنتج رابط شراء فوري رابط شرا» ico=leading-none.hgi-stroke.hgi-cancel-01
+<div role="dialog" id="radix-:rs:" data-state="open" data-vaul-drawer-direction="bottom" data-vaul-drawer data-vaul-delayed-snap-points="false" data-vaul-snap-points="false" data-vaul-custom-container="false" data-vaul-animate="true" class="drawer fixed drawer--sheet bottom-0 end-0 lg:max-w-lg" aria-labelledby="radix-:rr:" aria-describedby="radix-:r73:">
+ <h2 id="radix-:rr:" ∅>
+ <p id="radix-:r73:" ∅>
+ <header class="drawer__header">
+  <div data-vaul-drawer-visible="true" data-vaul-handle aria-hidden="true" class="cursor-pointer">
+   <span data-vaul-handle-hitarea aria-hidden="true">
+  <div class="flex flex-col gap-1">
+   <h2 id="radix-:rr:" class="drawer__header__title">
+    "إجراءات المنتج"
+  <s-button class="w-10 !h-10 s-btn s-btn--white default md outlined rtl h-auto hydrated">
+   #shadow
+    <button class="s-btn__wrapper h-full" role="button" type="button">
+     <span class="s-btn__label text-center">
+      <slot ∅>
+   <s-icon class="hydrated">
+    #shadow
+     <i class="leading-none hgi-stroke hgi-cancel-01">
+ <main class="drawer__slot scrollable scrollable--y ">
+  <div class="flex flex-col divide-y border-b -mb-3">
+   <p class="h-[52px] flex items-center text-primary p-4 font-medium">
+    "نسخ رابط المنتج"
+   <s-button type="button" class="h-[52px] text-start flex items-center gap-2 p-4 s-btn s-btn--transparent default md !w-full rtl hydrated ">
+    #shadow
+     <button class="s-btn__wrapper !w-full !h-[calc(var(--md-height)-0.65rem)]" role="button" type="button">
+      <span class="s-btn__label text-center">
+       <slot ∅>
+    <i class="hgi-stroke hgi-copy-01">
+    "نسخ رابط المنتج"
+  <div class="flex flex-col divide-y border-b -mb-3">
+   <p class="h-[52px] flex items-center text-primary p-4 font-medium">
+    "رابط شراء فوري"
+   <s-button type="button" class="h-[52px] text-start flex items-center gap-2 p-4 s-btn s-btn--transparent default md !w-full rtl hydrated ">
+    #shadow
+     <button class="s-btn__wrapper !w-full !h-[calc(var(--md-height)-0.65rem)]" role="button" type="button">
+      <span class="s-btn__label text-center">
+       <slot ∅>
+    <i class="hgi hgi-stroke hgi-credit-card">
+    "رابط شراء فوري"
+  <div class="flex flex-col divide-y border-b -mb-3">
+   <p class="h-[52px] flex items-center text-primary p-4 font-medium">
+    "مشاركة"
+   <s-button type="button" class="h-[52px] text-start flex items-center gap-2 p-4 s-btn s-btn--transparent default md !w-full rtl hydrated ">
+    #shadow
+     <button class="s-btn__wrapper !w-full !h-[calc(var(--md-height)-0.65rem)]" role="button" type="button">
+      <span class="s-btn__label text-center">
+       <slot ∅>
+    <i class="hgi-stroke hgi-whatsapp">
+    "واتساب"
+   <s-button type="button" class="h-[52px] text-start flex items-center gap-2 p-4 s-btn s-btn--transparent default md !w-full rtl hydrated ">
+    #shadow
+     <button class="s-btn__wrapper !w-full !h-[calc(var(--md-height)-0.65rem)]" role="button" type="button">
+      <span class="s-btn__label text-center">
+       <slot ∅>
+    <i class="hgi-solid hgi-telegram">
+…✂ (ارفع الحد)
