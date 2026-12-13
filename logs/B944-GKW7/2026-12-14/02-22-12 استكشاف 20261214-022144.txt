@@ -1,0 +1,643 @@
+🔭 استكشاف «products» — أمر 20261214-022144 — نسخة 17.74 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/products
+العنوان: المنتجات | سلة — عناصر: 3248 — نص: 2002 حرف — ارتفاع: 7599 — شاشة: 369x634
+أول الصفحة: صفحة المنتجات الحالية بتتوقف قريبًا انتقل لصفحة المنتجات الجديدة أضف منتجاتك، عدّل أسعارها وخياراتها، تابع مخزونها، وخصّص طرق عرض تناسب احتياجك.. كلها في صفحة واحدة. تعديل الأسعار والكميات من القائمة تخصيص الأعمدة طرق عرض تناسبك انتقل لصفحة المنتجات الجديدة موعد التوقف قريب انتقل الآن ولا تنتظر للحظة الأخيرة تصفية خدمات منتج جاهز AR ر.س الخيارات والكمية أعواد الند اضف تصنيف بيانات المنتج المزيد حفظ منتج جاهز AR ر.س الخيارات والكمية بخور مسقى اضف تصنيف بيانات المنتج المزيد حفظ منتج جاهز AR ر.س الخيارات والكمية المستكه الإندونيسية اضف تصنيف بيانات المنتج المزيد حفظ منتج جاهز AR ر.س الخيارات والكمية المستكه الإندونيسية اضف تصنيف بيانات المنتج المزيد حفظ منتج جاهز AR ر.س الخيارات والكمية المستكه
+
+===== 1) cap: 600 =====
+الحد 600
+
+===== شكل الصفحة =====
+👁 div#page_container.page-container @0,0 369x7599 «صفحة المنتجات الحالية بتتوقف قريبًا انتقل لصفحة المنتجات الجديدة أضف م» ico=svg
+👁 div#content_box.content-wrapper @15,0 339x7549 «صفحة المنتجات الحالية بتتوقف قريبًا انتقل لصفحة المنتجات الجديدة أضف م» ico=svg
+∅ div#progress-report-modal.modal.modal-backup.fade.in @0,0 0x0 «»
+👁 h2.products-migration-banner__title @106,155 231x24 «انتقل لصفحة المنتجات الجديدة»
+👁 a.products-migration-banner__cta @32,339 305x44 «انتقل لصفحة المنتجات الجديدة» →/products?legacy=0&ref=old_products_banner ico=svg
+👁 svg.products-migration-banner__clock{img} @267,29 56x56 «» aria=«ساعة تشير إلى اقتراب موعد التوقف»
+👁 a#add-btn.btn.btn-tiffany.btn-xlg.btn--dropdown @211,419 143x41 «» ico=sicon-keyboard_arrow_down
+∅ a.dropdown-link @0,0 0x0 «منتج جاهز منتجات ملموسة وقابلة للشحن» ico=sicon-packed-box
+∅ a.dropdown-link @0,0 0x0 «خدمة حسب الطلب كالتصميم والطباعة والبحوث والكتابة» ico=sicon-fabric-swatch
+∅ a.dropdown-link @0,0 0x0 «أكل مأكولات ومشروبات تتطلب شحنًا خاصًا» ico=sicon-cake
+∅ a.dropdown-link @0,0 0x0 «منتج رقمي كتب وملفات إلكترونية ودورات مسجَّلة» ico=sicon-game-controller-alt
+∅ a.dropdown-link @0,0 0x0 «بطاقة رقمية بطاقات شحن أو حسابات للبيع» ico=sicon-barcode-scan
+∅ a.dropdown-link @0,0 0x0 «مجموعة منتجات أكثر من منتج في منتج واحد» ico=sicon-inbox-full
+∅ a.dropdown-link @0,0 0x0 «حجوزات دورات واستشارات وخدمات طبية وسياحية» ico=sicon-calendar-date
+∅ a.dropdown-link.dropdown-link--template @0,0 0x0 «استخدام نماذج جاهزة! جديد إضافة منتج بسرعة وسهولة» ico=sicon-layout-grid
+👁 a#rec_filter_toggle.btn.btn-filter-toggle @115,419 87x39 «تصفية» ico=sicon-filter
+👁 a.dropdown-toggle.btn.btn-filter-toggle @15,417 100x43 «خدمات» ico=sicon-toolbox
+👁 h1.title.title--small @-265,40 270x25 «» ico=sicon-filter
+👁 button#filter_close.btn.btn--circular[button] @-265,40 24x24 «»
+👁 button.btn.btn-tiffany.btn-filter-submit[button] @-172,80 177x36 «»
+👁 button.btn.btn-outline-dark.btn-filter-reset[reset] @-265,80 83x36 «»
+👁 div.btn-group.rec-btn-group.full-width{group} @-265,125 270x35 «» ico=sicon-file-download
+👁 a#filterOptions.btn.btn-wide.btn-default.btn-icon-prepend @-265,125 270x35 «» ico=sicon-file-download
+∅ button.btn.switch.btn--outlined.primary[button] @0,0 0x0 «» ico=sicon-layout-grid
+∅ button.btn.switch.btn--outlined.trans[button] @0,0 0x0 «» ico=sicon-list
+∅ input#checked_products[checkbox] @0,0 0x0 «on»
+∅ label @0,0 0x0 «»
+∅ a.dropdown-toggle.ml-5 @0,0 0x0 «المنتجات المحددة 0» →#!
+∅ a @0,0 0x0 «تعديل المنتجات» ico=sicon-inbox-full
+∅ a @0,0 0x0 «تعديل الأسعار» ico=sicon-inbox-full
+∅ a @0,0 0x0 «تعديل الكميات» ico=sicon-inbox-multi
+∅ a.delete-product.danger @0,0 0x0 «حذف المنتج نهائيا» ico=sicon-trash
+∅ div#mahally-link-modal.modal.fade.modal-backup.text-left @0,0 0x0 «ربط المنتجات بتصنيف محلي × تم تحديد (0) منتجات تود ربطها بتصنيفات محلي» ico=svg
+∅ button.close[button] @0,0 0x0 «×»
+∅ label.text-left.mb-5.font-weight-bold @0,0 0x0 «تصنيف محلي * (تصنيف واحد فقط)»
+∅ div.vue-treeselect__control @0,0 0x0 «اختر من تصنيفات محلي» ico=vue-treeselect__control-arrow
+∅ div.vue-treeselect__multi-value @0,0 0x0 «اختر من تصنيفات محلي»
+∅ input.vue-treeselect__input[text] @0,0 0x0 «»
+∅ div.vue-treeselect__menu-container @0,0 0x0 «»
+∅ button.btn.btn-info.btn-save[button] @0,0 0x0 «ربط المنتجات»
+∅ button.btn.btn-info.btn-close[submit] @0,0 0x0 «إلغاء»
+∅ div#wholesale-marketplace-modal.modal.fade.modal-backup.text-left @0,0 0x0 «ربط بتصنيف سوق الجملة × تم تحديد (0) منتجات تود ربطها بتصنيفات سوق الج» ico=svg
+∅ button.close[button] @0,0 0x0 «×»
+∅ label.text-left.mb-5.font-weight-bold @0,0 0x0 «تصنيف سوق الجملة * (تصنيف واحد فقط)»
+∅ div.vue-treeselect__control @0,0 0x0 «اختر من تصنيفات سوق الجملة» ico=vue-treeselect__control-arrow
+∅ div.vue-treeselect__multi-value @0,0 0x0 «اختر من تصنيفات سوق الجملة»
+∅ input.vue-treeselect__input[text] @0,0 0x0 «»
+∅ div.vue-treeselect__menu-container @0,0 0x0 «»
+∅ button.btn.btn-info.btn-save[button] @0,0 0x0 «ربط المنتجات»
+∅ button.btn.btn-info.btn-close[submit] @0,0 0x0 «إلغاء»
+∅ div#create_template_product.modal.fade.modal-backup @0,0 0x0 «استخدام نموذج جاهز × اختر نوع المنتج جميع النماذج تجريبية ولا يتم نشره» ico=sicon-packed-box.text-dark-100.font-25
+∅ button.close[button] @0,0 0x0 «×»
+∅ div##product.card.card--horizontal @0,0 0x0 «منتج جاهز المنتجات الملموسة القابلة للشحن» ico=sicon-packed-box.text-dark-100.font-25
+∅ div##food.card.card--horizontal @0,0 0x0 «أكل المأكولات والمشروبات التي تتطلب شحن خاص» ico=sicon-cake.text-dark-100.font-25
+∅ div##codes.card.card--horizontal @0,0 0x0 «بطاقة رقمية بطاقات شحن، حسابات للبيع» ico=sicon-barcode-scan.text-dark-100.font-25
+∅ div##digital.card.card--horizontal @0,0 0x0 «منتج رقمي الكتب الإلكترونية، الدورات، ملفات للتحميل» ico=sicon-game-controller-alt.text-dark-100.font-25
+∅ div##service.card.card--horizontal @0,0 0x0 «خدمة حسب الطلب التصميم، الطباعة، الحجوزات» ico=sicon-fabric-swatch.text-dark-100.font-25
+∅ h2.rec-placeholder__title @0,0 0x0 «حدد نوع المنتج»
+∅ button.btn.btn-info.btn-save[button] @0,0 0x0 «اضافة المنتج»
+∅ button.btn.btn-info.btn-close[submit] @0,0 0x0 «إغلاق»
+👁 div#products_div.grid-block.main_content.grid @15,482 339x7000 «منتج جاهز AR ر.س الخيارات والكمية أعواد الند اضف تصنيف بيانات المنتج ا» ico=sicon-image
+👁 div#product_conent_532026622.product-box @15,482 339x336 «منتج جاهز AR ر.س الخيارات والكمية أعواد الند اضف تصنيف بيانات المنتج ا» ico=sicon-image
+👁 div.thumb-mask @257,543 84x84 «»
+👁 img#product_image_532026622 @258,544 82x110 «»
+∅ input#product_532026622.product-check[checkbox] @0,0 0x0 «on»
+👁 label @311,495 30x22 «منتج جاهز»
+👁 button.product_image_btn[button] @316,550 20x20 «» ico=sicon-image
+👁 button.pin_btn[button] @28,495 30x30 «» ico=sicon-thumbtack
+👁 div#lang_field_532026622.rec-ls-field.form-group.tooltip-toggle.trans @28,543 219x36 «AR» ico=sicon-packed-box
+∅ input#532026622_en.multi-language-input.form-control.en-language-input[text] @0,0 0x0 «Incense sticks + incense burner» ph=«أعواد الند + مبخرة»
+👁 input#532026622_ar.multi-language-input.form-control.ar-language-input.store-locale[text] @28,543 187x36 «أعواد الند + مبخرة» ph=«منتج جاهز - أدخل اسم المنتج»
+👁 button.btn.rec-ls-toggle[button] @29,545 56x32 «AR»
+∅ input#lang_field_532026622_en[radio] @0,0 0x0 «en»
+👁 label @40,585 108x37 «»
+∅ input#lang_field_532026622_ar[radio] ✔ @0,0 0x0 «ar»
+👁 label @40,622 108x36 «»
+👁 input#small_vr_price_0.form-control._parseArabicNumbers[text] @76,591 139x36 «29» ph=«السعر»
+↕ input#product_quantity_0.form-control.product_quantity._parseArabicNumbers[text] @187,639 123x36 «63» ph=«كمية غير محدودة»
+↕ button.rec-btn.btn-tiffany.btn-notify[button] @157,639 30x36 «» ico=sicon-bell-time
+↕ button.btn.btn-tiffany.btn-infinite[button] @126,639 30x36 «» ico=svg
+∅ input#low_quantity_0.form-control._parseArabicNumbers[text] @0,0 0x0 «» ph=«ادخل اقل قيمة...»
+↕ button.btn.btn-tiffany.btn-icon[button] @28,639 97x36 «الخيارات والكمية»
+↕ div.vue-treeselect__control @122,688 219x36 «أعواد الند» ico=svg
+∅ div.vue-treeselect__menu-container @28,724 313x0 «»
+↕ button.btn.btn-tiffany.btn-icon.btn-add-category[button] @28,688 94x36 «اضف تصنيف»
+↕ button#productOptionsBtn.btn.border-slate.text-slate-800.btn-flat[button] @185,737 168x40 «بيانات المنتج» ico=sicon-tune-alt
+↕ button.btn.btn-xs.btn-product-delete.dropdown-toggle[button] @16,737 168x40 «المزيد»
+∅ a.copy-product-link @0,0 0x0 «نسخ رابط المنتج» ico=sicon-link
+∅ a.clone-product @0,0 0x0 «تكرار المنتج» ico=sicon-pages
+∅ a.sales-product @0,0 0x0 «إحصائيات المنتج» ico=sicon-poll
+∅ a.orders-product @0,0 0x0 «استعراض طلبات المنتج» →/orders?product=xo2eKgr6OXELMDPw9wxMPVNRdjmYpZ47&filtering=1&product_i ico=sicon-box
+∅ a.orders-product @0,0 0x0 «استعراض تقييمات المنتج» →/feedback?type=products&products=532026622&encoded=1&product_id=xo2eKg ico=sicon-star
+∅ a @0,0 0x0 «قنوات عرض المنتج» ico=sicon-cloud-download
+∅ a.orders-product @0,0 0x0 «إخفاء المنتج في المتجر» ico=sicon-eye-off
+∅ a @0,0 0x0 «تصدير طلبات المنتج» ico=sicon-cloud-download
+∅ a.dropdown-link.ajax @0,0 0x0 «تصدير بصيغة xlsx» →/export/product-orders?product_id=xo2eKgr6OXELMDPw9wxMPVNRdjmYpZ47&typ ico=sicon-cloud-download.position-right
+∅ a.dropdown-link.ajax @0,0 0x0 «تصدير بصيغة csv» →/export/product-orders?product_id=xo2eKgr6OXELMDPw9wxMPVNRdjmYpZ47&typ ico=sicon-cloud-download.position-right
+∅ a.delete-product.danger @0,0 0x0 «حذف نهائي» ico=sicon-trash
+↕ button.btn.btn-tiffany.btn-xs.btn-full[button] @16,777 337x40 «حفظ»
+↕ div#product_conent_1240956562.product-box @15,833 339x336 «منتج جاهز AR ر.س الخيارات والكمية بخور مسقى اضف تصنيف بيانات المنتج ال» ico=sicon-image
+↕ div.thumb-mask @257,894 84x84 «»
+↕ img#product_image_1240956562 @258,895 82x110 «»
+∅ input#product_1240956562.product-check[checkbox] @0,0 0x0 «on»
+↕ label @311,846 30x22 «منتج جاهز»
+↕ button.product_image_btn[button] @316,901 20x20 «» ico=sicon-image
+↕ button.pin_btn[button] @28,846 30x30 «» ico=sicon-thumbtack
+↕ div#lang_field_1240956562.rec-ls-field.form-group.tooltip-toggle.trans @28,894 219x36 «AR» ico=sicon-packed-box
+∅ input#1240956562_en.multi-language-input.form-control.en-language-input[text] @0,0 0x0 «Mini incense (story)» ph=«ميني بخور ( قصّة )»
+↕ input#1240956562_ar.multi-language-input.form-control.ar-language-input.store-locale[text] @28,894 187x36 «ميني بخور ( قصّة )» ph=«منتج جاهز - أدخل اسم المنتج»
+↕ button.btn.rec-ls-toggle[button] @29,896 56x32 «AR»
+∅ input#lang_field_1240956562_en[radio] @0,0 0x0 «en»
+↕ label @40,936 108x37 «»
+∅ input#lang_field_1240956562_ar[radio] ✔ @0,0 0x0 «ar»
+↕ label @40,973 108x36 «»
+↕ input#small_vr_price_1.form-control._parseArabicNumbers[text] @76,942 139x36 «35» ph=«السعر»
+↕ input#product_quantity_1.form-control.product_quantity._parseArabicNumbers[text] @187,990 123x36 «47» ph=«كمية غير محدودة»
+↕ button.rec-btn.btn-tiffany.btn-notify[button] @157,990 30x36 «» ico=sicon-bell-time
+↕ button.btn.btn-tiffany.btn-infinite[button] @126,990 30x36 «» ico=svg
+∅ input#low_quantity_1.form-control._parseArabicNumbers[text] @0,0 0x0 «» ph=«ادخل اقل قيمة...»
+↕ button.btn.btn-tiffany.btn-icon[button] @28,990 97x36 «الخيارات والكمية»
+↕ div.vue-treeselect__control @122,1039 219x36 «بخور مسقى» ico=svg
+∅ div.vue-treeselect__menu-container @28,1075 313x0 «»
+↕ button.btn.btn-tiffany.btn-icon.btn-add-category[button] @28,1039 94x36 «اضف تصنيف»
+↕ button#productOptionsBtn.btn.border-slate.text-slate-800.btn-flat[button] @185,1088 168x40 «بيانات المنتج» ico=sicon-tune-alt
+↕ button.btn.btn-xs.btn-product-delete.dropdown-toggle[button] @16,1088 168x40 «المزيد»
+∅ a.copy-product-link @0,0 0x0 «نسخ رابط المنتج» ico=sicon-link
+∅ a.clone-product @0,0 0x0 «تكرار المنتج» ico=sicon-pages
+∅ a.sales-product @0,0 0x0 «إحصائيات المنتج» ico=sicon-poll
+∅ a.orders-product @0,0 0x0 «استعراض طلبات المنتج» →/orders?product=G5KgBOyd97kj1AdBqA4MbD2AN4JnmZRe&filtering=1&product_i ico=sicon-box
+∅ a.orders-product @0,0 0x0 «استعراض تقييمات المنتج» →/feedback?type=products&products=1240956562&encoded=1&product_id=G5KgB ico=sicon-star
+∅ a @0,0 0x0 «قنوات عرض المنتج» ico=sicon-cloud-download
+∅ a.orders-product @0,0 0x0 «إخفاء المنتج في المتجر» ico=sicon-eye-off
+∅ a @0,0 0x0 «تصدير طلبات المنتج» ico=sicon-cloud-download
+∅ a.dropdown-link.ajax @0,0 0x0 «تصدير بصيغة xlsx» →/export/product-orders?product_id=G5KgBOyd97kj1AdBqA4MbD2AN4JnmZRe&typ ico=sicon-cloud-download.position-right
+∅ a.dropdown-link.ajax @0,0 0x0 «تصدير بصيغة csv» →/export/product-orders?product_id=G5KgBOyd97kj1AdBqA4MbD2AN4JnmZRe&typ ico=sicon-cloud-download.position-right
+∅ a.delete-product.danger @0,0 0x0 «حذف نهائي» ico=sicon-trash
+↕ button.btn.btn-tiffany.btn-xs.btn-full[button] @16,1128 337x40 «حفظ»
+↕ div#product_conent_1550958003.product-box @15,1184 339x336 «منتج جاهز AR ر.س الخيارات والكمية المستكه الإندونيسية اضف تصنيف بيانات» ico=sicon-image
+↕ div.thumb-mask @257,1245 84x84 «»
+↕ img#product_image_1550958003 @258,1246 82x110 «»
+∅ input#product_1550958003.product-check[checkbox] @0,0 0x0 «on»
+↕ label @311,1197 30x22 «منتج جاهز»
+↕ button.product_image_btn[button] @316,1252 20x20 «» ico=sicon-image
+↕ button.pin_btn[button] @28,1197 30x30 «» ico=sicon-thumbtack
+↕ div#lang_field_1550958003.rec-ls-field.form-group.tooltip-toggle.trans @28,1245 219x36 «AR» ico=sicon-packed-box
+∅ input#1550958003_en.multi-language-input.form-control.en-language-input[text] @0,0 0x0 «Mini Musk» ph=«ميني مستكه»
+↕ input#1550958003_ar.multi-language-input.form-control.ar-language-input.store-locale[text] @28,1245 187x36 «ميني مستكه» ph=«منتج جاهز - أدخل اسم المنتج»
+↕ button.btn.rec-ls-toggle[button] @29,1247 56x32 «AR»
+∅ input#lang_field_1550958003_en[radio] @0,0 0x0 «en»
+↕ label @40,1287 108x37 «»
+∅ input#lang_field_1550958003_ar[radio] ✔ @0,0 0x0 «ar»
+↕ label @40,1324 108x36 «»
+↕ input#small_vr_price_2.form-control._parseArabicNumbers[text] @76,1293 139x36 «35» ph=«السعر»
+↕ input#product_quantity_2.form-control.product_quantity._parseArabicNumbers[text] @187,1341 123x36 «449» ph=«كمية غير محدودة»
+↕ button.rec-btn.btn-tiffany.btn-notify[button] @157,1341 30x36 «» ico=sicon-bell-time
+↕ button.btn.btn-tiffany.btn-infinite[button] @126,1341 30x36 «» ico=svg
+∅ input#low_quantity_2.form-control._parseArabicNumbers[text] @0,0 0x0 «» ph=«ادخل اقل قيمة...»
+↕ button.btn.btn-tiffany.btn-icon[button] @28,1341 97x36 «الخيارات والكمية»
+↕ div.vue-treeselect__control @122,1390 219x36 «المستكه الإندونيسية» ico=svg
+∅ div.vue-treeselect__menu-container @28,1426 313x0 «»
+↕ button.btn.btn-tiffany.btn-icon.btn-add-category[button] @28,1390 94x36 «اضف تصنيف»
+↕ button#productOptionsBtn.btn.border-slate.text-slate-800.btn-flat[button] @185,1439 168x40 «بيانات المنتج» ico=sicon-tune-alt
+↕ button.btn.btn-xs.btn-product-delete.dropdown-toggle[button] @16,1439 168x40 «المزيد»
+∅ a.copy-product-link @0,0 0x0 «نسخ رابط المنتج» ico=sicon-link
+∅ a.clone-product @0,0 0x0 «تكرار المنتج» ico=sicon-pages
+∅ a.sales-product @0,0 0x0 «إحصائيات المنتج» ico=sicon-poll
+∅ a.orders-product @0,0 0x0 «استعراض طلبات المنتج» →/orders?product=Kr96mwBy58xDMg5gx7jaE3o7ZdLJjpVX&filtering=1&product_i ico=sicon-box
+∅ a.orders-product @0,0 0x0 «استعراض تقييمات المنتج» →/feedback?type=products&products=1550958003&encoded=1&product_id=Kr96m ico=sicon-star
+∅ a @0,0 0x0 «قنوات عرض المنتج» ico=sicon-cloud-download
+∅ a.orders-product @0,0 0x0 «إخفاء المنتج في المتجر» ico=sicon-eye-off
+∅ a @0,0 0x0 «تصدير طلبات المنتج» ico=sicon-cloud-download
+∅ a.dropdown-link.ajax @0,0 0x0 «تصدير بصيغة xlsx» →/export/product-orders?product_id=Kr96mwBy58xDMg5gx7jaE3o7ZdLJjpVX&typ ico=sicon-cloud-download.position-right
+∅ a.dropdown-link.ajax @0,0 0x0 «تصدير بصيغة csv» →/export/product-orders?product_id=Kr96mwBy58xDMg5gx7jaE3o7ZdLJjpVX&typ ico=sicon-cloud-download.position-right
+∅ a.delete-product.danger @0,0 0x0 «حذف نهائي» ico=sicon-trash
+↕ button.btn.btn-tiffany.btn-xs.btn-full[button] @16,1479 337x40 «حفظ»
+↕ div#product_conent_1316687039.product-box @15,1535 339x336 «منتج جاهز AR ر.س الخيارات والكمية المستكه الإندونيسية اضف تصنيف بيانات» ico=sicon-image
+↕ div.thumb-mask @257,1596 84x84 «»
+↕ img#product_image_1316687039 @258,1597 82x82 «»
+∅ input#product_1316687039.product-check[checkbox] @0,0 0x0 «on»
+↕ label @311,1548 30x22 «منتج جاهز»
+↕ button.product_image_btn[button] @316,1603 20x20 «» ico=sicon-image
+↕ button.pin_btn[button] @28,1548 30x30 «» ico=sicon-thumbtack
+↕ div#lang_field_1316687039.rec-ls-field.form-group.tooltip-toggle.trans @28,1596 219x36 «AR» ico=sicon-packed-box
+∅ input#1316687039_en.multi-language-input.form-control.en-language-input[text] @0,0 0x0 «12 packages of musk for gifts and distributions» ph=«12 عبوة مستكه للهدايا و التوزي»
+↕ input#1316687039_ar.multi-language-input.form-control.ar-language-input.store-locale[text] @28,1596 187x36 «12 عبوة مستكه للهدايا و التوزيعات» ph=«منتج جاهز - أدخل اسم المنتج»
+↕ button.btn.rec-ls-toggle[button] @29,1598 56x32 «AR»
+∅ input#lang_field_1316687039_en[radio] @0,0 0x0 «en»
+↕ label @40,1638 108x37 «»
+∅ input#lang_field_1316687039_ar[radio] ✔ @0,0 0x0 «ar»
+↕ label @40,1674 108x36 «»
+↕ input#small_vr_price_3.form-control._parseArabicNumbers[text] @76,1644 139x36 «89» ph=«السعر»
+↕ input#product_quantity_3.form-control.product_quantity._parseArabicNumbers[text] @187,1692 123x36 «91» ph=«كمية غير محدودة»
+↕ button.rec-btn.btn-tiffany.btn-notify[button] @157,1692 30x36 «» ico=sicon-bell-time
+↕ button.btn.btn-tiffany.btn-infinite[button] @126,1692 30x36 «» ico=svg
+∅ input#low_quantity_3.form-control._parseArabicNumbers[text] @0,0 0x0 «» ph=«ادخل اقل قيمة...»
+↕ button.btn.btn-tiffany.btn-icon[button] @28,1692 97x36 «الخيارات والكمية»
+↕ div.vue-treeselect__control @122,1741 219x36 «المستكه الإندونيسية» ico=svg
+∅ div.vue-treeselect__menu-container @28,1777 313x0 «»
+↕ button.btn.btn-tiffany.btn-icon.btn-add-category[button] @28,1741 94x36 «اضف تصنيف»
+↕ button#productOptionsBtn.btn.border-slate.text-slate-800.btn-flat[button] @185,1790 168x40 «بيانات المنتج» ico=sicon-tune-alt
+↕ button.btn.btn-xs.btn-product-delete.dropdown-toggle[button] @16,1790 168x40 «المزيد»
+∅ a.copy-product-link @0,0 0x0 «نسخ رابط المنتج» ico=sicon-link
+∅ a.clone-product @0,0 0x0 «تكرار المنتج» ico=sicon-pages
+∅ a.sales-product @0,0 0x0 «إحصائيات المنتج» ico=sicon-poll
+∅ a.orders-product @0,0 0x0 «استعراض طلبات المنتج» →/orders?product=4GV9LQN3veZl1P2dpNgWBR6rJ5kzEoxY&filtering=1&product_i ico=sicon-box
+∅ a.orders-product @0,0 0x0 «استعراض تقييمات المنتج» →/feedback?type=products&products=1316687039&encoded=1&product_id=4GV9L ico=sicon-star
+∅ a @0,0 0x0 «قنوات عرض المنتج» ico=sicon-cloud-download
+∅ a.orders-product @0,0 0x0 «إخفاء المنتج في المتجر» ico=sicon-eye-off
+∅ a @0,0 0x0 «تصدير طلبات المنتج» ico=sicon-cloud-download
+∅ a.dropdown-link.ajax @0,0 0x0 «تصدير بصيغة xlsx» →/export/product-orders?product_id=4GV9LQN3veZl1P2dpNgWBR6rJ5kzEoxY&typ ico=sicon-cloud-download.position-right
+∅ a.dropdown-link.ajax @0,0 0x0 «تصدير بصيغة csv» →/export/product-orders?product_id=4GV9LQN3veZl1P2dpNgWBR6rJ5kzEoxY&typ ico=sicon-cloud-download.position-right
+∅ a.delete-product.danger @0,0 0x0 «حذف نهائي» ico=sicon-trash
+↕ button.btn.btn-tiffany.btn-xs.btn-full[button] @16,1830 337x40 «حفظ»
+↕ div#product_conent_1339715192.product-box @15,1885 339x336 «منتج جاهز AR ر.س الخيارات والكمية المستكه الإندونيسية اضف تصنيف بيانات» ico=sicon-image
+↕ div.thumb-mask @257,1946 84x84 «»
+↕ img#product_image_1339715192 @258,1947 82x82 «»
+∅ input#product_1339715192.product-check[checkbox] @0,0 0x0 «on»
+↕ label @311,1898 30x22 «منتج جاهز»
+↕ button.product_image_btn[button] @316,1953 20x20 «» ico=sicon-image
+↕ button.pin_btn[button] @28,1898 30x30 «» ico=sicon-thumbtack
+↕ div#lang_field_1339715192.rec-ls-field.form-group.tooltip-toggle.trans @28,1946 219x36 «AR» ico=sicon-packed-box
+∅ input#1339715192_en.multi-language-input.form-control.en-language-input[text] @0,0 0x0 «Colored fragrant mastic 4 packages» ph=«مستكه معطر ملوّنة 4 عبوات»
+↕ input#1339715192_ar.multi-language-input.form-control.ar-language-input.store-locale[text] @28,1946 187x36 «مستكه معطر ملوّنة 4 عبوات» ph=«منتج جاهز - أدخل اسم المنتج»
+↕ button.btn.rec-ls-toggle[button] @29,1948 56x32 «AR»
+∅ input#lang_field_1339715192_en[radio] @0,0 0x0 «en»
+↕ label @40,1988 108x37 «»
+∅ input#lang_field_1339715192_ar[radio] ✔ @0,0 0x0 «ar»
+↕ label @40,2025 108x36 «»
+↕ input#small_vr_price_4.form-control._parseArabicNumbers[text] @76,1994 139x36 «89» ph=«السعر»
+↕ input#product_quantity_4.form-control.product_quantity._parseArabicNumbers[text] @187,2042 123x36 «98» ph=«كمية غير محدودة»
+↕ button.rec-btn.btn-tiffany.btn-notify[button] @157,2042 30x36 «» ico=sicon-bell-time
+↕ button.btn.btn-tiffany.btn-infinite[button] @126,2042 30x36 «» ico=svg
+∅ input#low_quantity_4.form-control._parseArabicNumbers[text] @0,0 0x0 «» ph=«ادخل اقل قيمة...»
+↕ button.btn.btn-tiffany.btn-icon[button] @28,2042 97x36 «الخيارات والكمية»
+↕ div.vue-treeselect__control @122,2091 219x36 «المستكه الإندونيسية» ico=svg
+∅ div.vue-treeselect__menu-container @28,2127 313x0 «»
+↕ button.btn.btn-tiffany.btn-icon.btn-add-category[button] @28,2091 94x36 «اضف تصنيف»
+↕ button#productOptionsBtn.btn.border-slate.text-slate-800.btn-flat[button] @185,2140 168x40 «بيانات المنتج» ico=sicon-tune-alt
+↕ button.btn.btn-xs.btn-product-delete.dropdown-toggle[button] @16,2140 168x40 «المزيد»
+∅ a.copy-product-link @0,0 0x0 «نسخ رابط المنتج» ico=sicon-link
+∅ a.clone-product @0,0 0x0 «تكرار المنتج» ico=sicon-pages
+∅ a.sales-product @0,0 0x0 «إحصائيات المنتج» ico=sicon-poll
+∅ a.orders-product @0,0 0x0 «استعراض طلبات المنتج» →/orders?product=oKNEzBmR3JlkMRzd9zOM6ZYd2q0QpPXy&filtering=1&product_i ico=sicon-box
+∅ a.orders-product @0,0 0x0 «استعراض تقييمات المنتج» →/feedback?type=products&products=1339715192&encoded=1&product_id=oKNEz ico=sicon-star
+∅ a @0,0 0x0 «قنوات عرض المنتج» ico=sicon-cloud-download
+∅ a.orders-product @0,0 0x0 «إخفاء المنتج في المتجر» ico=sicon-eye-off
+∅ a @0,0 0x0 «تصدير طلبات المنتج» ico=sicon-cloud-download
+∅ a.dropdown-link.ajax @0,0 0x0 «تصدير بصيغة xlsx» →/export/product-orders?product_id=oKNEzBmR3JlkMRzd9zOM6ZYd2q0QpPXy&typ ico=sicon-cloud-download.position-right
+∅ a.dropdown-link.ajax @0,0 0x0 «تصدير بصيغة csv» →/export/product-orders?product_id=oKNEzBmR3JlkMRzd9zOM6ZYd2q0QpPXy&typ ico=sicon-cloud-download.position-right
+∅ a.delete-product.danger @0,0 0x0 «حذف نهائي» ico=sicon-trash
+↕ button.btn.btn-tiffany.btn-xs.btn-full[button] @16,2180 337x40 «حفظ»
+↕ div#product_conent_1735389538.product-box @15,2236 339x336 «منتج جاهز AR ر.س الخيارات والكمية تركيبات طبيعية اضف تصنيف بيانات المن» ico=sicon-image
+↕ div.thumb-mask @257,2297 84x84 «»
+↕ img#product_image_1735389538 @258,2298 82x82 «»
+∅ input#product_1735389538.product-check[checkbox] @0,0 0x0 «on»
+↕ label @311,2249 30x22 «منتج جاهز»
+↕ button.product_image_btn[button] @316,2304 20x20 «» ico=sicon-image
+↕ button.pin_btn[button] @28,2249 30x30 «» ico=sicon-thumbtack
+↕ div#lang_field_1735389538.rec-ls-field.form-group.tooltip-toggle.trans @28,2297 219x36 «AR» ico=sicon-packed-box
+∅ input#1735389538_en.multi-language-input.form-control.en-language-input[text] @0,0 0x0 «The composition of the soul of the Taif rose, one-sixth of a Tola» ph=«تركيبة روح الورد الطائفي سدس ت»
+↕ input#1735389538_ar.multi-language-input.form-control.ar-language-input.store-locale[text] @28,2297 187x36 «تركيبة روح الورد الطائفي سدس تولة» ph=«منتج جاهز - أدخل اسم المنتج»
+↕ button.btn.rec-ls-toggle[button] @29,2299 56x32 «AR»
+∅ input#lang_field_1735389538_en[radio] @0,0 0x0 «en»
+↕ label @40,2339 108x37 «»
+∅ input#lang_field_1735389538_ar[radio] ✔ @0,0 0x0 «ar»
+↕ label @40,2376 108x36 «»
+↕ input#small_vr_price_5.form-control._parseArabicNumbers[text] @76,2345 139x36 «230» ph=«السعر»
+↕ input#product_quantity_5.form-control.product_quantity._parseArabicNumbers[text] @187,2393 123x36 «25» ph=«كمية غير محدودة»
+↕ button.rec-btn.btn-tiffany.btn-notify[button] @157,2393 30x36 «» ico=sicon-bell-time
+↕ button.btn.btn-tiffany.btn-infinite[button] @126,2393 30x36 «» ico=svg
+∅ input#low_quantity_5.form-control._parseArabicNumbers[text] @0,0 0x0 «» ph=«ادخل اقل قيمة...»
+↕ button.btn.btn-tiffany.btn-icon[button] @28,2393 97x36 «الخيارات والكمية»
+↕ div.vue-treeselect__control @122,2442 219x36 «تركيبات طبيعية» ico=svg
+∅ div.vue-treeselect__menu-container @28,2478 313x0 «»
+↕ button.btn.btn-tiffany.btn-icon.btn-add-category[button] @28,2442 94x36 «اضف تصنيف»
+↕ button#productOptionsBtn.btn.border-slate.text-slate-800.btn-flat[button] @185,2491 168x40 «بيانات المنتج» ico=sicon-tune-alt
+↕ button.btn.btn-xs.btn-product-delete.dropdown-toggle[button] @16,2491 168x40 «المزيد»
+∅ a.copy-product-link @0,0 0x0 «نسخ رابط المنتج» ico=sicon-link
+∅ a.clone-product @0,0 0x0 «تكرار المنتج» ico=sicon-pages
+∅ a.sales-product @0,0 0x0 «إحصائيات المنتج» ico=sicon-poll
+∅ a.orders-product @0,0 0x0 «استعراض طلبات المنتج» →/orders?product=yzlgK9d47LmOabnmng9aZqAxrvGbnwDk&filtering=1&product_i ico=sicon-box
+∅ a.orders-product @0,0 0x0 «استعراض تقييمات المنتج» →/feedback?type=products&products=1735389538&encoded=1&product_id=yzlgK ico=sicon-star
+∅ a @0,0 0x0 «قنوات عرض المنتج» ico=sicon-cloud-download
+∅ a.orders-product @0,0 0x0 «إخفاء المنتج في المتجر» ico=sicon-eye-off
+∅ a @0,0 0x0 «تصدير طلبات المنتج» ico=sicon-cloud-download
+∅ a.dropdown-link.ajax @0,0 0x0 «تصدير بصيغة xlsx» →/export/product-orders?product_id=yzlgK9d47LmOabnmng9aZqAxrvGbnwDk&typ ico=sicon-cloud-download.position-right
+∅ a.dropdown-link.ajax @0,0 0x0 «تصدير بصيغة csv» →/export/product-orders?product_id=yzlgK9d47LmOabnmng9aZqAxrvGbnwDk&typ ico=sicon-cloud-download.position-right
+∅ a.delete-product.danger @0,0 0x0 «حذف نهائي» ico=sicon-trash
+↕ button.btn.btn-tiffany.btn-xs.btn-full[button] @16,2531 337x40 «حفظ»
+↕ div#product_conent_1600788658.product-box @15,2587 339x336 «منتج جاهز AR ر.س الخيارات والكمية توزيعات العيد اضف تصنيف بيانات المنت» ico=sicon-image
+↕ div.thumb-mask @257,2648 84x84 «»
+↕ img#product_image_1600788658 @258,2649 82x82 «»
+∅ input#product_1600788658.product-check[checkbox] @0,0 0x0 «on»
+↕ label @311,2600 30x22 «منتج جاهز»
+↕ button.product_image_btn[button] @316,2655 20x20 «» ico=sicon-image
+↕ button.pin_btn[button] @28,2600 30x30 «» ico=sicon-thumbtack
+↕ div#lang_field_1600788658.rec-ls-field.form-group.tooltip-toggle.trans @28,2648 219x36 «AR» ico=sicon-packed-box
+∅ input#1600788658_en.multi-language-input.form-control.en-language-input[text] @0,0 0x0 «Musk, mastic, and incense distributions, 10 sets» ph=«توزيعات المسك و المستكه و البخ»
+↕ input#1600788658_ar.multi-language-input.form-control.ar-language-input.store-locale[text] @28,2648 187x36 «توزيعات المسك و المستكه و البخور 10 مجموعات» ph=«منتج جاهز - أدخل اسم المنتج»
+↕ button.btn.rec-ls-toggle[button] @29,2650 56x32 «AR»
+∅ input#lang_field_1600788658_en[radio] @0,0 0x0 «en»
+↕ label @40,2690 108x37 «»
+∅ input#lang_field_1600788658_ar[radio] ✔ @0,0 0x0 «ar»
+↕ label @40,2727 108x36 «»
+↕ input#small_vr_price_6.form-control._parseArabicNumbers[text] @76,2696 139x36 «199» ph=«السعر»
+↕ input#product_quantity_6.form-control.product_quantity._parseArabicNumbers[text] @187,2744 123x36 «46» ph=«كمية غير محدودة»
+↕ button.rec-btn.btn-tiffany.btn-notify[button] @157,2744 30x36 «» ico=sicon-bell-time
+↕ button.btn.btn-tiffany.btn-infinite[button] @126,2744 30x36 «» ico=svg
+∅ input#low_quantity_6.form-control._parseArabicNumbers[text] @0,0 0x0 «» ph=«ادخل اقل قيمة...»
+↕ button.btn.btn-tiffany.btn-icon[button] @28,2744 97x36 «الخيارات والكمية»
+↕ div.vue-treeselect__control @122,2793 219x36 «توزيعات العيد» ico=svg
+∅ div.vue-treeselect__menu-container @28,2829 313x0 «»
+↕ button.btn.btn-tiffany.btn-icon.btn-add-category[button] @28,2793 94x36 «اضف تصنيف»
+↕ button#productOptionsBtn.btn.border-slate.text-slate-800.btn-flat[button] @185,2842 168x40 «بيانات المنتج» ico=sicon-tune-alt
+↕ button.btn.btn-xs.btn-product-delete.dropdown-toggle[button] @16,2842 168x40 «المزيد»
+∅ a.copy-product-link @0,0 0x0 «نسخ رابط المنتج» ico=sicon-link
+∅ a.clone-product @0,0 0x0 «تكرار المنتج» ico=sicon-pages
+∅ a.sales-product @0,0 0x0 «إحصائيات المنتج» ico=sicon-poll
+∅ a.orders-product @0,0 0x0 «استعراض طلبات المنتج» →/orders?product=xo2eKgr6OXELMDP5NpyMPVNRdjmYpZ47&filtering=1&product_i ico=sicon-box
+∅ a.orders-product @0,0 0x0 «استعراض تقييمات المنتج» →/feedback?type=products&products=1600788658&encoded=1&product_id=xo2eK ico=sicon-star
+∅ a @0,0 0x0 «قنوات عرض المنتج» ico=sicon-cloud-download
+∅ a.orders-product @0,0 0x0 «إخفاء المنتج في المتجر» ico=sicon-eye-off
+∅ a @0,0 0x0 «تصدير طلبات المنتج» ico=sicon-cloud-download
+∅ a.dropdown-link.ajax @0,0 0x0 «تصدير بصيغة xlsx» →/export/product-orders?product_id=xo2eKgr6OXELMDP5NpyMPVNRdjmYpZ47&typ ico=sicon-cloud-download.position-right
+∅ a.dropdown-link.ajax @0,0 0x0 «تصدير بصيغة csv» →/export/product-orders?product_id=xo2eKgr6OXELMDP5NpyMPVNRdjmYpZ47&typ ico=sicon-cloud-download.position-right
+∅ a.delete-product.danger @0,0 0x0 «حذف نهائي» ico=sicon-trash
+↕ button.btn.btn-tiffany.btn-xs.btn-full[button] @16,2882 337x40 «حفظ»
+↕ div#product_conent_1549715538.product-box @15,2938 339x336 «منتج جاهز AR ر.س الخيارات والكمية خشب العود المحسن اضف تصنيف بيانات ال» ico=sicon-image
+↕ div.thumb-mask @257,2999 84x84 «»
+↕ img#product_image_1549715538 @258,3000 82x82 «»
+∅ input#product_1549715538.product-check[checkbox] @0,0 0x0 «on»
+↕ label @311,2951 30x22 «منتج جاهز»
+↕ button.product_image_btn[button] @316,3006 20x20 «» ico=sicon-image
+↕ button.pin_btn[button] @28,2951 30x30 «» ico=sicon-thumbtack
+↕ div#lang_field_1549715538.rec-ls-field.form-group.tooltip-toggle.trans @28,2999 219x36 «AR» ico=sicon-packed-box
+∅ input#1549715538_en.multi-language-input.form-control.en-language-input[text] @0,0 0x0 «» ph=«دقة العود الازرق ( كاليمنتان م»
+↕ input#1549715538_ar.multi-language-input.form-control.ar-language-input.store-locale[text] @28,2999 187x36 «دقة العود الازرق ( كاليمنتان محسّن فاخر جدّاً)» ph=«منتج جاهز - أدخل اسم المنتج»
+↕ button.btn.rec-ls-toggle[button] @29,3001 56x32 «AR»
+∅ input#lang_field_1549715538_en[radio] @0,0 0x0 «en»
+↕ label @40,3041 108x37 «»
+∅ input#lang_field_1549715538_ar[radio] ✔ @0,0 0x0 «ar»
+↕ label @40,3078 108x36 «»
+↕ input#small_vr_price_7.form-control._parseArabicNumbers[text] @76,3047 139x36 «0» ph=«السعر»
+↕ input#product_quantity_7.form-control.product_quantity._parseArabicNumbers[text] @187,3095 123x36 «28» ph=«كمية غير محدودة»
+↕ button.rec-btn.btn-tiffany.btn-notify[button] @157,3095 30x36 «» ico=sicon-bell-time
+↕ button.btn.btn-tiffany.btn-infinite[button] @126,3095 30x36 «» ico=svg
+∅ input#low_quantity_7.form-control._parseArabicNumbers[text] @0,0 0x0 «» ph=«ادخل اقل قيمة...»
+↕ button.btn.btn-tiffany.btn-icon[button] @28,3095 97x36 «الخيارات والكمية»
+↕ div.vue-treeselect__control @122,3144 219x36 «خشب العود المحسن» ico=svg
+∅ div.vue-treeselect__menu-container @28,3180 313x0 «»
+↕ button.btn.btn-tiffany.btn-icon.btn-add-category[button] @28,3144 94x36 «اضف تصنيف»
+↕ button#productOptionsBtn.btn.border-slate.text-slate-800.btn-flat[button] @185,3193 168x40 «بيانات المنتج» ico=sicon-tune-alt
+↕ button.btn.btn-xs.btn-product-delete.dropdown-toggle[button] @16,3193 168x40 «المزيد»
+∅ a.copy-product-link @0,0 0x0 «نسخ رابط المنتج» ico=sicon-link
+∅ a.clone-product @0,0 0x0 «تكرار المنتج» ico=sicon-pages
+∅ a.sales-product @0,0 0x0 «إحصائيات المنتج» ico=sicon-poll
+∅ a.orders-product @0,0 0x0 «استعراض طلبات المنتج» →/orders?product=klRqD3PJ4yzYaBOVK5QW0NALj58ZVQgK&filtering=1&product_i ico=sicon-box
+∅ a.orders-product @0,0 0x0 «استعراض تقييمات المنتج» →/feedback?type=products&products=1549715538&encoded=1&product_id=klRqD ico=sicon-star
+∅ a @0,0 0x0 «قنوات عرض المنتج» ico=sicon-cloud-download
+∅ a.orders-product @0,0 0x0 «إخفاء المنتج في المتجر» ico=sicon-eye-off
+∅ a @0,0 0x0 «تصدير طلبات المنتج» ico=sicon-cloud-download
+∅ a.dropdown-link.ajax @0,0 0x0 «تصدير بصيغة xlsx» →/export/product-orders?product_id=klRqD3PJ4yzYaBOVK5QW0NALj58ZVQgK&typ ico=sicon-cloud-download.position-right
+∅ a.dropdown-link.ajax @0,0 0x0 «تصدير بصيغة csv» →/export/product-orders?product_id=klRqD3PJ4yzYaBOVK5QW0NALj58ZVQgK&typ ico=sicon-cloud-download.position-right
+∅ a.delete-product.danger @0,0 0x0 «حذف نهائي» ico=sicon-trash
+↕ button.btn.btn-tiffany.btn-xs.btn-full[button] @16,3233 337x40 «حفظ»
+↕ div#product_conent_1376673125.product-box @15,3289 339x336 «منتج جاهز AR ر.س الخيارات والكمية خشب العود المحسن اضف تصنيف بيانات ال» ico=sicon-image
+↕ div.thumb-mask @257,3349 84x84 «»
+↕ img#product_image_1376673125 @258,3350 82x82 «»
+∅ input#product_1376673125.product-check[checkbox] @0,0 0x0 «on»
+↕ label @311,3301 30x22 «منتج جاهز»
+↕ button.product_image_btn[button] @316,3356 20x20 «» ico=sicon-image
+↕ button.pin_btn[button] @28,3301 30x30 «» ico=sicon-thumbtack
+↕ div#lang_field_1376673125.rec-ls-field.form-group.tooltip-toggle.trans @28,3349 219x36 «AR» ico=sicon-packed-box
+∅ input#1376673125_en.multi-language-input.form-control.en-language-input[text] @0,0 0x0 «» ph=«العود الازرق ( كاليمنتان محسّن»
+↕ input#1376673125_ar.multi-language-input.form-control.ar-language-input.store-locale[text] @28,3349 187x36 «العود الازرق ( كاليمنتان محسّن فاخر جدّاً)» ph=«منتج جاهز - أدخل اسم المنتج»
+↕ button.btn.rec-ls-toggle[button] @29,3351 56x32 «AR»
+∅ input#lang_field_1376673125_en[radio] @0,0 0x0 «en»
+↕ label @40,3391 108x37 «»
+∅ input#lang_field_1376673125_ar[radio] ✔ @0,0 0x0 «ar»
+↕ label @40,3428 108x36 «»
+↕ input#small_vr_price_8.form-control._parseArabicNumbers[text] @76,3397 139x36 «0» ph=«السعر»
+↕ input#product_quantity_8.form-control.product_quantity._parseArabicNumbers[text] @187,3445 123x36 «28» ph=«كمية غير محدودة»
+↕ button.rec-btn.btn-tiffany.btn-notify[button] @157,3445 30x36 «» ico=sicon-bell-time
+↕ button.btn.btn-tiffany.btn-infinite[button] @126,3445 30x36 «» ico=svg
+∅ input#low_quantity_8.form-control._parseArabicNumbers[text] @0,0 0x0 «» ph=«ادخل اقل قيمة...»
+↕ button.btn.btn-tiffany.btn-icon[button] @28,3445 97x36 «الخيارات والكمية»
+↕ div.vue-treeselect__control @122,3494 219x36 «خشب العود المحسن» ico=svg
+∅ div.vue-treeselect__menu-container @28,3530 313x0 «»
+↕ button.btn.btn-tiffany.btn-icon.btn-add-category[button] @28,3494 94x36 «اضف تصنيف»
+↕ button#productOptionsBtn.btn.border-slate.text-slate-800.btn-flat[button] @185,3543 168x40 «بيانات المنتج» ico=sicon-tune-alt
+↕ button.btn.btn-xs.btn-product-delete.dropdown-toggle[button] @16,3543 168x40 «المزيد»
+∅ a.copy-product-link @0,0 0x0 «نسخ رابط المنتج» ico=sicon-link
+∅ a.clone-product @0,0 0x0 «تكرار المنتج» ico=sicon-pages
+∅ a.sales-product @0,0 0x0 «إحصائيات المنتج» ico=sicon-poll
+∅ a.orders-product @0,0 0x0 «استعراض طلبات المنتج» →/orders?product=Kk7xA3BldLvZakR060Z18ypR4wYqDOm2&filtering=1&product_i ico=sicon-box
+∅ a.orders-product @0,0 0x0 «استعراض تقييمات المنتج» →/feedback?type=products&products=1376673125&encoded=1&product_id=Kk7xA ico=sicon-star
+∅ a @0,0 0x0 «قنوات عرض المنتج» ico=sicon-cloud-download
+∅ a.orders-product @0,0 0x0 «إخفاء المنتج في المتجر» ico=sicon-eye-off
+∅ a @0,0 0x0 «تصدير طلبات المنتج» ico=sicon-cloud-download
+∅ a.dropdown-link.ajax @0,0 0x0 «تصدير بصيغة xlsx» →/export/product-orders?product_id=Kk7xA3BldLvZakR060Z18ypR4wYqDOm2&typ ico=sicon-cloud-download.position-right
+∅ a.dropdown-link.ajax @0,0 0x0 «تصدير بصيغة csv» →/export/product-orders?product_id=Kk7xA3BldLvZakR060Z18ypR4wYqDOm2&typ ico=sicon-cloud-download.position-right
+∅ a.delete-product.danger @0,0 0x0 «حذف نهائي» ico=sicon-trash
+↕ button.btn.btn-tiffany.btn-xs.btn-full[button] @16,3583 337x40 «حفظ»
+↕ div#product_conent_1708161250.product-box @15,3639 339x336 «منتج جاهز AR ر.س الخيارات والكمية خشب العود المحسن اضف تصنيف بيانات ال» ico=sicon-image
+↕ div.thumb-mask @257,3700 84x84 «»
+↕ img#product_image_1708161250 @258,3701 82x82 «»
+∅ input#product_1708161250.product-check[checkbox] @0,0 0x0 «on»
+↕ label @311,3652 30x22 «منتج جاهز»
+↕ button.product_image_btn[button] @316,3707 20x20 «» ico=sicon-image
+↕ button.pin_btn[button] @28,3652 30x30 «» ico=sicon-thumbtack
+↕ div#lang_field_1708161250.rec-ls-field.form-group.tooltip-toggle.trans @28,3700 219x36 «AR» ico=sicon-packed-box
+∅ input#1708161250_en.multi-language-input.form-control.en-language-input[text] @0,0 0x0 «» ph=«عود موروكي آصقون محسن ( النخبة»
+↕ input#1708161250_ar.multi-language-input.form-control.ar-language-input.store-locale[text] @28,3700 187x36 «عود موروكي آصقون محسن ( النخبة ) كسر صغيرة» ph=«منتج جاهز - أدخل اسم المنتج»
+↕ button.btn.rec-ls-toggle[button] @29,3702 56x32 «AR»
+∅ input#lang_field_1708161250_en[radio] @0,0 0x0 «en»
+↕ label @40,3742 108x37 «»
+∅ input#lang_field_1708161250_ar[radio] ✔ @0,0 0x0 «ar»
+↕ label @40,3779 108x36 «»
+↕ input#small_vr_price_9.form-control._parseArabicNumbers[text] @76,3748 139x36 «0» ph=«السعر»
+↕ input#product_quantity_9.form-control.product_quantity._parseArabicNumbers[text] @187,3796 123x36 «29» ph=«كمية غير محدودة»
+↕ button.rec-btn.btn-tiffany.btn-notify[button] @157,3796 30x36 «» ico=sicon-bell-time
+↕ button.btn.btn-tiffany.btn-infinite[button] @126,3796 30x36 «» ico=svg
+∅ input#low_quantity_9.form-control._parseArabicNumbers[text] @0,0 0x0 «» ph=«ادخل اقل قيمة...»
+↕ button.btn.btn-tiffany.btn-icon[button] @28,3796 97x36 «الخيارات والكمية»
+↕ div.vue-treeselect__control @122,3845 219x36 «خشب العود المحسن» ico=svg
+∅ div.vue-treeselect__menu-container @28,3881 313x0 «»
+↕ button.btn.btn-tiffany.btn-icon.btn-add-category[button] @28,3845 94x36 «اضف تصنيف»
+↕ button#productOptionsBtn.btn.border-slate.text-slate-800.btn-flat[button] @185,3894 168x40 «بيانات المنتج» ico=sicon-tune-alt
+↕ button.btn.btn-xs.btn-product-delete.dropdown-toggle[button] @16,3894 168x40 «المزيد»
+∅ a.copy-product-link @0,0 0x0 «نسخ رابط المنتج» ico=sicon-link
+∅ a.clone-product @0,0 0x0 «تكرار المنتج» ico=sicon-pages
+∅ a.sales-product @0,0 0x0 «إحصائيات المنتج» ico=sicon-poll
+∅ a.orders-product @0,0 0x0 «استعراض طلبات المنتج» →/orders?product=mnKowXDE830kaj7w6y9WQrvzeBOq7VJx&filtering=1&product_i ico=sicon-box
+∅ a.orders-product @0,0 0x0 «استعراض تقييمات المنتج» →/feedback?type=products&products=1708161250&encoded=1&product_id=mnKow ico=sicon-star
+∅ a @0,0 0x0 «قنوات عرض المنتج» ico=sicon-cloud-download
+∅ a.orders-product @0,0 0x0 «إخفاء المنتج في المتجر» ico=sicon-eye-off
+∅ a @0,0 0x0 «تصدير طلبات المنتج» ico=sicon-cloud-download
+∅ a.dropdown-link.ajax @0,0 0x0 «تصدير بصيغة xlsx» →/export/product-orders?product_id=mnKowXDE830kaj7w6y9WQrvzeBOq7VJx&typ ico=sicon-cloud-download.position-right
+∅ a.dropdown-link.ajax @0,0 0x0 «تصدير بصيغة csv» →/export/product-orders?product_id=mnKowXDE830kaj7w6y9WQrvzeBOq7VJx&typ ico=sicon-cloud-download.position-right
+∅ a.delete-product.danger @0,0 0x0 «حذف نهائي» ico=sicon-trash
+↕ button.btn.btn-tiffany.btn-xs.btn-full[button] @16,3934 337x40 «حفظ»
+↕ div#product_conent_647414090.product-box @15,3990 339x336 «منتج جاهز AR ر.س الخيارات والكمية خشب العود الطبيعي اضف تصنيف بيانات ا» ico=sicon-image
+↕ div.thumb-mask @257,4051 84x84 «»
+↕ img#product_image_647414090 @258,4052 82x82 «»
+∅ input#product_647414090.product-check[checkbox] @0,0 0x0 «on»
+↕ label @311,4003 30x22 «منتج جاهز»
+↕ button.product_image_btn[button] @316,4058 20x20 «» ico=sicon-image
+↕ button.pin_btn[button] @28,4003 30x30 «» ico=sicon-thumbtack
+↕ div#lang_field_647414090.rec-ls-field.form-group.tooltip-toggle.trans @28,4051 219x36 «AR» ico=sicon-packed-box
+∅ input#647414090_en.multi-language-input.form-control.en-language-input[text] @0,0 0x0 «» ph=«دقة العود الهندي للتبخير الشخص»
+↕ input#647414090_ar.multi-language-input.form-control.ar-language-input.store-locale[text] @28,4051 187x36 «دقة العود الهندي للتبخير الشخصي» ph=«منتج جاهز - أدخل اسم المنتج»
+↕ button.btn.rec-ls-toggle[button] @29,4053 56x32 «AR»
+∅ input#lang_field_647414090_en[radio] @0,0 0x0 «en»
+↕ label @40,4093 108x37 «»
+∅ input#lang_field_647414090_ar[radio] ✔ @0,0 0x0 «ar»
+↕ label @40,4130 108x36 «»
+↕ input#small_vr_price_10.form-control._parseArabicNumbers[text] @76,4099 139x36 «0» ph=«السعر»
+↕ input#product_quantity_10.form-control.product_quantity._parseArabicNumbers[text] @187,4147 123x36 «27» ph=«كمية غير محدودة»
+↕ button.rec-btn.btn-tiffany.btn-notify[button] @157,4147 30x36 «» ico=sicon-bell-time
+↕ button.btn.btn-tiffany.btn-infinite[button] @126,4147 30x36 «» ico=svg
+∅ input#low_quantity_10.form-control._parseArabicNumbers[text] @0,0 0x0 «» ph=«ادخل اقل قيمة...»
+↕ button.btn.btn-tiffany.btn-icon[button] @28,4147 97x36 «الخيارات والكمية»
+↕ div.vue-treeselect__control @122,4196 219x36 «خشب العود الطبيعي» ico=svg
+∅ div.vue-treeselect__menu-container @28,4232 313x0 «»
+↕ button.btn.btn-tiffany.btn-icon.btn-add-category[button] @28,4196 94x36 «اضف تصنيف»
+↕ button#productOptionsBtn.btn.border-slate.text-slate-800.btn-flat[button] @185,4245 168x40 «بيانات المنتج» ico=sicon-tune-alt
+↕ button.btn.btn-xs.btn-product-delete.dropdown-toggle[button] @16,4245 168x40 «المزيد»
+∅ a.copy-product-link @0,0 0x0 «نسخ رابط المنتج» ico=sicon-link
+∅ a.clone-product @0,0 0x0 «تكرار المنتج» ico=sicon-pages
+∅ a.sales-product @0,0 0x0 «إحصائيات المنتج» ico=sicon-poll
+∅ a.orders-product @0,0 0x0 «استعراض طلبات المنتج» →/orders?product=Rowq4JLlxVenM8lnjvpMvzOPYXyjGpQ0&filtering=1&product_i ico=sicon-box
+∅ a.orders-product @0,0 0x0 «استعراض تقييمات المنتج» →/feedback?type=products&products=647414090&encoded=1&product_id=Rowq4J ico=sicon-star
+∅ a @0,0 0x0 «قنوات عرض المنتج» ico=sicon-cloud-download
+∅ a.orders-product @0,0 0x0 «إخفاء المنتج في المتجر» ico=sicon-eye-off
+∅ a @0,0 0x0 «تصدير طلبات المنتج» ico=sicon-cloud-download
+∅ a.dropdown-link.ajax @0,0 0x0 «تصدير بصيغة xlsx» →/export/product-orders?product_id=Rowq4JLlxVenM8lnjvpMvzOPYXyjGpQ0&typ ico=sicon-cloud-download.position-right
+∅ a.dropdown-link.ajax @0,0 0x0 «تصدير بصيغة csv» →/export/product-orders?product_id=Rowq4JLlxVenM8lnjvpMvzOPYXyjGpQ0&typ ico=sicon-cloud-download.position-right
+∅ a.delete-product.danger @0,0 0x0 «حذف نهائي» ico=sicon-trash
+↕ button.btn.btn-tiffany.btn-xs.btn-full[button] @16,4285 337x40 «حفظ»
+↕ div#product_conent_678443713.product-box @15,4341 339x336 «منتج جاهز AR ر.س الخيارات والكمية دهن العود اضف تصنيف بيانات المنتج ال» ico=sicon-image
+↕ div.thumb-mask @257,4402 84x84 «»
+↕ img#product_image_678443713 @258,4403 82x82 «»
+∅ input#product_678443713.product-check[checkbox] @0,0 0x0 «on»
+↕ label @311,4354 30x22 «منتج جاهز»
+↕ button.product_image_btn[button] @316,4409 20x20 «» ico=sicon-image
+↕ button.pin_btn[button] @28,4354 30x30 «» ico=sicon-thumbtack
+↕ div#lang_field_678443713.rec-ls-field.form-group.tooltip-toggle.trans @28,4402 219x36 «AR» ico=sicon-packed-box
+∅ input#678443713_en.multi-language-input.form-control.en-language-input[text] @0,0 0x0 «Oud oil Simbaweh second grade (quarter Tola)» ph=«دهن عود سمباوه درجة ثانية ( رب»
+↕ input#678443713_ar.multi-language-input.form-control.ar-language-input.store-locale[text] @28,4402 187x36 «دهن عود سمباوه درجة ثانية ( ربع تولة )» ph=«منتج جاهز - أدخل اسم المنتج»
+↕ button.btn.rec-ls-toggle[button] @29,4404 56x32 «AR»
+∅ input#lang_field_678443713_en[radio] @0,0 0x0 «en»
+↕ label @40,4444 108x37 «»
+∅ input#lang_field_678443713_ar[radio] ✔ @0,0 0x0 «ar»
+↕ label @40,4481 108x36 «»
+↕ input#small_vr_price_11.form-control._parseArabicNumbers[text] @76,4450 139x36 «175» ph=«السعر»
+↕ input#product_quantity_11.form-control.product_quantity._parseArabicNumbers[text] @187,4498 123x36 «15» ph=«كمية غير محدودة»
+↕ button.rec-btn.btn-tiffany.btn-notify[button] @157,4498 30x36 «» ico=sicon-bell-time
+↕ button.btn.btn-tiffany.btn-infinite[button] @126,4498 30x36 «» ico=svg
+∅ input#low_quantity_11.form-control._parseArabicNumbers[text] @0,0 0x0 «» ph=«ادخل اقل قيمة...»
+↕ button.btn.btn-tiffany.btn-icon[button] @28,4498 97x36 «الخيارات والكمية»
+↕ div.vue-treeselect__control @122,4547 219x36 «دهن العود» ico=svg
+∅ div.vue-treeselect__menu-container @28,4583 313x0 «»
+↕ button.btn.btn-tiffany.btn-icon.btn-add-category[button] @28,4547 94x36 «اضف تصنيف»
+↕ button#productOptionsBtn.btn.border-slate.text-slate-800.btn-flat[button] @185,4596 168x40 «بيانات المنتج» ico=sicon-tune-alt
+↕ button.btn.btn-xs.btn-product-delete.dropdown-toggle[button] @16,4596 168x40 «المزيد»
+∅ a.copy-product-link @0,0 0x0 «نسخ رابط المنتج» ico=sicon-link
+∅ a.clone-product @0,0 0x0 «تكرار المنتج» ico=sicon-pages
+∅ a.sales-product @0,0 0x0 «إحصائيات المنتج» ico=sicon-poll
+∅ a.orders-product @0,0 0x0 «استعراض طلبات المنتج» →/orders?product=R274XKlNyP9waG8g5DmWGzELkVx6bQrj&filtering=1&product_i ico=sicon-box
+∅ a.orders-product @0,0 0x0 «استعراض تقييمات المنتج» →/feedback?type=products&products=678443713&encoded=1&product_id=R274XK ico=sicon-star
+∅ a @0,0 0x0 «قنوات عرض المنتج» ico=sicon-cloud-download
+∅ a.orders-product @0,0 0x0 «إخفاء المنتج في المتجر» ico=sicon-eye-off
+∅ a @0,0 0x0 «تصدير طلبات المنتج» ico=sicon-cloud-download
+∅ a.dropdown-link.ajax @0,0 0x0 «تصدير بصيغة xlsx» →/export/product-orders?product_id=R274XKlNyP9waG8g5DmWGzELkVx6bQrj&typ ico=sicon-cloud-download.position-right
+∅ a.dropdown-link.ajax @0,0 0x0 «تصدير بصيغة csv» →/export/product-orders?product_id=R274XKlNyP9waG8g5DmWGzELkVx6bQrj&typ ico=sicon-cloud-download.position-right
+∅ a.delete-product.danger @0,0 0x0 «حذف نهائي» ico=sicon-trash
+↕ button.btn.btn-tiffany.btn-xs.btn-full[button] @16,4636 337x40 «حفظ»
+↕ div#product_conent_1380143769.product-box @15,4692 339x336 «منتج جاهز AR ر.س الخيارات والكمية دهن العود اضف تصنيف بيانات المنتج ال» ico=sicon-image
+↕ div.thumb-mask @257,4753 84x84 «»
+↕ img#product_image_1380143769 @258,4753 82x82 «»
+∅ input#product_1380143769.product-check[checkbox] @0,0 0x0 «on»
+↕ label @311,4705 30x22 «منتج جاهز»
+↕ button.product_image_btn[button] @316,4760 20x20 «» ico=sicon-image
+↕ button.pin_btn[button] @28,4705 30x30 «» ico=sicon-thumbtack
+↕ div#lang_field_1380143769.rec-ls-field.form-group.tooltip-toggle.trans @28,4753 219x36 «AR» ico=sicon-packed-box
+∅ input#1380143769_en.multi-language-input.form-control.en-language-input[text] @0,0 0x0 «Oud oil Sampawa second grade (sixth of a Tola)» ph=«دهن عود سمباوه درجة ثانية ( سد»
+↕ input#1380143769_ar.multi-language-input.form-control.ar-language-input.store-locale[text] @28,4753 187x36 «دهن عود سمباوه درجة ثانية ( سدس تولة )» ph=«منتج جاهز - أدخل اسم المنتج»
+↕ button.btn.rec-ls-toggle[button] @29,4755 56x32 «AR»
+∅ input#lang_field_1380143769_en[radio] @0,0 0x0 «en»
+↕ label @40,4794 108x37 «»
+∅ input#lang_field_1380143769_ar[radio] ✔ @0,0 0x0 «ar»
+↕ label @40,4831 108x36 «»
+↕ input#small_vr_price_12.form-control._parseArabicNumbers[text] @76,4801 139x36 «125» ph=«السعر»
+↕ input#product_quantity_12.form-control.product_quantity._parseArabicNumbers[text] @187,4849 123x36 «14» ph=«كمية غير محدودة»
+↕ button.rec-btn.btn-tiffany.btn-notify[button] @157,4849 30x36 «» ico=sicon-bell-time
+↕ button.btn.btn-tiffany.btn-infinite[button] @126,4849 30x36 «» ico=svg
+∅ input#low_quantity_12.form-control._parseArabicNumbers[text] @0,0 0x0 «» ph=«ادخل اقل قيمة...»
+↕ button.btn.btn-tiffany.btn-icon[button] @28,4849 97x36 «الخيارات والكمية»
+↕ div.vue-treeselect__control @122,4898 219x36 «دهن العود» ico=svg
+∅ div.vue-treeselect__menu-container @28,4934 313x0 «»
+↕ button.btn.btn-tiffany.btn-icon.btn-add-category[button] @28,4898 94x36 «اضف تصنيف»
+↕ button#productOptionsBtn.btn.border-slate.text-slate-800.btn-flat[button] @185,4946 168x40 «بيانات المنتج» ico=sicon-tune-alt
+↕ button.btn.btn-xs.btn-product-delete.dropdown-toggle[button] @16,4946 168x40 «المزيد»
+∅ a.copy-product-link @0,0 0x0 «نسخ رابط المنتج» ico=sicon-link
+∅ a.clone-product @0,0 0x0 «تكرار المنتج» ico=sicon-pages
+∅ a.sales-product @0,0 0x0 «إحصائيات المنتج» ico=sicon-poll
+∅ a.orders-product @0,0 0x0 «استعراض طلبات المنتج» →/orders?product=04NBbJQ8P3gDaKDqvVxWwEYG7oKxqjLX&filtering=1&product_i ico=sicon-box
+∅ a.orders-product @0,0 0x0 «استعراض تقييمات المنتج» →/feedback?type=products&products=1380143769&encoded=1&product_id=04NBb ico=sicon-star
+∅ a @0,0 0x0 «قنوات عرض المنتج» ico=sicon-cloud-download
+∅ a.orders-product @0,0 0x0 «إخفاء المنتج في المتجر» ico=sicon-eye-off
+∅ a @0,0 0x0 «تصدير طلبات المنتج» ico=sicon-cloud-download
+∅ a.dropdown-link.ajax @0,0 0x0 «تصدير بصيغة xlsx» →/export/product-orders?product_id=04NBbJQ8P3gDaKDqvVxWwEYG7oKxqjLX&typ ico=sicon-cloud-download.position-right
+∅ a.dropdown-link.ajax @0,0 0x0 «تصدير بصيغة csv» →/export/product-orders?product_id=04NBbJQ8P3gDaKDqvVxWwEYG7oKxqjLX&typ ico=sicon-cloud-download.position-right
+∅ a.delete-product.danger @0,0 0x0 «حذف نهائي» ico=sicon-trash
+↕ button.btn.btn-tiffany.btn-xs.btn-full[button] @16,4986 337x40 «حفظ»
+↕ div#product_conent_2042524760.product-box @15,5042 339x336 «منتج جاهز AR ر.س الخيارات والكمية دهن العود اضف تصنيف بيانات المنتج ال» ico=sicon-image
+↕ div.thumb-mask @257,5103 84x84 «»
+↕ img#product_image_2042524760 @258,5104 82x82 «»
+∅ input#product_2042524760.product-check[checkbox] @0,0 0x0 «on»
+↕ label @311,5055 30x22 «منتج جاهز»
+↕ button.product_image_btn[button] @316,5110 20x20 «» ico=sicon-image
+↕ button.pin_btn[button] @28,5055 30x30 «» ico=sicon-thumbtack
+↕ div#lang_field_2042524760.rec-ls-field.form-group.tooltip-toggle.trans @28,5103 219x36 «AR» ico=sicon-packed-box
+∅ input#2042524760_en.multi-language-input.form-control.en-language-input[text] @0,0 0x0 «Agarwood oil from Cambodian Koh Kong (sixth of a Tola)» ph=«دهن عود كمبودي كوه كونج ( سدس »
+↕ input#2042524760_ar.multi-language-input.form-control.ar-language-input.store-locale[text] @28,5103 187x36 «دهن عود كمبودي كوه كونج ( سدس تولة )» ph=«منتج جاهز - أدخل اسم المنتج»
+↕ button.btn.rec-ls-toggle[button] @29,5105 56x32 «AR»
+∅ input#lang_field_2042524760_en[radio] @0,0 0x0 «en»
+↕ label @40,5145 108x37 «»
+∅ input#lang_field_2042524760_ar[radio] ✔ @0,0 0x0 «ar»
+↕ label @40,5182 108x36 «»
+↕ input#small_vr_price_13.form-control._parseArabicNumbers[text] @76,5151 139x36 «175» ph=«السعر»
+↕ input#product_quantity_13.form-control.product_quantity._parseArabicNumbers[text] @187,5199 123x36 «13» ph=«كمية غير محدودة»
+↕ button.rec-btn.btn-tiffany.btn-notify[button] @157,5199 30x36 «» ico=sicon-bell-time
+↕ button.btn.btn-tiffany.btn-infinite[button] @126,5199 30x36 «» ico=svg
+∅ input#low_quantity_13.form-control._parseArabicNumbers[text] @0,0 0x0 «» ph=«ادخل اقل قيمة...»
+↕ button.btn.btn-tiffany.btn-icon[button] @28,5199 97x36 «الخيارات والكمية»
+↕ div.vue-treeselect__control @122,5248 219x36 «دهن العود» ico=svg
+∅ div.vue-treeselect__menu-container @28,5284 313x0 «»
+↕ button.btn.btn-tiffany.btn-icon.btn-add-category[button] @28,5248 94x36 «اضف تصنيف»
+↕ button#productOptionsBtn.btn.border-slate.text-slate-800.btn-flat[button] @185,5297 168x40 «بيانات المنتج» ico=sicon-tune-alt
+↕ button.btn.btn-xs.btn-product-delete.dropdown-toggle[button] @16,5297 168x40 «المزيد»
+∅ a.copy-product-link @0,0 0x0 «نسخ رابط المنتج» ico=sicon-link
+∅ a.clone-product @0,0 0x0 «تكرار المنتج» ico=sicon-pages
+∅ a.sales-product @0,0 0x0 «إحصائيات المنتج» ico=sicon-poll
+∅ a.orders-product @0,0 0x0 «استعراض طلبات المنتج» →/orders?product=ZKYgA04nQ8N6MNRxYPlMbmw5jOJvxGDr&filtering=1&product_i ico=sicon-box
+∅ a.orders-product @0,0 0x0 «استعراض تقييمات المنتج» →/feedback?type=products&products=2042524760&encoded=1&product_id=ZKYgA ico=sicon-star
+∅ a @0,0 0x0 «قنوات عرض المنتج» ico=sicon-cloud-download
+∅ a.orders-product @0,0 0x0 «إخفاء المنتج في المتجر» ico=sicon-eye-off
+∅ a @0,0 0x0 «تصدير طلبات المنتج» ico=sicon-cloud-download
+∅ a.dropdown-link.ajax @0,0 0x0 «تصدير بصيغة xlsx» →/export/product-orders?product_id=ZKYgA04nQ8N6MNRxYPlMbmw5jOJvxGDr&typ ico=sicon-cloud-download.position-right
+∅ a.dropdown-link.ajax @0,0 0x0 «تصدير بصيغة csv» →/export/product-orders?product_id=ZKYgA04nQ8N6MNRxYPlMbmw5jOJvxGDr&typ ico=sicon-cloud-download.position-right
+∅ a.delete-product.danger @0,0 0x0 «حذف نهائي» ico=sicon-trash
+↕ button.btn.btn-tiffany.btn-xs.btn-full[button] @16,5337 337x40 «حفظ»
+↕ div#product_conent_30981216.product-box @15,5393 339x336 «منتج جاهز AR ر.س الخيارات والكمية دهن العود اضف تصنيف بيانات المنتج ال» ico=sicon-image
+↕ div.thumb-mask @257,5454 84x84 «»
+↕ img#product_image_30981216 @258,5455 82x82 «»
+∅ input#product_30981216.product-check[checkbox] @0,0 0x0 «on»
+↕ label @311,5406 30x22 «منتج جاهز»
+↕ button.product_image_btn[button] @316,5461 20x20 «» ico=sicon-image
+↕ button.pin_btn[button] @28,5406 30x30 «» ico=sicon-thumbtack
+… و293 عنصر زيادة (ارفع #حد)
+
+===== تكرارات =====
+div.input-group ×60 — 219x36 — «AR»
+button.btn.btn-tiffany ×60 — 97x36 — «الخيارات والكمية»
+li.rec-checkbox.rec-checkbox--default ×40 — 108x37 — «»
+div.form-group ×40 — 313x36 — «الخيارات والكمية»
+div.options ×40 — 169x40 — «بيانات المنتج»
+div.product-box ×20 — 339x336 — «منتج جاهز AR ر.س الخيارات والكمية أعواد الند اضف تصنيف بيانات المنتج المزيد حفظ»
+form.product-form ×20 — 339x336 — «منتج جاهز AR ر.س الخيارات والكمية أعواد الند اضف تصنيف بيانات المنتج المزيد حفظ»
+div.thumbnail.save-product ×20 — 339x336 — «منتج جاهز AR ر.س الخيارات والكمية أعواد الند اضف تصنيف بيانات المنتج المزيد حفظ»
+div.caption.caption-small ×20 — 337x181 — «منتج جاهز AR ر.س الخيارات والكمية أعواد الند اضف تصنيف»
+div.product-thumb-wrapper ×20 — 337x84 — «منتج جاهز AR ر.س»
+div.thumb ×20 — 84x84 — «منتج جاهز»
+label ×20 — 30x22 — «منتج جاهز»
+div.product-name-type.prfw ×20 — 219x84 — «AR ر.س»
+div.rec-ls-field.form-group ×20 — 219x36 — «AR»
+div.rec-lsc ×20 — 56x32 — «AR»
+button.btn.rec-ls-toggle ×20 — 56x32 — «AR»
+ul.rec-list.rec-list--vertical ×20 — 130x89 — «»
+div.form-group.product-price-small-screen ×20 — 219x36 — «ر.س»
+span.input-group-addon ×20 — 48x36 — «ر.س»
+div.product-fields-wrapper.prfw ×20 — 337x85 — «الخيارات والكمية أعواد الند اضف تصنيف»
+div.input-group.product-quantities ×20 — 313x36 — «الخيارات والكمية»
+div ×20 — 154x36 — «»
+div.form-group.categories ×20 — 313x36 — «أعواد الند اضف تصنيف»
+div.vue-treeselect--custom.vue-treeselect--enhanced-tags ×20 — 313x36 — «أعواد الند»
+div.vue-treeselect__control ×20 — 219x36 — «أعواد الند»
+div.vue-treeselect__value-container ×20 — 182x34 — «أعواد الند»
+div.vue-treeselect__multi-value ×20 — 182x30 — «أعواد الند»
+div.input-group-btn ×20 — 93x36 — «اضف تصنيف»
+div.controls-wrapper ×20 — 337x81 — «بيانات المنتج المزيد حفظ»
+div.options-wrapper ×20 — 337x41 — «بيانات المنتج المزيد»
