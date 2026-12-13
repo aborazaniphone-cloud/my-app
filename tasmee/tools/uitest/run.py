@@ -8,6 +8,8 @@ puts it in the listening state, and the engine's events are fed by hand, so ever
          and the phone's back button. Run once with the running text and once with the printed pages.
   rules  the tracking rules of a chosen passage (late engine, missed words, jumps, withdrawn and owed words…).
   tools  plan, linking drill, summaries, similar verses and their quiz, backup, typing mode.
+  qari   the reciter answers a mistake: the word before and the right word, cut by the word timings; a jump,
+         the six verses Quran.com splits differently, the three «عند الخطأ» choices, the download question.
 
   python3 run.py            all
   python3 run.py flow       one group
@@ -42,7 +44,22 @@ audioDownload(){},audioSaved(){return false},backupSave(n,j){window.__saved={n,j
 SEL = {"t": "sura", "s": 67, "a1": 1, "a2": 30, "p1": 1, "p2": 1, "j": 30, "m": "hide", "cue": False, "prev": True}
 
 
-async def page(p, sel=None, scheme="light"):
+# the reciter's side, simulated: word timings for any surah (verse a starts at (a-1)×100 s, word n lasts 480 ms),
+# playback that starts at once and ends after __playMs, and downloads that are only recorded
+QNATIVE = """window.__plays=[];window.__dls=[];window.__savedAudio={};window.__playMs=40;
+TasmeeNative.fetchText=(url,id)=>{const m=url.match(/reciters[/](\\d+)[/]audio_files[?]chapter=(\\d+)/);
+  if(!m){setTimeout(()=>__fetched(id,false,'no'),5);return}
+  const s=+m[2],vt=[];for(let a=1;a<=300;a++){const sg=[];for(let n=1;n<=40;n++)sg.push([n,(a-1)*100000+(n-1)*500,(a-1)*100000+n*500-20]);vt.push({verse_key:s+':'+a,timestamp_from:(a-1)*100000,timestamp_to:(a-1)*100000+20000,segments:sg})}
+  setTimeout(()=>__fetched(id,true,JSON.stringify({audio_files:[{audio_url:'https://download.quranicaudio.com/qdc/test/'+m[1]+'/'+s+'.mp3',verse_timings:vt}]})),5)};
+TasmeeNative.audioSaved=u=>!!__savedAudio[u];TasmeeNative.audioDownload=(u,id)=>{__dls.push(u)};
+TasmeeNative.playAudio=(u,f,t,id)=>{__plays.push([u,f,t]);setTimeout(()=>__audio(id,'start','at 0'),5);setTimeout(()=>__audio(id,'end'),__playMs)};
+TasmeeNative.stopAudio=()=>{__plays.push(['stop'])};
+window.__allCalls=[];TasmeeNative.freeMB=()=>20000;TasmeeNative.audioAllStatus=r=>setTimeout(()=>__all('status',{rid:r,n:3,mb:12,running:false}),5);
+TasmeeNative.audioAll=r=>{__allCalls.push('all '+r);setTimeout(()=>__all('progress',{s:1,got:2}),5)};TasmeeNative.audioAllStop=()=>{__allCalls.push('stop');setTimeout(()=>__all('stopped',{done:1,fail:0,got:2}),5)};
+TasmeeNative.audioAllDelete=r=>{__allCalls.push('del '+r)};"""
+
+
+async def page(p, sel=None, scheme="light", extra=""):
     b = await p.chromium.launch()
     ctx = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, color_scheme=scheme, timezone_id="Asia/Riyadh", locale="ar-SA")
     pg = await ctx.new_page()
@@ -50,7 +67,7 @@ async def page(p, sel=None, scheme="light"):
     pg.on("pageerror", lambda e: pg.errs.append(str(e)))
     pg.on("console", lambda m: m.type == "error" and "Failed to load resource" not in m.text and pg.errs.append("console: " + m.text))
     await pg.route("**/qpc/p*.woff2", lambda route: route.fulfill(status=200, body=FONT, headers={"content-type": "font/woff2", "access-control-allow-origin": "*"}))
-    await pg.add_init_script(NATIVE + "if(!sessionStorage.getItem('x')){sessionStorage.setItem('x',1);localStorage.clear();localStorage.setItem('tsm-sel',JSON.stringify(%s))}" % json.dumps(sel or SEL))
+    await pg.add_init_script(NATIVE + extra + "if(!sessionStorage.getItem('x')){sessionStorage.setItem('x',1);localStorage.clear();localStorage.setItem('tsm-sel',JSON.stringify(%s))}" % json.dumps(sel or SEL))
     pg.b = b
     await pg.goto(f"http://127.0.0.1:{PORT}/index.html?test")
     await pg.wait_for_function("window.__t&&!document.getElementById('hRows').hidden", timeout=30000)
@@ -301,10 +318,122 @@ async def tools(p):
     await pg.b.close()
 
 
+async def qari(p):
+    print('== qari')
+    T = lambda a: (a - 1) * 100000
+    base = {'t': 'sura', 's': 2, 'a1': 1, 'a2': 15, 'p1': 1, 'p2': 1, 'j': 30, 'm': 'hide', 'cue': False, 'prev': True, 'view': 'text', 'rec': 10}
+    U = 'https://download.quranicaudio.com/qdc/test/10/2.mp3'
+
+    async def session(sel=None, saved=True, rec=None):
+        pg = await page(p, dict(sel or base, **({'rec': rec} if rec else {})), extra=QNATIVE)
+        if saved: await pg.evaluate("u=>{__savedAudio[u]=true}", U)
+        await pg.evaluate("__t.enterRead()"); await pg.evaluate("__t.fake(false,false)"); await pg.wait_for_timeout(150)
+        return pg
+    speaks = lambda pg: pg.evaluate("__nat.filter(x=>x.startsWith('speak'))")
+    played = lambda pg: pg.evaluate("__plays.filter(x=>x[0]!=='stop')")
+
+    # the settings: three choices, the reciter by default
+    pg = await session()
+    check('«عند الخطأ» in settings', await pg.evaluate("[...document.querySelectorAll('#onerr option')].map(o=>o.value).join(',')") == 'qari,letter,off' and await pg.evaluate("document.getElementById('onerr').value") == 'qari')
+    # a wrong word: red at once, the reciter reads the word before and it, the microphone silent meanwhile, no phone voice
+    await pg.evaluate("readAll(1,2);for(let w=1;w<=4;w++)pos(3,w,3,1)")
+    await pg.evaluate("__t.ev({type:'checker',id:'w1',state:'confirmed',errorClass:'wrong_word',timeMs:0,location:{surah:2,ayah:3,word:2},confidence:.8})")
+    r = await pg.evaluate("st(3,2)"); await pg.wait_for_timeout(15); q = await pg.evaluate("__t.qari()")
+    check('wrong word: red at once', r == 'red', r)
+    check('microphone silent while the reciter answers', q['on'] and q['muted'], q)
+    await pg.wait_for_timeout(120)
+    plays = await played(pg)
+    check('the word before and the word, from the saved file', plays == [[U, T(3) - 30, T(3) + 2 * 500 - 20]], plays)
+    q = await pg.evaluate("__t.qari()")
+    check('listening again after, with a short quiet time', not q['on'] and not q['muted'] and q['quiet'], q)
+    check('no phone voice, no «أحسنت»', await speaks(pg) == [], await speaks(pg))
+    check('the next words go on', (await pg.evaluate("pos(3,5,3,2);st(3,5)")) == 'ok')
+    check('counted as a mistake', await pg.evaluate("Object.keys(JSON.parse(localStorage.getItem('tsm-err')||'{}')).length") == 1)
+    # repeating the word after the reciter is not an added word
+    await pg.evaluate("__t.ev({type:'checker',id:'a1',state:'confirmed',errorClass:'added_word',timeMs:0,location:{surah:2,ayah:3,word:2},confidence:.8})")
+    check('repeating after the reciter: no «زدت كلمة»', 'زدت' not in await pg.evaluate("__t.live()"), await pg.evaluate("__t.live()"))
+    # a jump of whole verses: stopped and asked; the reciter reads the last word of verse 10, then the first of 11
+    await pg.evaluate("__plays.length=0;for(let a=3;a<=10;a++)for(let w=1;w<=NW(2,a);w++)pos(a,w,3,1)")
+    n10 = await pg.evaluate("NW(2,10)")
+    await pg.wait_for_timeout(1600)
+    await pg.evaluate("pos(13,1,13,1);pos(13,2,13,1)")
+    await pg.wait_for_timeout(150)
+    a = await pg.evaluate("__t.ask()"); plays = await played(pg)
+    check('a jump: stopped and asked', a['shown'] and 'ارجع إلى آية ١١' in a['t'] and await pg.evaluate("st(11,1)") == 'hidden+letter', a)
+    check('a jump: the end of verse 10, then verse 11', plays == [[U, T(10) + (n10 - 1) * 500 - 30, T(10) + n10 * 500 - 20], [U, T(11) - 30, T(11) + 480]], plays)
+    check('a jump: no phone voice', await speaks(pg) == [], await speaks(pg))
+    # back where he left: on, with no spoken «أحسنت»
+    await pg.evaluate("pos(11,1,11,1);pos(11,2,11,1)")
+    check('back where he left: goes on silently', await pg.evaluate("st(11,2)") == 'ok' and not (await pg.evaluate("__t.ask()"))['shown'] and await speaks(pg) == [], [await pg.evaluate("st(11,2)"), await speaks(pg)])
+    # the six verses Quran.com splits differently: «بعد ما» is one word there
+    r = await pg.evaluate("[__t.ranges(2,181,4),__t.ranges(2,181,5),__t.ranges(2,181,1)]")
+    check('2:181 «ما» inside «بعدما»', r[0] == [[T(181) + 1000, T(181) + 1480]], r[0])
+    check('2:181 the word after it', r[1] == [[T(181) + 1000, T(181) + 1980]], r[1])
+    check('2:181 first word: the end of 2:180 then it', r[2] == [[T(180) + 39 * 500 - 500 + 0, T(180) + 39 * 500 - 20 + 0]] or len(r[2]) == 2, r[2])
+    # stopping while the reciter answers
+    await pg.wait_for_timeout(1600)
+    await pg.evaluate("__playMs=3000;__t.ev({type:'checker',id:'w2',state:'confirmed',errorClass:'wrong_word',timeMs:0,location:{surah:2,ayah:11,word:2},confidence:.8})")
+    await pg.wait_for_timeout(60); on = (await pg.evaluate("__t.qari()"))['on']
+    await pg.evaluate("__t.stop()"); await pg.wait_for_timeout(200)
+    q = await pg.evaluate("__t.qari()")
+    check('stopping silences the reciter', on and not q['on'] and not q['live'] and not q['muted'], (on, q))
+    check('no page errors', not pg.errs, pg.errs)
+    await pg.b.close()
+
+    # «اسم أول حرف» and «بدون صوت»: as before, even with the reciter's audio on the phone
+    for mode, spoken in (('letter', True), ('off', False)):
+        pg = await session(dict(base, err=mode))
+        await pg.evaluate("readAll(1,2);for(let w=1;w<=5;w++)pos(3,w,3,1);__t.ev({type:'checker',id:'w',state:'confirmed',errorClass:'wrong_word',location:{surah:2,ayah:3,word:4}})")
+        await pg.wait_for_timeout(100)
+        sp = await speaks(pg); pl = await played(pg)
+        check('«%s»: the word hidden with its letter, no reciter' % mode, await pg.evaluate("st(3,4)") == 'hidden+letter' and not pl, pl)
+        check('«%s»: phone voice %s' % (mode, 'on' if spoken else 'off'), bool(sp) == spoken, sp)
+        await pg.b.close()
+
+    # not on the phone: a long surah is asked about once («لا» is kept); a short one comes quietly; meanwhile from the internet
+    pg = await session(saved=False)
+    a = await pg.evaluate("__t.ask()")
+    check('long surah: asked with its size', a['shown'] and 'ميقا' in a['t'] and 'البَقَرَة' in a['t'], a)
+    await pg.click('#askN')
+    check('«لا» kept', '10-2' in await pg.evaluate("localStorage.getItem('tsm-nodl')||''"))
+    await pg.evaluate("readAll(1,2);for(let w=1;w<=4;w++)pos(3,w,3,1);__t.ev({type:'checker',id:'w1',state:'confirmed',errorClass:'wrong_word',location:{surah:2,ayah:3,word:2}})")
+    await pg.wait_for_timeout(120)
+    check('not saved: the reciter still answers, from the internet', await played(pg) == [[U, T(3) - 30, T(3) + 980]] and any('from the internet' in x for x in await pg.evaluate("__t.log()")), await played(pg))
+    await pg.evaluate("__t.stop()"); await pg.wait_for_timeout(150)
+    await pg.evaluate("__t.fake(false,false)"); await pg.wait_for_timeout(150)
+    check('not asked again', not (await pg.evaluate("__t.ask()"))['shown'])
+    await pg.b.close()
+    pg = await session(dict(base, s=67, a1=1, a2=30), saved=False)
+    check('short surah: fetched quietly', await pg.evaluate("__dls") == ['https://download.quranicaudio.com/qdc/test/10/67.mp3'] and not (await pg.evaluate("__t.ask()"))['shown'], await pg.evaluate("__dls"))
+    await pg.b.close()
+    # all the surahs of the reciter: size and free space first, a second tap starts, a tap stops; delete asks twice
+    pg = await session()
+    await pg.click('#fSet'); await pg.click('#setTabs [data-s=qari]'); await pg.wait_for_timeout(100)
+    t0 = await pg.text_content('#dlAll')
+    check('download all: size shown', 'الشريم' in t0 and '٩٩٧' in t0 and '٣ من ١١٤' in t0, t0)
+    await pg.click('#dlAll'); t1 = await pg.text_content('#dlAll')
+    check('download all: asks with free space', 'المساحة الفاضية' in t1 and 'مرة ثانية' in t1 and await pg.evaluate("__allCalls") == [], t1)
+    await pg.click('#dlAll'); await pg.wait_for_timeout(60)
+    check('download all: starts, stop offered', await pg.evaluate("__allCalls") == ['all 10'] and 'إيقاف' in await pg.text_content('#dlAll'), await pg.text_content('#dlAll'))
+    await pg.click('#dlAll'); await pg.wait_for_timeout(80)
+    check('download all: stops', 'stop' in await pg.evaluate("__allCalls") and 'نزّل كل السور' in await pg.text_content('#dlAll'), await pg.text_content('#dlAll'))
+    await pg.click('#dlDel'); await pg.click('#dlDel')
+    check('delete asks then deletes', await pg.evaluate("__allCalls")[-1:] == ['del 10'] if False else (await pg.evaluate("__allCalls"))[-1] == 'del 10')
+    check('no page errors (all)', not pg.errs, pg.errs)
+    await pg.b.close()
+    # al-Husary murattal is not exact from the internet: the first letter until the surah is on the phone
+    pg = await session(saved=False, rec=6)
+    await pg.evaluate("readAll(1,2);for(let w=1;w<=4;w++)pos(3,w,3,1);__t.ev({type:'checker',id:'w1',state:'confirmed',errorClass:'wrong_word',location:{surah:2,ayah:3,word:2}})")
+    await pg.wait_for_timeout(100)
+    check('variable bit rate, not saved: the first letter', await pg.evaluate("st(3,2)") == 'hidden+letter' and not await played(pg))
+    check('no page errors (2)', not pg.errs, pg.errs)
+    await pg.b.close()
+
+
 async def main():
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), functools.partial(H, directory=ROOT))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    want = sys.argv[1:] or ["flow", "rules", "tools"]
+    want = sys.argv[1:] or ["flow", "rules", "tools", "qari"]
     async with async_playwright() as p:
         if "flow" in want:
             await flow(p, "text")
@@ -312,6 +441,7 @@ async def main():
             else: print("== flow, mushaf: skipped (no mushaf/layout.json here)")
         if "rules" in want: await rules(p)
         if "tools" in want: await tools(p)
+        if "qari" in want: await qari(p)
     print("ALL OK" if OK else "SOME FAILED")
     sys.exit(0 if OK else 1)
 

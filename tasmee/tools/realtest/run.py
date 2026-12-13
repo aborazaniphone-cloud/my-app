@@ -19,6 +19,11 @@ A chosen passage (the reading view's microphone):
   any-move     67:1–3, a pause, then 36:1–6                → the app follows to Yasin; the first part is saved as its own session
   any-similar  surah 61 from its start (61:1 = 59:1)       → the app says the opening is shared, then opens surah 61
 
+The reciter answers a mistake (the reciter's surah file «on the phone», played as the APK would, timed here):
+  qari-wrong   67:3 with word 2 wrong, a pause while the reciter reads «the word before and the word», then the
+               reader repeats from that word and goes on     → that word red, the reciter heard once with the right
+               range, no first-letter alert, 67:3–5 revealed after it
+
 Screenshots (printed pages with their real fonts, and the screens during a take) are printed in the log as base64
 JPEG lines «IMG name i/n data», because that is the only output this project's development setup can read back.
 Writes realtest.md (also to the job summary) and realtest.json. Exits non-zero when a case fails.
@@ -48,6 +53,7 @@ class Chapter:
 
     def __init__(self, s):
         d = get_json(f"https://api.qurancdn.com/api/qdc/audio/reciters/{RECITER}/audio_files?chapter={s}&segments=true")
+        self.raw = d
         af = d["audio_files"][0]
         self.t = {}
         for v in af["verse_timings"]:
@@ -96,6 +102,10 @@ def build_cases():
     if want("any-turn"): c["any-turn"] = S + ch(67).verses(11, 14) + TAIL
     if want("any-move"): c["any-move"] = S + ch(67).verses(1, 3) + sil(1800) + ch(36).verses(1, 6) + TAIL
     if want("any-similar"): c["any-similar"] = S + ch(61).cut(0, ch(61).t[4]["to"]) + TAIL
+    if want("qari-wrong"):
+        k = ch(67); w2, w3, r2 = k.seg(3, 2), k.seg(3, 3), k.seg(5, 2)
+        c["qari-wrong"] = (S + k.verses(1, 2) + k.cut(k.t[3]["from"], w2[1]) + k.cut(r2[1], r2[2]) + k.cut(w2[2], w3[2])
+                           + sil(4500) + k.cut(w2[1], k.t[3]["to"]) + k.verses(4, 5) + TAIL)
     out = {}
     for k, data in c.items():
         if not want(k): continue
@@ -137,10 +147,16 @@ class H(http.server.SimpleHTTPRequestHandler):
                       ".wasm": "application/wasm", ".json": "application/json", ".onnx": "application/octet-stream", ".woff2": "font/woff2"}
 
 
-def init_script(sel, extra=""):
+# the reciter's side as the APK has it once the surah is on the phone: real word timings, playback timed to the range
+QARI = """window.__plays=[];TasmeeNative.audioSaved=()=>true;TasmeeNative.audioDownload=()=>{};
+TasmeeNative.fetchText=(url,id)=>{const m=url.match(/chapter=(\\d+)/),j=m&&window.__TIM&&__TIM[m[1]];setTimeout(()=>__fetched(id,!!j,j?JSON.stringify(j):'no'),5)};
+TasmeeNative.playAudio=(u,f,t,id)=>{__plays.push([u,f,t,Math.round(performance.now())]);setTimeout(()=>__audio(id,'start','at 0'),60);setTimeout(()=>__audio(id,'end'),60+t-f)};"""
+
+
+def init_script(sel, extra="", after=""):
     return extra + """window.__nat=[];window.TasmeeNative={start(){},stop(){},version(){return 'test'},checkUpdate(){},speak(t){__nat.push('speak '+t)},fetchText(){},playAudio(){},stopAudio(){},
 copy(){},listenOnce(){},keepAwake(){},share(){},audioSaved(){return false},audioDownload(){},qpcCount(){return 0},qpcAll(){},bars(){}};
-localStorage.clear();localStorage.setItem('tsm-sel',JSON.stringify(%s));""" % json.dumps(sel) + ("localStorage.setItem('tsm-voice','1');" if extra == "" and sel.get("warm") else "")
+localStorage.clear();localStorage.setItem('tsm-sel',JSON.stringify(%s));""" % json.dumps(sel) + ("localStorage.setItem('tsm-voice','1');" if extra == "" and sel.get("warm") else "") + after
 
 
 def emit_image(name, data):
@@ -161,13 +177,17 @@ def run_case(pw, name, wav, secs):
     sel = {"t": "sura", "s": 1 if anymode else 67, "a1": 1, "a2": 7 if anymode else 5, "p1": 1, "p2": 1, "j": 29, "m": "hide", "cue": False, "prev": False, "view": "mushaf" if mushaf else "text"}
     warm = name == "any-turn"  # as on a phone that has used the voice before: the engine is made ready in the background
     if warm: sel["warm"] = 1
+    after = ""
+    if name.startswith("qari"):
+        sel["rec"] = RECITER; sel["err"] = "qari"
+        after = "window.__TIM={67:%s};" % json.dumps(ch(67).raw) + QARI
     b = pw.chromium.launch(args=["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
                                  f"--use-file-for-fake-audio-capture={wav}%noloop", "--autoplay-policy=no-user-gesture-required"])
     ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, timezone_id="Asia/Riyadh", locale="ar-SA")
     pg = ctx.new_page()
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
-    pg.add_init_script(init_script(sel))
+    pg.add_init_script(init_script(sel, after=after))
     pg.goto(f"http://127.0.0.1:{PORT}/index.html?test")
     pg.wait_for_function("window.__t&&!document.getElementById('hRows').hidden", timeout=60000)
     if warm: pg.wait_for_function("__t.log().some(l=>l.includes('engine prewarmed'))", timeout=180000)
@@ -190,7 +210,7 @@ def run_case(pw, name, wav, secs):
         pg.wait_for_timeout(int(secs * 1000) + 4000)
     if name in ("any-mid", "any-turn", "clean", "wrong"): shot(pg, name + "-end")
     r = pg.evaluate("""()=>{const W=__t.W();return {st:W.map(w=>w.st),sk:W.map(w=>!!w.sk),keys:W.map(w=>w.s+':'+w.a+':'+(w.wi+1)),words:W.map(w=>w.s+':'+w.a+':'+(w.wi+1)+' '+w.t),
-        ask:__t.ask(),live:__t.live(),log:__t.log(),sel:__t.sel(),view:__t.view(),any:__t.any(),take:__t.take(),sub:document.getElementById('hSub').textContent,
+        ask:__t.ask(),live:__t.live(),log:__t.log(),plays:window.__plays||[],nat:window.__nat||[],sel:__t.sel(),view:__t.view(),any:__t.any(),take:__t.take(),sub:document.getElementById('hSub').textContent,
         qpg:[...document.querySelectorAll('.qpg')].map(e=>e.dataset.p+(e.classList.contains('ok')?'':'?'))}}""")
     # stop: the summary of the take
     try:
@@ -232,6 +252,15 @@ def verdict(name, r):
         need(len(after) <= 3 and r["ask"]["shown"], "did not stop at the skipped verse")
     elif name == "wrong":
         i = idx["67:3:2"]; need(st[i] in (2, 3) or r["sk"][i], "the wrong word was not flagged")
+    elif name == "qari-wrong":
+        k = ch(67); want = [k.seg(3, 1)[1] - 30, k.seg(3, 2)[2]]
+        plays = [p[1:3] for p in r["plays"]]
+        notes += f", reciter {plays} (want {want})"
+        need(st[idx["67:3:2"]] == 3, "the wrong word is not red")
+        need(len(plays) == 1 and abs(plays[0][0] - want[0]) <= 40 and abs(plays[0][1] - want[1]) <= 40, "the reciter did not read the word before and the word once")
+        need(not [x for x in r["nat"] if x.startswith("speak")], f"the phone spoke {r['nat']}")
+        need(all(read(67, a) for a in (4, 5)) and all(st[i] in (1, 3, 4) for i in of(67, 3)), "the reading did not go on after the reciter")
+        need(len(errs) == 1, f"expected one mistake {errs}")
     else:
         sel = r["sel"]
         need(r["view"] == "read", "the page did not open")

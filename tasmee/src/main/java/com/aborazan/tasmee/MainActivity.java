@@ -252,6 +252,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void fetchText(String url, String id) {
             if (url == null || !(url.startsWith("https://api.qurancdn.com/") || url.startsWith("https://api.quran.com/"))) { answer(id, false, "blocked"); return; }
             new Thread(() -> {
+                // a reciter's word timings for a surah: kept on the phone, so the reciter answers without internet
+                java.io.File keep = timFile(url);
+                if (keep != null && keep.isFile()) {
+                    try { answer(id, true, readUtf8(keep)); return; } catch (Exception e) { keep.delete(); }
+                }
                 try {
                     java.net.HttpURLConnection k = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
                     k.setConnectTimeout(15000);
@@ -261,7 +266,9 @@ public class MainActivity extends Activity {
                         byte[] buf = new byte[16384];
                         int n;
                         while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-                        answer(id, true, out.toString("UTF-8"));
+                        String body = out.toString("UTF-8");
+                        if (keep != null && k.getResponseCode() == 200 && body.contains("\"audio_url\"")) saveUtf8(keep, body);
+                        answer(id, true, body);
                     } finally { k.disconnect(); }
                 } catch (Exception e) {
                     answer(id, false, String.valueOf(e.getMessage()));
@@ -311,6 +318,13 @@ public class MainActivity extends Activity {
                 qpcRunning = false;
             }).start();
         }
+        /** «نزّل كل السور»: every surah of one reciter, one after another; answers window.__all(st, json) */
+        @JavascriptInterface public void audioAll(int rid) { allStart(rid); }
+        @JavascriptInterface public void audioAllStop() { allStop = true; }
+        @JavascriptInterface public void audioAllStatus(int rid) { new Thread(() -> allStatus(rid)).start(); }
+        @JavascriptInterface public void audioAllDelete(int rid) { new Thread(() -> { allDelete(rid); allStatus(rid); }).start(); }
+        @JavascriptInterface public long freeMB() { return getFilesDir().getUsableSpace() / 1048576; }
+
         @JavascriptInterface public void audioRemove(String url) { if (url != null) { java.io.File f = audioFile(url); f.delete(); new java.io.File(f.getPath() + ".idx").delete(); } }
 
         /** share a summary as text (WhatsApp, Telegram…) */
@@ -491,15 +505,41 @@ public class MainActivity extends Activity {
         return host != null && (host.endsWith("quranicaudio.com") || host.equals("everyayah.com"));
     }
 
-    java.io.File audioFile(String url) {
-        String name;
+    private static String sha1(String s) {
         try {
             java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-1");
             StringBuilder hex = new StringBuilder();
-            for (byte b : md.digest(url.getBytes("UTF-8"))) hex.append(String.format("%02x", b));
-            name = hex.toString();
-        } catch (Exception e) { name = String.valueOf(url.hashCode()); }
-        return new java.io.File(new java.io.File(getFilesDir(), "audio"), name + ".mp3");
+            for (byte b : md.digest(s.getBytes("UTF-8"))) hex.append(String.format("%02x", b));
+            return hex.toString();
+        } catch (Exception e) { return String.valueOf(s.hashCode()); }
+    }
+
+    java.io.File audioFile(String url) {
+        return new java.io.File(new java.io.File(getFilesDir(), "audio"), sha1(url) + ".mp3");
+    }
+
+    /** where a surah's word timings (Quran.com, one reciter) are kept; null for any other request */
+    private java.io.File timFile(String url) {
+        if (!url.startsWith("https://api.qurancdn.com/api/qdc/audio/reciters/") || !url.contains("segments=true")) return null;
+        return new java.io.File(new java.io.File(getFilesDir(), "tim"), sha1(url) + ".json");
+    }
+
+    private static String readUtf8(java.io.File f) throws IOException {
+        try (java.io.FileInputStream in = new java.io.FileInputStream(f); java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            return out.toString("UTF-8");
+        }
+    }
+
+    private static void saveUtf8(java.io.File f, String text) {
+        java.io.File tmp = new java.io.File(f.getPath() + ".part");
+        try {
+            f.getParentFile().mkdirs();
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(tmp)) { o.write(text.getBytes("UTF-8")); }
+            if (!tmp.renameTo(f)) tmp.delete();
+        } catch (Exception e) { tmp.delete(); }
     }
 
     private void downloadAudio(String url, String id) {
@@ -526,12 +566,110 @@ public class MainActivity extends Activity {
                 } finally { k.disconnect(); }
                 if (total > 0 && done != total) throw new Exception("incomplete");
                 if (!tmp.renameTo(out)) throw new Exception("move");
+                Mp3Index.of(out); // indexed now, so the reciter's first answer from it starts at once
                 dl(id, "done", String.valueOf(done));
             } catch (Exception e) {
                 tmp.delete();
                 dl(id, "err", String.valueOf(e.getMessage()));
             }
         }).start();
+    }
+
+    /* ---------- all the surahs of one reciter ---------- */
+
+    private volatile boolean allRunning = false, allStop = false;
+
+    private static String timUrl(int rid, int s) {
+        return "https://api.qurancdn.com/api/qdc/audio/reciters/" + rid + "/audio_files?chapter=" + s + "&segments=true";
+    }
+
+    /** the surah file's address, from the kept word timings (fetched and kept when missing and fetch is true) */
+    private String surahUrl(int rid, int s, boolean fetch) throws Exception {
+        String url = timUrl(rid, s);
+        java.io.File keep = timFile(url);
+        String body = null;
+        if (keep.isFile()) body = readUtf8(keep);
+        else if (fetch) {
+            java.net.HttpURLConnection k = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+            k.setConnectTimeout(15000);
+            k.setReadTimeout(30000);
+            k.setRequestProperty("Accept", "application/json");
+            try (java.io.InputStream in = k.getInputStream()) { body = readAll(in); } finally { k.disconnect(); }
+            if (body.contains("\"audio_url\"")) saveUtf8(keep, body);
+        }
+        if (body == null) return null;
+        return new JSONObject(body).getJSONArray("audio_files").getJSONObject(0).getString("audio_url");
+    }
+
+    private void allEvent(String st, JSONObject o) { js("window.__all&&window.__all(" + JSONObject.quote(st) + "," + o + ")"); }
+
+    private void allStatus(int rid) {
+        int n = 0; long bytes = 0;
+        for (int s = 1; s <= 114; s++) {
+            try { String u = surahUrl(rid, s, false); if (u != null) { java.io.File f = audioFile(u); if (f.isFile()) { n++; bytes += f.length(); } } } catch (Exception ignored) { }
+        }
+        try { allEvent("status", new JSONObject().put("rid", rid).put("n", n).put("mb", bytes / 1048576).put("running", allRunning)); } catch (Exception ignored) { }
+    }
+
+    private void allDelete(int rid) {
+        for (int s = 1; s <= 114; s++) {
+            try { String u = surahUrl(rid, s, false); if (u != null) { java.io.File f = audioFile(u); f.delete(); new java.io.File(f.getPath() + ".idx").delete(); } } catch (Exception ignored) { }
+        }
+    }
+
+    private void allStart(int rid) {
+        if (allRunning) return;
+        allRunning = true; allStop = false;
+        new Thread(() -> {
+            long got = 0; int done = 0, fail = 0;
+            String err = null;
+            for (int s = 1; s <= 114 && !allStop; s++) {
+                try {
+                    String u = surahUrl(rid, s, true);
+                    if (u == null || !audioHost(u)) throw new Exception("no address");
+                    java.io.File out = audioFile(u);
+                    if (!out.isFile()) {
+                        final int ss = s; final long base = got;
+                        got += fetchFile(u, out, b -> {
+                            try { allEvent("progress", new JSONObject().put("s", ss).put("got", (base + b) / 1048576)); } catch (Exception ignored) { }
+                        });
+                        Mp3Index.of(out);
+                    }
+                    done++;
+                    allEvent("surah", new JSONObject().put("s", s).put("done", done).put("got", got / 1048576));
+                } catch (Exception e) { fail++; err = String.valueOf(e.getMessage()); if (allStop) break; }
+            }
+            allRunning = false;
+            try { allEvent(allStop ? "stopped" : "end", new JSONObject().put("done", done).put("fail", fail).put("err", err == null ? "" : err).put("got", got / 1048576)); } catch (Exception ignored) { }
+        }).start();
+    }
+
+    interface Progress { void at(long bytes); }
+
+    /** downloads url into out (through a .part file); returns its size. Stops early when «stop» is pressed. */
+    private long fetchFile(String url, java.io.File out, Progress p) throws Exception {
+        java.io.File tmp = new java.io.File(out.getPath() + ".part");
+        out.getParentFile().mkdirs();
+        java.net.HttpURLConnection k = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+        k.setConnectTimeout(20000);
+        k.setReadTimeout(30000);
+        try {
+            if (k.getResponseCode() != 200) throw new Exception("http " + k.getResponseCode());
+            long total = k.getContentLengthLong(), done = 0, last = 0;
+            try (java.io.InputStream in = k.getInputStream(); java.io.FileOutputStream o = new java.io.FileOutputStream(tmp)) {
+                byte[] buf = new byte[65536];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    if (allStop) throw new Exception("stopped");
+                    o.write(buf, 0, n);
+                    done += n;
+                    if (done - last > 1048576) { last = done; p.at(done); }
+                }
+            }
+            if (total > 0 && done != total) throw new Exception("incomplete");
+            if (!tmp.renameTo(out)) throw new Exception("move");
+            return done;
+        } catch (Exception e) { tmp.delete(); throw e; } finally { k.disconnect(); }
     }
 
     private void dl(String id, String st, String v) {
