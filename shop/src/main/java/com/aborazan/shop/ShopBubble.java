@@ -1905,7 +1905,10 @@ public class ShopBubble extends AccessibilityService {
 
     /** The contact name from the owner's pattern: {جروب} {رقم} {اسمه}. */
     static String contactName(android.content.Context c, String group, int n, String own) {
-        String pat = Data.prefs(c).getString("cnPattern", "{جروب} {رقم} {اسمه}");
+        return contactName(c, group, n, own, Data.prefs(c).getString("cnPattern", "{جروب} {رقم} {اسمه}"));
+    }
+
+    static String contactName(android.content.Context c, String group, int n, String own, String pat) {
         if (pat.trim().isEmpty()) pat = "{جروب} {رقم} {اسمه}";
         String s = pat.replace("{جروب}", group).replace("{رقم}", String.valueOf(n)).replace("{اسمه}", own == null ? "" : own);
         s = s.replaceAll("\\s+", " ").replaceAll("^[\\s\\-–|•]+|[\\s\\-–|•]+$", "").trim();
@@ -2039,10 +2042,15 @@ public class ShopBubble extends AccessibilityService {
         paintBubble();
         ArrayList<String> nums = new ArrayList<>(mNums.keySet());
         java.util.HashMap<String, String> owns = new java.util.HashMap<>(mNums);
-        int start = Data.prefs(this).getInt("cn:" + mGroup, 0) + 1;
-        String exName = contactName(this, mGroup, start, owns.getOrDefault(nums.isEmpty() ? "" : nums.get(0), ""));
         Journal.w(this, "📇 لقيت " + nums.size() + " رقم غير محفوظ في «" + mGroup + "»");
         if (nums.isEmpty()) { toast("ما لقيت أرقام غير محفوظة — كلهم عندك"); return; }
+        int start = Data.prefs(this).getInt("cn:" + mGroup, 0) + 1;
+        String sampleOwn = "";
+        for (String n : nums) { String o = owns.get(n); if (o != null && !o.isEmpty()) { sampleOwn = o; break; } }
+        String own = sampleOwn;
+        int withName = 0;
+        for (String n : nums) { String o = owns.get(n); if (o != null && !o.isEmpty()) withName++; }
+
         DisplayMetrics dm = getResources().getDisplayMetrics();
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -2051,19 +2059,65 @@ public class ShopBubble extends AccessibilityService {
         box.setElevation(px(12));
         box.setPadding(px(14), px(12), px(14), px(12));
         box.addView(tv(this, "📇 لقيت " + nums.size() + " رقم غير محفوظ", 17, INK, true));
-        box.addView(tv(this, "بتنحفظ في جهات الاتصال بأسماء مثل: «" + exName + "»\n(تغيّر طريقة الاسم من متجري ← الإعداد ← 📇)\n"
-                + "عشان يشوفون حالتك لازم هم بعد يكونون حافظين رقمك.", 13, MUTED, false));
+        box.addView(tv(this, withName + " منهم كاتبين اسم لأنفسهم. اكتب طريقة الاسم:", 13, MUTED, false));
+
+        android.widget.EditText pat = new android.widget.EditText(this);
+        pat.setText(Data.prefs(this).getString("cnPattern", "{جروب} {رقم} {اسمه}"));
+        pat.setTextSize(16);
+        pat.setSingleLine(true);
+        pat.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
+        pat.setBackground(round(this, WHITE, 12));
+        pat.setPadding(px(12), px(10), px(12), px(10));
+        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, -2);
+        pp.topMargin = px(8);
+        box.addView(pat, pp);
+
+        LinearLayout chips = new LinearLayout(this);
+        chips.setPadding(0, px(6), 0, 0);
+        for (String[] ch : new String[][]{{"+ جروب", "{جروب}"}, {"+ رقم", "{رقم}"}, {"+ اسمه", "{اسمه}"}, {"مسح", ""}}) {
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, px(38), 1);
+            if (chips.getChildCount() > 0) cp.setMarginStart(px(5));
+            chips.addView(button(this, ch[0], PALE, ch[1].isEmpty() ? RED : INK, v -> {
+                if (ch[1].isEmpty()) { pat.setText(""); return; }
+                int at = Math.max(0, pat.getSelectionStart());
+                String t = pat.getText().toString();
+                String ins = (at > 0 && t.charAt(at - 1) != ' ' ? " " : "") + ch[1] + " ";
+                pat.getText().insert(at, ins);
+            }), cp);
+        }
+        box.addView(chips);
+
+        TextView prev = tv(this, "", 14, GREEN, true);
+        prev.setPadding(0, px(8), 0, 0);
+        box.addView(prev);
+        Runnable upd = () -> prev.setText("مثال: «" + contactName(this, mGroup, start, own, pat.getText().toString()) + "»");
+        upd.run();
+        pat.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            public void afterTextChanged(android.text.Editable s) { upd.run(); }
+        });
+
         LinearLayout r = new LinearLayout(this);
         r.setPadding(0, px(10), 0, 0);
-        r.addView(button(this, "💾 احفظهم", OK, WHITE, v -> { hidePanel(); saveContacts(nums, owns, mGroup); }), new LinearLayout.LayoutParams(0, px(46), 1.4f));
+        String group = mGroup;
+        r.addView(button(this, "💾 احفظهم", OK, WHITE, v -> {
+            String pt = pat.getText().toString().trim();
+            Data.prefs(this).edit().putString("cnPattern", pt.isEmpty() ? "{جروب} {رقم} {اسمه}" : pt).apply();
+            hidePanel();
+            saveContacts(nums, owns, group);
+        }), new LinearLayout.LayoutParams(0, px(46), 1.4f));
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, px(46), 1);
         cp.setMarginStart(px(6));
         r.addView(button(this, "إلغاء", GREEN2, 0xFFF3E9D2, v -> hidePanel()), cp);
         box.addView(r);
-        WindowManager.LayoutParams p = new WindowManager.LayoutParams((int) (dm.widthPixels * 0.9), WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH, PixelFormat.TRANSLUCENT);
-        p.gravity = Gravity.CENTER;
+
+        // focusable, so the keyboard can type in the pattern box; sits high so the keyboard doesn't cover it
+        WindowManager.LayoutParams p = new WindowManager.LayoutParams((int) (dm.widthPixels * 0.92), WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH, PixelFormat.TRANSLUCENT);
+        p.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        p.y = px(70);
+        p.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN;
         hidePanel();
         panel = box;
         try { wm.addView(panel, p); } catch (Exception ex) { panel = null; }
