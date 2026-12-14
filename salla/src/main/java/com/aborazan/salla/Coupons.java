@@ -53,10 +53,13 @@ final class Coupons {
         return a.matches("[\\d.,٠-٩]+") ? a + " ر.س" : a;
     }
 
-    /** One line a coupon: «CODE — 100 ر.س — مفعل — ينتهي …». */
+    /** At the head of a line that starts with a code: the line still runs right to left (the mark is before the bullet, never beside the code). */
+    static final String RTL = "\u200F";
+
+    /** One line a coupon: «CODE — خصم 100 ر.س — مفعل — ينتهي …» (an Arabic word right after the code keeps the numbers in their place). */
     static String line(JSONObject p) {
         StringBuilder b = new StringBuilder(p.optString("c").isEmpty() ? "(بدون رمز)" : p.optString("c"));
-        if (!p.optString("a").isEmpty()) b.append(" — ").append(amount(p));
+        if (!p.optString("a").isEmpty()) b.append(" — خصم ").append(amount(p));
         b.append(" — ").append(state(p));
         String e = p.optString("e").trim();
         if (!e.isEmpty() && !e.equals("-") && !e.contains("بدون")) b.append(" — ينتهي ").append(e);

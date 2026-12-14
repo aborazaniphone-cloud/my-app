@@ -2132,14 +2132,14 @@ public class SallaWebActivity extends Activity {
         t.append("\n✅ انحذف: ").append(gone.size()).append(" من ").append(targets.length());
         if (!stay.isEmpty()) {
             t.append("\n⛔ ما انحذف: ").append(stay.size());
-            for (int k = 0; k < stay.size() && k < 40; k++) t.append("\n• ").append(stay.get(k));
+            for (int k = 0; k < stay.size() && k < 40; k++) t.append("\n").append(Coupons.RTL).append("• ").append(stay.get(k));
             if (stay.size() > 40) t.append("\n… و").append(stay.size() - 40).append(" غيرها");
         }
         if (left >= 0) t.append("\n\n🎁 الباقي في المتجر الحين: ").append(left).append(" كوبون").append(after != null && after.length() > 0 ? " (" + Coupons.statesLine(after) + ")" : "");
         else t.append("\n\n(الأرقام حسب اللي قالته سلة وقت الحذف — افتح «الكوبونات» واقرأها من جديد للتأكد)");
         if (!gone.isEmpty()) {
             t.append("\n\nاللي انحذف:");
-            for (int k = 0; k < gone.size() && k < 80; k++) t.append("\n• ").append(gone.get(k));
+            for (int k = 0; k < gone.size() && k < 80; k++) t.append("\n").append(Coupons.RTL).append("• ").append(gone.get(k));
             if (gone.size() > 80) t.append("\n… و").append(gone.size() - 80).append(" غيرها");
         }
         // (the log gets the counts only: the codes stay on the phone)

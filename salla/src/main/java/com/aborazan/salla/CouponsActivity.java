@@ -141,6 +141,7 @@ public class CouponsActivity extends Activity {
             JSONObject p = rows.optJSONObject(k);
             CheckBox cb = new CheckBox(this);
             cb.setText(p == null ? "" : Coupons.line(p));
+            cb.setTextDirection(View.TEXT_DIRECTION_RTL);   // a line starts with a Latin code: still read right to left
             cb.setTextSize(14);
             cb.setTextColor(INK);
             cb.setTypeface(font(this, false));
@@ -179,7 +180,7 @@ public class CouponsActivity extends Activity {
 
     private void showAll() {
         StringBuilder t = new StringBuilder("🎁 " + rows.length() + " كوبون — 🏪 " + Stores.activeName(this) + "\n" + Coupons.statesLine(rows) + "\n\n");
-        for (int k = 0; k < rows.length(); k++) { JSONObject p = rows.optJSONObject(k); if (p != null) t.append("• ").append(Coupons.line(p)).append('\n'); }
+        for (int k = 0; k < rows.length(); k++) { JSONObject p = rows.optJSONObject(k); if (p != null) t.append(Coupons.RTL).append("• ").append(Coupons.line(p)).append('\n'); }
         ResultActivity.show(this, "🎁 الكوبونات", t.toString());
     }
 
@@ -259,13 +260,13 @@ public class CouponsActivity extends Activity {
         int listed = 0;
         for (int k = 0; k < n && listed < 40; k++) {
             JSONObject p = rows.optJSONObject(k);
-            if (p != null && del.contains(p.optString("c") + "|" + p.optString("id"))) { m.append("• ").append(p.optString("c")).append(" — ").append(Coupons.state(p)).append('\n'); listed++; }
+            if (p != null && del.contains(p.optString("c") + "|" + p.optString("id"))) { m.append(Coupons.RTL).append("• ").append(p.optString("c")).append(" — ").append(Coupons.state(p)).append('\n'); listed++; }
         }
         if (x > 40) m.append("… و").append(x - 40).append(" غيرها\n");
         m.append("\nيبقى (").append(n - x).append(")");
         if (n - x > 0 && n - x <= 15) {
             m.append(":\n");
-            for (int k = 0; k < n; k++) { JSONObject p = rows.optJSONObject(k); if (p != null && !del.contains(p.optString("c") + "|" + p.optString("id"))) m.append("• ").append(p.optString("c")).append(" — ").append(Coupons.state(p)).append('\n'); }
+            for (int k = 0; k < n; k++) { JSONObject p = rows.optJSONObject(k); if (p != null && !del.contains(p.optString("c") + "|" + p.optString("id"))) m.append(Coupons.RTL).append("• ").append(p.optString("c")).append(" — ").append(Coupons.state(p)).append('\n'); }
         } else m.append('\n');
         m.append("\n⚠️ الحذف من سلة نهائي وما يرجع.\nاكتب العدد ").append(x).append(" عشان يبدأ:");
 
@@ -276,6 +277,7 @@ public class CouponsActivity extends Activity {
         box.setPadding(pad, dp(this, 8), pad, 0);
         ScrollView sc = new ScrollView(this);
         TextView msg = tv(this, m.toString(), 14, INK, false);
+        msg.setTextDirection(View.TEXT_DIRECTION_RTL);
         sc.addView(msg);
         box.addView(sc, new LinearLayout.LayoutParams(-1, 0, 1));
         final EditText num = input(this, "", "العدد", false);
