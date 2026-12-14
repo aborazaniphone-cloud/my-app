@@ -101,18 +101,31 @@ stop
 adb shell "run-as $PKG sh -c 'rm -f files/coupons*.json; mkdir -p files/test-pages'"
 for f in "$HERE"/pages/*.html; do adb shell "run-as $PKG sh -c 'cat > files/test-pages/$(basename "$f")'" < "$f"; done
 adb logcat -c
+adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS > /dev/null 2>&1   # (Android 13+: or its question sits over the page and takes the Back key)
 adb shell am start -W -n $PKG/.CouponsActivity > /dev/null; sleep 2
+tasks() { { echo "===== $1"; adb shell dumpsys activity activities | grep -E "^ *\* (Task|Hist)|TaskRecord\{|Hist +#|mResumedActivity|topResumedActivity" | grep -E "salla|Resumed" | cut -c1-200; } >> "$OUT/flow-tasks.txt" 2>&1; }
 tap "اقرأ الكوبونات من سلة"; shot 18-flow-reading 7
-waitfor "قريت كل الكوبونات" 240; shot 19-flow-read 1
+waitfor "قريت كل الكوبونات" 240; shot 19-flow-read 1; tasks "after the read"
 tap "كوبونات أحددها"; tap "☑️ معطل"
 for i in 1 2 3 4 5 6 7 8 9 10 11 12; do swipe $CX $((HT * 8 / 10)) $CX $((HT * 1 / 10)) 120; done
 tap "🗑 احذف"; tap "class:android.widget.EditText"; adb shell input text 9; shot 20-flow-count 0.8
-tap "=احذف"; shot 21-flow-deleting 12
-waitfor "انحذف: " 420; shot 22-flow-report 1
-adb shell input keyevent 4; shot 23-flow-after 2
-adb logcat -d -b crash >> "$OUT/crash-coupons.txt" 2>/dev/null
-adb logcat -d | grep -E "AndroidRuntime|chromium|Console|com.aborazan.salla" | tail -200 > "$OUT/log-flow.txt" 2>/dev/null
+tap "=احذف"; shot 21-flow-deleting 12; tasks "deleting"
+waitfor "اللي انحذف" 420; shot 22-flow-report 1; tasks "the report"
 adb shell "run-as $PKG sh -c 'cat files/coupons*.json'" > "$OUT/flow-coupons.json" 2>/dev/null
+# Back pressed in the middle of a delete: the job must carry on behind and end with a fresh list (the scheduled ones gone)
+adb shell am start -W -n $PKG/.CouponsActivity > /dev/null; shot 23-flow-after 2
+tap "كوبونات أحددها"; tap "☑️ مجدول"
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do swipe $CX $((HT * 8 / 10)) $CX $((HT * 1 / 10)) 120; done
+tap "🗑 احذف"; tap "class:android.widget.EditText"; adb shell input text 9; sleep 1
+tap "=احذف"; sleep 10; adb shell input keyevent 4; shot 24-flow-back-pressed 2; tasks "Back pressed while deleting"
+for i in $(seq 1 40); do
+  adb shell "run-as $PKG sh -c 'cat files/coupons*.json'" > "$OUT/flow-coupons-2.json" 2>/dev/null
+  grep -q '"old":true' "$OUT/flow-coupons-2.json" || break
+  sleep 5
+done
+shot 25-flow-back-end 3; tasks "after the job that had Back pressed"
+adb logcat -d -b crash >> "$OUT/crash-coupons.txt" 2>/dev/null
+adb logcat -d | grep -E "AndroidRuntime: (FATAL|Process|java|\tat)|chromium|com.aborazan.salla" | tail -200 > "$OUT/log-flow.txt" 2>/dev/null
 adb shell "run-as $PKG sh -c 'rm -rf files/test-pages files/coupons*.json'"
 stop; start; sleep 2
 

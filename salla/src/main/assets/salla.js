@@ -4014,17 +4014,28 @@
     var cls = xClass(e).split(/\s+/).filter(Boolean).slice(0, 4).join('.');
     return tg + (e.id ? '#' + e.id : '') + (cls ? '.' + cls : '');
   }
+  // a new coupon's form, not saved yet: a box ticked or a field opened in it changes nothing in the store (its save button stays forbidden, by its words)
+  function xDraftForm(e) {
+    if (!/^\/marketing\/coupons\/new/.test(location.pathname)) return false;
+    for (var n = e; n; n = n.parentNode || n.host || null) { if (n.nodeType == 1 && String(n.tagName).toLowerCase() == 'form-builder') return true; }
+    return false;
+  }
   // '' = fine to press; otherwise why not
   function xSafe(e) {
-    var tg = String(e.tagName || '').toLowerCase();
-    if (/^(input|select|textarea|option|label|form)$/.test(tg)) return 'حقل (' + tg + ')';
+    var tg = String(e.tagName || '').toLowerCase(), draft = xDraftForm(e);
+    if (!draft && /^(input|select|textarea|option|label|form)$/.test(tg)) return 'حقل (' + tg + ')';
+    if (!draft && /^s-(checkbox|toggle|switch|radio)/.test(tg)) return 'حقل يتغيّر بضغطة (' + tg + ')';   // (Salla's own boxes: a press on the whole of one flips it)
     var role = (e.getAttribute && e.getAttribute('role')) || '';
-    if (/switch|checkbox|radio|option|menuitem/.test(role)) return 'role=' + role;
+    if (!draft && /switch|checkbox|radio|option|menuitem/.test(role)) return 'role=' + role;
     if ((e.type == 'submit' || (tg == 'button' && !e.getAttribute('type'))) && (e.form || (e.closest && e.closest('form')))) return 'زر يرسل نموذج';
     var g = function (n) { return (e.getAttribute && e.getAttribute(n)) || ''; };
     var words = [clean(e.innerText), g('aria-label'), g('title'), typeof e.value == 'string' ? e.value : '', xClass(e), e.id || '', g('name'), g('data-action'), g('onclick'), g('href')].join(' ');
     var m = (words + ' ' + String(e.innerHTML || '').slice(0, 600)).match(XDANGER);
-    return m ? 'فيه «' + m[0] + '»' : '';
+    if (m) return 'فيه «' + m[0] + '»';
+    // the save button from inside it (its own tree has no word of it), and in a form not saved yet anything that creates
+    for (var a = e, k = 0; a && k < 8; a = a.parentNode || a.host || null, k++) { if (a.nodeType == 1 && /submit/i.test((a.id || '') + ' ' + xClass(a))) return 'داخل زر الحفظ'; }
+    if (draft && /إنشاء|انشاء|أنشئ|انشئ/.test(words)) return 'فيه «إنشاء»';
+    return '';
   }
   // "css|k" or "text:الكلام|k" (k: which one of the matches, -1 = last) → the matches and the one meant
   function xFind(h) {

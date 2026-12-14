@@ -297,6 +297,7 @@ public class SallaWebActivity extends Activity {
             cpTok = String.valueOf(System.currentTimeMillis());
             startRun();
             note("🗑 حذف " + t.length() + " كوبون — 🏪 " + Stores.activeName(this));
+            Coupons.old(this);     // from here the kept list is not Salla's any more: the read after the job makes a fresh one
             aborted = false; pageRetried = false;
             if (bg) goBack();
             startCoupons("SP.cpDelete(" + t + "," + org.json.JSONObject.quote(cpTok) + ")");
@@ -2124,7 +2125,8 @@ public class SallaWebActivity extends Activity {
         cpVerifying = false;
         if (rows == null) { cpReport(null, -1, "⚠️ ما قدرت أقرأ القائمة بعد الحذف" + (err.isEmpty() ? "" : " (" + err + ")")); return; }
         Coupons.save(this, rows, complete, total);
-        cpReport(rows, rows.length(), complete ? "" : "⚠️ القراءة بعد الحذف ناقصة" + (err.isEmpty() ? "" : ": " + err));
+        // a read that is not whole proves nothing about a coupon it did not show: left is not told then, and only what Salla said it deleted counts
+        cpReport(rows, complete ? rows.length() : -1, complete ? "" : "⚠️ القراءة بعد الحذف ناقصة" + (err.isEmpty() ? "" : ": " + err));
     }
 
     /** after = Salla's list after the job (null = not read: then what the page said as it went). */
@@ -2139,9 +2141,9 @@ public class SallaWebActivity extends Activity {
             org.json.JSONObject t = targets.optJSONObject(k);
             if (t == null) continue;
             String code = t.optString("c");
-            boolean deleted = after != null ? !Coupons.has(after, code, t.optString("id")) : cpOk.contains(code);
+            boolean deleted = after != null ? !Coupons.has(after, code, t.optString("id")) && (left >= 0 || cpOk.contains(code)) : cpOk.contains(code);
             if (deleted) gone.add(code);
-            else stay.add(code + " — " + (cpWhys.containsKey(code) ? cpWhys.get(code) : after != null && cpOk.contains(code) ? "سلة قالت انحذف بس هو باقي في القائمة" : "ما وصله الدور"));
+            else stay.add(code + " — " + (cpWhys.containsKey(code) ? cpWhys.get(code) : after != null && cpOk.contains(code) ? "سلة قالت انحذف بس هو باقي في القائمة" : after != null && left < 0 ? "ما تأكدت منه" : "ما وصله الدور"));
         }
         StringBuilder t = new StringBuilder("🗑 *حذف الكوبونات — " + Stores.activeName(this) + "*\n");
         if (!why.isEmpty()) t.append(why).append('\n');
@@ -2732,6 +2734,12 @@ public class SallaWebActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        // a job going on: Back never cuts it (a page back would stop it in the middle, with no report) — the screen goes behind and the job carries on; ⏹ stops it
+        if (running) {
+            Toast.makeText(this, "الشغل مكمّل في الخلفية — ⏹ يوقفه", Toast.LENGTH_SHORT).show();
+            try { moveTaskToBack(true); } catch (Exception ignored) {}
+            return;
+        }
         if (web != null && web.canGoBack()) web.goBack();
         else super.onBackPressed();
     }

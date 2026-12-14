@@ -38,6 +38,17 @@ final class Coupons {
         } catch (Exception e) { return new JSONObject(); }
     }
 
+    /** A delete has begun: until the list is read again, the one kept here is not Salla's any more (a job cut in the middle leaves no fresh read). */
+    static void old(Context c) {
+        try {
+            JSONObject o = read(c);
+            if (o.length() == 0) return;
+            o.put("old", true);
+            try (FileOutputStream f = new FileOutputStream(file(c))) { f.write(o.toString().getBytes(StandardCharsets.UTF_8)); }
+        } catch (Exception ignored) {}
+    }
+    static boolean isOld(Context c) { return read(c).optBoolean("old"); }
+
     static JSONArray all(Context c) { JSONArray a = read(c).optJSONArray("rows"); return a == null ? new JSONArray() : a; }
     static long at(Context c) { return read(c).optLong("at"); }
     /** Was the last read whole, and of the store open now? */

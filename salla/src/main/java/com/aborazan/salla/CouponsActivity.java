@@ -70,6 +70,7 @@ public class CouponsActivity extends Activity {
         String no = err != null && !err.isEmpty() ? err
                 : never ? "الكوبونات ما انقرت من سلة للحين"
                 : !mine ? "الكوبونات ما انقرت كاملة من هذا المتجر"
+                : Coupons.isOld(this) ? "انحذف من الكوبونات بعد آخر قراءة — لازم تنقرى من جديد"
                 : age > FRESH ? "القراءة قديمة (قبل " + ago(age) + ") — لازم تنقرى من جديد قبل الحذف" : null;
 
         // ---- what was read
