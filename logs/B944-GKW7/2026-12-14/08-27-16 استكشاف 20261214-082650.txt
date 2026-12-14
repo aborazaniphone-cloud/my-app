@@ -1,0 +1,212 @@
+🔭 استكشاف «marketing/coupons» — أمر 20261214-082650 — نسخة 17.77 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/marketing/coupons
+العنوان: سلة | breadcrumb./marketing | breadcrumb./marketing/coupons — عناصر: 639 — نص: 760 حرف — ارتفاع: 3223 — شاشة: 369x634
+أول الصفحة: التسويق كوبون جديد الكوبونات متاحة في باقتك استخدم الكوبونات كأداة تحفيز تشجّع العملاء المترددين على إتمام الشراء وارفع نسبة التحويل في متجرك. اعرف أكثر الكل مفعل معطل منتهي الصلاحية مجدول مكتمل الاستخدام كوبونات الخصم AMANI100 بدون وصف الخصم 100 تاريخ البداية - تاريخ الانتهاء بدون تاريخ انتهاء حالة الكوبون مفعل SARAHSTH11 بدون وصف الخصم 11% تاريخ البداية - تاريخ الانتهاء بدون تاريخ انتهاء حالة الكوبون مفعل NEWW5 بدون وصف الخصم 7% تاريخ البداية - تاريخ الانتهاء بدون تاريخ انتهاء حالة الكوبون مفعل DOJE20 كسرة عودة-13-06-2026-4-46pm الخصم 18% تاريخ البداية - تاريخ الانتهاء بدون تاريخ انتهاء حالة الكوبون مفعل BB200 كسرة عودة-09-06-2026-11-34am الخصم 200 تاريخ البداية - تاريخ الانتهاء بدون تاريخ
+
+===== 1) wait: 3 =====
+انتظرت
+
+===== 2) click: text:كوبون جديد =====
+ضغطت: 👁 s-button#sub-nav-dropdown-0.s-btn.s-btn--white.default.lg @15,15 126x45 «كوبون جديد» ico=hgi-stroke.hgi-add-01
+بعدها — URL نفسه
+ظهر 31 عنصر جديد في 2 صندوق
+--- صندوق جديد 1: 👁 div.drawer__overlay.bg-gray/80.dark:bg-white-300/80 @0,0 369x634 «»
+<div class="drawer__overlay bg-gray/80 dark:bg-white-300/80 " data-aria-hidden="true" aria-hidden="true">
+--- صندوق جديد 2: 👁 div#radix-:rn:.drawer.fixed.main-actions-drawer.drawer--sheet{dialog} @0,369 369x265 «كوبون جديد كوبون خصم اختر كوبون جاهز أو خصِّصه حسب هدفك مجموعة كوبونات» ico=leading-none.hgi-stroke.hgi-cancel-01
+<div role="dialog" id="radix-:rn:" data-state="open" data-vaul-drawer-direction="bottom" data-vaul-drawer data-vaul-delayed-snap-points="false" data-vaul-snap-points="false" data-vaul-custom-container="false" data-vaul-animate="true" class="drawer fixed main-actions-drawer drawer--sheet bottom-0 end-0 lg:max-w-lg" aria-labelledby="radix-:rm:" aria-describedby="radix-:r16:">
+ <h2 id="radix-:rm:" ∅>
+ <p id="radix-:r16:" ∅>
+ <header class="drawer__header">
+  <div data-vaul-drawer-visible="true" data-vaul-handle aria-hidden="true" class="cursor-pointer">
+   <span data-vaul-handle-hitarea aria-hidden="true">
+  <div class="flex flex-col gap-1">
+   <h2 id="radix-:rm:" class="drawer__header__title">
+    "كوبون جديد"
+  <s-button class="w-10 !h-10 s-btn s-btn--white default md outlined rtl h-auto hydrated">
+   #shadow
+    <button class="s-btn__wrapper h-full" role="button" type="button">
+     <span class="s-btn__label text-center">
+      <slot ∅>
+   <s-icon class="hydrated">
+    #shadow
+     <i class="leading-none hgi-stroke hgi-cancel-01">
+ <main class="drawer__slot scrollable scrollable--y ">
+  <s-list-item id="sub-nav-dropdown-0-action-0" class="gap-4 clickable hydrated" role="listitem">
+   #shadow
+    <slot name="start" ∅>
+    <div class="item-inner">
+     <slot ∅>
+    <slot name="end" ∅>
+   <i slot="start" class="text-primary/75 text-2xl font-normal leading-none pt-1 hgi hgi-stroke hgi-coupon-percent">
+   <div class="flex flex-col gap-1">
+    <h4 class="text-primary font-medium text-base">
+     "كوبون خصم"
+    <small class="text-xs text-dark-100">
+     "اختر كوبون جاهز أو خصِّصه حسب هدفك"
+  <s-list-item id="sub-nav-dropdown-0-action-1" class="gap-4 clickable hydrated" role="listitem">
+   #shadow
+    <slot name="start" ∅>
+    <div class="item-inner">
+     <slot ∅>
+    <slot name="end" ∅>
+   <i slot="start" class="text-primary/75 text-2xl font-normal leading-none pt-1 hgi hgi-stroke hgi-coupon-01">
+   <div class="flex flex-col gap-1">
+    <h4 class="text-primary font-medium text-base">
+     "مجموعة كوبونات"
+    <small class="text-xs text-dark-100">
+     "صدِّر أو استورد الكوبونات بضغطة زر"
+  <s-list-item id="sub-nav-dropdown-0-action-2" class="gap-4 clickable hydrated" role="listitem">
+   #shadow
+    <slot name="start" ∅>
+    <div class="item-inner">
+     <slot ∅>
+    <slot name="end" ∅>
+   <i slot="start" class="text-primary/75 text-2xl font-normal leading-none pt-1 sicon-light sicon-light-mahally">
+   <div class="flex flex-col gap-1">
+    <h4 class="text-primary font-medium text-base">
+     "كوبون محلي"
+    <small class="text-xs text-dark-100">
+     "أنشئ كوبونات لعملائك في تطبيق محلي"
+
+===== 3) wait: 2 =====
+انتظرت
+
+===== 4) click: #sub-nav-dropdown-0-action-0 =====
+ضغطت: 👁 s-list-item#sub-nav-dropdown-0-action-0.gap-4.clickable.hydrated{listitem} @0,437 369x66 «كوبون خصم اختر كوبون جاهز أو خصِّصه حسب هدفك» ico=text-primary/75.text-2xl.font-normal
+بعدها — URL https://s.salla.sa/marketing/coupons/new
+ظهر 90 عنصر جديد في 1 صندوق
+--- صندوق جديد 1: 👁 div @0,60 369x2701 «إنشاء كوبون جديد شاهد كيف تُنشئ كوبون خصم يجذب عملاءك ويزيد مبيعاتك! أ» ico=leading-none.hgi.hgi-stroke
+<div>
+ <div class="flex flex-col gap-6 max-w-6xl md:my-8 mx-auto">
+  <h1 class="text-xl text-primary font-semibold text-center">
+   "إنشاء كوبون جديد"
+  <s-panel class="s-panel no-padding overflow-hidden rtl hydrated">
+   #shadow
+    <slot ∅>
+   <s-panel-body class="hydrated">
+    #shadow
+     <slot ∅>
+    <div class="flex flex-col">
+     <div class="flex md:flex-row flex-col justify-between gap-4 p-4 bg-gray-200/50">
+      <article class="flex md:flex-row flex-col items-center gap-4">
+       <div class="flex relative">
+        <s-icon class="text-primary bg-secondary-300 w-16 h-16 aspect-square rounded-full dark:text-gray-200 hydrated">
+         #shadow
+          <i class="leading-none hgi hgi-stroke hgi-coupon-01">
+        <s-icon class="text-primary -ms-4 bg-gray-300 w-16 h-16 aspect-square rounded-full shadow dark:text-gray-200 hydrated">
+         #shadow
+          <i class="leading-none hgi hgi-stroke hgi-video-replay">
+       <div class="flex flex-col gap-3">
+        <h2 class="font-semibold text-xl md:text-start text-center">
+         "شاهد كيف تُنشئ كوبون خصم"
+         <b class="text-primary">
+          "يجذب عملاءك ويزيد مبيعاتك!"
+        <ul class="flex flex-col gap-1 list-disc ms-4">
+         <li class="text-dark-300 text-sm">
+          "أضف شروطك الخاصة لتطبيق الكوبون."
+         <li class="text-dark-300 text-sm">
+          "تمتَّع بتحكُّم كامل ومرونة تامة."
+      <a href="https://www.youtube.com/watch?v=hbisniFlCEg">
+       <div class="flex items-center justify-center bg-gray-300 w-full md:w-[20rem] min-h-[9rem] aspect-video border border-gray-400 shadow">
+        <s-icon class="text-primary bg-secondary w-14 h-14 aspect-square rounded-full leading-none dark:text-gray-200 hydrated">
+         #shadow
+          <i class="leading-none hgi hgi-solid hgi-play">
+     <h2 class="w-full font-medium text-primary text-center p-4">
+      "اختر كوبونًا جاهزًا أو خصِّصه حسب هدفك"
+     <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 p-4">
+      <div role="button" class=" group flex flex-col gap-4 items-center border-2 border-dashed p-4 rounded-lg transition cursor-pointer border-gray-400 " aria-disabled="true">
+       <i class="flex items-center justify-center text-3xl text-primary-500 w-16 h-16 aspect-square rounded-full transition bg-gray-100 t">
+       <div class="flex items-center justify-center flex-col gap-1">
+        <h3 class="font-bold transition group-hover:text-primary">
+         "كوبون لمجموعة عملاء"
+        <p class="text-sm text-center text-gray-600 group-hover:text-primary transition">
+         "أنشئ كوبونًا موجهًا لمجموعة تختارها من عملائك."
+      <div role="button" class=" group flex flex-col gap-4 items-center border-2 border-dashed p-4 rounded-lg transition cursor-pointer border-gray-400 " aria-disabled="true">
+       <i class="flex items-center justify-center text-3xl text-primary-500 w-16 h-16 aspect-square rounded-full transition bg-gray-100 t">
+       <div class="flex items-center justify-center flex-col gap-1">
+…✂ (ارفع الحد)
+
+===== 5) wait: 4 =====
+انتظرت
+
+===== 6) outline =====
+👁 div#main @0,0 369x2859 «التسويق إنشاء كوبون جديد شاهد كيف تُنشئ كوبون خصم يجذب عملاءك ويزيد مب» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+∅ div#header @0,0 0x0 «التسويق» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 header#header-container.header__main @0,0 369x60 «التسويق» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 div.cursor-pointer @248,15 106x30 «التسويق» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 h2.flex.items-center.justify-center.gap-2 @248,15 106x30 «التسويق» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 div#app.coupons @0,60 369x2799 «إنشاء كوبون جديد شاهد كيف تُنشئ كوبون خصم يجذب عملاءك ويزيد مبيعاتك! أ» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ div#page-header-slot @0,60 369x0 «»
+∅ s-tooltip#tooltip.s-tooltip.s-tooltip--feature.rtl.hydrated @0,0 0x0 «»
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+∅ s-modal.h-full.s-modal.s-modal--default.closable{dialog} @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ div @0,0 0x0 «» ⊂
+∅ s-modal-head.hydrated @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ s-button.s-btn.s-btn--transparent.default.sm @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @0,0 0x0 «» ⊂
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ i.leading-none.hgi-stroke.hgi-cancel-01 @0,0 0x0 «» ⊂
+∅ s-modal-body.hydrated @0,0 0x0 «»
+👁 h1.text-xl.text-primary.font-semibold.text-center @0,60 369x28 «إنشاء كوبون جديد»
+👁 s-panel.s-panel.no-padding.overflow-hidden.rtl @0,110 369x2651 «شاهد كيف تُنشئ كوبون خصم يجذب عملاءك ويزيد مبيعاتك! أضف شروطك الخاصة ل» ico=leading-none.hgi.hgi-stroke
+👁 s-panel-body.hydrated @0,110 369x2651 «شاهد كيف تُنشئ كوبون خصم يجذب عملاءك ويزيد مبيعاتك! أضف شروطك الخاصة ل» ico=leading-none.hgi.hgi-stroke
+👁 s-icon.text-primary.bg-secondary-300.w-16.h-16 @177,125 60x60 «»
+👁 s-icon.text-primary.-ms-4.bg-gray-300.w-16 @132,125 60x60 «»
+👁 h2.font-semibold.text-xl.md:text-start.text-center @15,200 339x56 «شاهد كيف تُنشئ كوبون خصم يجذب عملاءك ويزيد مبيعاتك!»
+👁 a @15,325 339x135 «» →https://www.youtube.com/watch?v=hbisniFlCEg ico=leading-none.hgi.hgi-solid
+👁 s-icon.text-primary.bg-secondary.w-14.h-14 @158,366 53x53 «»
+👁 i.leading-none.hgi.hgi-solid.hgi-play @170,377 30x30 «» ⊂
+👁 h2.w-full.font-medium.text-primary.text-center @0,475 369x53 «اختر كوبونًا جاهزًا أو خصِّصه حسب هدفك»
+👁 div.group.flex.flex-col.gap-4{button} @15,542 339x154 «كوبون لمجموعة عملاء أنشئ كوبونًا موجهًا لمجموعة تختارها من عملائك.» ico=flex.items-center.justify-center
+👁 h3.font-bold.transition.group-hover:text-primary @115,634 138x23 «كوبون لمجموعة عملاء»
+↕ div.group.flex.flex-col.gap-4{button} @15,711 339x154 «كوبون طريقة دفع امنح عميلك خصمًا عند استخدام وسيلة دفع محددة.» ico=flex.items-center.justify-center
+↕ h3.font-bold.transition.group-hover:text-primary @131,803 106x23 «كوبون طريقة دفع»
+↕ div.group.flex.flex-col.gap-4{button} @15,881 339x154 «كوبون شحن مجاني أنشئ كوبون خصم يمنح عميلك شحنًا مجانيًا لطلبه.» ico=flex.items-center.justify-center
+↕ h3.font-bold.transition.group-hover:text-primary @127,972 114x23 «كوبون شحن مجاني»
+↕ div.group.flex.flex-col.gap-4{button} @15,1050 339x154 «كوبون دولة محددة وسِّع نطاق مبيعاتك بكوبونات تُخصَّص حسب الدولة.» ico=flex.items-center.justify-center
+↕ h3.font-bold.transition.group-hover:text-primary @126,1142 118x23 «كوبون دولة محددة»
+↕ div.group.flex.flex-col.gap-4{button} @15,1219 339x154 «كوبون العملاء المميزين كافئ عملاءك الذين اشتروا أكثر من مرة بخصم خاص.» ico=flex.items-center.justify-center
+↕ h3.font-bold.transition.group-hover:text-primary @114,1311 141x23 «كوبون العملاء المميزين»
+↕ div.group.flex.flex-col.gap-4{button} @15,1388 339x154 «كوبون منتج محدد قدِّم لعملائك خصمًا على منتجات مختارة من متجرك.» ico=flex.items-center.justify-center
+↕ h3.font-bold.transition.group-hover:text-primary @129,1480 111x23 «كوبون منتج محدد»
+↕ div.group.flex.flex-col.gap-4{button} @15,1558 339x154 «كوبون تصنيف محدد قدِّم لعملائك خصمًا على تصنيفات مختارة من متجرك.» ico=flex.items-center.justify-center
+↕ h3.font-bold.transition.group-hover:text-primary @123,1649 124x23 «كوبون تصنيف محدد»
+↕ div.group.flex.flex-col.gap-4{button} @15,1727 339x154 «كوبون الطلب عبر التطبيق شجِّع العملاء على الشراء من التطبيق بخصم خاص.» ico=flex.items-center.justify-center
+↕ h3.font-bold.transition.group-hover:text-primary @110,1819 150x23 «كوبون الطلب عبر التطبيق»
+↕ div.group.flex.flex-col.gap-4{button} @15,1896 339x154 «كوبون جهة محددة قدِّم خصمًا حصريًا لموظفي جهات أنت تختارها.» ico=flex.items-center.justify-center
+↕ h3.font-bold.transition.group-hover:text-primary @126,1988 117x23 «كوبون جهة محددة»
+↕ div.group.flex.flex-col.gap-4{button} @15,2065 339x154 «كوبون السلة والدفع قدّم كوبونًا يظهر في صفحتي السلة وإتمام الطلب.» ico=flex.items-center.justify-center
+↕ h3.font-bold.transition.group-hover:text-primary @124,2157 121x23 «كوبون السلة والدفع»
+↕ div.group.flex.flex-col.gap-4{button} @15,2234 339x174 «كوبون الطلب القادم شجّع عملاءك على العودة بكوبون يظهر بعد إتمام الطلب.» ico=flex.items-center.justify-center
+↕ h3.font-bold.transition.group-hover:text-primary @124,2326 120x23 «كوبون الطلب القادم»
+↕ div.group.flex.flex-col.gap-4{button} @15,2423 339x154 «كوبون لعميل محدد قدّم خصمًا خاصًا لعميل تختاره.» ico=flex.items-center.justify-center
+↕ h3.font-bold.transition.group-hover:text-primary @125,2515 120x23 «كوبون لعميل محدد»
+↕ div.group.flex.flex-col.gap-4{button} @15,2592 339x154 «كوبون مخصص صمِّم كوبونك وخصِّصه وفقًا لأهداف متجرك.» ico=flex.items-center.justify-center
+↕ h3.font-bold.transition.group-hover:text-primary @137,2684 95x23 «كوبون مخصص»
+∅ div#navigation-rail @0,0 0x0 «»
+∅ div#chat @0,0 0x0 «»
+∅ aside#sidebar @369,0 0x634 «»
+👁 footer#bottom-bar-container @0,537 369x98 «الرئيسية الطلبات المنتجات التقارير» ico=hgi-menu-11.text-2xl.font-normal
+👁 s-click-outside.hydrated @15,552 339x68 «الرئيسية الطلبات المنتجات التقارير» ico=hgi-menu-11.text-2xl.font-normal
+👁 nav#nav-tabs.nav.nav--tabs.!static @15,552 339x68 «الرئيسية الطلبات المنتجات التقارير» ico=hgi-menu-11.text-2xl.font-normal
+👁 button.nav-tab-action.font-normal.text-dark[button] @302,559 53x53 «» ico=hgi-menu-11.text-2xl.font-normal
+👁 a.w-full.h-full.flex.flex-col @242,557 52x58 «الرئيسية» →/ ico=sicon-light.sicon-light-salla.text-xl
+👁 a.w-full.h-full.flex.flex-col @186,557 52x58 «الطلبات» →/orders ico=hgi-stroke.hgi-delivery-box-02.text-xl
+👁 a.w-full.h-full.flex.flex-col @131,557 52x58 «المنتجات» →/products ico=hgi-stroke.hgi-shirt-01.text-xl
+👁 a.w-full.h-full.flex.flex-col @76,557 52x58 «التقارير» →/reports/performance ico=hgi-stroke.hgi-pie-chart.text-xl
+👁 button[button] @15,559 53x53 «» aria=«اسأل أو اطلب من مشمر»
+👁 s-ai-icon.s-ai-icon--solid.hydrated @19,563 45x45 «»
+👁 div.s-ai-icon__bg @-4,541 90x90 «» ⊂
+👁 div.s-ai-icon__sparkle @28,572 27x27 «» ⊂
+∅ div#fab-container @0,0 0x0 «»
+∅ div#root @0,0 0x0 «»
+👁 iframe#intercom-frame @0,0 1x1 «» aria=«Intercom»
+∅ div#intercom-tooltips-container.intercom-namespace @0,2859 369x0 «»
+∅ div#intercom-css-container @0,2859 369x0 «»
+∅ div#intercom-container.intercom-namespace @0,2859 369x0 «»
+∅ div#intercom-modal-container @0,2859 369x0 «»
+
+===== 7) cap: 320 =====
+الحد 320
