@@ -1,4 +1,4 @@
-مساعد الطلبات 17.81 — جهاز B944-GKW7 — كسرة عودة
+⛔ وقف عند «ما قريت إجمالي الطلب» — نسخة 17.81
 
 ===== السجل =====
 🚀 طلب من الواتساب: يزيد البشري + 📦 بوليصة
@@ -22,3 +22,246 @@
 18.7s ✅ المسودة مفتوحة — المجموع 18.7 ثانية
 20.3s تعديل عنوان التوصيل
 20.9s شحن وتوصيل
+23.0s كتب الرمز JDSD7317
+24.0s الاقتراح: JDSD7317 - 7317 المطيرفي - حي الصفا, جدة 23455 - 4
+26.1s العنوان تعبى: المطيرفي / 23455 / 7317 / 4269
+26.7s اختار سمسا - شحن عادي - شحن عادي
+26.7s سعر الشحن من سلة 27
+26.9s حفظ تعديلات العنوان
+27.7s حفظ التعديلات
+30.1s ✅ انحفظ العنوان — المجموع 30.1 ثانية
+31.7s فتح تعديل المنتجات
+32.4s سعر «ميني مستكه»: 450 − شحن 27 − 0 = 423
+33.1s السعر 423 لـ«ميني مستكه»
+33.2s حفظ تعديلات المنتجات
+33.8s حفظ التعديلات
+36.0s ✅ المنتجات
+37.6s ⚠️ ما قدر يقرأ ملخص سعر الطلب (لوحات: 0 — ما فيه «إجمالي السلة») — أكمل
+39.2s تعديل العميل
+39.8s كتب 558448599
+40.5s طلع العميل «يزيد البشري»
+40.5s ضغط على بطاقة العميل
+41.6s اختار العميل — «تغيير العميل» طلع
+42.1s حفظ تعديلات العميل
+42.3s حفظ التعديلات
+44.8s ✅ انحفظ العميل «يزيد البشري» — المجموع 44.8 ثانية
+58.4s ⛔ ما قريت إجمالي الطلب — ما أنشئ الطلب بمبلغ غلط
+58.4s الملخص اللي شفته: الطلبات طلب جديد تعديل الطلب متاحة في باقتك حدّث المنتجات وبيانات العميل وخيارات الشحن والدفع لتلبية احتياجات عميلك عند تغيّرها. اعرف أكثر كل الطلبات 34166 محذو
+58.4s ⛔ وقف عند «ما قريت إجمالي الطلب» — ما انعمل الطلب
+
+
+===== الصفحة =====
+URL https://s.salla.sa/orders/1425146993
+👁 div#main @0 «الطلبات طلب جديد تعديل الطلب متاحة في باقتك حدّث المنتجات وبيانات العم»
+∅ div#header @0 «الطلبات طلب جديد»
+👁 header#header-container @0 «الطلبات طلب جديد»
+👁 h2 @23 «الطلبات»
+👁 s-button#add-new[button] @15 «طلب جديد»
+👁 button#add-new[button]{button} @15 «» ⊂shadow
+👁 div#app @75 «تعديل الطلب متاحة في باقتك حدّث المنتجات وبيانات العميل وخيارات الشحن »
+∅ div#page-header-slot @75 «»
+👁 s-panel @75 «تعديل الطلب متاحة في باقتك حدّث المنتجات وبيانات العميل وخيارات الشحن »
+👁 s-panel-head @75 «تعديل الطلب متاحة في باقتك»
+👁 s-tag @92 «متاحة في باقتك»
+👁 s-button[button] @90 «close» aria=«close»
+👁 button[button]{button} @90 «close» aria=«close» ⊂shadow
+👁 s-panel-body @135 «حدّث المنتجات وبيانات العميل وخيارات الشحن والدفع لتلبية احتياجات عميل»
+👁 s-button[button] @195 «اعرف أكثر»
+∅ s-tooltip#tooltip @0 «»
+👁 button[submit] @257 «كل الطلبات 34166»
+👁 button[submit] @257 «محذوف 65»
+👁 button[submit] @257 «بإنتظار الدفع 0»
+👁 button[submit] @257 «بإنتظار المراجعة 2»
+👁 button[submit] @257 «قيد التنفيذ 0»
+👁 button[submit] @257 «تم التنفيذ 2440»
+👁 button[submit] @257 «جاري التوصيل 362»
+👁 button[submit] @257 «تم التوصيل 16088»
+👁 button[submit] @257 «تم الشحن 12933»
+👁 button[submit] @257 «قيد التجهيز 2»
+👁 button[submit] @257 «ملغي 1106»
+👁 button[submit] @257 «مسترجع 1168»
+👁 button[submit] @257 «قيد الإسترجاع 0»
+👁 button[submit] @257 «طلب عرض سعر 0»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+👁 s-input#resource-search[search] @323 «ابحث»
+👁 input#resource-search[search] @324 «ابحث» ⊂shadow
+👁 s-panel @383 «الإثنين 7 ديسمبر 2026 منذ 7 أيام - #304803338 لمى الصفيان 𝟣𝟢𝟩.𝟫𝟣 »
+👁 s-panel-body @443 «الإثنين 7 ديسمبر 2026 منذ 7 أيام - #304803338 لمى الصفيان 𝟣𝟢𝟩.𝟫𝟣 »
+👁 li{button} @480 «منذ 7 أيام - #304803338 لمى الصفيان 𝟣𝟢𝟩.𝟫𝟣 توصيل إصدار البوليصة ب»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+👁 s-button[button] @573 «إصدار البوليصة»
+👁 s-button[button] @573 «بإنتظار المراجعة»
+👁 s-button[button] @573 «إجراءات الطلب» aria=«إجراءات الطلب»
+👁 button[button]{button} @573 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @673 «منذ 12 أيام - #303572592 فيصل العتيبي 𝟪𝟦.𝟢𝟢 توصيل إصدار البوليصة ب»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @765 «إصدار البوليصة»
+↕ s-button[button] @765 «بإنتظار المراجعة»
+↕ s-button[button] @765 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @765 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @865 «منذ 14 أيام - #303171167 حمد الصعب 𝟦,𝟥𝟣𝟤.𝟢𝟢 توصيل طباعة بوليصة ا»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @957 «طباعة بوليصة الشحن»
+↕ s-button[button] @957 «تم التوصيل»
+↕ s-button[button] @957 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @957 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @1019 «منذ 14 أيام - #303170171 يزيد البشري 𝟦𝟨.𝟢𝟢 توصيل طباعة بوليصة الشح»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @1112 «طباعة بوليصة الشحن»
+↕ s-button[button] @1112 «تم التوصيل»
+↕ s-button[button] @1112 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @1112 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @1211 «منذ 15 أيام - #302726194 محمد القاضي 𝟦𝟨.𝟢𝟢 توصيل طباعة بوليصة الشح»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-76306837 @0 «»
+↕ s-icon @1275 «محمد القاضي» aria=«محمد القاضي»
+↕ s-button[button] @1304 «طباعة بوليصة الشحن»
+↕ s-button[button] @1304 «تم التوصيل»
+↕ s-button[button] @1304 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @1304 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @1404 «منذ 17 أيام - #302435076 أحمد الزهراني 𝟣,𝟢𝟢𝟢.𝟢𝟢 توصيل إصدار البو»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @1496 «إصدار البوليصة»
+↕ s-button[button] @1496 «محذوف»
+↕ s-button[button] @1496 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @1496 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @1558 «منذ 17 أيام - #302432137 أحمد الزهراني 𝟣,𝟢𝟢𝟢.𝟢𝟢 توصيل إصدار البو»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @1651 «إصدار البوليصة»
+↕ s-button[button] @1651 «محذوف»
+↕ s-button[button] @1651 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @1651 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @1750 «منذ 17 أيام - #302218893 أحمد الزهراني عند الاستلام توصيل إصدار البولي»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @1842 «إصدار البوليصة»
+↕ s-button[button] @1842 «محذوف»
+↕ s-button[button] @1842 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @1842 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @1904 «منذ 17 أيام - #302218146 أحمد الزهراني عند الاستلام توصيل إصدار البولي»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @1995 «إصدار البوليصة»
+↕ s-button[button] @1995 «محذوف»
+↕ s-button[button] @1995 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @1995 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @2057 «منذ 17 أيام - #302217361 أحمد الزهراني عند الاستلام توصيل إصدار البولي»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @2148 «إصدار البوليصة»
+↕ s-button[button] @2148 «محذوف»
+↕ s-button[button] @2148 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @2148 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @2210 «منذ 17 أيام - #302213298 أحمد الزهراني 𝟣,𝟢𝟢𝟢.𝟢𝟢 توصيل إصدار البو»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @2303 «إصدار البوليصة»
+↕ s-button[button] @2303 «محذوف»
+↕ s-button[button] @2303 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @2303 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @2365 «منذ 18 أيام - #302208650 أحمد الزهراني 𝟣,𝟢𝟢𝟢.𝟢𝟢 توصيل إصدار البو»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @2458 «إصدار البوليصة»
+↕ s-button[button] @2458 «محذوف»
+↕ s-button[button] @2458 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @2458 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @2519 «منذ 18 أيام - #302207532 أحمد الزهراني 𝟣,𝟢𝟢𝟢.𝟢𝟢 توصيل إصدار البو»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @2612 «إصدار البوليصة»
+↕ s-button[button] @2612 «محذوف»
+↕ s-button[button] @2612 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @2612 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @2674 «منذ 18 أيام - #302195453 مروان محمد 𝟧,𝟢𝟢𝟢.𝟢𝟢 توصيل طباعة بوليصة »
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ s-button[button] @2767 «طباعة بوليصة الشحن»
+↕ s-button[button] @2767 «تم التوصيل»
+↕ s-button[button] @2767 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @2767 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+↕ li{button} @2829 «منذ 18 أيام - #302182976 عبدالرحمن المبارك المبارك 𝟤𝟪.𝟢𝟢 توصيل طبا»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+∅ s-tooltip#mobile-order-customer-1231439259 @0 «»
+↕ s-icon @2892 «عبدالرحمن المبارك المبارك» aria=«عبدالرحمن المبارك المبارك»
+↕ s-button[button] @2921 «طباعة بوليصة الشحن»
+↕ s-button[button] @2921 «تم التوصيل»
+↕ s-button[button] @2921 «إجراءات الطلب» aria=«إجراءات الطلب»
+↕ button[button]{button} @2921 «إجراءات الطلب» aria=«إجراءات الطلب» ⊂shadow
+👁 div#radix-:r3e:{dialog} @0 «- من 15 تفاصيل الطلب الموظف رقم الطلب #306470358 تاريخ الطلب الإثنين ١»
+∅ h2#radix-:r3d: @0 «»
+∅ p#radix-:r3h: @0 «»
+👁 s-panel @83 «تفاصيل الطلب الموظف رقم الطلب #306470358 تاريخ الطلب الإثنين ١٤ ديسمبر»
+👁 s-panel-head @83 «تفاصيل الطلب الموظف»
+👁 h2#:r3i: @103 «تفاصيل الطلب»
+👁 input[text] @98 «وسم»
+👁 s-dropdown @98 «الموظف»
+👁 s-button[button] @98 «الموظف»
+👁 s-panel-body @143 «رقم الطلب #306470358 تاريخ الطلب الإثنين ١٤ ديسمبر ٢٠٢٦، ٠٥:٢٩ م مصدر »
+👁 s-button[button] @173 «رقم الطلب» aria=«رقم الطلب»
+👁 button[button]{button} @173 «رقم الطلب» aria=«رقم الطلب» ⊂shadow
+👁 s-panel @286 «العميل يزيد البشري +966558448599»
+👁 s-panel-head @286 «العميل»
+👁 h2#:r3l: @306 «العميل»
+👁 s-button[button] @301 «تعديل العميل» aria=«تعديل العميل»
+👁 button[button]{button} @301 «تعديل العميل» aria=«تعديل العميل» ⊂shadow
+👁 s-panel-body @346 «يزيد البشري +966558448599»
+👁 div{img} @361 «Avatar» aria=«Avatar» ⊂shadow
+👁 a @361 «يزيد البشري»
+👁 s-button[button] @384 «+966558448599»
+👁 s-button[button] @425 «copy number» aria=«copy number»
+👁 button[button]{button} @425 «copy number» aria=«copy number» ⊂shadow
+👁 s-panel @474 «المنتجات (1) 1 ميني مستكه الكمية: 1 • الوزن: 0.2 كجم 423.00»
+👁 s-panel-head @474 «المنتجات (1)»
+👁 h2#:r3n: @494 «المنتجات (1)»
+👁 s-button[button] @489 «تعديل المنتجات» aria=«تعديل المنتجات»
+👁 button[button]{button} @489 «تعديل المنتجات» aria=«تعديل المنتجات» ⊂shadow
+👁 s-panel-body @534 «1 ميني مستكه الكمية: 1 • الوزن: 0.2 كجم 423.00»
+👁 s-panel @620 «الدفع»
+👁 s-panel-head @620 «الدفع»
+↕ h2#:r3m: @641 «الدفع»
+↕ s-button[button] @635 «تعديل الدفع» aria=«تعديل الدفع»
+↕ button[button]{button} @635 «تعديل الدفع» aria=«تعديل الدفع» ⊂shadow
+↕ h2 @733 «لم يتم اختيار طريقة دفع بعد» ⊂shadow
+↕ s-panel @808 «عنوان التوصيل الصفا، Jeddah JDSD7317 المطيرفي, الصفا, جدة, MQ, SA»
+↕ s-panel-head @808 «عنوان التوصيل»
+↕ h2#:r3o: @829 «عنوان التوصيل»
+↕ s-button[button] @823 «تعديل عنوان التوصيل» aria=«تعديل عنوان التوصيل»
+↕ button[button]{button} @823 «تعديل عنوان التوصيل» aria=«تعديل عنوان التوصيل» ⊂shadow
+↕ s-panel-body @868 «الصفا، Jeddah JDSD7317 المطيرفي, الصفا, جدة, MQ, SA»
+↕ a @883 «الصفا، Jeddah JDSD7317 المطيرفي, الصفا, جدة, MQ, SA» aria=«موقع العميل على الخريطة»
+↕ s-panel @951 «شركة التوصيل قيد الانتظار مجاني سمسا - شحن عادي إصدار البوليصة نوع الش»
+↕ s-panel-head @951 «شركة التوصيل قيد الانتظار»
+↕ h2#:r3p: @971 «شركة التوصيل»
+↕ s-tag @969 «قيد الانتظار»
+↕ s-button[button] @966 «تعديل شركة التوصيل» aria=«تعديل شركة التوصيل»
+↕ button[button]{button} @966 «تعديل شركة التوصيل» aria=«تعديل شركة التوصيل» ⊂shadow
+↕ s-panel-body @1011 «مجاني سمسا - شحن عادي إصدار البوليصة نوع الشحنة بوليصة شحن»
+↕ div{img} @1018 «Avatar» aria=«Avatar» ⊂shadow
+↕ s-button[button] ⛔ @1030 «إصدار البوليصة»
+👁 s-button[button] @584 «إنشاء الطلب»
+👁 s-button[button] @584 «مسح المسودة»
+∅ div#navigation-rail @0 «»
+∅ div#chat @0 «»
+∅ aside#sidebar @0 «»
+👁 footer#bottom-bar-container @535 «الرئيسية الطلبات المنتجات التقارير»
+👁 s-click-outside @550 «الرئيسية الطلبات المنتجات التقارير»
+👁 nav#nav-tabs @550 «الرئيسية الطلبات المنتجات التقارير»
+👁 a @555 «الرئيسية»
+👁 a @555 «الطلبات»
+👁 a @555 «المنتجات»
+👁 a @555 «التقارير»
+∅ div#fab-container @535 «»
+∅ div#root @0 «»
+👁 iframe#intercom-frame @0 «»
+∅ div#intercom-tooltips-container @3118 «»
+∅ div#intercom-css-container @3118 «»
+∅ div#intercom-container @3118 «»
+∅ div#intercom-modal-container @3118 «»
+∅ s-modal{dialog} @0 «تغييرات غير محفوظةإذا غادرت الآن، ستفقد جميع التغييرات غير المحفوظة.مغ»
+∅ s-modal-head @0 «تغييرات غير محفوظة»
+∅ h2 @0 «تغييرات غير محفوظة»
+∅ s-modal-body @0 «إذا غادرت الآن، ستفقد جميع التغييرات غير المحفوظة.»
+∅ s-modal-footer @0 «مغادرةمتابعة التعديل»
+∅ s-button[button] @0 «مغادرة»
+∅ s-button[button] @0 «متابعة التعديل»
+∅ s-modal{dialog} @0 «تغييرات غير محفوظةإذا غادرت الآن، ستفقد جميع التغييرات غير المحفوظة.مغ»
+∅ s-modal-head @0 «تغييرات غير محفوظة»
+∅ h2 @0 «تغييرات غير محفوظة»
+∅ s-modal-body @0 «إذا غادرت الآن، ستفقد جميع التغييرات غير المحفوظة.»
+∅ s-modal-footer @0 «مغادرةمتابعة التعديل»
+∅ s-button[button] @0 «مغادرة»
+∅ s-button[button] @0 «متابعة التعديل»
