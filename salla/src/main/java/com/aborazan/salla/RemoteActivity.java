@@ -23,6 +23,7 @@ import org.json.JSONObject;
  *   #بوليصة_رقم: 305023153 a label for an order already made
  *   #منتجات                the store's products read from Salla's products page (nothing touched)
  *   #كوبونات               the store's coupons read from Salla's coupons page (nothing touched; the codes come back masked)
+ *   #كوبون_تجربة           Salla's new-coupon form filled with a made-up coupon and read back — never saved (to see the form takes it)
  *   #استكشاف: products     a dashboard page opened and read, for building new steps: then, in order, any of
  *       #اضغط: css|k  /  #لمس: css|k   (refused on anything that changes the store)   #حوم: css|k   #مرر: 3   #انتظر: 2
  *       #كم: css   #كود: css|k 6000   #نص: css|k   #شكل: [css]   #تكرارات   #حد: 800
@@ -50,7 +51,7 @@ public class RemoteActivity extends Activity {
             String l = raw.trim();
             if (l.isEmpty()) continue;
             if (!l.startsWith("#")) return true;
-            if (l.matches("#\\s*(دولي|بوليصة_رقم|حذف|قائمة|تتبع|استكشاف)\\s*:.*") || l.matches("#\\s*(منتجات|كوبونات|استكشاف)\\s*")) return true;
+            if (l.matches("#\\s*(دولي|بوليصة_رقم|حذف|قائمة|تتبع|استكشاف)\\s*:.*") || l.matches("#\\s*(منتجات|كوبونات|كوبون_تجربة|استكشاف)\\s*")) return true;
         }
         return false;
     }
@@ -96,7 +97,7 @@ public class RemoteActivity extends Activity {
         int listLim = 0; boolean listLabels = false;
         boolean label = false, wantStatus = false;
         List<String> intl = new ArrayList<>(), sets = new ArrayList<>(), del = new ArrayList<>(), trk = new ArrayList<>();
-        String explore = null; boolean products = false, coupons = false;
+        String explore = null; boolean products = false, coupons = false, couponTry = false;
         JSONArray steps = new JSONArray();
         StringBuilder msg = new StringBuilder();
         for (String raw : all.split("\n")) {
@@ -121,6 +122,7 @@ public class RemoteActivity extends Activity {
                 case "حذف": for (String n : v.split("[\\s,،#]+")) if (n.replaceAll("\\D", "").length() >= 5) del.add(n.replaceAll("\\D", "")); break;
                 case "منتجات": products = true; break;
                 case "كوبونات": coupons = true; break;
+                case "كوبون_تجربة": couponTry = true; break;
                 case "استكشاف": explore = v.isEmpty() ? "products" : v.replaceFirst("^https://s\\.salla\\.sa/", "").replaceFirst("^/+", ""); break;
                 case "اضغط": step(steps, "click", v); break;
                 case "لمس": step(steps, "tap", v); break;
@@ -139,7 +141,7 @@ public class RemoteActivity extends Activity {
         String fMsg = msg.toString().trim();
         // a dashboard page only, and never a link that does something by being opened
         if (explore != null && (!explore.matches("[\\w\\-./?=&%\\[\\]]{1,200}") || explore.contains("..") || explore.matches("(?i).*(logout|signout|delete|destroy|remove).*"))) { say("⛔ صفحة ما تنفتح من هنا: " + explore); done(); return; }
-        boolean work = !fMsg.isEmpty() || !intl.isEmpty() || (labelNo != null && !labelNo.isEmpty()) || !del.isEmpty() || (listSt != null && !listSt.isEmpty()) || !trk.isEmpty() || explore != null || products || coupons;
+        boolean work = !fMsg.isEmpty() || !intl.isEmpty() || (labelNo != null && !labelNo.isEmpty()) || !del.isEmpty() || (listSt != null && !listSt.isEmpty()) || !trk.isEmpty() || explore != null || products || coupons || couponTry;
 
         // the store first (Salla's screen closes and opens again on it)
         String back = null;
@@ -162,7 +164,7 @@ public class RemoteActivity extends Activity {
         final boolean fLabel = label;
         final List<String> fIntl = intl, fDel = del, fTrk = trk;
         final String fList = listSt, fPage = listPage, fExplore = explore;
-        final boolean fProducts = products, fCoupons = coupons; final JSONArray fSteps = steps;
+        final boolean fProducts = products, fCoupons = coupons, fCouponTry = couponTry; final JSONArray fSteps = steps;
         final int fLim = listLim; final boolean fLabels = listLabels;
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
             boolean started;
@@ -178,6 +180,17 @@ public class RemoteActivity extends Activity {
                         .putExtra("bg", Order.prefs(this).getBoolean("floatOn", true) && Bubble.on())
                         .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP | android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
                 say("📦 بدأ يقرأ المنتجات على «" + Stores.activeName(this) + "»");
+                started = true;
+            }
+            else if (fCouponTry) {
+                // a made-up coupon with every condition the app can ask for: filled into Salla's form, read back, never saved
+                java.util.Calendar cal = java.util.Calendar.getInstance();
+                cal.add(java.util.Calendar.DAY_OF_YEAR, 7);
+                String spec = "{\"c\":\"TST" + (100 + new java.util.Random().nextInt(900)) + "\",\"n\":\"تجربة\",\"t\":\"percentage\",\"a\":\"10\",\"exp\":[" + cal.get(java.util.Calendar.YEAR) + "," + (cal.get(java.util.Calendar.MONTH) + 1) + "," + cal.get(java.util.Calendar.DAY_OF_MONTH) + ",23,59],\"lim\":1,\"per\":1,\"min\":100,\"max\":50}";
+                startActivity(new android.content.Intent(this, SallaWebActivity.class).putExtra("couponNew", spec).putExtra("dry", true).putExtra("remoteId", id)
+                        .putExtra("bg", Order.prefs(this).getBoolean("floatOn", true) && Bubble.on())
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP | android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+                say("🧪 بدأ يجرب نموذج الكوبون على «" + Stores.activeName(this) + "» — بدون حفظ");
                 started = true;
             }
             else if (fCoupons) {

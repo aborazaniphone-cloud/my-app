@@ -55,6 +55,41 @@ final class Coupons {
     static boolean complete(Context c) { JSONObject o = read(c); return o.optBoolean("complete") && Stores.active(c).equals(o.optString("store")); }
     static int total(Context c) { return read(c).optInt("total", -1); }
 
+    /** The coupon with this code in a list (Salla takes a code's letters big or small as the same). */
+    static JSONObject find(JSONArray rows, String code) {
+        for (int k = 0; rows != null && code != null && k < rows.length(); k++) {
+            JSONObject p = rows.optJSONObject(k);
+            if (p != null && p.optString("c").trim().equalsIgnoreCase(code.trim())) return p;
+        }
+        return null;
+    }
+
+    private static final String AR = "ابتثجحخدذرزسشصضطظعغفقكلمنهويةىءأإآؤئ";
+    private static final String[] LAT = {"A", "B", "T", "TH", "J", "H", "KH", "D", "TH", "R", "Z", "S", "SH", "S", "D", "T", "Z", "A", "GH", "F", "Q", "K", "L", "M", "N", "H", "O", "Y", "A", "A", "", "A", "E", "A", "O", "E"};
+
+    /** A code's first part from a name: its first word in Latin letters («أحمد العلي» → AHMD), six at most. */
+    static String fromName(String name) {
+        String w = name == null ? "" : name.trim().split("\\s+")[0];
+        StringBuilder b = new StringBuilder();
+        for (int k = 0; k < w.length() && b.length() < 6; k++) {
+            char ch = w.charAt(k);
+            int at = AR.indexOf(ch);
+            if (at >= 0) b.append(LAT[at]);
+            else if ((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9')) b.append(ch);
+            else if (ch >= 'a' && ch <= 'z') b.append(Character.toUpperCase(ch));
+        }
+        return b.length() > 6 ? b.substring(0, 6) : b.toString();
+    }
+
+    /** Letters and digits that are not mistaken for one another when read out or typed. */
+    static String random(int n) {
+        String abc = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+        java.security.SecureRandom r = new java.security.SecureRandom();
+        StringBuilder b = new StringBuilder();
+        for (int k = 0; k < n; k++) b.append(abc.charAt(r.nextInt(abc.length())));
+        return b.toString();
+    }
+
     static boolean active(JSONObject p) { return p != null && ACTIVE.equals(p.optString("st").trim()); }
     static String state(JSONObject p) { String s = p == null ? "" : p.optString("st").trim(); return s.isEmpty() ? "بدون حالة" : s; }
 

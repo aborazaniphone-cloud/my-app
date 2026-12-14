@@ -196,6 +196,7 @@ public class SallaWebActivity extends Activity {
             // 🗑 a delete job: its report anyway (the page answers when it stops; if it doesn't, in 4 s)
             if (a.prodTargets != null) a.root.postDelayed(() -> a.prodReport(null, -1, "⏹ أوقفته قبل ما يخلص"), 4000);
             if (a.cpTargets != null) a.root.postDelayed(() -> a.cpReport(null, -1, "⏹ أوقفته قبل ما يخلص"), 4000);
+            if (a.cpNew != null && !a.cpNewDry) a.root.postDelayed(() -> { if (a.cpNewPressed && !a.cpNewVerifying && !a.cpNewTok.isEmpty()) a.cpNewDone(a.cpNewTok, "{\"pressed\":true}"); else if (!a.cpNewVerifying) a.cpNewEnd(null, false, "⏹ أوقفته قبل الحفظ — ما انضاف شي"); }, 4000);
             a.pendingCoupons = null;
         });
     }
@@ -304,6 +305,41 @@ public class SallaWebActivity extends Activity {
             startCoupons("SP.cpDelete(" + t + "," + org.json.JSONObject.quote(cpTok) + ")");
             return;
         }
+        String cn = i == null ? null : i.getStringExtra("couponNew");
+        if (cn != null) {
+            // ➕ a new coupon, as he saw it in the summary (or, from the chat, a trial that is never saved)
+            i.removeExtra("couponNew");
+            String st = i.getStringExtra("couponStore"); i.removeExtra("couponStore");
+            boolean dry = i.getBooleanExtra("dry", false); i.removeExtra("dry");
+            cpNewRemote = i.getStringExtra("remoteId"); i.removeExtra("remoteId");
+            boolean bg = i.getBooleanExtra("bg", false); i.removeExtra("bg");
+            toolsRun = tl; orderId = 0; pending = null;
+            newRunLog();
+            org.json.JSONObject sp;
+            try { sp = new org.json.JSONObject(cn); } catch (Exception e) { sp = new org.json.JSONObject(); }
+            String no = sp.optString("c").isEmpty() ? "بيانات الكوبون ناقصة" : !dry && (st == null || !st.equals(Stores.active(this))) ? "المتجر المفتوح تغيّر — ما سويت شي" : null;
+            if (no != null) {
+                note("⛔ كوبون جديد: " + no);
+                toolsRun = false;
+                if (!dry) ResultActivity.show(this, "➕ كوبون جديد", "⛔ " + no);
+                return;
+            }
+            cpTargets = null; cpVerifying = false; couponsQuiet = false; couponsScreen = false;
+            cpNew = sp; cpNewDry = dry; cpNewPressed = false; cpNewVerifying = false; cpNewSaid = ""; cpNewCode = sp.optString("c");
+            cpNewRefused = false; cpNewClear = false;
+            // a list read whole a short while ago that has no such code: finding the code after the save then means it is the new one
+            cpNewWasAbsent = Coupons.complete(this) && !Coupons.isOld(this) && System.currentTimeMillis() - Coupons.at(this) < 30 * 60_000L && Coupons.find(Coupons.all(this), cpNewCode) == null;
+            cpNewTok = String.valueOf(System.currentTimeMillis());
+            startRun();
+            note((dry ? "🧪 تجربة نموذج كوبون (بدون حفظ)" : "➕ كوبون جديد " + Coupons.mask(cpNewCode)) + " — 🏪 " + Stores.activeName(this));
+            aborted = false; pageRetried = false;
+            if (bg) goBack();
+            // only what Salla's form takes goes to the page (never his customer's name, number or message)
+            org.json.JSONObject js = new org.json.JSONObject();
+            try { for (String k : new String[]{"c", "n", "t", "a", "exp", "lim", "per", "min", "max"}) js.put(k, sp.opt(k)); if (dry) js.put("n", "تجربة"); } catch (Exception ignored) {}
+            startCoupons(COUPON_NEW, "SP.cpCreate(" + js + "," + org.json.JSONObject.quote(cpNewTok) + "," + dry + ")");
+            return;
+        }
         if (i != null && i.getBooleanExtra("coupons", false)) {
             // 🎁 the store's coupons read whole from Salla's coupons page (nothing touched)
             i.removeExtra("coupons");
@@ -312,7 +348,7 @@ public class SallaWebActivity extends Activity {
             couponsScreen = i.getBooleanExtra("couponsScreen", false); i.removeExtra("couponsScreen");
             toolsRun = tl;
             orderId = 0; pending = null;
-            cpTargets = null; cpVerifying = false;
+            cpTargets = null; cpVerifying = false; cpNew = null; cpNewVerifying = false;
             startRun();
             newRunLog();
             note("🎁 يقرأ الكوبونات — 🏪 " + Stores.activeName(this));
@@ -691,6 +727,8 @@ public class SallaWebActivity extends Activity {
         @JavascriptInterface public void couponsEnd(String json) { runOnUiThread(() -> couponsDone(json)); }
         @JavascriptInterface public void couponDeleted(String tok, String code, String how) { lastSign = System.currentTimeMillis(); runOnUiThread(() -> { if (cpTargets != null && cpTok.equals(tok)) cpOk.add(code); }); }
         @JavascriptInterface public void couponDeleteEnd(String tok, String json) { runOnUiThread(() -> cpDeleteDone(tok, json)); }
+        @JavascriptInterface public void couponNewPressed(String tok, String code) { lastSign = System.currentTimeMillis(); runOnUiThread(() -> { if (cpNew != null && cpNewTok.equals(tok)) { cpNewPressed = true; if (code != null && !code.isEmpty()) cpNewCode = code; Coupons.old(SallaWebActivity.this); } }); }
+        @JavascriptInterface public void couponNewEnd(String tok, String json) { runOnUiThread(() -> cpNewDone(tok, json)); }
         @JavascriptInterface public void exploreEnd(String text) { runOnUiThread(() -> exploreDone(text)); }
         @JavascriptInterface public void healDone(String step, String sel, String result) { lastSign = System.currentTimeMillis(); runOnUiThread(() -> healed(step, sel, result)); }
         @JavascriptInterface public void trackAt(String tok, String no) { lastSign = System.currentTimeMillis(); runOnUiThread(() -> trackOpening(tok, no)); }
@@ -2008,9 +2046,10 @@ public class SallaWebActivity extends Activity {
     private boolean couponsQuiet, couponsScreen;
 
     /** A coupons job: run on the coupons page once it is up (if it never comes — logged out, no internet — it ends in half a minute). */
-    private void startCoupons(String call) {
+    private void startCoupons(String call) { startCoupons(COUPONS, call); }
+    private void startCoupons(String page, String call) {
         pendingCoupons = call;
-        web.loadUrl(COUPONS);
+        web.loadUrl(page);
         root.removeCallbacks(couponsLate);
         root.postDelayed(couponsLate, 35_000L);
     }
@@ -2022,11 +2061,18 @@ public class SallaWebActivity extends Activity {
         String u = web.getUrl();
         String why = "ما انفتحت صفحة الكوبونات" + (u != null && u.contains("login") ? " — سجّل دخولك في سلة من التطبيق أول" : "");
         note("⛔ " + why);
-        if (cpTargets != null) { if (cpVerifying) cpVerified(null, false, -1, why); else cpReport(null, -1, "⛔ " + why + (cpOk.isEmpty() ? " — ما حذفت شي" : "")); }
+        if (cpNew != null) { if (cpNewVerifying) cpNewVerified(null, false, why); else cpNewEnd(null, false, "⛔ " + why + " — ما انضاف شي"); }
+        else if (cpTargets != null) { if (cpVerifying) cpVerified(null, false, -1, why); else cpReport(null, -1, "⛔ " + why + (cpOk.isEmpty() ? " — ما حذفت شي" : "")); }
         else couponsShow(new org.json.JSONArray(), false, false, -1, why);
     }
 
     private void maybeRunCoupons(String url) {
+        // a new coupon's save was pressed and Salla opened a whole new page: the form's page is gone before it could say how it ended
+        if (pendingCoupons == null && cpNew != null && cpNewPressed && !cpNewVerifying && !cpNewTok.isEmpty() && url != null && url.contains("s.salla.sa/") && !url.contains("/coupons/new")) {
+            note("↪️ سلة فتحت صفحة جديدة بعد الحفظ");
+            cpNewDone(cpNewTok, "{\"ok\":true,\"pressed\":true,\"left\":true,\"page\":true}");
+            return;
+        }
         if (pendingCoupons == null || url == null || !url.contains("s.salla.sa/marketing/coupons")) return;
         String call = pendingCoupons;
         pendingCoupons = null;
@@ -2046,6 +2092,7 @@ public class SallaWebActivity extends Activity {
         int total = j.isNull("total") ? -1 : j.optInt("total", -1);
         org.json.JSONArray urls = j.optJSONArray("urls");
         if (urls != null && urls.length() > 0) note("🔗 " + urls);
+        if (cpNewVerifying) { if (read) Coupons.save(this, rows, complete, total); cpNewVerified(read ? rows : null, complete, err); return; }
         if (cpVerifying) { cpVerified(read ? rows : null, complete, total, err); return; }
         if (read) Coupons.save(this, rows, complete, total);
         couponsShow(rows, read, complete, total, err);
@@ -2167,6 +2214,95 @@ public class SallaWebActivity extends Activity {
         cpOk.clear(); cpWhys.clear();
         toolsRun = false;
         ResultActivity.show(this, "🗑 حذف الكوبونات", t.toString());
+    }
+
+    // ---- ➕ a new coupon (17.79): Salla's «كوبون مخصص» form filled by the page, saved only when it holds what he saw; then the list read for the truth
+    static final String COUPON_NEW = "https://s.salla.sa/marketing/coupons/new?template_id=custom_coupon";
+    private org.json.JSONObject cpNew;          // the coupon he saw in the summary (+ who / phone / msg for a customer's)
+    private String cpNewTok = "", cpNewCode = "", cpNewSaid = "", cpNewRemote;
+    private boolean cpNewPressed, cpNewVerifying, cpNewDry, cpNewRefused, cpNewClear, cpNewWasAbsent;
+
+    private void cpNewDone(String tok, String json) {
+        if (cpNew == null || tok == null || tok.isEmpty() || !cpNewTok.equals(tok)) return;
+        cpNewTok = "";                          // once: the page and the page's own loading may both tell of the same end
+        root.removeCallbacks(couponsLate); pendingCoupons = null;
+        org.json.JSONObject j;
+        try { j = new org.json.JSONObject(json); } catch (Exception e) { j = new org.json.JSONObject(); }
+        String err = j.optString("err"), said = j.optString("said");
+        boolean pressed = j.optBoolean("pressed") || cpNewPressed;
+        if (!j.optString("code").isEmpty()) cpNewCode = j.optString("code");
+        if (cpNewDry) {
+            // the trial from the chat: what the form held, the code masked; nothing was saved
+            endRun(); toolsRun = false;
+            org.json.JSONObject seen = j.optJSONObject("seen");
+            String head = (j.optBoolean("ok") ? "✅ النموذج انعبّى مطابق — ما انحفظ شي" : "⛔ " + (err.isEmpty() ? "ما كمل" : err)) + (pressed ? "\n⚠️ انضغط حفظ!" : "");
+            note(head.replace('\n', ' '));
+            LogSync.put(this, LogSync.path(this, System.currentTimeMillis(), "كوبون", cpNewRemote == null ? "" : cpNewRemote),
+                    "🧪 تجربة نموذج كوبون — أمر " + cpNewRemote + " — نسخة " + verName() + " — 🏪 " + Stores.activeName(this) + "\n\n" + head + "\n" + (seen == null ? "" : seen.toString()) + "\n\n===== السجل =====\n" + lines);
+            Bubble.progress(j.optBoolean("ok") ? 100 : -1, "تجربة كوبون");
+            cpNew = null;
+            return;
+        }
+        if (!pressed) { cpNewEnd(null, false, aborted || err.contains("أوقفته") ? "⏹ أوقفته قبل الحفظ — ما انضاف شي" : "⛔ " + (err.isEmpty() ? "ما كمل — ما انضاف شي" : err)); return; }
+        // save was pressed: whatever the page said, Salla's own list tells whether the coupon is there
+        cpNewSaid = !err.isEmpty() ? err : said;
+        cpNewRefused = err.startsWith("سلة ما قبلت");
+        cpNewClear = j.optBoolean("ok") && err.isEmpty();     // it left the form, or said a word of success
+        note("🔎 أقرأ قائمة الكوبونات عشان أتأكد إنه انضاف");
+        Bubble.progress(80, "يتأكد من الكوبون");
+        cpNewVerifying = true;
+        startCoupons("SP.readCoupons(5000)");
+    }
+
+    /** rows = Salla's list after the save (null: it couldn't be read). */
+    private void cpNewVerified(org.json.JSONArray rows, boolean complete, String err) {
+        cpNewVerifying = false;
+        org.json.JSONObject found = rows == null ? null : Coupons.find(rows, cpNewCode);
+        // a coupon with this code in the list is the new one only if Salla did not refuse the save, and (it said so, or the code
+        // was known not to be there before, or it holds the discount asked for) — an old coupon may have had the same code
+        String want = cpNew == null ? "" : cpNew.optString("a") + ("fixed".equals(cpNew.optString("t")) ? "" : "%");
+        boolean same = found != null && found.optString("a").replaceAll("\\s", "").equals(want);
+        if (found != null && cpNewRefused) cpNewEnd(null, false, "⛔ ما انضاف — وفيه كوبون بنفس الرمز موجود في المتجر من قبل");
+        else if (found != null && (cpNewClear || cpNewWasAbsent || same)) cpNewEnd(found, true, "");
+        else if (found != null) cpNewEnd(null, false, "⚠️ ضغطت «حفظ» وفيه كوبون بهذا الرمز في سلة، بس خصمه غير اللي طلبته — راجعه في سلة قبل ما ترسله لأحد");
+        else if (rows == null || !complete) cpNewEnd(null, false, "⚠️ ضغطت «حفظ» بس ما قدرت أتأكد من قائمة سلة" + (err.isEmpty() ? "" : " (" + err + ")") + " — افتح «الكوبونات» واقرأها قبل ما تعيد المحاولة");
+        else cpNewEnd(null, false, "⛔ الكوبون مو موجود في قائمة سلة — ما انضاف");
+    }
+
+    /** found = the coupon as Salla's list shows it now (null: not there, or not known). */
+    private void cpNewEnd(org.json.JSONObject found, boolean ok, String why) {
+        if (cpNew == null) return;
+        org.json.JSONObject sp = cpNew;
+        cpNew = null; cpNewVerifying = false; cpNewTok = ""; pendingCoupons = null;
+        root.removeCallbacks(couponsLate);
+        endRun();
+        String code = found != null ? found.optString("c") : cpNewCode, phone = sp.optString("phone"), msg = sp.optString("msg");
+        StringBuilder t = new StringBuilder((ok ? "✅ *انضاف الكوبون — " : "➕ *كوبون جديد — ") + Stores.activeName(this) + "*\n");
+        if (!why.isEmpty()) t.append(why).append('\n');
+        if (!cpNewSaid.isEmpty() && !why.contains(cpNewSaid)) t.append(ok ? "(سلة قالت: " : "").append(cpNewSaid).append(ok ? ")" : "").append('\n');
+        if (ok) {
+            t.append("\nالرمز: ").append(code);
+            t.append("\nالخصم: ").append(Coupons.amount(found));
+            t.append("\nالحالة: ").append(Coupons.state(found));
+            String e = found.optString("e").trim();
+            t.append("\nينتهي: ").append(e.isEmpty() || e.equals("-") ? "—" : e);
+            if (sp.optInt("lim") > 0) t.append("\nمرات الاستخدام: ").append(sp.optInt("lim"));
+            if (sp.optInt("per") > 0) t.append("\nللعميل الواحد: ").append(sp.optInt("per"));
+            if (sp.optInt("min") > 0) t.append("\nأقل طلب: ").append(sp.optInt("min")).append(" ر.س");
+            if (sp.optInt("max") > 0) t.append("\nأقصى خصم: ").append(sp.optInt("max")).append(" ر.س");
+        }
+        boolean chat = ok && !phone.isEmpty() && !msg.isEmpty();
+        if (chat) {
+            if (!code.equals(sp.optString("c"))) msg = msg.replace(sp.optString("c"), code);      // (Salla may write the code in its own letters)
+            t.append("\n\n👤 ").append(sp.optString("who")).append(" — ").append(phone).append("\n📲 فتحت لك محادثته والرسالة مكتوبة — اضغط إرسال.\n\n").append(msg);
+        }
+        // (the log gets no code, no name, no number: they stay on the phone)
+        note((ok ? "✅ انضاف الكوبون " : "⛔ الكوبون ما انضاف ") + Coupons.mask(code) + (why.isEmpty() ? "" : " — " + why.replace(code, Coupons.mask(code))) + (chat ? " — محادثة العميل" : ""));
+        Bubble.progress(ok ? 100 : -1, ok ? "انضاف الكوبون" : "الكوبون ما انضاف");
+        cpNewSaid = "";
+        toolsRun = false;
+        ResultActivity.show(this, "➕ كوبون جديد", t.toString());
+        if (chat) { final String m = msg; root.postDelayed(() -> { if (!Follow.openChat(this, phone, m)) note("⚠️ ما قدرت أفتح الواتساب"); }, 900); }
     }
 
     // ------------------------------------------------------------------ 🔭 a page explored from the chat (17.74)
@@ -2468,6 +2604,7 @@ public class SallaWebActivity extends Activity {
                 endRun();
                 if (prodTargets != null) prodReport(null, -1, "⛔ صفحة سلة سكتت — وقّفت");
                 if (cpTargets != null) cpReport(null, -1, "⛔ صفحة سلة سكتت — وقّفت");
+                else if (cpNew != null) { if (cpNewDry) { cpNewDone(cpNewTok, "{\"err\":\"صفحة سلة سكتت\"}"); cpNew = null; } else cpNewEnd(null, false, cpNewPressed ? "⚠️ ضغطت «حفظ» وصفحة سلة سكتت — افتح «الكوبونات» واقرأها قبل ما تعيد المحاولة" : "⛔ صفحة سلة سكتت — ما انضاف شي"); }
                 else if (couponsScreen || couponsQuiet) couponsShow(new org.json.JSONArray(), false, false, -1, "صفحة سلة سكتت — وقّفت");
                 return;
             }

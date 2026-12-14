@@ -42,6 +42,7 @@ var N=+(Q.get('n')||63), MODE=Q.get('mode')||'normal', PER=+(Q.get('per')||15), 
 var ST=['مفعل','مفعل','معطل','منتهي الصلاحية','مفعل','مكتمل الاستخدام','مجدول'];
 var DB=[]; for(var i=0;i<N;i++) DB.push({id:String(1900000000+i*7919), code:(MODE=='dupcode'&&i==5?'CODE4':'CODE'+i)+(i%9==0?'X':''), desc:i%4==0?'بدون وصف':'وصف الخصم رقم '+i, amount:i%3==0?String(50+i):(5+i%20)+'%', fixed:i%3==0, start:i%5==0?'2026-12-01':'-', end:i%6==0?'2026-12-31':'بدون تاريخ انتهاء', st:ST[i%ST.length]});
 // inside the app (the emulator): no server behind it — the list's requests are answered here, and what was deleted stays deleted when the page opens again
+try{ JSON.parse(localStorage.getItem('mock-new')||'[]').forEach(function(c){ DB.unshift(c); }); }catch(e){}   // (what the new-coupon stand-in saved)
 var FAKE=location.host!='mock.test', GONE=[];
 if(FAKE){ try{ GONE=JSON.parse(localStorage.getItem('mock-gone')||'[]'); }catch(e){}
   DB=DB.filter(function(c){ return GONE.indexOf(c.code)<0; });

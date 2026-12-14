@@ -88,6 +88,20 @@ public class CouponsActivity extends Activity {
         if (mine && n > 0) c1.addView(button(this, "👀 اعرض الكوبونات (" + n + ")", PALE, INK, v -> showAll()), full(this, 46, 6));
         col.addView(c1);
 
+        // ---- a new coupon (it needs no read: Salla itself refuses a code it already has)
+        LinearLayout cNew = card(this);
+        cNew.addView(tv(this, "➕ كوبون جديد", 16, TEAL, true));
+        Button nAll = button(this, "🎁 كوبون للكل", PALE, INK, v -> CouponNewActivity.open(this, false));
+        Button nOne = button(this, "👤 كوبون لعميل (واتساب)", PALE, INK, v -> CouponNewActivity.open(this, true));
+        LinearLayout nRow = new LinearLayout(this);
+        nRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams n1 = new LinearLayout.LayoutParams(0, dp(this, 46), 1), n2 = new LinearLayout.LayoutParams(0, dp(this, 46), 1);
+        n2.setMarginStart(dp(this, 8));
+        nRow.addView(nAll, n1);
+        nRow.addView(nOne, n2);
+        cNew.addView(nRow, full(this, 46, 8));
+        col.addView(cNew);
+
         if (no != null || n == 0) {
             if (no == null) col.addView(tv(this, "المتجر ما فيه كوبونات.", 15, INK, false));
             else if (!never) col.addView(tv(this, "الحذف ما ينفتح إلا بعد قراءة كاملة وجديدة لكوبونات المتجر.", 13, MUTED, false));

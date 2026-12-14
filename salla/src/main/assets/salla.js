@@ -4004,6 +4004,229 @@
   }
 
 
+  // --- ➕ a new coupon: Salla's own «كوبون مخصص» form filled, read back, and saved only when what it holds is what was asked (17.79)
+  // spec: { c code, n name (Salla's own note: the customer never sees it), t 'percentage' | 'fixed', a amount,
+  //         exp [y, m, d, h, mi] or null, lim uses for everyone or 0, per uses per customer or 0, min least purchase or 0, max most discount or 0 }
+  // dry: filled and read back, never saved (to try the form from the chat).
+  function cpNewForm() { return all().filter(function (e) { return String(e.tagName).toLowerCase() == 'form-builder' && /^new-coupon/.test(e.id || ''); })[0] || null; }
+  function cpTag(e, t) { return String(e.tagName || '').toLowerCase() == t; }
+  // a field's own <input> (it sits inside Salla's s-input; a calendar has a hidden one too: not that)
+  function cpIn(id) { return all().filter(function (e) { return e.tagName == 'INPUT' && e.id == id && !/^(hidden|checkbox|radio)$/.test(e.type || ''); })[0] || null; }
+  function cpBox(id) { return all().filter(function (e) { return e.tagName == 'INPUT' && e.id == 'option_' + id && /^(checkbox|radio)$/.test(e.type || ''); })[0] || null; }
+  function cpHostOf(e, t) { for (var n = e; n; n = n.parentNode || n.host || null) { if (n.nodeType == 1 && cpTag(n, t)) return n; } return null; }
+  // a box or a choice set as wanted: pressed on its words as a finger does, then on the box itself if that was not heard
+  async function cpTick(id, want, what) {
+    var b = cpBox(id);
+    if (!b) return 'ما لقيت «' + what + '» في نموذج سلة';
+    if (!!b.checked == !!want) return '';
+    if (b.type == 'radio' && !want) return '';
+    var root = b.getRootNode ? b.getRootNode() : document;
+    var lab = (root.querySelector && root.querySelector('label[for="' + b.id + '"]')) || cpHostOf(b, 'label');
+    var word = lab && (lab.querySelector('h4') || lab);
+    var is = function () { var x = cpBox(id); return x && !!x.checked == !!want ? 1 : null; };
+    if (word) { if (!onScreen(word)) { try { word.scrollIntoView({ block: 'center' }); } catch (e) {} await sleep(350); } word.click(); }
+    if (!(await until(is, 2500, null)) && lab && lab !== word) { lab.click(); await until(is, 2000, null); }
+    if (!is()) { var b2 = cpBox(id); if (b2) b2.click(); await until(is, 2500, null); }
+    return is() ? '' : 'ما قدرت ' + (want ? 'أفعّل' : 'أشيل') + ' «' + what + '»';
+  }
+  // the panel a field sits in, opened if it is shut (its own arrow, inside its head)
+  async function cpOpenPanel(inner) {
+    if (vis(inner)) return true;
+    var p = cpHostOf(inner, 's-panel');
+    if (!p) return false;
+    var head = all(p).filter(function (e) { return cpTag(e, 's-panel-head'); })[0];
+    var btn = head && cpDeep(head).filter(function (e) { return e.tagName == 'BUTTON' && /collapse/.test(xClass(e)); })[0];
+    if (!btn) return false;
+    btn.click();
+    if (await until(function () { return vis(inner) ? 1 : null; }, 5000, null)) return true;
+    tap(btn);
+    return !!(await until(function () { return vis(inner) ? 1 : null; }, 4000, null));
+  }
+  async function cpType(id, v, what) {
+    var e = await until(function () { var x = cpIn(id); return x && vis(x) ? x : null; }, 6000, null);
+    if (!e) return 'ما لقيت خانة «' + what + '»';
+    if (!onScreen(e)) { try { e.scrollIntoView({ block: 'center' }); } catch (x1) {} await sleep(300); }
+    typeInto(e, String(v));
+    await sleep(350);
+    e = cpIn(id);
+    try { e.dispatchEvent(new Event('blur', { bubbles: false })); e.dispatchEvent(new Event('focusout', { bubbles: true, composed: true })); } catch (x2) {}
+    await sleep(200);
+    return '';
+  }
+  function cpCal(id) {
+    var hid = all().filter(function (e) { return e.tagName == 'INPUT' && e.id == id && (/flatpickr-input/.test(xClass(e)) || e.type == 'hidden'); })[0] || null;
+    var host = all().filter(function (e) { return cpTag(e, 's-calendar') && e.id == id; })[0] || null;
+    var fp = (hid && hid._flatpickr) || null;
+    if (!fp && host) all(host.shadowRoot || host).forEach(function (e) { if (!fp && e._flatpickr && typeof e._flatpickr.setDate == 'function') fp = e._flatpickr; });
+    return { hid: hid, host: host, fp: fp };
+  }
+  function cpPad(n) { return (n < 10 ? '0' : '') + n; }
+  // what the calendar holds, as [y, m, d, h, mi] — from the calendar itself, else from the words in its hidden field
+  function cpCalAt(id) {
+    var c = cpCal(id), d = c.fp && c.fp.selectedDates && c.fp.selectedDates[0];
+    if (d) return [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()];
+    var m = c.hid && String(c.hid.value || '').match(/(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/);
+    return m ? [+m[1], +m[2], +m[3], m[4] == null ? -1 : +m[4], m[5] == null ? -1 : +m[5]] : null;
+  }
+  function cpSameDate(x, a) { return !!x && x[0] == a[0] && x[1] == a[1] && x[2] == a[2] && (x[3] < 0 || (x[3] == a[3] && x[4] == a[4])); }
+  // a = [y, m, d, h, mi], set in Salla's calendar: by the calendar's own handle; without one, by its buttons as a finger would
+  async function cpSetDate(id, a, what) {
+    var c = await until(function () { var x = cpCal(id); return x.host && vis(x.host) ? x : null; }, 6000, null);
+    if (!c) return 'ما لقيت خانة «' + what + '»';
+    var want = new Date(a[0], a[1] - 1, a[2], a[3], a[4], 0, 0);
+    if (c.fp) {
+      try { c.fp.setDate(want, true); } catch (e) { L('⚠️ التقويم: ' + e); }
+      await sleep(400);
+      if (cpSameDate(cpCalAt(id), a)) return '';
+    }
+    // by hand: open it, the year, the month, the day, the hour and the minute
+    var root = c.host.shadowRoot || c.host, q = function (s) { return root.querySelector(s); };
+    var alt = all(root).filter(function (e) { return e.tagName == 'INPUT' && e.type != 'hidden' && !/numInput/.test(xClass(e)) && vis(e); })[0];
+    if (alt) { alt.click(); try { alt.dispatchEvent(new Event('focus')); } catch (e0) {} await sleep(500); }
+    var yr = q('input.cur-year'), mo = q('select.flatpickr-monthDropdown-months');
+    if (!yr || !mo) return 'ما عرفت تقويم سلة — ما حطيت «' + what + '»';
+    if (+yr.value != a[0]) { setVal(yr, String(a[0])); yr.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, composed: true, key: 'Enter' })); await sleep(350); }
+    mo = q('select.flatpickr-monthDropdown-months');
+    if (mo && +mo.value != a[1] - 1) { mo.value = String(a[1] - 1); mo.dispatchEvent(new Event('change', { bubbles: true, composed: true })); await sleep(350); }
+    var day = all(root).filter(function (e) { return /(^|\s)flatpickr-day(\s|$)/.test(xClass(e)) && !/prevMonthDay|nextMonthDay|flatpickr-disabled/.test(xClass(e)) && clean(e.textContent) == String(a[2]); })[0];
+    if (!day) return 'ما لقيت يوم ' + a[2] + ' في تقويم سلة — ما حطيت «' + what + '»';
+    tapEvents(day);
+    await sleep(400);
+    var hr = q('input.flatpickr-hour'), mi = q('input.flatpickr-minute'), ap = q('.flatpickr-am-pm');
+    if (hr && mi) {
+      var h = a[3];
+      if (ap) {
+        var pm = h >= 12, nowPm = /PM|م/i.test(clean(ap.textContent)) && !/AM|ص/i.test(clean(ap.textContent));
+        if (pm != nowPm) { tapEvents(ap); await sleep(250); }
+        h = h % 12; if (h == 0) h = 12;
+      }
+      var setT = function (el, n) { el.focus(); el.value = cpPad(n); el.dispatchEvent(new Event('input', { bubbles: true, composed: true })); el.dispatchEvent(new FocusEvent('blur', { bubbles: false, composed: true })); };
+      setT(hr, h); await sleep(200); setT(mi, a[4]); await sleep(350);
+    }
+    try { document.body.click(); } catch (e1) {}
+    await sleep(300);
+    return cpSameDate(cpCalAt(id), a) ? '' : 'التاريخ ما انحط في تقويم سلة — ما حطيت «' + what + '»';
+  }
+  // what Salla says right now, outside the form's own words (its messages come and go: the ones up before the save are not about it)
+  function cpNotes() {
+    return all().filter(function (e) {
+      var k = xClass(e) + ' ' + ((e.getAttribute && e.getAttribute('role')) || '');
+      if (!/toast|alert|notif|snack|error|danger|invalid/i.test(k) || !vis(e)) return false;
+      var t = clean(e.innerText);
+      return t.length > 2 && t.length < 220;
+    });
+  }
+  function cpNum(v) { var s = String(v == null ? '' : v).replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/,/g, '').trim(); return /^\d+(\.\d+)?$/.test(s) ? +s : NaN; }
+  function cpSeen() {
+    var g = function (id) { var e = cpIn(id); return e && vis(e) ? String(e.value) : null; }, on = function (id) { var b = cpBox(id); return b ? !!b.checked : null; };
+    return { n: g('name'), c: g('code'), t: on('fixed') ? 'fixed' : on('percentage') ? 'percentage' : '', a: g('amount'),
+      expOn: on('coupon_expiry_date'), exp: cpCalAt('expiry_date'), expText: (cpCal('expiry_date').hid || {}).value || '',
+      limOn: on('coupon_usage_limit'), lim: g('usage_limit'), perOn: on('coupon_usage_limit_per_user'), per: g('usage_limit_per_user'),
+      minOn: on('coupon_minimum_amount'), min: g('minimum_amount'), maxOn: on('coupon_maximum_amount'), max: g('maximum_amount'),
+      startOn: on('coupon_start_date'), landsOn: on('coupon_countries'), domOn: on('coupon_beneficiary_domain') };
+  }
+  // '' when the form holds exactly what was asked; otherwise the first thing that differs
+  function cpDiff(spec, s) {
+    if (s.c == null || s.c.toLowerCase() != String(spec.c).toLowerCase()) return 'الرمز في النموذج غير اللي طلبته';
+    if (s.t != spec.t) return 'نوع الخصم في النموذج غير اللي طلبته';
+    if (!(cpNum(s.a) == cpNum(spec.a))) return 'قيمة الخصم في النموذج «' + s.a + '» غير اللي طلبته';
+    if (!s.n) return 'اسم الكوبون فاضي في النموذج';
+    var opt = function (on, val, want, what) {
+      if (!want) return on ? '«' + what + '» مفعّل في النموذج وأنا ما طلبته' : '';
+      if (!on) return '«' + what + '» ما تفعّل';
+      return cpNum(val) == want ? '' : '«' + what + '» في النموذج «' + val + '» غير اللي طلبته';
+    };
+    var w = opt(s.limOn, s.lim, spec.lim, 'عدد مرات الاستخدام') || opt(s.perOn, s.per, spec.per, 'مرات الاستخدام للعميل') || opt(s.minOn, s.min, spec.min, 'الحد الأدنى للمشتريات') || opt(s.maxOn, s.max, spec.max, 'الحد الأقصى للخصم');
+    if (w) return w;
+    if (spec.exp) { if (!s.expOn) return '«تاريخ الانتهاء» ما تفعّل'; if (!cpSameDate(s.exp, spec.exp)) return 'تاريخ الانتهاء في النموذج غير اللي طلبته'; }
+    else if (s.expOn) return '«تاريخ الانتهاء» مفعّل في النموذج وأنا ما طلبته';
+    if (s.startOn) return '«تاريخ البداية» مفعّل في النموذج وأنا ما طلبته';
+    if (s.landsOn || s.domOn) return 'تخصيص الدول أو الدومين مفعّل في النموذج وأنا ما طلبته';
+    return '';
+  }
+  async function cpCreate(spec, tok, dry) {
+    keepT0 = true; T0 = Date.now(); window.__abort = 0;
+    tok = String(tok || ''); spec = spec || {};
+    var out = { ok: false, err: '', page: false, pressed: false, left: false, said: '', dry: !!dry, seen: null };
+    var who = cpMask(spec.c);
+    try {
+      var net = await netCheck();
+      if (net < 0) { out.err = 'النت مقطوع — ما سويت شي'; return; }
+      SLOW = net < 500 ? 1 : net < 2000 ? 1.5 : 2.5;
+      if (!spec.c || !/^(percentage|fixed)$/.test(spec.t || '') || !(cpNum(spec.a) > 0)) { out.err = 'بيانات الكوبون ناقصة — ما سويت شي'; return; }
+      var form = await until(function () { return cpNewForm() && cpIn('code') && cpIn('amount') && cpBox('percentage') ? cpNewForm() : null; }, 25000, null);
+      if (!form) { out.err = 'ما لقيت نموذج الكوبون الجديد في سلة — ما سويت شي'; return; }
+      out.page = true;
+      await sleep(900);                       // Salla writes its own name and code into the form a moment after it opens
+      L('➕ كوبون ' + who + ' — ' + (spec.t == 'fixed' ? 'مبلغ' : 'نسبة') + ' ' + spec.a + (spec.exp ? ' — ينتهي ' + spec.exp[0] + '-' + cpPad(spec.exp[1]) + '-' + cpPad(spec.exp[2]) : '') + (dry ? ' — تجربة بدون حفظ' : ''));
+      var why = '';
+      // 1) the basics
+      if (spec.n) why = await cpType('name', spec.n, 'اسم الكوبون');
+      if (!why) why = await cpType('code', spec.c, 'رمز الكوبون');
+      if (!why) why = await cpTick(spec.t, true, spec.t == 'fixed' ? 'مبلغ ثابت' : 'نسبة');
+      if (!why) { await sleep(400); why = await cpType('amount', spec.a, 'قيمة الخصم'); }
+      // 2) the conditions asked for (their panel is shut at first)
+      var conds = [['coupon_expiry_date', !!spec.exp, 'تاريخ انتهاء الكوبون'], ['coupon_usage_limit', !!spec.lim, 'عدد مرات الاستخدام لكل العملاء'],
+        ['coupon_usage_limit_per_user', !!spec.per, 'عدد مرات الاستخدام للعميل الواحد'], ['coupon_minimum_amount', !!spec.min, 'الحد الأدنى للمشتريات'], ['coupon_maximum_amount', !!spec.max, 'الحد الأقصى لمبلغ الخصم']];
+      var anyCond = conds.some(function (x) { return x[1]; });
+      if (!why && anyCond) {
+        var first = cpBox('coupon_expiry_date'), host = first && cpHostOf(first, 's-checkbox');
+        if (!host) why = 'ما لقيت شروط الكوبون في نموذج سلة';
+        else if (!(await cpOpenPanel(host))) why = 'ما انفتح قسم «الشروط» في نموذج سلة';
+        for (var k = 0; !why && k < conds.length; k++) { if (conds[k][1]) why = await cpTick(conds[k][0], true, conds[k][2]); }
+        if (!why && spec.exp) why = await cpSetDate('expiry_date', spec.exp, 'تاريخ انتهاء الكوبون');
+        if (!why && spec.lim) why = await cpType('usage_limit', spec.lim, 'عدد مرات الاستخدام');
+        if (!why && spec.per) why = await cpType('usage_limit_per_user', spec.per, 'مرات الاستخدام للعميل');
+        if (!why && spec.min) why = await cpType('minimum_amount', spec.min, 'الحد الأدنى للمشتريات');
+        if (!why && spec.max) why = await cpType('maximum_amount', spec.max, 'الحد الأقصى للخصم');
+      }
+      if (why) { out.err = why + ' — ما حفظت شي'; return; }
+      // 3) read back: saved only if the form holds what was asked, nothing more
+      await sleep(500);
+      var seen = cpSeen();
+      out.seen = { c: cpMask(seen.c || ''), t: seen.t, a: seen.a, n: seen.n ? 1 : 0, exp: seen.exp, expText: seen.expText, lim: seen.limOn ? seen.lim : null, per: seen.perOn ? seen.per : null, min: seen.minOn ? seen.min : null, max: seen.maxOn ? seen.max : null, start: seen.startOn, fp: !!cpCal('expiry_date').fp };
+      L('👀 النموذج: ' + JSON.stringify(out.seen));
+      var diff = cpDiff(spec, seen);
+      if (diff) { out.err = diff + ' — ما حفظت شي'; return; }
+      out.code = seen.c;
+      var sub = all().filter(function (e) { return cpTag(e, 's-button') && /^form-new-coupon.*submit-button$/.test(e.id || ''); })[0];
+      if (!sub) { out.err = 'ما لقيت زر «حفظ» في نموذج سلة — ما حفظت شي'; return; }
+      if (dry) { out.ok = true; L('🧪 تجربة: النموذج مطابق — ما ضغطت «حفظ»'); return; }
+      // 4) save, once; then what Salla does: leaves the form, or says why not
+      try { sub.scrollIntoView({ block: 'center' }); } catch (e4) {}
+      await sleep(500);
+      var before = new Set(cpNotes()), texts = cpNotes().map(function (e) { return clean(e.innerText); });
+      var sign = function () {
+        if (!/\/coupons\/new/.test(location.pathname)) return 'left';
+        var fresh = cpNotes().filter(function (e) { return !before.has(e) || texts.indexOf(clean(e.innerText)) < 0; }).map(function (e) { return clean(e.innerText); }).join(' | ');
+        return fresh ? 'said:' + fresh : null;
+      };
+      out.pressed = true;
+      L('💾 ضغطت «حفظ»');
+      try { Pilot.couponNewPressed(tok, String(seen.c || '')); } catch (e5) {}     // (if Salla opens a whole new page after the save, this page never gets to say how it ended)
+      sub.click();
+      var end = await until(sign, 7000, null);
+      if (!end) {
+        // no sign at all: the press on the button as a whole may not have been heard — its inner one, unless it shows it is already at work
+        var inner = cpDeep(sub).filter(function (e) { return e.tagName == 'BUTTON'; })[0];
+        var atWork = sub.hasAttribute('loading') || sub.hasAttribute('disabled') || /loading|disabled/.test(xClass(sub)) || (inner && (inner.disabled || /loading|disabled/.test(xClass(inner))));
+        if (inner && !atWork) { L('💾 «حفظ» ما رد — ضغطت الزر اللي داخله'); inner.click(); end = await until(sign, 9000, null); }
+      }
+      if (!end) end = await until(sign, 9000, null);
+      if (end && end.indexOf('said:') == 0) {
+        out.said = end.slice(5).split(String(spec.c)).join(who).slice(0, 200);
+        L('📣 سلة: ' + out.said);
+        if (/تعذ|خطأ|خطا|فشل|لا يمكن|غير مسموح|لم يتم|مستخدم|موجود مسبق|مطلوب|يجب|غير صالح|غير صحيح|error|fail|invalid|required|already|exists/i.test(out.said)) { out.err = 'سلة ما قبلت الكوبون: ' + out.said; return; }
+        if (await until(function () { return /\/coupons\/new/.test(location.pathname) ? null : 1; }, 6000, null)) out.left = true;   // (a word of success: the list comes after it)
+        out.ok = true; return;
+      }
+      if (end == 'left') { out.left = true; out.ok = true; L('✅ سلة طلعت من النموذج بعد الحفظ'); return; }
+      out.err = 'ضغطت «حفظ» وسلة ما ردّت بشي واضح';
+    } catch (e) { out.err = String(e); }
+    finally { keepT0 = false; SLOW = 1; try { Pilot.couponNewEnd(tok, JSON.stringify(out)); } catch (e3) {} }
+  }
+
+
   // ------------------------------------------------------------------ 🔭 a page explored from the chat (17.74) — read-only
   // steps: [{do:'click'|'tap'|'hover'|'scroll'|'wait'|'count'|'html'|'text'|'outline'|'repeats'|'cap', v:'…'}]; the answer goes back as text.
   // never pressed while exploring: anything that changes the store
@@ -4024,9 +4247,14 @@
   function xSafe(e) {
     var tg = String(e.tagName || '').toLowerCase(), draft = xDraftForm(e);
     if (!draft && /^(input|select|textarea|option|label|form)$/.test(tg)) return 'حقل (' + tg + ')';
-    if (!draft && /^s-(checkbox|toggle|switch|radio)/.test(tg)) return 'حقل يتغيّر بضغطة (' + tg + ')';   // (Salla's own boxes: a press on the whole of one flips it)
     var role = (e.getAttribute && e.getAttribute('role')) || '';
     if (!draft && /switch|checkbox|radio|option|menuitem/.test(role)) return 'role=' + role;
+    // a box that flips at one press (Salla's own, or any label's): a press on a word inside it flips it too
+    for (var f = e, d = 0; !draft && f && d < 7; f = f.parentNode || f.host || null, d++) {
+      if (f.nodeType != 1) continue;
+      var ft = String(f.tagName || '').toLowerCase(), fr = (f.getAttribute && f.getAttribute('role')) || '';
+      if (ft == 'label' || /^s-(checkbox|toggle|switch|radio)/.test(ft) || /switch|checkbox|radio/.test(fr)) return 'داخل حقل يتغيّر بضغطة (' + ft + ')';
+    }
     if ((e.type == 'submit' || (tg == 'button' && !e.getAttribute('type'))) && (e.form || (e.closest && e.closest('form')))) return 'زر يرسل نموذج';
     var g = function (n) { return (e.getAttribute && e.getAttribute(n)) || ''; };
     var words = [clean(e.innerText), g('aria-label'), g('title'), typeof e.value == 'string' ? e.value : '', xClass(e), e.id || '', g('name'), g('data-action'), g('onclick'), g('href')].join(' ');
@@ -4219,5 +4447,5 @@
     finally { keepT0 = false; try { Pilot.exploreEnd(o.join('\n')); } catch (e2) {} }
   }
 
-  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), labelsBatch: once(labelsBatch), cancelBatch: once(cancelBatch), deleteBatch: once(deleteBatch), listStatus: once(listStatus), couriers: once(couriers), trackBatch: once(trackBatch), readProducts: once(readProducts), prodDelete: once(prodDelete), readCoupons: once(readCoupons), cpDelete: once(cpDelete), explore: once(explore), outlineDialog: outlineDialog, tryCloseRun: tryCloseRun, readBatch: once(readBatch), findRecent: findRecent, reprint: reprint, followList: once(followList), followBatch: once(followBatch), carts: once(carts), cartPhone: once(cartPhone) };
+  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), labelsBatch: once(labelsBatch), cancelBatch: once(cancelBatch), deleteBatch: once(deleteBatch), listStatus: once(listStatus), couriers: once(couriers), trackBatch: once(trackBatch), readProducts: once(readProducts), prodDelete: once(prodDelete), readCoupons: once(readCoupons), cpDelete: once(cpDelete), cpCreate: once(cpCreate), explore: once(explore), outlineDialog: outlineDialog, tryCloseRun: tryCloseRun, readBatch: once(readBatch), findRecent: findRecent, reprint: reprint, followList: once(followList), followBatch: once(followBatch), carts: once(carts), cartPhone: once(cartPhone) };
 })();

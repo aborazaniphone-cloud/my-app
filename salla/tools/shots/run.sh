@@ -99,7 +99,8 @@ waitfor() { # waitfor «a text» [seconds]: until it is on the screen
 }
 stop
 adb shell "run-as $PKG sh -c 'rm -f files/coupons*.json; mkdir -p files/test-pages'"
-for f in "$HERE"/pages/*.html; do adb shell "run-as $PKG sh -c 'cat > files/test-pages/$(basename "$f")'" < "$f"; done
+python3 "$HERE/pages.py" /tmp/pages > /dev/null
+for f in /tmp/pages/*.html; do adb shell "run-as $PKG sh -c 'cat > files/test-pages/$(basename "$f")'" < "$f"; done
 adb logcat -c
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS > /dev/null 2>&1   # (Android 13+: or its question sits over the page and takes the Back key)
 adb shell am start -W -n $PKG/.CouponsActivity > /dev/null; sleep 2
@@ -120,6 +121,29 @@ tap "🗑 احذف"; tap "class:android.widget.EditText"; adb shell input text 9
 tap "=احذف"; sleep 10; adb shell input keyevent 4; shot 24-flow-back-pressed 1.5; tasks "Back pressed while deleting"
 waitfor "اللي انحذف" 300; shot 25-flow-back-end 1; tasks "after the job that had Back pressed"
 adb shell "run-as $PKG sh -c 'cat files/coupons*.json'" > "$OUT/flow-coupons-2.json" 2>/dev/null
+
+# ---- 2d. ➕ a new coupon. First the trial the chat can ask for (the form filled and read back, never saved), then one for everyone,
+#          then one for a customer: the app's form, the summary, the stand-in for Salla's form filled and saved, the list read again, the report
+adb shell "am start -W -n $PKG/.SallaWebActivity --es couponNew '{\"c\":\"TST123\",\"n\":\"x\",\"t\":\"percentage\",\"a\":\"10\",\"exp\":[2027,2,3,23,59],\"lim\":1,\"per\":1,\"min\":100,\"max\":50}' --ez dry true --es remoteId t1" > /dev/null
+waitfor "النموذج" 120; shot 26-new-trial 2
+has() { adb shell "run-as $PKG sh -c 'cat files/coupons*.json'" 2>/dev/null | grep -q "$1"; }
+up() { for i in 1 2 3 4 5 6; do swipe $CX $((HT * 45 / 100)) $CX $((HT * 12 / 100)) 150; done; }
+field() { tap "class:android.widget.EditText" "$1"; adb shell input text "$2"; sleep 0.5; }
+adb shell am start -W -f 0x18000000 -n $PKG/.CouponsActivity > /dev/null; sleep 2
+tap "كوبون للكل"; sleep 1.5
+field 0 EID25; field 1 25; field 2 10; shot 27-new-form 0.5
+up; tap "راجع وأنشئ"; shot 28-new-summary 1
+tap "=أنشئ"; shot 29-new-creating 9
+waitfor "الحالة: " 240; shot 30-new-report 1; tasks "a new coupon"
+adb shell am start -W -f 0x18000000 -n $PKG/.CouponsActivity > /dev/null; sleep 2
+tap "كوبون لعميل"; sleep 1.5
+field 0 Sara; field 1 0500000000; field 3 15; shot 31-cust-form 0.5
+up; up; tap "راجع وأنشئ"; shot 32-cust-summary 1
+tap "=أنشئ"
+for i in $(seq 1 60); do has '"c":"SARA' && break; sleep 4; done
+shot 33-cust-after 5; tasks "a customer's coupon"
+adb shell input keyevent 4; shot 34-cust-report 2
+adb shell "run-as $PKG sh -c 'cat files/coupons*.json'" > "$OUT/flow-coupons-3.json" 2>/dev/null
 adb logcat -d -b crash >> "$OUT/crash-coupons.txt" 2>/dev/null
 adb logcat -d | grep -E "AndroidRuntime: (FATAL|Process|java|\tat)|chromium|com.aborazan.salla" | tail -200 > "$OUT/log-flow.txt" 2>/dev/null
 adb shell "run-as $PKG sh -c 'rm -rf files/test-pages files/coupons*.json'"

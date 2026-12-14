@@ -91,6 +91,7 @@
         <activity android:name=".ResultActivity" android:exported="false" />
         <activity android:name=".ProductsDeleteActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".CouponsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".CouponNewActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".AssistActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <!-- 💬 an order sent from the Claude chat: no screen of its own -->
         <activity

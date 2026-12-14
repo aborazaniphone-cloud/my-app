@@ -1,0 +1,108 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>سلة | breadcrumb./marketing | breadcrumb./marketing/coupons | كوبون جديد</title>
+<style>
+body{font-family:sans-serif;margin:0;font-size:13px}
+header{height:60px;border-bottom:1px solid #ccc}
+s-panel{display:block;border:1px solid #ccc;margin:8px 2px;padding:6px}
+s-panel-head{display:block;height:44px}
+s-panel-body{display:block}
+s-panel[data-collapsed=true]>s-panel-body{display:none}
+s-input,s-calendar,s-radio,s-checkbox,s-alert-box{display:block;margin:6px 0}
+s-button{display:inline-block;border:1px solid #999;padding:6px 10px}
+s-toggle{display:block;height:40px}
+.field-wrapper{margin:8px 0}
+.toast{position:fixed;top:10px;left:10px;right:10px;background:#fee;border:1px solid #c00;padding:10px}
+.toast-success{background:#efe;border-color:#090}
+.persist{position:fixed;top:0;left:0;width:60px;height:20px;background:#eee}
+</style></head><body>
+<header id="header-container"><h2>التسويق</h2></header>
+<div class="container container--mobile"><div class="sections-page sections-page--default"><section class="sections-page__slot">
+<s-alert-box class="s-alert-box s-alert-box--info closable default rtl hydrated"><p slot="desc" class="text-lg font-medium">كيف تُنشئ كوبونًا جديدًا؟</p></s-alert-box>
+<div class="w-full h-full"><form-builder id="new-coupon-custom_coupon"><div class="salla-form-builder-horizontal salla-form-builder-new-coupon-custom_coupon flex flex-col gap-4 w-full p-0.5">
+<form class="form--elements-wrapper w-full" id="theform">
+ <s-panel name="basic_information" class="s-panel rtl hydrated" data-collapsed="false">
+  <s-panel-head class="hydrated"><h1 slot="title">المعلومات الأساسية</h1></s-panel-head>
+  <s-panel-body class="grid grid-cols-4 gap-3 hydrated">
+   <div class="field-wrapper"><label class="field-wrapper__label">اسم الكوبون *</label><s-input id="name" class="rounded w-full required"></s-input></div>
+   <div class="field-wrapper"><label class="field-wrapper__label">رمز الكوبون *</label><s-input id="code" class="rounded w-full required"><s-button id="generate_coupon" slot="end">إنشاء رمز تلقائي</s-button></s-input></div>
+   <div class="field-wrapper"><s-radio id="type" class="s-radio s-radio--text group w-full" data-opts="percentage:نسبة من إجمالي المشتريات,fixed:مبلغ ثابت من إجمالي المشتريات" data-on="percentage"></s-radio></div>
+   <div class="field-wrapper"><s-input id="amount" class="rounded w-full required"></s-input></div>
+  </s-panel-body>
+ </s-panel>
+ <s-panel class="s-panel rtl hydrated" data-collapsed="true">
+  <s-panel-head class="hydrated"><h1 slot="title">الشروط</h1></s-panel-head>
+  <s-panel-body class="flex flex-col gap-5 hydrated">
+   <h3>حدِّد شروط الكوبون</h3>
+   <s-checkbox id="coupon_start_date" data-label="تاريخ بداية الكوبون"></s-checkbox><div data-for="coupon_start_date" hidden class="field-wrapper form--string-datetime"><s-calendar id="start_date"></s-calendar></div>
+   <s-checkbox id="coupon_expiry_date" data-label="تاريخ انتهاء الكوبون"></s-checkbox><div data-for="coupon_expiry_date" hidden class="field-wrapper form--string-datetime"><s-calendar id="expiry_date" placeholder="حدِّد متى تنتهي صلاحية الكوبون"></s-calendar></div>
+   <s-checkbox id="coupon_maximum_amount" data-label="الحد الأقصى لمبلغ الخصم"></s-checkbox><div data-for="coupon_maximum_amount" hidden class="field-wrapper form--number-number"><s-input id="maximum_amount" type="number"></s-input></div>
+   <s-checkbox id="coupon_minimum_amount" data-label="الحد الأدنى للمشتريات"></s-checkbox><div data-for="coupon_minimum_amount" hidden class="field-wrapper form--number-number"><s-input id="minimum_amount" type="number"></s-input></div>
+   <s-checkbox id="coupon_usage_limit" data-label="عدد مرات الاستخدام لكل العملاء"></s-checkbox><div data-for="coupon_usage_limit" hidden class="field-wrapper form--number-number"><s-input id="usage_limit" type="number"></s-input></div>
+   <s-checkbox id="coupon_usage_limit_per_user" data-label="عدد مرات الاستخدام للعميل الواحد"></s-checkbox><div data-for="coupon_usage_limit_per_user" hidden class="field-wrapper form--number-number"><s-input id="usage_limit_per_user" type="number"></s-input></div>
+   <h3>خصِّص الكوبون حسب</h3>
+   <s-checkbox id="coupon_countries" data-label="تخصيص الدول"></s-checkbox>
+   <s-checkbox id="coupon_beneficiary_domain" data-label="تخصيص دومين العميل"></s-checkbox>
+  </s-panel-body>
+ </s-panel>
+ <s-panel class="s-panel rtl hydrated" data-collapsed="false">
+  <s-panel-head class="hydrated"><h1 slot="title">الإعدادات</h1></s-panel-head>
+  <s-panel-body class="flex flex-col gap-5 hydrated">
+   <s-radio id="applied_in" data-opts="web:موقع المتجر,app:تطبيق المتجر,pos:سلة بوينت,all:كل قنوات البيع" data-on="all"></s-radio>
+   <s-toggle id="is_apply_with_offer"></s-toggle><s-toggle id="free_shipping"></s-toggle>
+  </s-panel-body>
+ </s-panel>
+ <s-panel class="s-panel rtl hydrated" data-collapsed="false"><s-panel-body class="w-full hydrated"><s-button id="form-new-coupon-custom_coupon-submit-button" class="s-btn s-btn--default default md">حفظ</s-button></s-panel-body></s-panel>
+</form></div></form-builder></div>
+</section></div></div>
+<div role="dialog" class="persist">شات</div>
+<script>/*FLATPICKR*/</script>
+<script>
+// A stand-in for Salla's «كوبون مخصص» form, for tests only (see marketing_coupons.html): the same ids and the same kind of parts —
+// inputs inside their own trees, boxes that bring a field when ticked, a flatpickr calendar, a save button that is a component.
+var Q=new URLSearchParams(location.search), MODE=Q.get('mode')||'normal', H12=Q.get('h12')=='1';
+// normal | dupe | noredirect | upper | nofp | hostdead | prechecked | deadbox | h4dead | slow
+window.__saves=0; window.__saved=null;
+var CSS='/*FLATPICKRCSS*/';
+function def(n,c){ customElements.define(n,c); }
+def('s-panel-head',class extends HTMLElement{connectedCallback(){ if(this.shadowRoot) return; var sh=this.attachShadow({mode:'open'}); sh.innerHTML='<div class="w-full flex items-center justify-between gap-4"><slot name="title"></slot><button role="button" class="s-panel-head__collapse" type="submit">▾</button></div>'; var me=this; sh.querySelector('button').addEventListener('click',function(){ var p=me.parentNode; setTimeout(function(){ p.setAttribute('data-collapsed',p.getAttribute('data-collapsed')=='true'?'false':'true'); }, MODE=='slow'?1500:120); }); }});
+def('s-panel',class extends HTMLElement{}); def('s-panel-body',class extends HTMLElement{}); def('s-toggle',class extends HTMLElement{});
+def('s-alert-box',class extends HTMLElement{connectedCallback(){ if(this.shadowRoot) return; this.attachShadow({mode:'open'}).innerHTML='<div class="s-alert-box__wrapper"><slot name="desc"></slot></div>'; }});
+def('s-input',class extends HTMLElement{connectedCallback(){ if(this.shadowRoot) return; var sh=this.attachShadow({mode:'open'}); sh.innerHTML='<div class="input-wrapper"><slot name="start"></slot><input id="'+this.id+'" type="text" class="input text-start"><slot name="end"></slot></div>'; var me=this, i=sh.querySelector('input');
+  if(this.id=='name') i.value='متجري-14-12-2026-3-16pm'; if(this.id=='code') i.value='dc9gow';
+  i.addEventListener('input',function(){ if(MODE=='upper'&&me.id=='code') i.value=i.value.toUpperCase(); me.value=i.value; }); }});
+def('s-button',class extends HTMLElement{connectedCallback(){ if(this.shadowRoot) return; var sh=this.attachShadow({mode:'open'}); sh.innerHTML='<button id="'+this.id+'" class="s-btn__wrapper" role="button" type="'+(this.id=='generate_coupon'?'submit':'button')+'"><span class="s-btn__label"><slot></slot></span></button>'; }});
+def('s-radio',class extends HTMLElement{connectedCallback(){ if(this.shadowRoot) return; var sh=this.attachShadow({mode:'open'}), me=this, on=this.getAttribute('data-on');
+  sh.innerHTML=this.getAttribute('data-opts').split(',').map(function(o){ var p=o.split(':'); return '<input id="option_'+p[0]+'" class="input" type="radio" name="'+me.id+'" value="'+p[0]+'"'+(p[0]==on?' checked':'')+' style="position:absolute;opacity:0;width:0;height:0"><label for="option_'+p[0]+'" style="display:block;padding:8px"><h4>'+p[1]+'</h4></label>'; }).join('');
+  sh.addEventListener('change',function(){ me.value=sh.querySelector('input:checked').value; }); this.value=on; }});
+def('s-checkbox',class extends HTMLElement{connectedCallback(){ if(this.shadowRoot) return; var sh=this.attachShadow({mode:'open'}), me=this;
+  sh.innerHTML='<input id="option_'+this.id+'" class="input" type="checkbox" style="position:absolute;opacity:0;width:0;height:0"><label for="option_'+this.id+'" style="display:block;padding:10px"><h4 class="flex items-center gap-2">'+this.getAttribute('data-label')+'</h4></label>';
+  var i=sh.querySelector('input'); if(MODE=='prechecked'&&this.id=='coupon_start_date') i.checked=true;
+  if(MODE=='h4dead') sh.querySelector('h4').addEventListener('click',function(e){ e.preventDefault(); e.stopPropagation(); });
+  if(MODE=='deadbox'&&this.id=='coupon_usage_limit') sh.addEventListener('click',function(e){ e.preventDefault(); },true);
+  var show=function(){ var d=document.querySelector('[data-for="'+me.id+'"]'); if(d) setTimeout(function(){ d.hidden=!i.checked; }, 200); };
+  i.addEventListener('change',show); show(); }});
+def('s-calendar',class extends HTMLElement{connectedCallback(){ if(this.shadowRoot) return; var sh=this.attachShadow({mode:'open'}), me=this;
+  sh.innerHTML='<style>'+CSS+'</style><div class="input-wrapper"><slot name="start"></slot><input type="text" class="input" id="'+this.id+'" placeholder="'+(this.getAttribute('placeholder')||'')+'"></div>';
+  var fp=flatpickr(sh.querySelector('input'),{altInput:true,altFormat:'Y-m-d h:i K',dateFormat:'Y-m-d H:i',enableTime:true,time_24hr:!H12,static:true,locale:(flatpickr.l10ns&&flatpickr.l10ns.ar)||'default',onChange:function(d,s){ me.value=s; }});
+  if(MODE=='nofp'){ try{ delete sh.querySelector('input.flatpickr-input')._flatpickr; }catch(e){} } }});
+function v(id){ var h=document.getElementById(id); if(!h) return ''; var i=h.shadowRoot&&h.shadowRoot.querySelector('input#'+id); return i?i.value:''; }
+function on(id){ var h=document.getElementById(id); return !!(h&&h.shadowRoot.querySelector('input').checked); }
+function toast(t,ok){ var d=document.createElement('div'); d.className='toast '+(ok?'toast-success':'toast-error'); d.textContent=t; document.body.appendChild(d); setTimeout(function(){ d.remove(); },5000); }
+function save(){ window.__saves++;
+  var c={ name:v('name'), code:v('code'), type:document.getElementById('type').shadowRoot.querySelector('input:checked').value, amount:v('amount'),
+    start:on('coupon_start_date')?v('start_date'):null, end:on('coupon_expiry_date')?v('expiry_date'):null, max:on('coupon_maximum_amount')?v('maximum_amount'):null,
+    min:on('coupon_minimum_amount')?v('minimum_amount'):null, lim:on('coupon_usage_limit')?v('usage_limit'):null, per:on('coupon_usage_limit_per_user')?v('usage_limit_per_user'):null };
+  window.__last=c;
+  setTimeout(function(){
+    if(!c.name||!c.code||!/^\d+(\.\d+)?$/.test(c.amount)||(c.end===''||c.lim===''||c.per===''||c.min===''||c.max==='')){ toast('الحقل مطلوب: تأكد من الحقول'); return; }
+    var old=[]; try{ old=JSON.parse(localStorage.getItem('mock-new')||'[]'); }catch(e){}
+    if(MODE=='dupe'||old.some(function(o){ return o.code.toLowerCase()==c.code.toLowerCase(); })){ toast('رمز الكوبون مستخدم مسبقًا'); return; }
+    window.__saved=c; old.push({ id:String(1950000000+old.length*13), code:c.code, desc:c.name, amount:c.type=='fixed'?c.amount:c.amount+'%', fixed:c.type=='fixed', start:'-', end:c.end?c.end.slice(0,10):'بدون تاريخ انتهاء', st:'مفعل', spec:c });
+    try{ localStorage.setItem('mock-new',JSON.stringify(old)); }catch(e){}
+    if(MODE=='noredirect'){ toast('تم إنشاء الكوبون بنجاح',1); return; }
+    setTimeout(function(){ location.href='/marketing/coupons'+(Q.get('back')||''); }, 600);
+  }, 500); }
+var sub=document.getElementById('form-new-coupon-custom_coupon-submit-button');
+if(MODE=='hostdead') customElements.whenDefined('s-button').then(function(){ sub.shadowRoot.querySelector('button').addEventListener('click',function(e){ e.stopPropagation(); save(); }); });
+else sub.addEventListener('click',save);
+document.getElementById('theform').addEventListener('submit',function(e){ e.preventDefault(); window.__formSubmits=(window.__formSubmits||0)+1; });
+</script></body></html>
