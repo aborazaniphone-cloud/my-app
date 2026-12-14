@@ -459,9 +459,10 @@
         if (nIn > 1) {
           var oldNo = draftNoNow();
           L('⛔ المسودة' + (oldNo ? ' #' + oldNo : '') + ' فيها ' + nIn + ' منتج — مسودة قديمة مو طلبنا');
-          if ((window.__oldDrafts = (window.__oldDrafts || 0) + 1) > 2) { window.__why = 'سلة تفتح مسودات قديمة بدل طلب جديد — امسحها من سلة'; L('⛔ ' + window.__why); return; }
+          // he said: any old draft may go, whatever it holds — up to fifteen in one order (≈3 minutes), so it can never go round for ever
+          if ((window.__oldDrafts = (window.__oldDrafts || 0) + 1) > 15) { window.__why = 'مسحت 15 مسودة قديمة وسلة لسا تفتح غيرها — كمّل بإرسال الطلب مرة ثانية'; L('⛔ ' + window.__why); return; }
           if (!(await clearDraft())) { window.__why = 'ما قدرت أمسح المسودة القديمة' + (oldNo ? ' #' + oldNo : ''); L('⛔ ' + window.__why); return; }
-          L('🗑 مسحت المسودة القديمة' + (oldNo ? ' #' + oldNo : '') + ' — أبدأ من جديد');
+          L('🗑 مسحت المسودة القديمة' + (oldNo ? ' #' + oldNo : '') + ' (' + window.__oldDrafts + ') — أبدأ من جديد');
           await sleep(1200);
           return await test(orig, true);
         }
