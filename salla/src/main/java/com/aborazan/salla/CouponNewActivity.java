@@ -38,7 +38,7 @@ public class CouponNewActivity extends Activity {
     }
 
     private boolean customer, fixed;
-    private String lastAuto = "";
+    private String lastAuto = "", lastFor = "";
     private EditText name, phone, code, amount, days, limit, per, min, max, msg;
     private Button bAll, bOne, bPct, bFix;
     private LinearLayout who, msgCard;
@@ -73,7 +73,7 @@ public class CouponNewActivity extends Activity {
         phone.setTextDirection(View.TEXT_DIRECTION_LTR);
         who.addView(name, full(this, 48, 8));
         who.addView(phone, full(this, 48, 6));
-        who.addView(tv(this, "الكوبون ينستخدم مرة وحدة، وبعد ما ينضاف تنفتح لك محادثته في الواتساب والرسالة مكتوبة.", 12, MUTED, false));
+        who.addView(tv(this, "بعد ما ينضاف الكوبون تنفتح لك محادثته في الواتساب والرسالة مكتوبة — تضغط إرسال. (ينستخدم مرة وحدة إلا إذا غيّرت العدد تحت.)", 12, MUTED, false));
         name.setOnFocusChangeListener((v, has) -> { if (!has) suggest(); });
         c0.addView(who);
         col.addView(c0);
@@ -85,7 +85,7 @@ public class CouponNewActivity extends Activity {
         code.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         code.setTextDirection(View.TEXT_DIRECTION_LTR);
         c1.addView(code, full(this, 48, 8));
-        c1.addView(button(this, "🎲 رمز تلقائي", PALE, INK, v -> { lastAuto = auto(); code.setText(lastAuto); }), full(this, 40, 6));
+        c1.addView(button(this, "🎲 رمز تلقائي", PALE, INK, v -> { lastFor = Coupons.fromName(text(name)); lastAuto = auto(); code.setText(lastAuto); }), full(this, 40, 6));
         c1.addView(label("نوع الخصم"));
         bPct = button(this, "٪ نسبة", PALE, INK, v -> setFixed(false));
         bFix = button(this, "ر.س مبلغ ثابت", PALE, INK, v -> setFixed(true));
@@ -189,10 +189,12 @@ public class CouponNewActivity extends Activity {
         return Coupons.random(7);
     }
 
-    /** His name typed and the code still empty (or still the one suggested): a code from the name. */
+    /** His name typed and the code still empty (or still the one suggested for another name): a code from the name. */
     private void suggest() {
         if (!customer || text(name).isEmpty()) return;
-        if (!text(code).isEmpty() && !text(code).equals(lastAuto)) return;
+        String base = Coupons.fromName(text(name));
+        if (!text(code).isEmpty() && (!text(code).equals(lastAuto) || base.equals(lastFor))) return;
+        lastFor = base;
         lastAuto = auto();
         code.setText(lastAuto);
     }

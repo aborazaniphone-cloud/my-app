@@ -59,7 +59,7 @@ s-toggle{display:block;height:40px}
 // A stand-in for Salla's «كوبون مخصص» form, for tests only (see marketing_coupons.html): the same ids and the same kind of parts —
 // inputs inside their own trees, boxes that bring a field when ticked, a flatpickr calendar, a save button that is a component.
 var Q=new URLSearchParams(location.search), MODE=Q.get('mode')||'normal', H12=Q.get('h12')=='1';
-// normal | dupe | noredirect | upper | nofp | hostdead | prechecked | deadbox | h4dead | slow
+// normal | dupe | noredirect | upper | nofp | hostdead | prechecked | deadbox | h4dead | slow | deaf (the code's field does not take what is typed)
 window.__saves=0; window.__saved=null;
 var CSS='/*FLATPICKRCSS*/';
 function def(n,c){ customElements.define(n,c); }
@@ -68,7 +68,8 @@ def('s-panel',class extends HTMLElement{}); def('s-panel-body',class extends HTM
 def('s-alert-box',class extends HTMLElement{connectedCallback(){ if(this.shadowRoot) return; this.attachShadow({mode:'open'}).innerHTML='<div class="s-alert-box__wrapper"><slot name="desc"></slot></div>'; }});
 def('s-input',class extends HTMLElement{connectedCallback(){ if(this.shadowRoot) return; var sh=this.attachShadow({mode:'open'}); sh.innerHTML='<div class="input-wrapper"><slot name="start"></slot><input id="'+this.id+'" type="text" class="input text-start"><slot name="end"></slot></div>'; var me=this, i=sh.querySelector('input');
   if(this.id=='name') i.value='متجري-14-12-2026-3-16pm'; if(this.id=='code') i.value='dc9gow';
-  i.addEventListener('input',function(){ if(MODE=='upper'&&me.id=='code') i.value=i.value.toUpperCase(); me.value=i.value; }); }});
+  me.value=i.value;
+  i.addEventListener('input',function(){ if(MODE=='upper'&&me.id=='code') i.value=i.value.toUpperCase(); if(MODE=='deaf'&&me.id=='code') return; me.value=i.value; }); }});
 def('s-button',class extends HTMLElement{connectedCallback(){ if(this.shadowRoot) return; var sh=this.attachShadow({mode:'open'}); sh.innerHTML='<button id="'+this.id+'" class="s-btn__wrapper" role="button" type="'+(this.id=='generate_coupon'?'submit':'button')+'"><span class="s-btn__label"><slot></slot></span></button>'; }});
 def('s-radio',class extends HTMLElement{connectedCallback(){ if(this.shadowRoot) return; var sh=this.attachShadow({mode:'open'}), me=this, on=this.getAttribute('data-on');
   sh.innerHTML=this.getAttribute('data-opts').split(',').map(function(o){ var p=o.split(':'); return '<input id="option_'+p[0]+'" class="input" type="radio" name="'+me.id+'" value="'+p[0]+'"'+(p[0]==on?' checked':'')+' style="position:absolute;opacity:0;width:0;height:0"><label for="option_'+p[0]+'" style="display:block;padding:8px"><h4>'+p[1]+'</h4></label>'; }).join('');
@@ -88,7 +89,7 @@ def('s-calendar',class extends HTMLElement{connectedCallback(){ if(this.shadowRo
   var loc=Object.assign({},(flatpickr.l10ns&&flatpickr.l10ns.ar)||{}); if(Q.get('blankap')=='1') loc.amPM=['',''];
   var fp=flatpickr(sh.querySelector('input'),{altInput:true,altFormat:'Y-m-d h:i K',dateFormat:Q.get('fmt')||'Y-m-d H:i',enableTime:true,time_24hr:!H12,static:true,disableMobile:true,locale:loc,onChange:function(d,s){ me.value=s; }});
   if(MODE=='nofp'){ try{ delete sh.querySelector('input.flatpickr-input')._flatpickr; }catch(e){} } }});
-function v(id){ var h=document.getElementById(id); if(!h) return ''; var i=h.shadowRoot&&h.shadowRoot.querySelector('input#'+id); return i?i.value:''; }
+function v(id){ var h=document.getElementById(id); if(!h) return ''; if(h.tagName=='S-INPUT') return h.value==null?'':String(h.value); var i=h.shadowRoot&&h.shadowRoot.querySelector('input#'+id); return i?i.value:''; }
 function on(id){ var h=document.getElementById(id); return !!(h&&h.shadowRoot.querySelector('input').checked); }
 function toast(t,ok){ var d=document.createElement('div'); d.className='toast '+(ok?'toast-success':'toast-error'); d.textContent=t; document.body.appendChild(d); setTimeout(function(){ d.remove(); },5000); }
 function save(){ window.__saves++;

@@ -4123,10 +4123,16 @@
   function cpNotes() {
     return all().filter(function (e) {
       var k = xClass(e) + ' ' + ((e.getAttribute && e.getAttribute('role')) || '');
-      if (!/toast|alert|notif|snack|error|danger|invalid/i.test(k) || !vis(e)) return false;
+      if (!/toast|alert|notif|snack|error|danger|invalid|text-red/i.test(k) || !vis(e)) return false;
       var t = clean(e.innerText);
       return t.length > 2 && t.length < 220;
     });
+  }
+  // what Salla's own field (the part around the <input>) holds — '' when it does not say. If it says something else than what
+  // was typed into it, the typing was not heard, and a save would take the old value
+  function cpHeld(id) {
+    var e = cpIn(id), h = e && cpHostOf(e, 's-input'), v = h ? h.value : null;
+    return v == null ? '' : String(v);
   }
   function cpNum(v) { var s = String(v == null ? '' : v).replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/,/g, '').trim(); return /^\d+(\.\d+)?$/.test(s) ? +s : NaN; }
   function cpSeen() {
@@ -4136,7 +4142,8 @@
       expOn: on('coupon_expiry_date'), exp: cpCalAt('expiry_date'), expText: (cpCal('expiry_date').hid || {}).value || '',
       limOn: on('coupon_usage_limit'), lim: g('usage_limit'), perOn: on('coupon_usage_limit_per_user'), per: g('usage_limit_per_user'),
       minOn: on('coupon_minimum_amount'), min: g('minimum_amount'), maxOn: on('coupon_maximum_amount'), max: g('maximum_amount'),
-      startOn: on('coupon_start_date'), landsOn: on('coupon_countries'), domOn: on('coupon_beneficiary_domain') };
+      startOn: on('coupon_start_date'), landsOn: on('coupon_countries'), domOn: on('coupon_beneficiary_domain'),
+      held: { code: cpHeld('code'), a: cpHeld(cpAmountId(kind)), lim: cpHeld('usage_limit'), per: cpHeld('usage_limit_per_user'), min: cpHeld('minimum_amount'), max: cpHeld('maximum_amount'), name: cpHeld('name') ? 1 : 0 } };
   }
   // '' when the form holds exactly what was asked; otherwise the first thing that differs
   function cpDiff(spec, s) {
@@ -4144,6 +4151,11 @@
     if (s.t != spec.t) return 'نوع الخصم في النموذج غير اللي طلبته';
     if (!(cpNum(s.a) == cpNum(spec.a))) return 'قيمة الخصم في النموذج «' + s.a + '» غير اللي طلبته';
     if (!s.n) return 'اسم الكوبون فاضي في النموذج';
+    // Salla's own fields say what they hold: when one says something else than what is written in it, the writing was not taken
+    var deaf = function (held, shown, what) { return held && shown != null && held.toLowerCase() != String(shown).toLowerCase() && !(cpNum(held) == cpNum(shown)) ? 'سلة ما أخذت اللي انكتب في «' + what + '»' : ''; };
+    var d0 = deaf(s.held.code, s.c, 'رمز الكوبون') || deaf(s.held.a, s.a, 'قيمة الخصم') || (s.limOn ? deaf(s.held.lim, s.lim, 'عدد مرات الاستخدام') : '') || (s.perOn ? deaf(s.held.per, s.per, 'مرات الاستخدام للعميل') : '')
+      || (s.minOn ? deaf(s.held.min, s.min, 'الحد الأدنى للمشتريات') : '') || (s.maxOn ? deaf(s.held.max, s.max, 'الحد الأقصى للخصم') : '');
+    if (d0) return d0;
     var opt = function (on, val, want, what) {
       if (!want) return on ? '«' + what + '» مفعّل في النموذج وأنا ما طلبته' : '';
       if (!on) return '«' + what + '» ما تفعّل';
@@ -4201,7 +4213,8 @@
       // 3) read back: saved only if the form holds what was asked, nothing more
       await sleep(500);
       var seen = cpSeen();
-      out.seen = { c: cpMask(seen.c || ''), t: seen.t, a: seen.a, n: seen.n ? 1 : 0, exp: seen.exp, expText: seen.expText, lim: seen.limOn ? seen.lim : null, per: seen.perOn ? seen.per : null, min: seen.minOn ? seen.min : null, max: seen.maxOn ? seen.max : null, start: seen.startOn, fp: !!cpCal('expiry_date').fp };
+      out.seen = { c: cpMask(seen.c || ''), t: seen.t, a: seen.a, aId: seen.aId, n: seen.n ? 1 : 0, exp: seen.exp, expText: seen.expText, lim: seen.limOn ? seen.lim : null, per: seen.perOn ? seen.per : null, min: seen.minOn ? seen.min : null, max: seen.maxOn ? seen.max : null, start: seen.startOn, fp: !!cpCal('expiry_date').fp,
+        held: { code: seen.held.code ? cpMask(seen.held.code) : '', a: seen.held.a, lim: seen.held.lim, per: seen.held.per, min: seen.held.min, max: seen.held.max, name: seen.held.name } };
       L('👀 النموذج: ' + JSON.stringify(out.seen));
       var diff = cpDiff(spec, seen);
       if (diff) { out.err = diff + ' — ما حفظت شي'; return; }
