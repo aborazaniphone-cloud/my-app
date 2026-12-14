@@ -30,7 +30,7 @@ import static com.aborazan.shop.Ui.*;
 
 /** متجري: the catalog, ready posts to publish, and the setup. */
 public class MainActivity extends Activity {
-    private static final String[] TABS = {"الأصناف", "العروض", "الإعداد"};
+    private static final String[] TABS = {"إعلاناتي", "الإعداد"};
     private FrameLayout body;
     private final Button[] tabs = new Button[TABS.length];
     private int tab = 0;
@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         if (!gate()) return;
         getWindow().setStatusBarColor(GREEN);
-        tab = getIntent().getIntExtra("tab", 0);
+        tab = Math.max(0, Math.min(TABS.length - 1, getIntent().getIntExtra("tab", 0)));
         if (getIntent().getBooleanExtra("askContacts", false))
             requestPermissions(new String[]{Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS}, 5);
 
@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
         header.setBackgroundColor(GREEN);
         header.setPadding(dp(this, 18), dp(this, 14), dp(this, 18), dp(this, 8));
         header.addView(tv(this, "🛍️ متجري", 26, 0xFFF3E9D2, true));
-        header.addView(tv(this, "أصنافك وعروضك جاهزة للواتساب بضغطة", 13, 0xFFCFC5AE, false));
+        header.addView(tv(this, "إعلاناتك جاهزة للواتساب بضغطة", 13, 0xFFCFC5AE, false));
         updateBar = button(this, "", GOLD, INK, v -> askUpdate());
         updateBar.setVisibility(View.GONE);
         LinearLayout.LayoutParams up = new LinearLayout.LayoutParams(-1, dp(this, 42));
@@ -111,7 +111,7 @@ public class MainActivity extends Activity {
     private void deleteFromGroups(Data.Entry e, ArrayList<String> groups) {
         if (!bubbleOn()) { Toast.makeText(this, "فعّل الفقاعة أول", Toast.LENGTH_LONG).show(); return; }
         if (Publish.active(this)) { Toast.makeText(this, "وقّف النشر أول", Toast.LENGTH_LONG).show(); return; }
-        if (e.desc.trim().isEmpty()) { Toast.makeText(this, "العرض ما فيه كلام — ما أقدر أميّز رسالته في الجروب", Toast.LENGTH_LONG).show(); return; }
+        if (e.desc.trim().isEmpty()) { Toast.makeText(this, "الإعلان ما فيه كلام — ما أقدر أميّز رسالته في الجروب", Toast.LENGTH_LONG).show(); return; }
         new AlertDialog.Builder(this).setTitle("🗑️ حذف «" + e.title + "»")
                 .setMessage("الفقاعة بتفتح " + groups.size() + " محادثة وحدة وحدة، وتحذف العرض «حذف لدى الجميع».\n\n"
                         + "لا تلمس الشاشة لين تخلص. العرض اللي في محادثتك يبقى.")
@@ -129,7 +129,7 @@ public class MainActivity extends Activity {
                 return;
             }
             new AlertDialog.Builder(this).setTitle("🆕 تحديث " + name)
-                    .setMessage("نسختك " + Updater.myName(this) + ". أنزّل الجديدة وأفتح لك التثبيت؟\n\nأصنافك وعروضك وإعداداتك تبقى زي ما هي.")
+                    .setMessage("نسختك " + Updater.myName(this) + ". أنزّل الجديدة وأفتح لك التثبيت؟\n\nإعلاناتك وإعداداتك تبقى زي ما هي.")
                     .setPositiveButton("حدّث", (d, w) -> Updater.install(this))
                     .setNegativeButton("بعدين", null).show();
         });
@@ -171,7 +171,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
-        if (i.hasExtra("tab")) tab = i.getIntExtra("tab", 0);
+        if (i.hasExtra("tab")) tab = Math.max(0, Math.min(TABS.length - 1, i.getIntExtra("tab", 0)));
         if (i.getBooleanExtra("askContacts", false))
             requestPermissions(new String[]{Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS}, 5);
     }
@@ -194,109 +194,285 @@ public class MainActivity extends Activity {
             tabs[i].setTextColor(i == tab ? INK : 0xFFF3E9D2);
         }
         body.removeAllViews();
-        if (tab == 0) renderList(Data.ITEMS); else if (tab == 1) renderList(Data.POSTS); else renderSetup();
+        if (tab == 0) renderAds(); else renderSetup();
     }
 
-    // =================================================================== items & posts
+    // =================================================================== إعلاناتي: one list, found fast
 
-    private void renderList(String kind) {
-        boolean item = Data.ITEMS.equals(kind);
+    private static String query = "", section = "";
+    private LinearLayout grid;
+    private TextView gridNote;
+    private ArrayList<Data.Entry> all = new ArrayList<>();
+    private static final java.util.concurrent.ExecutorService COVERS = java.util.concurrent.Executors.newFixedThreadPool(2);
+
+    private int sortHow() { return Data.prefs(this).getInt("adsSort", Ads.SORT_NEW); }
+
+    private void renderAds() {
+        all = Data.load(this, Data.POSTS);
+        if (Ads.ARCHIVE.equals(section) ? Ads.count(all, Ads.ARCHIVE) == 0 : !section.isEmpty() && !Ads.sections(all).contains(section))
+            section = "";
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setFocusableInTouchMode(true); // the search box doesn't take the focus (and the keyboard) by itself
+
+        // search and order
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.VERTICAL);
+        top.setPadding(dp(this, 10), dp(this, 10), dp(this, 10), 0);
+        LinearLayout sr = new LinearLayout(this);
+        sr.setGravity(Gravity.CENTER_VERTICAL);
+        EditText q = input(this, query, "🔍 ابحث: اسم، كلمة، سعر…", false);
+        q.setBackground(round(this, WHITE, 24));
+        q.setPadding(dp(this, 16), 0, dp(this, 16), 0);
+        q.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        sr.addView(q, new LinearLayout.LayoutParams(0, dp(this, 46), 1));
+        Button clear = button(this, "✕", PALE, INK, v -> { q.setText(""); hideKeyboard(q); });
+        clear.setVisibility(query.isEmpty() ? View.GONE : View.VISIBLE);
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(dp(this, 46), dp(this, 46));
+        cl.setMarginStart(dp(this, 6));
+        sr.addView(clear, cl);
+        Button sort = button(this, "⇅ " + Ads.SORTS[sortHow()], PALE, INK, v -> chooseSort());
+        sort.setTextSize(13);
+        LinearLayout.LayoutParams so = new LinearLayout.LayoutParams(-2, dp(this, 46));
+        so.setMarginStart(dp(this, 6));
+        sr.addView(sort, so);
+        top.addView(sr);
+        q.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            public void afterTextChanged(android.text.Editable s) {
+                query = s.toString();
+                clear.setVisibility(query.isEmpty() ? View.GONE : View.VISIBLE);
+                fillGrid();
+            }
+        });
+        q.setOnEditorActionListener((v, id, ev) -> { hideKeyboard(q); return true; });
+
+        // sections
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout chips = new LinearLayout(this);
+        chips.setPadding(0, dp(this, 8), 0, dp(this, 2));
+        chip(chips, "الكل · " + Ads.count(all, ""), "");
+        for (String s : Ads.sections(all)) chip(chips, s + " · " + Ads.count(all, s), s);
+        int arc = Ads.count(all, Ads.ARCHIVE);
+        if (arc > 0) chip(chips, "📦 الأرشيف · " + arc, Ads.ARCHIVE);
+        hs.addView(chips);
+        top.addView(hs);
+        page.addView(top);
+
+        // the grid
         ScrollView sv = new ScrollView(this);
         LinearLayout col = column(this);
         sv.addView(col);
-        if (!item && Publish.active(this)) {
-            Data.Entry cur = Publish.post(this);
-            ArrayList<String> rest = Publish.remaining(this, cur);
-            LinearLayout b = card(this);
-            b.setBackground(round(this, 0xFFDDF1E4, 16));
-            b.addView(tv(this, "📣 تنشر الحين: " + cur.title
-                    + (Publish.people(this) ? "  ←  👤 " + Publish.chosenLabel(this) : ""), 16, INK, true));
-            b.addView(tv(this, "باقي " + rest.size() + (Publish.people(this) ? " شخص" : " جروب") + "  •  الجاي: " + String.join("، ",
-                    names(rest.subList(0, Math.min(Publish.mode(this), rest.size())))), 14, MUTED, false));
-            LinearLayout br = new LinearLayout(this);
-            br.setPadding(0, dp(this, 8), 0, 0);
-            br.addView(button(this, "▶️ التالي", OK, WHITE, v -> nextRound()), new LinearLayout.LayoutParams(0, dp(this, 46), 1.5f));
-            LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, dp(this, 46), 1);
-            sp.setMarginStart(dp(this, 6));
-            br.addView(button(this, "⏹ وقّف", PALE, INK, v -> { Publish.stop(this); render(); }), sp);
-            b.addView(br);
-            col.addView(b);
-        }
-        col.addView(button(this, item ? "➕ صنف جديد" : "➕ عرض جديد", GOLD, INK,
-                v -> startActivity(new Intent(this, EditActivity.class).putExtra("kind", kind))), full(this, 50, 0));
-        ArrayList<Data.Entry> list = Data.load(this, kind);
-        if (list.isEmpty()) {
-            TextView t = tv(this, item
-                    ? "أضف أصنافك مرة وحدة، كل صنف بصوره ووصفه وسعره.\n\nبعدين داخل أي محادثة واتساب تضغط فقاعة متجري 🛍️ وتختار الصنف، فينرسل بصوره وكلامه."
-                    : "اكتب عرضك مرة وحدة بالصور والكلام.\n\nبعدين تضغط \"انشر\"، فينفتح الواتساب بالعرض جاهز، وتختار الجروبات (5 في كل مرة) وترسل.",
-                    15, MUTED, false);
-            t.setGravity(Gravity.CENTER);
-            t.setPadding(dp(this, 16), dp(this, 40), dp(this, 16), dp(this, 40));
-            col.addView(t);
-        }
-        for (Data.Entry e : list) col.addView(entryCard(kind, e));
-        body.addView(sv, new FrameLayout.LayoutParams(-1, -1));
+        if (Publish.active(this)) col.addView(publishingCard());
+        gridNote = tv(this, "", 15, MUTED, false);
+        gridNote.setGravity(Gravity.CENTER);
+        gridNote.setPadding(dp(this, 16), dp(this, 30), dp(this, 16), dp(this, 30));
+        col.addView(gridNote);
+        grid = new LinearLayout(this);
+        grid.setOrientation(LinearLayout.VERTICAL);
+        col.addView(grid);
+        page.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        // a new ad: in the section on screen
+        LinearLayout bot = new LinearLayout(this);
+        bot.setPadding(dp(this, 10), dp(this, 6), dp(this, 10), dp(this, 10));
+        Button add = button(this, "➕ إعلان جديد", GOLD, INK, v -> startActivity(new Intent(this, EditActivity.class)
+                .putExtra("section", Ads.ARCHIVE.equals(section) ? "" : section)));
+        add.setTextSize(16);
+        bot.addView(add, new LinearLayout.LayoutParams(-1, dp(this, 50)));
+        page.addView(bot);
+
+        body.addView(page, new FrameLayout.LayoutParams(-1, -1));
+        page.requestFocus();
+        fillGrid();
     }
 
-    private static String openItem = "", openPost = "";
+    private void chip(LinearLayout row, String label, String key) {
+        boolean on = key.equals(section);
+        Button b = button(this, label, on ? GOLD : WHITE, INK, v -> { section = key; render(); });
+        b.setTextSize(13);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, dp(this, 38));
+        p.setMarginEnd(dp(this, 6));
+        row.addView(b, p);
+    }
 
-    /** Closed: one line (thumb, title, a hint, arrow). Tap opens it and closes the one that was open. */
-    private View entryCard(String kind, Data.Entry e) {
-        boolean item = Data.ITEMS.equals(kind);
-        boolean open = e.id.equals(item ? openItem : openPost);
-        LinearLayout head = new LinearLayout(this);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(dp(this, 10), dp(this, 10), dp(this, 10), dp(this, 10));
-        int ts = dp(this, 48);
-        ImageView th = new ImageView(this);
-        th.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        Bitmap tb = !e.images.isEmpty() ? Data.thumb(this, e.images.get(0), ts)
-                : !e.videos.isEmpty() ? Data.videoThumb(this, e.videos.get(0), ts) : null;
-        if (tb != null) th.setImageBitmap(tb);
-        th.setClipToOutline(true);
-        th.setBackground(round(this, PALE, 10));
-        head.addView(th, new LinearLayout.LayoutParams(ts, ts));
-        LinearLayout tt = new LinearLayout(this);
-        tt.setOrientation(LinearLayout.VERTICAL);
-        tt.setPadding(dp(this, 10), 0, dp(this, 6), 0);
-        TextView title = tv(this, e.title, 16, INK, true);
+    private void chooseSort() {
+        new AlertDialog.Builder(this).setTitle("⇅ الترتيب")
+                .setSingleChoiceItems(Ads.SORTS, sortHow(), (d, w) -> {
+                    Data.prefs(this).edit().putInt("adsSort", w).apply();
+                    d.dismiss();
+                    render();
+                })
+                .setNegativeButton("إلغاء", null).show();
+    }
+
+    private void hideKeyboard(View v) {
+        android.view.inputmethod.InputMethodManager im = getSystemService(android.view.inputmethod.InputMethodManager.class);
+        if (im != null) im.hideSoftInputFromWindow(v.getWindowToken(), 0);
+        v.clearFocus();
+    }
+
+    /** Two ads a row, each a square picture with its name under it. */
+    private void fillGrid() {
+        if (grid == null) return;
+        grid.removeAllViews();
+        ArrayList<Data.Entry> shown = Ads.view(all, query, section, sortHow());
+        boolean arc = Ads.ARCHIVE.equals(section);
+        if (shown.isEmpty()) {
+            gridNote.setVisibility(View.VISIBLE);
+            gridNote.setText(all.isEmpty()
+                    ? "اكتب إعلانك مرة وحدة بصوره وكلامه وسعره.\n\n📣 «انشر» يرسله لجروباتك وعملائك.\n📤 «أرسل» يرسله لمحادثة وحدة.\n\nوداخل الواتساب تضغط فقاعة متجري 🛍️ وتختاره."
+                    : !query.trim().isEmpty() ? "ما لقيت إعلان فيه «" + query.trim() + "»"
+                            + (arc ? " في الأرشيف" : section.isEmpty() ? "" : " في قسم «" + section + "»")
+                    : arc ? "الأرشيف فاضي." : "ما فيه إعلانات في هذا القسم.");
+            return;
+        }
+        gridNote.setVisibility(View.GONE);
+        int w = getResources().getDisplayMetrics().widthPixels;
+        int cw = (w - dp(this, 20) - dp(this, 10)) / 2;
+        LinearLayout row = null;
+        for (int i = 0; i < shown.size(); i++) {
+            if (i % 2 == 0) {
+                row = new LinearLayout(this);
+                LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+                rp.bottomMargin = dp(this, 10);
+                grid.addView(row, rp);
+            }
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(cw, -2);
+            if (i % 2 == 1) cp.setMarginStart(dp(this, 10));
+            row.addView(adCard(shown.get(i), cw), cp);
+        }
+        TextView tip = tv(this, arc ? "الإعلان المؤرشف ما يطلع في القائمة ولا في الفقاعة. افتحه ورجّعه متى ما بغيت."
+                : "اضغط مطوّل على أي إعلان عشان تثبّته فوق ⭐", 12, MUTED, false);
+        tip.setGravity(Gravity.CENTER);
+        tip.setPadding(0, dp(this, 4), 0, dp(this, 10));
+        grid.addView(tip);
+    }
+
+    private View adCard(Data.Entry e, int cw) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setBackground(round(this, WHITE, 16));
+        c.setClipToOutline(true);
+        c.setElevation(dp(this, 1));
+        FrameLayout pic = new FrameLayout(this);
+        int px = Math.min(cw, 560);
+        String key = Data.coverKey(e, px);
+        if (key == null) { // words only: the words are its picture
+            pic.setBackgroundColor(0xFFEFE6D2);
+            TextView t = tv(this, e.desc.trim().isEmpty() ? e.title : e.desc.trim(), 13, INK, false);
+            t.setGravity(Gravity.CENTER);
+            t.setMaxLines(6);
+            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            t.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
+            t.setPadding(dp(this, 12), dp(this, 12), dp(this, 12), dp(this, 12));
+            pic.addView(t, new FrameLayout.LayoutParams(-1, -1));
+        } else {
+            ImageView iv = new ImageView(this);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setBackgroundColor(PALE);
+            Bitmap b = Data.coverCached(key);
+            if (b != null) iv.setImageBitmap(b);
+            else {
+                iv.setTag(key);
+                android.content.Context app = getApplicationContext();
+                COVERS.execute(() -> {
+                    Bitmap bm = Data.cover(app, e, px);
+                    if (bm != null) runOnUiThread(() -> { if (key.equals(iv.getTag())) iv.setImageBitmap(bm); });
+                });
+            }
+            pic.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+            if (e.images.isEmpty()) {
+                TextView pl = tv(this, "▶", 22, WHITE, true);
+                pl.setGravity(Gravity.CENTER);
+                pl.setBackground(round(this, 0x99000000, 24));
+                FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(dp(this, 48), dp(this, 48), Gravity.CENTER);
+                pic.addView(pl, pp);
+            }
+        }
+        if (e.pinned) {
+            TextView st = tv(this, "⭐", 15, INK, false);
+            st.setGravity(Gravity.CENTER);
+            st.setBackground(round(this, 0xE6FFFFFF, 16));
+            FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(dp(this, 32), dp(this, 32), Gravity.TOP | Gravity.START);
+            sp.setMargins(dp(this, 6), dp(this, 6), dp(this, 6), 0);
+            pic.addView(st, sp);
+        }
+        if (!e.price.trim().isEmpty()) {
+            TextView pr = tv(this, e.price.trim(), 13, INK, true);
+            pr.setMaxLines(1);
+            pr.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            pr.setBackground(round(this, GOLD, 12));
+            pr.setPadding(dp(this, 10), dp(this, 3), dp(this, 10), dp(this, 3));
+            FrameLayout.LayoutParams ppr = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
+            ppr.setMargins(dp(this, 6), 0, dp(this, 6), dp(this, 6));
+            pr.setMaxWidth(cw - dp(this, 12));
+            pic.addView(pr, ppr);
+        }
+        c.addView(pic, new LinearLayout.LayoutParams(-1, cw));
+        TextView title = tv(this, e.title, 14, INK, true);
         title.setMaxLines(1);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        tt.addView(title);
-        String hint = item ? (e.price.isEmpty() ? Data.mediaLabel(e) : "💰 " + e.price)
-                : (e.published > 0 ? "📣 نشرته " + e.published + " مرة" : "ما نشرته للحين") + "  " + Data.mediaLabel(e);
-        tt.addView(tv(this, hint, 13, MUTED, false));
-        head.addView(tt, new LinearLayout.LayoutParams(0, -2, 1));
-        head.addView(tv(this, open ? "▴" : "▾", 22, GOLD, true));
-        head.setOnClickListener(v -> {
-            if (item) openItem = open ? "" : e.id; else openPost = open ? "" : e.id;
-            render();
-        });
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackground(round(this, open ? WHITE : 0xFFFBF8F1, 16));
-        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2);
-        bl.setMargins(dp(this, 4), dp(this, 4), dp(this, 4), dp(this, 4));
-        box.setLayoutParams(bl);
-        box.addView(head);
-        if (!open) return box;
-        View full = entryBody(kind, e);
-        full.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
-        box.addView(full);
-        return box;
+        title.setPadding(dp(this, 10), dp(this, 8), dp(this, 10), 0);
+        c.addView(title);
+        boolean now = e.id.equals(Publish.postId(this)) && Publish.active(this);
+        String sub = (e.section.trim().isEmpty() || !section.isEmpty() ? "" : e.section.trim() + " · ")
+                + (now ? "📣 تنشر الحين" : e.published > 0 ? "📣 نشرته " + e.published : "ما نشرته");
+        TextView st = tv(this, sub, 12, now ? OK : MUTED, now);
+        st.setMaxLines(1);
+        st.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        st.setPadding(dp(this, 10), dp(this, 1), dp(this, 10), dp(this, 10));
+        c.addView(st);
+        c.setOnClickListener(v -> showAd(e));
+        c.setOnLongClickListener(v -> { togglePin(e); return true; });
+        return c;
     }
 
-    private View entryBody(String kind, Data.Entry e) {
-        boolean item = Data.ITEMS.equals(kind);
-        LinearLayout c = card(this);
-        c.setBackground(null);
-        c.setPadding(dp(this, 14), 0, dp(this, 14), dp(this, 14));
+    /** Changes to an ad start from the saved one: the bubble may have marked groups since this screen was drawn. */
+    private Data.Entry fresh(Data.Entry e) { return Data.find(this, Data.POSTS, e.id); }
+
+    private void togglePin(Data.Entry e0) {
+        Data.Entry e = fresh(e0);
+        if (e == null) { render(); return; }
+        e.pinned = !e.pinned;
+        Data.put(this, Data.POSTS, e);
+        Toast.makeText(this, e.pinned ? "⭐ ثبّته فوق" : "شلت التثبيت", Toast.LENGTH_SHORT).show();
+        render();
+    }
+
+    private void setArchived(Data.Entry e0, boolean arc) {
+        Data.Entry e = fresh(e0);
+        if (e == null) { render(); return; }
+        e.archived = arc;
+        if (arc) e.pinned = false;
+        Data.put(this, Data.POSTS, e);
+        if (arc && e.id.equals(Publish.postId(this))) Publish.stop(this);
+        Toast.makeText(this, arc ? "📦 انتقل للأرشيف" : "↩️ رجع لإعلاناتك", Toast.LENGTH_SHORT).show();
+        render();
+    }
+
+    private View.OnClickListener closing(AlertDialog[] d, Runnable r) {
+        return v -> { if (d[0] != null) d[0].dismiss(); r.run(); };
+    }
+
+    /** One ad: its pictures and words, and everything you can do with it. */
+    private void showAd(Data.Entry e0) {
+        Data.Entry e = fresh(e0);
+        if (e == null) { render(); return; }
+        AlertDialog[] dlg = new AlertDialog[1];
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        c.setPadding(dp(this, 18), dp(this, 16), dp(this, 18), dp(this, 4));
         if (!e.images.isEmpty() || !e.videos.isEmpty()) {
             HorizontalScrollView hs = new HorizontalScrollView(this);
             LinearLayout row = new LinearLayout(this);
-            int s = dp(this, 76);
+            row.setPadding(0, 0, 0, dp(this, 10));
+            int s = dp(this, 84);
             int shown = 0;
-            for (int i = 0; i < e.videos.size() && shown < 6; i++, shown++) {
+            for (int i = 0; i < e.videos.size() && shown < 8; i++, shown++) {
                 FrameLayout f = new FrameLayout(this);
                 ImageView iv = new ImageView(this);
                 iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -312,7 +488,7 @@ public class MainActivity extends Activity {
                 p.setMarginEnd(dp(this, 6));
                 row.addView(f, p);
             }
-            for (int i = 0; i < e.images.size() && shown < 6; i++, shown++) {
+            for (int i = 0; i < e.images.size() && shown < 8; i++, shown++) {
                 ImageView iv = new ImageView(this);
                 iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 Bitmap bm = Data.thumb(this, e.images.get(i), s);
@@ -326,62 +502,97 @@ public class MainActivity extends Activity {
             hs.addView(row);
             c.addView(hs);
         }
+        c.addView(tv(this, (e.pinned ? "⭐ " : "") + e.title, 19, INK, true));
+        String meta = (e.section.trim().isEmpty() ? "" : "📂 " + e.section.trim())
+                + (!e.section.trim().isEmpty() && !e.price.trim().isEmpty() ? "   " : "")
+                + (e.price.trim().isEmpty() ? "" : "💰 " + e.price.trim())
+                + (e.archived ? "   📦 في الأرشيف" : "");
+        if (!meta.isEmpty()) c.addView(tv(this, meta, 14, 0xFF8A7A50, true));
         if (!e.desc.isEmpty()) {
             TextView d = tv(this, e.desc, 14, MUTED, false);
-            d.setMaxLines(3);
+            d.setMaxLines(8);
+            d.setEllipsize(android.text.TextUtils.TruncateAt.END);
             d.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
+            d.setPadding(0, dp(this, 6), 0, 0);
             c.addView(d);
         }
-        if (item && !e.price.isEmpty()) c.addView(tv(this, "💰 " + e.price, 15, GREEN, true));
-        if (!item && !e.doneGroups.isEmpty()) {
-            c.addView(button(this, "🔄 ابدأ من جديد (رجّع كل الجروبات)", PALE, INK, v -> {
-                e.doneGroups.clear(); Data.put(this, Data.POSTS, e); render();
-            }), full(this, 38, 6));
+        if (e.published > 0) {
+            int allG = Data.groups(this).size(), allP = Data.people(this).size(), dg = 0, dpp = 0;
+            for (String k : e.doneGroups) if (k.startsWith("p:")) dpp++; else dg++;
+            TextView pub = tv(this, "📣 نشرته " + e.published + " مرة"
+                    + (allG > 0 ? "  •  " + dg + " من " + allG + " جروب" : "")
+                    + (allP > 0 ? "  •  " + dpp + " من " + allP + " شخص" : ""), 13, 0xFF8A7A50, false);
+            pub.setPadding(0, dp(this, 6), 0, 0);
+            c.addView(pub);
         }
-        if (!item) {
-            ArrayList<String> got = ShopBubble.deletable(this, e), ppl = ShopBubble.deletablePeople(this, e);
-            if (!got.isEmpty() || !ppl.isEmpty()) {
-                long left = e.lastPublished + ShopBubble.DELETE_WINDOW - System.currentTimeMillis();
-                if (left > 0) {
-                    long hrs = Math.max(1, left / 3_600_000L);
-                    String what = (got.isEmpty() ? "" : got.size() + " جروب") + (!got.isEmpty() && !ppl.isEmpty() ? " + " : "")
-                            + (ppl.isEmpty() ? "" : ppl.size() + " شخص");
-                    c.addView(button(this, "🗑️ احذفه (" + what + ") — باقي " + hrs + " ساعة", 0xFFF6DADA, 0xFF8A2020,
-                            v -> chooseDelete(e, got, ppl)), full(this, 40, 6));
-                }
+
+        LinearLayout r1 = new LinearLayout(this);
+        r1.setPadding(0, dp(this, 12), 0, 0);
+        r1.addView(button(this, "📣 انشر", OK, WHITE, closing(dlg, () -> publish(e))), new LinearLayout.LayoutParams(0, dp(this, 48), 1.3f));
+        LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(0, dp(this, 48), 1);
+        p1.setMarginStart(dp(this, 6));
+        r1.addView(button(this, "📤 أرسل لمحادثة", PALE, INK, closing(dlg, () -> send(Collections.singletonList(e)))), p1);
+        c.addView(r1);
+
+        LinearLayout r2 = new LinearLayout(this);
+        r2.setPadding(0, dp(this, 6), 0, 0);
+        r2.addView(button(this, "✏️ تعديل", PALE, INK, closing(dlg, () ->
+                startActivity(new Intent(this, EditActivity.class).putExtra("id", e.id)))), new LinearLayout.LayoutParams(0, dp(this, 44), 1));
+        if (!e.archived) {
+            LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(0, dp(this, 44), 1);
+            p2.setMarginStart(dp(this, 6));
+            r2.addView(button(this, e.pinned ? "شيل التثبيت" : "⭐ ثبّته فوق", PALE, INK, closing(dlg, () -> togglePin(e))), p2);
+        }
+        c.addView(r2);
+
+        ArrayList<String> got = ShopBubble.deletable(this, e), ppl = ShopBubble.deletablePeople(this, e);
+        if (!got.isEmpty() || !ppl.isEmpty()) {
+            long left = e.lastPublished + ShopBubble.DELETE_WINDOW - System.currentTimeMillis();
+            if (left > 0) {
+                long hrs = Math.max(1, left / 3_600_000L);
+                String what = (got.isEmpty() ? "" : got.size() + " جروب") + (!got.isEmpty() && !ppl.isEmpty() ? " + " : "")
+                        + (ppl.isEmpty() ? "" : ppl.size() + " شخص");
+                c.addView(button(this, "🗑️ احذفه من الواتساب (" + what + ") — باقي " + hrs + " ساعة", 0xFFF6DADA, 0xFF8A2020,
+                        closing(dlg, () -> chooseDelete(e, got, ppl))), full(this, 44, 6));
             }
         }
-        if (!item && e.published > 0) {
-            int all = Data.groups(this).size(), allP = Data.people(this).size(), dg = 0, dp = 0;
-            for (String k : e.doneGroups) if (k.startsWith("p:")) dp++; else dg++;
-            c.addView(tv(this, "📣 نشرته " + e.published + " مرة"
-                    + (all > 0 ? "  •  " + dg + " من " + all + " جروب" : "")
-                    + (allP > 0 ? "  •  " + dp + " من " + allP + " شخص" : ""),
-                    13, 0xFF8A7A50, false));
+        if (!e.doneGroups.isEmpty()) {
+            c.addView(button(this, "🔄 ابدأ من جديد (رجّع كل الجروبات)", PALE, INK, closing(dlg, () -> {
+                Data.Entry f = fresh(e);
+                if (f != null) { f.doneGroups.clear(); Data.put(this, Data.POSTS, f); }
+                render();
+            })), full(this, 42, 6));
         }
-        LinearLayout row = new LinearLayout(this);
-        row.setPadding(0, dp(this, 8), 0, 0);
-        Button send = item
-                ? button(this, "📤 أرسل", OK, WHITE, v -> send(java.util.Collections.singletonList(e), true))
-                : button(this, "📣 انشر", OK, WHITE, v -> publish(e));
-        row.addView(send, new LinearLayout.LayoutParams(0, dp(this, 44), 1.4f));
-        Button edit = button(this, "✏️ تعديل", PALE, INK,
-                v -> startActivity(new Intent(this, EditActivity.class).putExtra("kind", kind).putExtra("id", e.id)));
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(this, 44), 1);
-        p.setMarginStart(dp(this, 6));
-        row.addView(edit, p);
-        c.addView(row);
-        String other = item ? Data.POSTS : Data.ITEMS;
-        c.addView(button(this, item ? "📣 أضفه كعرض" : "🛍️ أضفه كصنف", PALE, INK, v -> {
-            Data.Entry copy = Data.copyTo(this, e, other);
-            Toast.makeText(this, item ? "انضاف للعروض — عدّل نصه" : "انضاف للأصناف — عدّله", Toast.LENGTH_SHORT).show();
-            startActivity(new Intent(this, EditActivity.class).putExtra("kind", other).putExtra("id", copy.id));
-        }), full(this, 40, 6));
-        return c;
+        c.addView(button(this, e.archived ? "↩️ رجّعه لإعلاناتي" : "📦 أرشفه (خلص أو انباع)", PALE, INK,
+                closing(dlg, () -> setArchived(e, !e.archived))), full(this, 42, 6));
+
+        ScrollView sv = new ScrollView(this);
+        sv.addView(c);
+        dlg[0] = new AlertDialog.Builder(this).setView(sv).setNegativeButton("إغلاق", null).show();
     }
 
-    private void send(java.util.List<Data.Entry> list, boolean items) {
-        try { startActivity(Data.share(this, list, items, null)); }
+    /** The ad being published now: what's left, the next ones, and the buttons. */
+    private View publishingCard() {
+        Data.Entry cur = Publish.post(this);
+        ArrayList<String> rest = Publish.remaining(this, cur);
+        LinearLayout b = card(this);
+        b.setBackground(round(this, 0xFFDDF1E4, 16));
+        b.addView(tv(this, "📣 تنشر الحين: " + cur.title
+                + (Publish.people(this) ? "  ←  👤 " + Publish.chosenLabel(this) : ""), 16, INK, true));
+        b.addView(tv(this, "باقي " + rest.size() + (Publish.people(this) ? " شخص" : " جروب") + "  •  الجاي: " + String.join("، ",
+                names(rest.subList(0, Math.min(Publish.mode(this), rest.size())))), 14, MUTED, false));
+        LinearLayout br = new LinearLayout(this);
+        br.setPadding(0, dp(this, 8), 0, 0);
+        br.addView(button(this, "▶️ التالي", OK, WHITE, v -> nextRound()), new LinearLayout.LayoutParams(0, dp(this, 46), 1.5f));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, dp(this, 46), 1);
+        sp.setMarginStart(dp(this, 6));
+        br.addView(button(this, "⏹ وقّف", PALE, INK, v -> { Publish.stop(this); render(); }), sp);
+        b.addView(br);
+        return b;
+    }
+
+    private void send(java.util.List<Data.Entry> list) {
+        try { startActivity(Data.share(this, list, null)); }
         catch (Exception ex) { Toast.makeText(this, "ما لقيت الواتساب", Toast.LENGTH_LONG).show(); }
     }
 
@@ -478,8 +689,8 @@ public class MainActivity extends Activity {
         if (keys.isEmpty()) {
             new AlertDialog.Builder(this).setTitle("📣 انشر")
                     .setMessage("اكتب أسماء جروباتك أو أرقام الأفراد في الإعداد، والفقاعة ترسل لهم.\n\nأو افتح الواتساب الحين واختار بنفسك.")
-                    .setPositiveButton("افتح الواتساب", (x, y) -> send(java.util.Collections.singletonList(e), false))
-                    .setNeutralButton("روح للإعداد", (x, y) -> { tab = 2; render(); })
+                    .setPositiveButton("افتح الواتساب", (x, y) -> send(java.util.Collections.singletonList(e)))
+                    .setNeutralButton("روح للإعداد", (x, y) -> { tab = 1; render(); })
                     .setNegativeButton("إلغاء", null).show();
             return;
         }
@@ -635,7 +846,7 @@ public class MainActivity extends Activity {
         lic.addView(tv(this, act ? "كود جهازك: " + License.code(this)
                 : "🎁 أنت في التجربة المجانية — باقي " + License.daysLeft(this) + " يوم.\n"
                 + "في التجربة: " + License.TRIAL_NUMS + " أرقام لكل جروب، و" + License.TRIAL_GROUPS + " جروبات و" + License.TRIAL_PEOPLE
-                + " أشخاص لكل عرض.", 14, MUTED, false));
+                + " أشخاص لكل إعلان.", 14, MUTED, false));
         LinearLayout lr = new LinearLayout(this);
         lr.setPadding(0, dp(this, 10), 0, 0);
         lr.addView(button(this, act ? "🔐 التفعيل" : "🔓 فعّل التطبيق", act ? PALE : GOLD, INK,
@@ -649,7 +860,7 @@ public class MainActivity extends Activity {
 
         LinearLayout b1 = card(this);
         b1.addView(tv(this, (bubbleOn() ? "✅ " : "") + "🛍️ فقاعة متجري", 17, INK, true));
-        b1.addView(tv(this, "تطلع بس وأنت داخل الواتساب. تضغطها، تختار أصنافك، وتنكتب في المحادثة أو تنرسل مع الصور.",
+        b1.addView(tv(this, "تطلع بس وأنت داخل الواتساب. تضغطها، تختار إعلاناتك، وتنكتب في المحادثة أو تنرسل مع الصور.",
                 14, MUTED, false));
         if (!bubbleOn()) {
             LinearLayout row = new LinearLayout(this);
@@ -919,7 +1130,7 @@ public class MainActivity extends Activity {
             top.append("\n").append(i + 1).append(". ").append(posts.get(i).title).append(" — ").append(posts.get(i).published).append(" دفعة")
                .append(" • وصل ").append(posts.get(i).doneGroups.size());
         }
-        if (top.length() > 0) c.addView(tv(this, "\n🏆 أكثر العروض نشراً:" + top, 13, INK, false));
+        if (top.length() > 0) c.addView(tv(this, "\n🏆 أكثر الإعلانات نشراً:" + top, 13, INK, false));
         return c;
     }
 
@@ -949,7 +1160,7 @@ public class MainActivity extends Activity {
         // ---- smart reply
         LinearLayout a = card(this);
         a.addView(tv(this, (Ai.key(this).isEmpty() ? "" : "✅ ") + "💬 الرد الذكي على الخاص", 17, INK, true));
-        a.addView(tv(this, "في محادثة عميل خاصة: اضغط الفقاعة ← 💬 اقترح رد. يقرأ آخر الرسائل اللي على الشاشة، ويكتب رد بأصنافك وأسعارك. "
+        a.addView(tv(this, "في محادثة عميل خاصة: اضغط الفقاعة ← 💬 اقترح رد. يقرأ آخر الرسائل اللي على الشاشة، ويكتب رد بإعلاناتك وأسعارها. "
                 + "ما ينرسل شي: تضغط «حطه في الرسالة» وتعدّله وترسله أنت.\n"
                 + "لما تضغط «اقترح رد»، نص المحادثة اللي على الشاشة ينرسل لخدمة الذكاء الاصطناعي عشان يقترح الرد.\n"
                 + "يحتاج مفتاح من console.anthropic.com ← API keys. كل رد يكلّف أقل من سنت. المفتاح يبقى في جوالك بس، وما يدخل النسخة الاحتياطية.", 13, MUTED, false));
@@ -975,7 +1186,7 @@ public class MainActivity extends Activity {
         LinearLayout k = card(this);
         k.addView(tv(this, "💾 النسخة الاحتياطية", 17, INK, true));
         long last = Data.prefs(this).getLong("lastBackup", 0);
-        k.addView(tv(this, "تحفظ أصنافك وعروضك وصورها وجروباتك وأرقامك وإعداداتك في ملف واحد. "
+        k.addView(tv(this, "تحفظ إعلاناتك وصورها وجروباتك وأرقامك وإعداداتك في ملف واحد. "
                 + "خلّه في درايف أو أرسله لنفسك، وترجعه لو غيّرت جوالك. المقاطع ما تدخل الملف (تبقى في معرض جوالك).\n"
                 + (last == 0 ? "ما حفظت نسخة للحين." : "آخر نسخة: " + new java.text.SimpleDateFormat("d/M/yyyy h:mm a", new java.util.Locale("ar")).format(new java.util.Date(last))), 13, MUTED, false));
         LinearLayout kr = new LinearLayout(this);
@@ -1012,7 +1223,8 @@ public class MainActivity extends Activity {
                     msg = "✅ انحفظت النسخة (" + n + " صورة)";
                 } else {
                     int n = Backup.read(this, u);
-                    msg = "✅ رجعت النسخة (" + n + " صورة)";
+                    msg = Backup.restoredAds >= 0 ? "✅ رجعت النسخة (" + Backup.restoredAds + " إعلان، " + n + " صورة)"
+                            : "✅ رجعت الإعدادات والصور (" + n + " صورة).\nهذي نسخة قديمة ما فيها الإعلانات، فإعلاناتك اللي في الجوال بقت زي ما هي.";
                 }
             } catch (Exception ex) {
                 msg = "❌ " + (ex.getMessage() == null ? ex.toString() : ex.getMessage());

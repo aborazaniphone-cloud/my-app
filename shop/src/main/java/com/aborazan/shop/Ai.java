@@ -19,21 +19,20 @@ final class Ai {
     static String key(Context c) { return Data.prefs(c).getString("aiKey", "").trim(); }
     static String about(Context c) { return Data.prefs(c).getString("aiAbout", "").trim(); }
 
-    /** What the shop sells, so prices in replies are real ones. */
+    /** What the shop sells (its ads, not the archived ones, pinned and newest first), so prices in replies are real ones. */
     private static String catalogue(Context c) {
         StringBuilder sb = new StringBuilder();
-        for (Data.Entry e : Data.load(c, Data.ITEMS)) {
-            sb.append("- ").append(e.title);
+        int k = 0;
+        for (Data.Entry e : Ads.view(Data.load(c, Data.POSTS), "", "", Ads.SORT_NEW)) {
+            if (k++ >= 60) break;
+            String t = e.desc.trim().replace('\n', ' ');
+            if (t.length() > 300) t = t.substring(0, 300) + "…";
+            sb.append("- ").append(e.title.trim());
             if (!e.price.trim().isEmpty()) sb.append(" — السعر: ").append(e.price.trim());
-            if (!e.desc.trim().isEmpty()) sb.append(" — ").append(e.desc.trim().replace('\n', ' '));
+            if (!t.isEmpty()) sb.append(" — ").append(t);
             sb.append('\n');
         }
-        int k = 0;
-        for (Data.Entry e : Data.load(c, Data.POSTS)) {
-            if (k++ >= 8) break;
-            if (!e.desc.trim().isEmpty()) sb.append("- عرض: ").append(e.desc.trim().replace('\n', ' ')).append('\n');
-        }
-        return sb.length() == 0 ? "(ما فيه أصناف مسجلة)" : sb.toString();
+        return sb.length() == 0 ? "(ما فيه إعلانات مسجلة)" : sb.toString();
     }
 
     /**
@@ -47,7 +46,7 @@ final class Ai {
                 + "باللهجة السعودية، قصير ومهذب وودود (سطر إلى ثلاثة أسطر)، بدون مقدمات ولا شرح ولا علامات تنصيص. "
                 + "استخدم الأسعار والأصناف المكتوبة تحت فقط؛ لا تخترع سعراً ولا صنفاً ولا وعداً بتوصيل أو خصم. "
                 + "إذا سأل عن شيء ما تعرفه، قل إنك بتتأكد وترد عليه. إذا طلب العميل ألا يُراسل، اعتذر بلطف واختم.\n\n"
-                + "الأصناف والعروض:\n" + catalogue(c)
+                + "إعلانات المتجر (أصنافه وعروضه):\n" + catalogue(c)
                 + (about(c).isEmpty() ? "" : "\nمعلومات المتجر وأسلوب صاحبه:\n" + about(c));
         StringBuilder convo = new StringBuilder();
         for (String[] m : chat) convo.append("me".equals(m[0]) ? "أنا (المتجر): " : "العميل: ").append(m[1]).append('\n');

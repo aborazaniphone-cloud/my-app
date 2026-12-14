@@ -22,15 +22,19 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
 
-/** Catalog items and ready posts, with their photos, kept inside the app. */
+/** The ads (one list since 5.0: the old catalog items joined the posts), with their photos, kept inside the app. */
 final class Data {
     private Data() {}
 
-    static final String ITEMS = "items", POSTS = "posts";
+    /** The one list of ads, in posts.json. items.json (the old catalog) is merged into it once, see migrate(). */
+    static final String POSTS = "posts";
+    private static final String OLD_ITEMS = "items";
     static final String WAB = "com.whatsapp.w4b", WA = "com.whatsapp";
 
     static final class Entry {
-        String id = UUID.randomUUID().toString(), title = "", desc = "", price = "";
+        String id = UUID.randomUUID().toString(), title = "", desc = "", price = "", section = "";
+        boolean pinned, archived;
+        long created = System.currentTimeMillis();
         final ArrayList<String> images = new ArrayList<>();
         final ArrayList<String> videos = new ArrayList<>(); // content:// links to the gallery (not copied)
         final HashSet<String> doneGroups = new HashSet<>();
@@ -45,13 +49,16 @@ final class Data {
             JSONArray vd = new JSONArray();
             for (String s : videos) vd.put(s);
             return new JSONObject().put("id", id).put("title", title).put("desc", desc).put("price", price)
-                    .put("images", im).put("videos", vd).put("done", dg).put("published", published).put("last", lastPublished);
+                    .put("images", im).put("videos", vd).put("done", dg).put("published", published).put("last", lastPublished)
+                    .put("sec", section).put("pin", pinned).put("arc", archived).put("at", created);
         }
 
         static Entry of(JSONObject o) {
             Entry e = new Entry();
             e.id = o.optString("id", e.id); e.title = o.optString("title"); e.desc = o.optString("desc");
             e.price = o.optString("price"); e.published = o.optInt("published"); e.lastPublished = o.optLong("last");
+            e.section = o.optString("sec"); e.pinned = o.optBoolean("pin"); e.archived = o.optBoolean("arc");
+            e.created = o.optLong("at", 0); // 0 = from before 5.0: Ads.stamp gives it a date that keeps the order
             JSONArray im = o.optJSONArray("images");
             if (im != null) for (int i = 0; i < im.length(); i++) e.images.add(im.optString(i));
             JSONArray vd = o.optJSONArray("videos");
@@ -64,7 +71,17 @@ final class Data {
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("shop", Context.MODE_PRIVATE); }
 
+    private static boolean checked;
+
+    /** After a restore: look again for an old list to merge. */
+    static synchronized void recheck() { checked = false; }
+
     static synchronized ArrayList<Entry> load(Context c, String kind) {
+        if (!checked) { migrate(c); checked = true; }
+        return read(c, kind);
+    }
+
+    private static ArrayList<Entry> read(Context c, String kind) {
         ArrayList<Entry> out = new ArrayList<>();
         try {
             File f = new File(c.getFilesDir(), kind + ".json");
@@ -75,14 +92,37 @@ final class Data {
         return out;
     }
 
-    static synchronized void save(Context c, String kind, List<Entry> list) {
+    /** true = the list is on disk. */
+    static synchronized boolean save(Context c, String kind, List<Entry> list) {
         try {
             JSONArray a = new JSONArray();
             for (Entry e : list) a.put(e.json());
             File tmp = new File(c.getFilesDir(), kind + ".tmp");
             try (FileOutputStream o = new FileOutputStream(tmp)) { o.write(a.toString().getBytes(StandardCharsets.UTF_8)); }
-            tmp.renameTo(new File(c.getFilesDir(), kind + ".json"));
-        } catch (Exception ignored) {}
+            return tmp.renameTo(new File(c.getFilesDir(), kind + ".json"));
+        } catch (Exception ex) { return false; }
+    }
+
+    /**
+     * Once, on the first start of 5.0: the old catalog items (items.json) join the ads, each still sending the same
+     * words, and every ad gets a date. The old file is kept as items.old.json, and only after the new list is written.
+     */
+    private static void migrate(Context c) {
+        File old = new File(c.getFilesDir(), OLD_ITEMS + ".json");
+        boolean had = old.exists();
+        ArrayList<Entry> ads = read(c, POSTS);
+        ArrayList<String> orphans = new ArrayList<>(), log = new ArrayList<>();
+        boolean changed = false;
+        if (had) changed = Ads.merge(ads, read(c, OLD_ITEMS), n -> img(c, n).length(), orphans, log);
+        if (Ads.stamp(ads)) changed = true;
+        if (changed && !save(c, POSTS, ads)) return; // not written: leave everything as it is, try again next start
+        if (!had) return;
+        File keep = new File(c.getFilesDir(), OLD_ITEMS + ".old.json");
+        if (keep.exists()) keep.delete();
+        if (!old.renameTo(keep)) old.delete();
+        for (String im : orphans) img(c, im).delete();
+        Journal.w(c, "🔀 الأصناف والعروض صارت قائمة وحدة «إعلاناتي» (" + ads.size() + " إعلان)");
+        for (String l : log) Journal.w(c, l);
     }
 
     static synchronized void put(Context c, String kind, Entry e) {
@@ -100,26 +140,6 @@ final class Data {
             l.remove(i);
         }
         save(c, kind, l);
-    }
-
-    /** An independent copy for the other list (its own photo files; videos point to the same gallery files). */
-    static Entry copyTo(Context c, Entry src, String kind) {
-        Entry e = new Entry();
-        e.title = src.title;
-        e.desc = src.desc;
-        e.price = ITEMS.equals(kind) ? src.price : "";
-        if (POSTS.equals(kind) && !src.price.trim().isEmpty() && !src.desc.contains(src.price.trim()))
-            e.desc = (src.desc.trim().isEmpty() ? "" : src.desc.trim() + "\n") + "السعر: " + src.price.trim();
-        for (String im : src.images) {
-            try {
-                String name = UUID.randomUUID().toString() + ".jpg";
-                Files.copy(img(c, im).toPath(), img(c, name).toPath());
-                e.images.add(name);
-            } catch (Exception ignored) {}
-        }
-        e.videos.addAll(src.videos);
-        put(c, kind, e);
-        return e;
     }
 
     static Entry find(Context c, String kind, String id) {
@@ -176,7 +196,9 @@ final class Data {
         return sb.toString();
     }
 
-    static Bitmap thumb(Context c, String name, int px) {
+    static Bitmap thumb(Context c, String name, int px) { return thumb(c, name, px, null); }
+
+    private static Bitmap thumb(Context c, String name, int px, Bitmap.Config cfg) {
         File f = img(c, name);
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inJustDecodeBounds = true;
@@ -185,31 +207,59 @@ final class Data {
         while (Math.min(o.outWidth, o.outHeight) / (s * 2) >= px) s *= 2;
         BitmapFactory.Options o2 = new BitmapFactory.Options();
         o2.inSampleSize = s;
+        if (cfg != null) o2.inPreferredConfig = cfg;
         return BitmapFactory.decodeFile(f.getPath(), o2);
+    }
+
+    // ------------------------------------------------------------------ covers for the grid
+
+    /** Squares already cut, by "file@size": scrolling back shows them at once. About 24 MB at most. */
+    private static final android.util.LruCache<String, Bitmap> COVERS = new android.util.LruCache<String, Bitmap>(24 * 1024 * 1024) {
+        @Override protected int sizeOf(String k, Bitmap b) { return b.getByteCount(); }
+    };
+
+    /** null = the ad has no photo or video. */
+    static String coverKey(Entry e, int px) {
+        if (!e.images.isEmpty()) return e.images.get(0) + "@" + px;
+        if (!e.videos.isEmpty()) return e.videos.get(0) + "@" + px;
+        return null;
+    }
+
+    static Bitmap coverCached(String key) { return key == null ? null : COVERS.get(key); }
+
+    /** The ad's first photo (or its video's frame) as a square of px. Slow the first time: call it off the main thread. */
+    static Bitmap cover(Context c, Entry e, int px) {
+        String key = coverKey(e, px);
+        if (key == null) return null;
+        Bitmap b = COVERS.get(key);
+        if (b != null) return b;
+        Bitmap raw = !e.images.isEmpty() ? thumb(c, e.images.get(0), px, Bitmap.Config.RGB_565) : videoThumb(c, e.videos.get(0), px);
+        if (raw == null) return null;
+        b = square(raw, px);
+        COVERS.put(key, b);
+        return b;
+    }
+
+    private static Bitmap square(Bitmap src, int px) {
+        int s = Math.min(src.getWidth(), src.getHeight());
+        if (s <= 0) return src;
+        int x = (src.getWidth() - s) / 2, y = (src.getHeight() - s) / 2;
+        Bitmap out;
+        if (s > px) {
+            android.graphics.Matrix m = new android.graphics.Matrix();
+            m.setScale(px / (float) s, px / (float) s);
+            out = Bitmap.createBitmap(src, x, y, s, s, m, true);
+        } else out = Bitmap.createBitmap(src, x, y, s, s);
+        if (out != src) src.recycle();
+        return out;
     }
 
     // ------------------------------------------------------------------ sending
 
-    /** The words that go with an item: name, description, price. Posts are just their text. */
-    static String text(Entry e, boolean item) {
-        if (!item) return e.desc.trim();
-        StringBuilder sb = new StringBuilder();
-        if (!e.title.trim().isEmpty()) sb.append("▪️ ").append(e.title.trim());
-        if (!e.desc.trim().isEmpty()) sb.append(sb.length() > 0 ? "\n" : "").append(e.desc.trim());
-        if (!e.price.trim().isEmpty()) sb.append(sb.length() > 0 ? "\n" : "").append("السعر: ").append(e.price.trim());
-        return sb.toString();
-    }
+    /** The words an ad sends: its text, then «السعر: …» when a price is written. */
+    static String text(Entry e) { return Ads.text(e); }
 
-    static String joinText(List<Entry> list, boolean items) {
-        StringBuilder sb = new StringBuilder();
-        for (Entry e : list) {
-            String t = text(e, items);
-            if (t.isEmpty()) continue;
-            if (sb.length() > 0) sb.append("\n\n");
-            sb.append(t);
-        }
-        return sb.toString();
-    }
+    static String joinText(List<Entry> list) { return Ads.joinText(list); }
 
     static boolean installed(Context c, String p) {
         try { c.getPackageManager().getPackageInfo(p, 0); return true; } catch (Exception e) { return false; }
@@ -221,10 +271,10 @@ final class Data {
     }
 
     /** WhatsApp share with photos + text. jid (number@s.whatsapp.net) sends straight into that chat. */
-    static Intent share(Context c, List<Entry> list, boolean items, String jid) { return share(c, list, items, jid, ""); }
+    static Intent share(Context c, List<Entry> list, String jid) { return share(c, list, jid, ""); }
 
     /** greeting goes before the offer text (e.g. "هلا أبو فهد 👋"). */
-    static Intent share(Context c, List<Entry> list, boolean items, String jid, String greeting) {
+    static Intent share(Context c, List<Entry> list, String jid, String greeting) {
         ArrayList<Uri> uris = new ArrayList<>();
         boolean hasImg = false, hasVid = false;
         for (Entry e : list) {
@@ -232,7 +282,7 @@ final class Data {
             for (String v : e.videos) if (videoOk(c, v)) { uris.add(Uri.parse(v)); hasVid = true; }
         }
         String type = hasImg && hasVid ? "*/*" : hasVid ? "video/*" : "image/jpeg";
-        String text = joinText(list, items);
+        String text = joinText(list);
         Intent i;
         if (uris.isEmpty()) {
             i = new Intent(Intent.ACTION_SEND).setType("text/plain");

@@ -1748,7 +1748,8 @@ public class ShopBubble extends AccessibilityService {
         if (collecting) { stopCollecting(); return; }
         if (dStage != D_OFF) { delStop(); return; }
         if (mStage != 0) { membersStop(null); membersDone(); return; }
-        ArrayList<Data.Entry> items = Data.load(this, Data.ITEMS), posts = Data.load(this, Data.POSTS);
+        // the ads, as متجري shows them: pinned first, then its order; the archive stays out
+        ArrayList<Data.Entry> ads = Ads.view(Data.load(this, Data.POSTS), "", "", Data.prefs(this).getInt("adsSort", Ads.SORT_NEW));
         DisplayMetrics dm = getResources().getDisplayMetrics();
 
         LinearLayout box = new LinearLayout(this);
@@ -1761,17 +1762,43 @@ public class ShopBubble extends AccessibilityService {
         String chat = chatTitle();
         if (!chat.isEmpty()) box.addView(tv(this, "المحادثة: " + chat, 13, MUTED, false));
 
+        java.util.LinkedHashSet<String> picked = new java.util.LinkedHashSet<>();
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
-        ArrayList<CheckBox> boxes = new ArrayList<>();
-        ArrayList<Data.Entry> entries = new ArrayList<>();
-        ArrayList<Boolean> isItem = new ArrayList<>();
-        if (items.isEmpty() && posts.isEmpty())
-            list.addView(tv(this, "\nما فيه أصناف للحين. افتح تطبيق متجري وأضف أصنافك.", 14, MUTED, false));
-        if (!items.isEmpty()) list.addView(head("الأصناف"));
-        for (Data.Entry e : items) { addRow(list, boxes, e, (e.price.isEmpty() ? "" : "💰 " + e.price + "  ") + Data.mediaLabel(e)); entries.add(e); isItem.add(true); }
-        if (!posts.isEmpty()) list.addView(head("العروض الجاهزة"));
-        for (Data.Entry e : posts) { addRow(list, boxes, e, Data.mediaLabel(e)); entries.add(e); isItem.add(false); }
+        ArrayList<String> secs = Ads.sections(ads);
+        if (!secs.contains(pSection)) pSection = "";
+        Runnable[] fill = new Runnable[1];
+        if (!secs.isEmpty()) {
+            android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
+            hs.setHorizontalScrollBarEnabled(false);
+            LinearLayout chips = new LinearLayout(this);
+            chips.setPadding(0, px(6), 0, px(2));
+            ArrayList<String> keys = new ArrayList<>();
+            keys.add("");
+            keys.addAll(secs);
+            ArrayList<TextView> chipViews = new ArrayList<>();
+            for (String key : keys) {
+                TextView b = button(this, key.isEmpty() ? "الكل" : key, key.equals(pSection) ? GOLD : PALE, INK, null);
+                b.setTextSize(13);
+                b.setOnClickListener(v -> {
+                    pSection = key;
+                    for (int k = 0; k < chipViews.size(); k++) chipViews.get(k).setBackground(round(this, keys.get(k).equals(key) ? GOLD : PALE, 12));
+                    fill[0].run();
+                });
+                chipViews.add(b);
+                LinearLayout.LayoutParams cpp = new LinearLayout.LayoutParams(-2, px(36));
+                cpp.setMarginEnd(px(6));
+                chips.addView(b, cpp);
+            }
+            hs.addView(chips);
+            box.addView(hs);
+        }
+        fill[0] = () -> {
+            list.removeAllViews();
+            if (ads.isEmpty()) { list.addView(tv(this, "\nما فيه إعلانات للحين. افتح متجري وأضف إعلاناتك.", 14, MUTED, false)); return; }
+            for (Data.Entry e : ads) if (pSection.isEmpty() || pSection.equals(e.section.trim())) list.addView(adRow(e, picked));
+        };
+        fill[0].run();
         ScrollView sv = new ScrollView(this);
         sv.addView(list);
         box.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -1779,17 +1806,17 @@ public class ShopBubble extends AccessibilityService {
         LinearLayout row = new LinearLayout(this);
         row.setPadding(0, px(8), 0, 0);
         row.addView(button(this, "✍️ اكتب الكلام", PALE, INK, v -> {
-            List<Data.Entry> sel = selected(boxes, entries);
-            if (sel.isEmpty()) { toast("اختر صنف"); return; }
-            writeText(Data.joinText(sel, allItems(boxes, isItem)));
+            List<Data.Entry> sel = pickedIn(ads, picked);
+            if (sel.isEmpty()) { toast("اختر إعلان"); return; }
+            writeText(Data.joinText(sel));
             hidePanel();
         }), new LinearLayout.LayoutParams(0, px(46), 1));
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, px(46), 1.2f);
         sp.setMarginStart(px(6));
         row.addView(button(this, "🖼️ مع الصور", OK, WHITE, v -> {
-            List<Data.Entry> sel = selected(boxes, entries);
-            if (sel.isEmpty()) { toast("اختر صنف"); return; }
-            sendWithPhotos(sel, allItems(boxes, isItem));
+            List<Data.Entry> sel = pickedIn(ads, picked);
+            if (sel.isEmpty()) { toast("اختر إعلان"); return; }
+            sendWithPhotos(sel);
             hidePanel();
         }), sp);
         box.addView(row);
@@ -2376,27 +2403,54 @@ public class ShopBubble extends AccessibilityService {
         return h;
     }
 
-    private void addRow(LinearLayout list, ArrayList<CheckBox> boxes, Data.Entry e, String sub) {
+    private String pSection = "";
+    private static final java.util.concurrent.ExecutorService COV = java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    /** One ad in the panel: a tick, its name (and price), and its picture. Tapping the row ticks it. */
+    private View adRow(Data.Entry e, java.util.Set<String> picked) {
+        LinearLayout r = new LinearLayout(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(0, px(3), 0, px(3));
         CheckBox cb = new CheckBox(this);
-        cb.setText(e.title + (sub.isEmpty() ? "" : "\n" + sub));
+        String sub = (e.price.trim().isEmpty() ? "" : "💰 " + e.price.trim() + "  ") + Data.mediaLabel(e);
+        cb.setText((e.pinned ? "⭐ " : "") + e.title + (sub.isEmpty() ? "" : "\n" + sub));
         cb.setTextSize(15);
         cb.setTextColor(INK);
         cb.setTypeface(Typeface.DEFAULT);
-        cb.setPadding(px(4), px(6), px(4), px(6));
-        list.addView(cb);
-        boxes.add(cb);
+        cb.setPadding(px(4), px(4), px(4), px(4));
+        cb.setChecked(picked.contains(e.id));
+        cb.setOnCheckedChangeListener((v, on) -> { if (on) picked.add(e.id); else picked.remove(e.id); });
+        r.addView(cb, new LinearLayout.LayoutParams(0, -2, 1));
+        int s = px(48);
+        String key = Data.coverKey(e, s);
+        if (key != null) {
+            android.widget.ImageView iv = new android.widget.ImageView(this);
+            iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            iv.setClipToOutline(true);
+            iv.setBackground(round(this, PALE, 10));
+            android.graphics.Bitmap b = Data.coverCached(key);
+            if (b != null) iv.setImageBitmap(b);
+            else {
+                iv.setTag(key);
+                android.content.Context app = getApplicationContext();
+                COV.execute(() -> {
+                    android.graphics.Bitmap bm = Data.cover(app, e, s);
+                    if (bm != null) h.post(() -> { if (key.equals(iv.getTag())) iv.setImageBitmap(bm); });
+                });
+            }
+            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(s, s);
+            ip.setMarginStart(px(6));
+            r.addView(iv, ip);
+        }
+        r.setOnClickListener(v -> cb.toggle());
+        return r;
     }
 
-    private static List<Data.Entry> selected(ArrayList<CheckBox> boxes, ArrayList<Data.Entry> entries) {
+    /** The ticked ads, in the order they're shown. */
+    private static List<Data.Entry> pickedIn(List<Data.Entry> ads, java.util.Set<String> picked) {
         ArrayList<Data.Entry> out = new ArrayList<>();
-        for (int i = 0; i < boxes.size(); i++) if (boxes.get(i).isChecked()) out.add(entries.get(i));
+        for (Data.Entry e : ads) if (picked.contains(e.id)) out.add(e);
         return out;
-    }
-
-    /** Items get "name / description / price"; if only posts are picked, their text goes as it is. */
-    private static boolean allItems(ArrayList<CheckBox> boxes, ArrayList<Boolean> isItem) {
-        for (int i = 0; i < boxes.size(); i++) if (boxes.get(i).isChecked() && !isItem.get(i)) return false;
-        return true;
     }
 
     // ------------------------------------------------------------------ WhatsApp
@@ -2471,7 +2525,7 @@ public class ShopBubble extends AccessibilityService {
     }
 
     /** Photos + words: straight into this chat when we know its number, else WhatsApp asks which chat. */
-    private void sendWithPhotos(List<Data.Entry> sel, boolean items) {
+    private void sendWithPhotos(List<Data.Entry> sel) {
         String jid = "";
         String chat = chatTitle();
         String num = chat.replaceAll("[^0-9+]", "");
@@ -2479,7 +2533,7 @@ public class ShopBubble extends AccessibilityService {
         else num = numberByName(chat);
         if (!num.isEmpty()) jid = num + "@s.whatsapp.net";
         try {
-            Intent i = Data.share(this, sel, items, jid);
+            Intent i = Data.share(this, sel, jid);
             i.setPackage(waPkg.isEmpty() ? Data.waPkg(this) : waPkg);
             startActivity(i);
             if (jid.isEmpty()) toast("اختر المحادثة (أول وحدة فوق غالباً) واضغط إرسال");

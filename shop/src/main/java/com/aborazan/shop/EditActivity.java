@@ -24,13 +24,12 @@ import java.util.ArrayList;
 
 import static com.aborazan.shop.Ui.*;
 
-/** Add or change a catalog item (name, description, price, photos) or a ready post (name, text, photos). */
+/** Add or change an ad: its name (yours), the words it sends, a price and a section (both optional), photos and videos. */
 public class EditActivity extends Activity {
     private static final int PICK = 3;
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private String kind;
     private Data.Entry e;
-    private EditText title, desc, price;
+    private EditText title, desc, price, sectionIn;
     private LinearLayout photos;
     private TextView photoNote;
 
@@ -38,20 +37,20 @@ public class EditActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().setStatusBarColor(GREEN);
-        kind = getIntent().getStringExtra("kind");
-        if (kind == null) kind = Data.ITEMS;
         String id = getIntent().getStringExtra("id");
-        e = id == null ? null : Data.find(this, kind, id);
+        e = id == null ? null : Data.find(this, Data.POSTS, id);
         boolean isNew = e == null;
-        if (e == null) e = new Data.Entry();
-        boolean item = Data.ITEMS.equals(kind);
+        if (e == null) {
+            e = new Data.Entry();
+            String sec = getIntent().getStringExtra("section");
+            if (sec != null) e.section = sec;
+        }
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(CREAM);
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        TextView head = tv(this, (isNew ? (item ? "➕ صنف جديد" : "➕ عرض جديد") : (item ? "✏️ تعديل الصنف" : "✏️ تعديل العرض")),
-                22, 0xFFF3E9D2, true);
+        TextView head = tv(this, isNew ? "➕ إعلان جديد" : "✏️ تعديل الإعلان", 22, 0xFFF3E9D2, true);
         head.setBackgroundColor(GREEN);
         head.setPadding(dp(this, 18), dp(this, 16), dp(this, 18), dp(this, 16));
         root.addView(head);
@@ -62,24 +61,38 @@ public class EditActivity extends Activity {
         root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
 
         LinearLayout c = card(this);
-        c.addView(tv(this, item ? "اسم الصنف" : "اسم العرض (لك أنت، ما ينرسل)", 14, MUTED, false));
-        title = input(this, e.title, item ? "مثال: دهن كمبودي سوبر" : "مثال: عرض الخميس", false);
+        c.addView(tv(this, "اسم الإعلان (لك أنت عشان تلقاه، ما ينرسل)", 14, MUTED, false));
+        title = input(this, e.title, "مثال: دهن كمبودي سوبر", false);
         c.addView(title, lp(50));
-        c.addView(gap(tv(this, item ? "الوصف" : "نص العرض (هذا اللي ينرسل)", 14, MUTED, false)));
-        desc = input(this, e.desc, item ? "مثال: تولة 12 جرام، ريحة ثقيلة، أصلي 100%" : "اكتب العرض كامل…", true);
+        c.addView(gap(tv(this, "نص الإعلان (هذا اللي ينرسل)", 14, MUTED, false)));
+        desc = input(this, e.desc, "اكتب إعلانك كامل…", true);
         c.addView(desc, lp(-2));
-        if (!item) {
-            LinearLayout tr = new LinearLayout(this);
-            tr.addView(button(this, "📝 قالب جاهز", PALE, INK, v -> pickTemplate()), new LinearLayout.LayoutParams(0, dp(this, 42), 1));
-            LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, dp(this, 42), 1);
-            sp.setMarginStart(dp(this, 6));
-            tr.addView(button(this, "⭐ احفظه قالب", PALE, INK, v -> saveTemplate()), sp);
-            c.addView(tr, lp(-2));
-        }
-        if (item) {
-            c.addView(gap(tv(this, "السعر", 14, MUTED, false)));
-            price = input(this, e.price, "مثال: 1500 ريال", false);
-            c.addView(price, lp(50));
+        LinearLayout tr = new LinearLayout(this);
+        tr.addView(button(this, "📝 قالب جاهز", PALE, INK, v -> pickTemplate()), new LinearLayout.LayoutParams(0, dp(this, 42), 1));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, dp(this, 42), 1);
+        sp.setMarginStart(dp(this, 6));
+        tr.addView(button(this, "⭐ احفظه قالب", PALE, INK, v -> saveTemplate()), sp);
+        c.addView(tr, lp(-2));
+        c.addView(gap(tv(this, "السعر (اختياري — ينكتب تحت النص: «السعر: …»)", 14, MUTED, false)));
+        price = input(this, e.price, "مثال: 1100 ريال", false);
+        c.addView(price, lp(50));
+        c.addView(gap(tv(this, "القسم (اختياري — يساعدك تلقاه بين إعلاناتك)", 14, MUTED, false)));
+        sectionIn = input(this, e.section, "مثال: عود، بخور، دهن", false);
+        c.addView(sectionIn, lp(50));
+        ArrayList<String> secs = Ads.sections(Data.load(this, Data.POSTS));
+        if (!secs.isEmpty()) {
+            HorizontalScrollView shs = new HorizontalScrollView(this);
+            shs.setHorizontalScrollBarEnabled(false);
+            LinearLayout srow = new LinearLayout(this);
+            for (String s : secs) {
+                Button sb = button(this, s, PALE, INK, v -> { sectionIn.setText(s); sectionIn.setSelection(s.length()); });
+                sb.setTextSize(13);
+                LinearLayout.LayoutParams sbp = new LinearLayout.LayoutParams(-2, dp(this, 36));
+                sbp.setMarginEnd(dp(this, 6));
+                srow.addView(sb, sbp);
+            }
+            shs.addView(srow);
+            c.addView(shs, lp(-2));
         }
         col.addView(c);
 
@@ -112,7 +125,11 @@ public class EditActivity extends Activity {
         if (!isNew) {
             Button del = button(this, "🗑 احذف", GREEN2, 0xFFF3E9D2, v -> new AlertDialog.Builder(this)
                     .setMessage("تحذف \"" + e.title + "\"؟")
-                    .setPositiveButton("احذف", (x, y) -> { Data.remove(this, kind, e.id); finish(); })
+                    .setPositiveButton("احذف", (x, y) -> {
+                        if (e.id.equals(Publish.postId(this))) Publish.stop(this);
+                        Data.remove(this, Data.POSTS, e.id);
+                        finish();
+                    })
                     .setNegativeButton("لا", null).show());
             LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(0, dp(this, 52), 1);
             dlp.setMarginStart(dp(this, 8));
@@ -310,13 +327,24 @@ public class EditActivity extends Activity {
     private void save() {
         e.title = title.getText().toString().trim();
         e.desc = desc.getText().toString().trim();
-        if (price != null) e.price = price.getText().toString().trim();
+        e.price = price.getText().toString().trim();
+        e.section = sectionIn.getText().toString().replaceAll("\\s+", " ").trim();
         if (e.title.isEmpty() && e.desc.isEmpty() && e.images.isEmpty() && e.videos.isEmpty()) {
             Toast.makeText(this, "اكتب شي أو أضف صورة", Toast.LENGTH_LONG).show();
             return;
         }
-        if (e.title.isEmpty()) e.title = e.desc.length() > 25 ? e.desc.substring(0, 25) + "…" : e.desc;
-        Data.put(this, kind, e);
+        if (e.title.isEmpty()) {
+            String first = e.desc.split("\n")[0].replace("▪️", "").trim();
+            e.title = first.isEmpty() ? "إعلان" : first.length() > 25 ? first.substring(0, 25) + "…" : first;
+        }
+        // what you edited goes onto the saved ad, so the groups the bubble marked meanwhile stay marked
+        Data.Entry saved = Data.find(this, Data.POSTS, e.id);
+        if (saved != null) {
+            saved.title = e.title; saved.desc = e.desc; saved.price = e.price; saved.section = e.section;
+            saved.images.clear(); saved.images.addAll(e.images);
+            saved.videos.clear(); saved.videos.addAll(e.videos);
+            Data.put(this, Data.POSTS, saved);
+        } else Data.put(this, Data.POSTS, e);
         finish();
     }
 }

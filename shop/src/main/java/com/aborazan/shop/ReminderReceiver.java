@@ -22,13 +22,13 @@ public class ReminderReceiver extends BroadcastReceiver {
         if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) { schedule(c); return; }
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel("remind", "تذكير النشر", NotificationManager.IMPORTANCE_DEFAULT));
-        PendingIntent pi = PendingIntent.getActivity(c, 1, new Intent(c, MainActivity.class).putExtra("tab", 1)
+        PendingIntent pi = PendingIntent.getActivity(c, 1, new Intent(c, MainActivity.class).putExtra("tab", 0)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new Notification.Builder(c, "remind")
                 .setSmallIcon(R.drawable.ic_stat).setColor(0xFFC9A24A)
                 .setContentTitle("📣 وقت نشر العروض")
-                .setContentText("افتح متجري وانشر عروضك في الجروبات")
+                .setContentText("افتح متجري وانشر إعلاناتك في الجروبات")
                 .setContentIntent(pi).setAutoCancel(true).build();
         try { nm.notify(5, n); } catch (Exception ignored) {}
     }

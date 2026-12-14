@@ -209,15 +209,15 @@ final class Publish {
             stop(c);
             Journal.w(c, "🎁 وصل حد التجربة لهذا العرض");
             throw new License.Limit(License.trialStop(people(c)
-                    ? "النشر لـ" + License.TRIAL_PEOPLE + " أشخاص بس لكل عرض"
-                    : "النشر لـ" + License.TRIAL_GROUPS + " جروبات بس لكل عرض"));
+                    ? "النشر لـ" + License.TRIAL_PEOPLE + " أشخاص بس لكل إعلان"
+                    : "النشر لـ" + License.TRIAL_GROUPS + " جروبات بس لكل إعلان"));
         }
         if (forward(c) && !e.id.equals(readyFor)) {
             // Step 1: the offer goes to your own number first; the bubble waits for ✓, then the forwarding rounds start.
             Journal.w(c, "━━ «" + e.title + "» 📩 أرسله لرقمك أول (+" + myNum(c) + ")");
             batch.clear();
             round.clear();
-            c.startActivity(Data.share(c, java.util.Collections.singletonList(e), false, myNum(c) + "@s.whatsapp.net"));
+            c.startActivity(Data.share(c, java.util.Collections.singletonList(e), myNum(c) + "@s.whatsapp.net"));
             ShopBubble.fwdSelf(rows(c, e));
             ArrayList<String> self = new ArrayList<>();
             self.add("📩 رقمك");
@@ -248,7 +248,7 @@ final class Publish {
             String hi = name.startsWith("+") ? "" : "هلا " + name + " 👋";
             batch.clear();
             selecting = false;
-            c.startActivity(Data.share(c, java.util.Collections.singletonList(e), false, num + "@s.whatsapp.net", hi));
+            c.startActivity(Data.share(c, java.util.Collections.singletonList(e), num + "@s.whatsapp.net", hi));
             if (auto(c)) ShopBubble.sendSoon();
             ArrayList<String> shown = new ArrayList<>();
             shown.add(name);
@@ -269,7 +269,7 @@ final class Publish {
         if (!selecting) Journal.w(c, "⚠️ الفقاعة مو شغالة — اختار الجروبات بنفسك");
         deadline = System.currentTimeMillis() + 40_000;
         java.util.List<Data.Entry> one = java.util.Collections.singletonList(e);
-        c.startActivity(Data.share(c, one, false, null));
+        c.startActivity(Data.share(c, one, null));
         return now;
     }
 }

@@ -15,11 +15,18 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
-/** One .zip with everything: settings, items, offers, lists (settings.json) and the photos (img/…). Videos stay links to the gallery. */
+/**
+ * One .zip with everything: the settings and lists (settings.json), the ads (data/posts.json) and their photos (img/…).
+ * Videos stay links to the gallery. Backups made before 5.0 have no data/posts.json: restoring one leaves the ads as they are.
+ */
 final class Backup {
     private Backup() {}
     /** Never written to a backup file: the AI key is the owner's secret. */
     private static final java.util.Set<String> SKIP = new java.util.HashSet<>(java.util.Arrays.asList("aiKey"));
+    private static final String ADS = "data/posts.json";
+
+    /** How many ads the last restore brought back; -1 = the file had none (a backup from before 5.0). */
+    static int restoredAds = -1;
 
     static int write(Context c, Uri to) throws Exception {
         JSONObject prefs = new JSONObject();
@@ -36,12 +43,19 @@ final class Backup {
             else continue;
             prefs.put(e.getKey(), o);
         }
-        JSONObject root = new JSONObject().put("app", "shop").put("v", 1).put("at", System.currentTimeMillis()).put("prefs", prefs);
+        JSONObject root = new JSONObject().put("app", "shop").put("v", 2).put("at", System.currentTimeMillis()).put("prefs", prefs);
         int n = 0;
+        Data.load(c, Data.POSTS); // an old list waiting to be merged is merged before it is copied
+        File ads = new File(c.getFilesDir(), Data.POSTS + ".json");
         try (OutputStream os = c.getContentResolver().openOutputStream(to, "wt"); ZipOutputStream z = new ZipOutputStream(os)) {
             z.putNextEntry(new ZipEntry("settings.json"));
             z.write(root.toString(1).getBytes(StandardCharsets.UTF_8));
             z.closeEntry();
+            if (ads.exists()) {
+                z.putNextEntry(new ZipEntry(ADS));
+                java.nio.file.Files.copy(ads.toPath(), z);
+                z.closeEntry();
+            }
             File[] imgs = Data.imgDir(c).listFiles();
             if (imgs != null) for (File f : imgs) {
                 if (!f.isFile()) continue;
@@ -61,6 +75,9 @@ final class Backup {
         File tmp = new File(c.getCacheDir(), "restore");
         deleteAll(tmp);
         tmp.mkdirs();
+        File adsTmp = new File(c.getCacheDir(), "restore-ads.json");
+        adsTmp.delete();
+        restoredAds = -1;
         try (InputStream is = c.getContentResolver().openInputStream(from); ZipInputStream z = new ZipInputStream(is)) {
             ZipEntry e;
             byte[] buf = new byte[65536];
@@ -71,6 +88,11 @@ final class Backup {
                     int r;
                     while ((r = z.read(buf)) > 0) b.write(buf, 0, r);
                     root = new JSONObject(b.toString("UTF-8"));
+                } else if (name.equals(ADS)) {
+                    try (OutputStream o = new java.io.FileOutputStream(adsTmp)) {
+                        int r;
+                        while ((r = z.read(buf)) > 0) o.write(buf, 0, r);
+                    }
                 } else if (name.startsWith("img/") && !name.contains("..") && name.length() > 4) {
                     File out = new File(tmp, name.substring(4));
                     try (OutputStream o = new java.io.FileOutputStream(out)) {
@@ -81,7 +103,15 @@ final class Backup {
                 }
             }
         }
-        if (root == null || !"shop".equals(root.optString("app"))) throw new IllegalArgumentException("هذا مو ملف نسخة من متجري");
+        if (root == null || !"shop".equals(root.optString("app"))) { adsTmp.delete(); throw new IllegalArgumentException("هذا مو ملف نسخة من متجري"); }
+        if (adsTmp.exists()) {
+            int count = new JSONArray(new String(java.nio.file.Files.readAllBytes(adsTmp.toPath()), StandardCharsets.UTF_8)).length(); // throws if it isn't a list
+            File dst = new File(c.getFilesDir(), Data.POSTS + ".json");
+            java.nio.file.Files.copy(adsTmp.toPath(), dst.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            adsTmp.delete();
+            restoredAds = count;
+        }
+        Data.recheck();
         JSONObject prefs = root.getJSONObject("prefs");
         SharedPreferences sp = Data.prefs(c);
         String key = sp.getString("aiKey", "");
