@@ -54,6 +54,7 @@ public class FollowActivity extends Activity {
         trackCard();
         cartsCard();
         reviewCard();
+        printCard();
         list.addView(button(this, "✏️ نصوص الرسائل", PALE, INK, v -> editMessages()), full(this, 46, 12));
         list.addView(button(this, "🔢 الحد اليومي: " + Follow.cap(this) + " — أرسلت اليوم " + Follow.sentToday(this), PALE, INK, v -> editCap()), full(this, 46, 6));
     }
@@ -226,11 +227,38 @@ public class FollowActivity extends Activity {
         final CheckBox send = new CheckBox(this);
         send.setText("📤 أرسل للعميل بعد البوليصة (التأكيد والفاتورة والبوليصة حسب إعداداتك)");
         send.setTextSize(14);
-        send.setChecked(true);
+        send.setChecked(false);   // never by itself: he ticks it when he wants the customer to get them
         c.addView(send);
         c.addView(button(this, "🏷 طلّع البوليصة للمحددين", TEAL, WHITE, v -> labelsGo(boxes, nos, send.isChecked() ? SallaWebActivity.RV_SEND : SallaWebActivity.RV_ISSUE)), full(this, 46, 6));
         c.addView(button(this, "🖨️ اطبع البوليصات", PALE, INK, v -> labelsGo(boxes, nos, SallaWebActivity.RV_PRINT)), full(this, 44, 6));
         c.addView(button(this, "🖨️ اطبع الفواتير مع البوليصات", PALE, INK, v -> labelsGo(boxes, nos, SallaWebActivity.RV_PRINT_INV)), full(this, 44, 6));
+    }
+
+    // ---- 🖨️ أوراق للفريق: the latest orders whose label is out, all ticked — one press for the warehouse's file (17.85)
+    private void printCard() {
+        LinearLayout c = card(this);
+        JSONArray rows = Follow.list(this, Follow.PRINT).optJSONArray("rows");
+        List<JSONObject> out = new ArrayList<>();
+        for (int i = 0; rows != null && i < rows.length(); i++) { JSONObject r = rows.optJSONObject(i); if (r != null && r.optInt("lbl", -1) == 1) out.add(r); }
+        if (!shown.contains(Follow.PRINT)) shown.add(Follow.PRINT);
+        boolean open = head(c, "🖨️ أوراق للفريق", Follow.PRINT, out.size(), 0);
+        c.addView(tv(this, "«🔄 حدّث» يجيب آخر الطلبات اللي طلعت لها بوليصة، كلها محددة. شيل اللي ما تبيه واطبع.", 12, MUTED, false));
+        if (open) {
+            final List<CheckBox> boxes = new ArrayList<>();
+            final List<String> nos = new ArrayList<>();
+            for (JSONObject r : out) {
+                CheckBox cb = new CheckBox(this);
+                cb.setText("#" + r.optString("no") + " — " + r.optString("name") + (r.optString("amount").isEmpty() ? "" : " — " + r.optString("amount") + " ريال") + (r.optString("ago").isEmpty() ? "" : "\n" + r.optString("ago")));
+                cb.setTextSize(14);
+                cb.setChecked(true);
+                c.addView(cb);
+                boxes.add(cb);
+                nos.add(r.optString("no"));
+            }
+            c.addView(button(this, "🖨️ الفواتير مع البوليصات", TEAL, WHITE, v -> labelsGo(boxes, nos, SallaWebActivity.RV_PRINT_INV)), full(this, 46, 8));
+            c.addView(button(this, "🖨️ البوليصات بس", PALE, INK, v -> labelsGo(boxes, nos, SallaWebActivity.RV_PRINT)), full(this, 44, 6));
+        }
+        list.addView(c);
     }
 
     private void labelsGo(List<CheckBox> boxes, List<String> nos, int mode) {

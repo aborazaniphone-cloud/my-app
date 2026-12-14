@@ -26,7 +26,7 @@ import java.util.Locale;
 final class Follow {
     private Follow() {}
 
-    static final String PAY = "pay", TRACK = "track", REVIEW = "review", CARTS = "carts", REVIEW_OPEN = "reviewOpen";
+    static final String PAY = "pay", TRACK = "track", REVIEW = "review", CARTS = "carts", REVIEW_OPEN = "reviewOpen", PRINT = "print";
     static final String CH = "follow";
     private static final long KEEP = 60L * 24 * 3600 * 1000;
 
@@ -37,6 +37,7 @@ final class Follow {
         switch (kind) {
             case PAY: return "بإنتظار الدفع";
             case TRACK: return "جاري التوصيل";
+            case PRINT: return "كل الطلبات";
             default: return "بإنتظار المراجعة";
         }
     }
@@ -102,7 +103,7 @@ final class Follow {
     static final int[] DAYS = {3, 7, 10, 14, 30, 0};
 
     static int days(Context c, String kind) {
-        return p(c).getInt("days_" + kind, TRACK.equals(kind) ? 10 : 7);
+        return p(c).getInt("days_" + kind, TRACK.equals(kind) ? 10 : PRINT.equals(kind) ? 1 : 7);
     }
 
     static void setDays(Context c, String kind, int d) { p(c).edit().putInt("days_" + kind, d).apply(); }

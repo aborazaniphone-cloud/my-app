@@ -519,7 +519,7 @@ public class SallaWebActivity extends Activity {
                 rvMode = j.optInt("mode");
             } catch (Exception e) { rvNos = null; }
             if (rvNos == null || rvNos.isEmpty()) { rvNos = null; return; }
-            rvIdx = 0; rvFiles.clear(); rvOk.clear(); rvBad.clear(); rvTok++;
+            rvIdx = 0; rvFiles.clear(); rvOk.clear(); rvBad.clear(); rvRetry.clear(); rvTok++;
             orderId = 0; pending = null; multi = false; intlBatch = false; labelsBatch = false;
             newRunLog();
             startRun();
@@ -1259,6 +1259,13 @@ public class SallaWebActivity extends Activity {
             String no = rvIdx > 0 ? rvNos.get(rvIdx - 1) : "?";
             note("⛔ #" + no + ": " + why);
             java.io.File held = heldInvoice; heldInvoice = null;
+            // the order didn't open (or wasn't found): once more at the end, on a fresh page — nothing was done to it yet
+            if (held == null && (why.contains("ما فتحت") || why.contains("ما لقيت الطلب") || why.contains("خانة البحث")) && rvRetry.add(no)) {
+                note("🔁 #" + no + " — أرجع له في الأخير");
+                rvNos.add(no);
+                rvNext();
+                return;
+            }
             if (held != null && rvMode == RV_PRINT_INV) { rvFiles.add(held); rvBad.add("#" + no + " — الفاتورة بس: " + why); rvNext(); return; }
             if (held != null && rvMode == RV_SEND) { rvBad.add("#" + no + " — البوليصة ما انعملت: " + why + " (الفاتورة انرسلت)"); labelFile = null; rvInvoice(held); return; }
             rvBad.add("#" + no + " — " + why);
@@ -1287,6 +1294,7 @@ public class SallaWebActivity extends Activity {
     private boolean rvNoLbl;
     private final java.util.List<java.io.File> rvFiles = new java.util.ArrayList<>();
     private final java.util.List<String> rvOk = new java.util.ArrayList<>(), rvBad = new java.util.ArrayList<>();
+    private final java.util.Set<String> rvRetry = new java.util.HashSet<>();
 
     private void rvGo() {
         if (rvNos == null) return;
@@ -1332,6 +1340,7 @@ public class SallaWebActivity extends Activity {
         // RV_SEND: as a new order's — his settings decide what goes; the next order once it is sent
         if (label != null) { Report.label(this, no); rvOk.add("#" + no + (name.isEmpty() ? "" : " " + name)); }
         final int tok = rvTok;
+        if (!Bubble.sendsAnything(this) && (label == null || !Bubble.sendsLabel(this))) { note("📨 #" + no + " الإرسال للعميل مطفي في إعداداتك"); rvNext(); return; }
         Runnable next = () -> runOnUiThread(() -> { if (rvNos != null && tok == rvTok) rvNext(); });
         if (phone.length() < 8 || total.isEmpty() || !Bubble.sendOrderToCustomer(name, phone, no, total, paid, f, label, link, cod, next)) {
             rvBad.add("#" + no + " — ما انرسل للعميل" + (phone.length() < 8 ? " (ما لقيت جواله)" : ""));
@@ -1339,12 +1348,12 @@ public class SallaWebActivity extends Activity {
             rvNext();
             return;
         }
-        note("📤 #" + no + " يرسل للعميل +" + phone + (label != null ? " (مع البوليصة)" : ""));
+        note("📤 #" + no + " يرسل للعميل +" + phone + (label != null && Bubble.sendsLabel(this) ? " (مع البوليصة)" : ""));
     }
 
     private void rvEnd(String why) {
         if (rvNos == null) return;
-        int n = rvNos.size(), mode = rvMode;
+        int n = new java.util.LinkedHashSet<>(rvNos).size(), mode = rvMode;
         rvNos = null; rvTok++; pending = null;
         resetLabel(false);
         endRun();
@@ -2835,15 +2844,15 @@ public class SallaWebActivity extends Activity {
         if (multi) {
             // one of «عدة طلبات»: the customer's messages as set, then the next order
             final Runnable next = multiNext();
-            if (!Bubble.sendsAnything(this) && label == null) { note("📨 الإرسال للعميل مطفي — للطلب اللي بعده"); next.run(); return; }
+            if (!Bubble.sendsAnything(this) && (label == null || !Bubble.sendsLabel(this))) { note("📨 الإرسال للعميل مطفي — للطلب اللي بعده"); next.run(); return; }
             if (phone.length() < 8 || total.isEmpty() || !Bubble.sendOrderToCustomer(name, phone, no, total, paid, f, label, link, cod, next)) { note("⚠️ ما انرسل للعميل — للطلب اللي بعده"); next.run(); }
             return;
         }
-        if (!Bubble.sendsAnything(this) && label == null) { note("📨 الإرسال للعميل كله مطفي — الطلب انشأ والفاتورة محفوظة في الجوال"); if (chain != null) chain.run(); return; }
+        if (!Bubble.sendsAnything(this) && (label == null || !Bubble.sendsLabel(this))) { note("📨 الإرسال للعميل كله مطفي — الطلب انشأ والفاتورة محفوظة في الجوال"); if (chain != null) chain.run(); return; }
         if (phone.length() < 8) { note("⛔ ما لقيت رقم العميل في الطلب — أفتح الفاتورة بس"); viewPdf(f); return; }
         if (total.isEmpty()) { note("⛔ ما انقرأ المبلغ — ما أرسلت شي للعميل (أفتح الفاتورة بس)"); viewPdf(f); return; }
         if (Bubble.sendOrderToCustomer(name, phone, no, total, paid, f, label, link, cod, chain)) {
-            note("📤 يرسل للعميل +" + phone + (label != null ? " (مع البوليصة)" : "") + " (يضغط إرسال بنفسه)");
+            note("📤 يرسل للعميل +" + phone + (label != null && Bubble.sendsLabel(this) ? " (مع البوليصة)" : "") + " (يضغط إرسال بنفسه)");
             return;
         }
         if (!Order.prefs(this).getBoolean("sendInvoice", true)) { note("⚠️ خدمة الفقاعة مطفية — ما انرسل شي للعميل"); return; }

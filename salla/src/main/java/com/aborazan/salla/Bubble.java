@@ -455,7 +455,12 @@ public class Bubble extends AccessibilityService {
     static String sendsSummary(android.content.Context c) {
         android.content.SharedPreferences p = Order.prefs(c);
         return (p.getBoolean("sendConfirm", true) ? "✅" : "⛔") + " تأكيد  •  "
-                + (p.getBoolean("sendInvoice", true) ? "✅" : "⛔") + " فاتورة";
+                + (p.getBoolean("sendInvoice", true) ? "✅" : "⛔") + " فاتورة  •  "
+                + (p.getBoolean("sendLabel", true) ? "✅" : "⛔") + " بوليصة";
+    }
+
+    /** 📦 the label goes to the customer too (his switch; on unless he turned it off). */
+    static boolean sendsLabel(android.content.Context c) { return Order.prefs(c).getBoolean("sendLabel", true);
     }
 
     static boolean sendOrderToCustomer(String name, String phoneDigits, String no, String total, boolean paid, java.io.File pdf) {
@@ -493,7 +498,7 @@ public class Bubble extends AccessibilityService {
         boolean conf = Order.prefs(b).getBoolean("sendConfirm", true), inv = Order.prefs(b).getBoolean("sendInvoice", true);
         // 📩 thanks → 🧾 invoice → 📦 label (each only if on / there)
         final Runnable fin = done != null ? () -> b.h.postDelayed(done, 2500) : () -> {};
-        Runnable labelStep = label != null ? () -> b.sendPdf(o, label, "📦", fin) : fin;
+        Runnable labelStep = label != null && sendsLabel(b) ? () -> b.sendPdf(o, label, "📦", fin) : fin;
         Runnable invStep = pdf != null && inv ? () -> b.sendPdf(o, pdf, "🧾", () -> b.h.postDelayed(labelStep, 2500)) : labelStep;
         if (halt) { Pilot.note("⏹ stopped — nothing sent"); return true; }
         if (conf) b.h.post(() -> b.sendConfirm(o, () -> { if (!halt) b.h.postDelayed(invStep, 2500); }));

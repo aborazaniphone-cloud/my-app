@@ -1057,19 +1057,19 @@ public class MainActivity extends Activity {
     /** 📨 two switches: the thank-you text and the invoice PDF. */
     private void sendsDialog() {
         android.content.SharedPreferences p = Order.prefs(this);
-        String[] keys = {"sendConfirm", "sendInvoice"};
-        String[] labels = {"📩 رسالة التأكيد والشكر", "🧾 الفاتورة PDF"};
-        boolean[] on = new boolean[2];
-        for (int i = 0; i < 2; i++) on[i] = p.getBoolean(keys[i], true);
+        String[] keys = {"sendConfirm", "sendInvoice", "sendLabel"};
+        String[] labels = {"📩 رسالة التأكيد والشكر", "🧾 الفاتورة PDF", "📦 البوليصة PDF"};
+        boolean[] on = new boolean[3];
+        for (int i = 0; i < 3; i++) on[i] = p.getBoolean(keys[i], true);
         new android.app.AlertDialog.Builder(this)
                 .setTitle("📨 وش يوصل للعميل بعد الطلب؟")
                 .setMultiChoiceItems(labels, on, (d, w, yes) -> on[w] = yes)
                 .setPositiveButton("حفظ", (d, w) -> {
                     android.content.SharedPreferences.Editor e = p.edit();
-                    for (int i = 0; i < 2; i++) e.putBoolean(keys[i], on[i]);
+                    for (int i = 0; i < 3; i++) e.putBoolean(keys[i], on[i]);
                     e.apply();
                     if (sendsNote != null) sendsNote.setText(Bubble.sendsSummary(this)); else render();
-                    Toast.makeText(this, (on[0] || on[1]) ? "انحفظ" : "انحفظ — ما بيوصل شي للعميل، الطلب ينشأ في سلة بس", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, (on[0] || on[1] || on[2]) ? "انحفظ" : "انحفظ — ما بيوصل شي للعميل، الطلب ينشأ في سلة بس", Toast.LENGTH_LONG).show();
                 })
                 .setNegativeButton("إلغاء", null)
                 .show();

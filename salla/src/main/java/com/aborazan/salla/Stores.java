@@ -17,7 +17,7 @@ final class Stores {
     private Stores() {}
 
     /** Kept per phone, whatever the store: where the bubble sits, which WhatsApp, the app's own switches. */
-    private static final String[] COPIED = {"waPkg", "floatOn", "noDup", "bx", "by", "cx", "cy", "sendInvoice", "sendConfirm"};
+    private static final String[] COPIED = {"waPkg", "floatOn", "noDup", "bx", "by", "cx", "cy", "sendInvoice", "sendConfirm", "sendLabel"};
 
     static SharedPreferences g(Context c) { return c.getApplicationContext().getSharedPreferences("stores", Context.MODE_PRIVATE); }
 

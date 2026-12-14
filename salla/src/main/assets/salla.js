@@ -1869,7 +1869,12 @@
         if (!li) { Pilot.labelFailed('ما لقيت الطلب #' + no + ' في سلة'); return false; }
         var h = [].slice.call(li.querySelectorAll('*')).filter(function (e) { return e.children.length == 0 && clean(e.textContent).indexOf('#' + no) >= 0; })[0] || li;
         await press(h, 'فتح الطلب #' + no);
-        if (!(await until(function () { return orderView(no); }, 15000, 'صفحة الطلب'))) { Pilot.labelFailed('صفحة الطلب ما فتحت'); return false; }
+        if (!(await until(function () { return orderView(no); }, 8000, null))) {
+          // the press went unheard: the row itself, as a finger does
+          var li2 = [].slice.call(document.querySelectorAll('li')).filter(function (e) { return vis(e) && clean(e.innerText).indexOf('#' + no) >= 0; })[0];
+          if (li2) { try { li2.scrollIntoView({ block: 'center' }); } catch (e) {} await sleep(400); tapEvents(li2); L('ضغط صف الطلب مرة ثانية'); }
+          if (!(await until(function () { return orderView(no); }, 12000, 'صفحة الطلب'))) { Pilot.labelFailed('صفحة الطلب ما فتحت'); return false; }
+        }
         await sleep(800);
       }
       var ov = clean((orderView(no) || document.body).innerText); // this order only, not the list behind
