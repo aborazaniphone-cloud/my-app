@@ -1896,15 +1896,15 @@ public class ShopBubble extends AccessibilityService {
 
     // ------------------------------------------------------------------ the WhatsApp Business catalog
     //
-    // For each ad: its photos go to the album «متجري» (the first one the newest), WhatsApp Business opens at its home,
-    // and the bubble goes Tools / ⋮ → Business tools → Catalog → Add new item, picks the album's photos (or asks you to,
-    // when it can't tell the picker apart), writes the name, price and description, and saves. Every step is logged,
-    // and every screen it doesn't know is written in the log, so it can be taught.
+    // For each ad: its files are saved again as the newest on the phone (a cover cut from the video, the video, then the
+    // photos), WhatsApp Business opens at its home, and the bubble goes Tools / ⋮ → Business tools → Catalog → Add new item,
+    // picks the newest files in the picker (or asks you to, when it can't tell the picker apart), writes the name, price
+    // and description, and saves. Every step is logged, and every screen it doesn't know is written in the log.
 
     private static final int C_OFF = 0, C_NAV = 1, C_PICK = 2, C_FORM = 3, C_SAVE = 4;
     private int cStage, cTries, cPhotos, cPicked, cDone, cFillTries, cSaveTries, cOk, cSame, cAddTries, cOkTaps;
     private long cUntil;
-    private boolean cImages, cMenuTried, cAlbumTapped, cGalleryTapped, cManual, cFresh, cLeftForm;
+    private boolean cImages, cMenuTried, cRecentTapped, cGalleryTapped, cManual, cFresh, cLeftForm;
     private String cLast = "";
     private final ArrayList<String> cQueue = new ArrayList<>(), cMissed = new ArrayList<>();
 
@@ -1916,6 +1916,9 @@ public class ShopBubble extends AccessibilityService {
     private static final String[] W_ADD_IMAGES = {"Add images", "Add image", "Add photos", "Add photos and videos", "Add photo", "Add media",
             "إضافة صور", "إضافة صورة", "إضافة صور ومقاطع فيديو", "إضافة صور وفيديوهات", "إضافة صور أو فيديوهات", "إضافة وسائط", "أضف صور", "أضف صورًا"};
     private static final String[] W_GALLERY = {"Gallery", "Choose from gallery", "Photos", "المعرض", "الاستوديو", "معرض الصور", "اختيار من المعرض", "الصور"};
+    /** The picker's «all the newest» folder, when it opens on a list of folders. */
+    private static final String[] W_RECENT = {"Recent", "Recents", "All media", "All photos", "All", "Camera roll",
+            "الأحدث", "الحديثة", "حديثة", "الأخيرة", "كل الوسائط", "جميع الوسائط", "كل الصور", "جميع الصور", "الكل"};
     private static final String[] W_DONE = {"Done", "OK", "Next", "Add", "Select", "Send", "Confirm", "تم", "موافق", "التالي", "إضافة", "تحديد", "إرسال", "تأكيد"};
     private static final String[] W_SAVE = {"Save", "حفظ", "احفظ"};
     private static final String[] W_OK = {"OK", "Got it", "Done", "حسنًا", "حسناً", "موافق", "فهمت", "تم"};
@@ -1957,18 +1960,22 @@ public class ShopBubble extends AccessibilityService {
         if (e == null) { cQueue.remove(0); catNext(); return; }
         cStage = C_NAV;
         cTries = 0; cPicked = 0; cDone = 0; cFillTries = 0; cSaveTries = 0; cSame = 0; cAddTries = 0; cOkTaps = 0; cPhotos = 0;
-        cImages = false; cMenuTried = false; cAlbumTapped = false; cGalleryTapped = false; cManual = false; cLeftForm = false; cLast = "";
+        cImages = false; cMenuTried = false; cRecentTapped = false; cGalleryTapped = false; cManual = false; cLeftForm = false; cLast = "";
         cUntil = System.currentTimeMillis() + 150_000;
         paintBubble();
         Journal.w(this, "🛒 «" + e.title + "»");
         android.content.Context app = getApplicationContext();
+        toast("🛒 أجهّز صور «" + e.title + "»…");
         new Thread(() -> {
-            int n = Album.put(app, e);
+            Album.Result res = Album.put(app, e);
             h.post(() -> {
                 if (cStage == C_OFF) return;
+                for (String note : res.notes) Journal.w(this, "⚠️ " + note);
+                int n = res.files;
                 if (n <= 0) { catMiss("ما فيه صورة — الكتالوج يحتاج صورة وحدة على الأقل"); return; }
                 cPhotos = n;
-                Journal.w(this, "📷 حطيت " + n + " صورة في ألبوم «" + Album.NAME + "» في معرضك");
+                cUntil = System.currentTimeMillis() + 150_000; // saving took its time
+                Journal.w(this, "📷 حفظت " + n + " ملف في المعرض كأحدث ملفات (" + (e.videos.isEmpty() ? "الصور" : "الغلاف، بعدين الفيديو، بعدين الصور") + ")");
                 if (cFresh || catWord(W_ADD_ITEM, false) == null) { cFresh = false; openWab(); }
                 catLater(2000);
             });
@@ -2106,7 +2113,7 @@ public class ShopBubble extends AccessibilityService {
         catLater(1500);
     }
 
-    /** The gallery picker: the album «متجري», its first photos (the ad's, newest first), then Done. */
+    /** The gallery picker: its newest files (the ad's, in order: cover, video, photos), then Done. */
     private void catPick() {
         boolean form = field(0) != null;
         if (!form) cLeftForm = true;
@@ -2128,14 +2135,14 @@ public class ShopBubble extends AccessibilityService {
                 catLater(1600);
                 return;
             }
-            if (!cAlbumTapped && (n = catWord(new String[]{Album.NAME}, true)) != null) {
-                cAlbumTapped = true;
-                Journal.w(this, "📂 أفتح ألبوم «" + Album.NAME + "»");
+            ArrayList<AccessibilityNodeInfo> cells = pickCells();
+            if (cells.isEmpty() && !cRecentTapped && (n = catWord(W_RECENT, true)) != null) { // opened on a list of folders
+                cRecentTapped = true;
+                Journal.w(this, "📂 أفتح «" + labelOf(n) + "»");
                 tap(n);
                 catLater(1600);
                 return;
             }
-            ArrayList<AccessibilityNodeInfo> cells = pickCells();
             if (cells.isEmpty()) {
                 if (form && ++cTries > 3) { cStage = C_FORM; cTries = 0; catLater(500); return; } // the picker didn't open: try the button again
                 if (!form && ++cTries > 6) { Journal.w(this, "⚠️ ما عرفت شاشة الصور — " + dumpOf(otherRoots())); manualPick(false); return; }
@@ -2179,8 +2186,8 @@ public class ShopBubble extends AccessibilityService {
     private void manualPick(boolean openIt) {
         cManual = true;
         Journal.w(this, "🙋 طلبت منك تختار الصور");
-        toast((openIt ? "📷 اضغط إضافة الصور، و" : "📷 ") + "اختر أول " + cPhotos + (cPhotos == 1 ? " صورة" : " صور")
-                + " في ألبوم «" + Album.NAME + "» (أحدث صور في معرضك) واضغط تم — وأنا أكمل");
+        toast((openIt ? "📷 اضغط إضافة الصور، و" : "📷 ") + "اختر أحدث " + cPhotos + (cPhotos == 1 ? " ملف" : " ملفات")
+                + " في معرضك بالترتيب واضغط تم — وأنا أكمل");
         cUntil = Math.max(cUntil, System.currentTimeMillis() + 120_000);
         paintBubble();
         catLater(1500);
@@ -2213,7 +2220,7 @@ public class ShopBubble extends AccessibilityService {
         String msg = "🛒 انضاف للكتالوج " + cOk + (cMissed.isEmpty() ? "" : "، وما قدرت في " + cMissed.size() + ": " + String.join("، ", cMissed));
         Journal.w(this, "🏁 " + msg);
         toast(msg + (cOk > 0 ? "\nواتساب يراجعها قبل ما تطلع للعملاء" : ""));
-        // the album's photos go once WhatsApp has had time to upload them (not if another run started meanwhile)
+        // the saved copies go once WhatsApp has had time to upload them (not if another run started meanwhile)
         android.content.Context app = getApplicationContext();
         h.postDelayed(() -> { if (cStage == C_OFF) new Thread(() -> Album.clear(app)).start(); }, 10 * 60_000L);
     }
