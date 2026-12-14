@@ -1,0 +1,6 @@
+#استكشاف: marketing/coupons/new
+#انتظر: 4
+#اضغط: text:كوبون مخصص
+#انتظر: 4
+#شكل: form-builder
+#حد: 400
