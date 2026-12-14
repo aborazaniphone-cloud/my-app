@@ -1,0 +1,136 @@
+URL https://s.salla.sa/marketing/coupons
+👁 div#main @0 «التسويق كوبون جديد الكوبونات متاحة في باقتك استخدم الكوبونات كأداة تحف»
+∅ div#header @0 «التسويق كوبون جديد»
+👁 header#header-container @0 «التسويق كوبون جديد»
+👁 h2 @23 «التسويق»
+👁 s-button#sub-nav-dropdown-0[button] @15 «كوبون جديد»
+👁 button#sub-nav-dropdown-0[button]{button} @15 «» ⊂shadow
+👁 div#app @75 «الكوبونات متاحة في باقتك استخدم الكوبونات كأداة تحفيز تشجّع العملاء ال»
+∅ div#page-header-slot @75 «»
+👁 s-panel @75 «الكوبونات متاحة في باقتك استخدم الكوبونات كأداة تحفيز تشجّع العملاء ال»
+👁 s-panel-head @75 «الكوبونات متاحة في باقتك»
+👁 s-tag @92 «متاحة في باقتك»
+👁 s-button[button] @90 «close» aria=«close»
+👁 button[button]{button} @90 «close» aria=«close» ⊂shadow
+👁 s-panel-body @135 «استخدم الكوبونات كأداة تحفيز تشجّع العملاء المترددين على إتمام الشراء »
+👁 s-button[button] @201 «اعرف أكثر»
+∅ s-tooltip#tooltip @0 «»
+👁 button[submit] @267 «الكل»
+👁 button[submit] @267 «مفعل»
+👁 button[submit] @267 «معطل»
+👁 button[submit] @267 «منتهي الصلاحية»
+👁 button[submit] @267 «مجدول»
+👁 button[submit] @267 «مكتمل الاستخدام»
+👁 s-button[button] @267 «المزيد من التبويبات» aria=«المزيد من التبويبات»
+👁 button[button]{button} @267 «المزيد من التبويبات» aria=«المزيد من التبويبات» ⊂shadow
+👁 s-input#resource-search[search] @316 «ابحث»
+👁 input#resource-search[search] @317 «ابحث» ⊂shadow
+👁 div#action-details-anchor-r7 @316 «»
+👁 s-panel @376 «كوبونات الخصم AMANI100 بدون وصف الخصم 100 تاريخ البداية - تاريخ الانته»
+👁 s-panel-head @377 «كوبونات الخصم»
+👁 h2 @392 «كوبونات الخصم»
+👁 s-panel-body @431 «AMANI100 بدون وصف الخصم 100 تاريخ البداية - تاريخ الانتهاء بدون تاريخ »
+👁 s-checkbox[checkbox] @451 «تحديد الصف» aria=«تحديد الصف»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+👁 h2{button} @474 «AMANI100» aria=«Click to copy coupon code»
+👁 div#action-details-anchor-rq @477 «»
+👁 s-button#dropdown-0[button] @477 «»
+👁 button#dropdown-0[button]{button} @477 «» ⊂shadow
+👁 label @534 «الخصم»
+👁 label @571 «تاريخ البداية»
+👁 label @606 «تاريخ الانتهاء»
+↕ label @643 «حالة الكوبون»
+↕ s-tag#1926027524 @641 «مفعل»
+↕ s-toggle#status[checkbox] ✔ @640 «»
+∅ input#status[checkbox] ✔ @0 «on» ⊂shadow
+↕ s-checkbox[checkbox] @711 «تحديد الصف» aria=«تحديد الصف»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ h2{button} @734 «SARAHSTH11» aria=«Click to copy coupon code»
+↕ div#action-details-anchor-rr @737 «»
+↕ s-button#dropdown-1[button] @737 «»
+↕ button#dropdown-1[button]{button} @737 «» ⊂shadow
+↕ label @793 «الخصم»
+↕ label @828 «تاريخ البداية»
+↕ label @863 «تاريخ الانتهاء»
+↕ label @900 «حالة الكوبون»
+↕ s-tag#1912458491 @898 «مفعل»
+↕ s-toggle#status[checkbox] ✔ @897 «»
+∅ input#status[checkbox] ✔ @0 «on» ⊂shadow
+↕ s-checkbox[checkbox] @968 «تحديد الصف» aria=«تحديد الصف»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ h2{button} @991 «NEWW5» aria=«Click to copy coupon code»
+↕ div#action-details-anchor-rs @994 «»
+↕ s-button#dropdown-2[button] @994 «»
+↕ button#dropdown-2[button]{button} @994 «» ⊂shadow
+↕ label @1050 «الخصم»
+↕ label @1085 «تاريخ البداية»
+↕ label @1120 «تاريخ الانتهاء»
+↕ label @1157 «حالة الكوبون»
+↕ s-tag#1997512850 @1155 «مفعل»
+↕ s-toggle#status[checkbox] ✔ @1154 «»
+∅ input#status[checkbox] ✔ @0 «on» ⊂shadow
+↕ s-checkbox[checkbox] @1225 «تحديد الصف» aria=«تحديد الصف»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ h2{button} @1248 «DOJE20» aria=«Click to copy coupon code»
+↕ div#action-details-anchor-rt @1251 «»
+↕ s-button#dropdown-3[button] @1251 «»
+↕ button#dropdown-3[button]{button} @1251 «» ⊂shadow
+↕ label @1306 «الخصم»
+↕ label @1341 «تاريخ البداية»
+↕ label @1376 «تاريخ الانتهاء»
+↕ label @1414 «حالة الكوبون»
+↕ s-tag#285020114 @1411 «مفعل»
+↕ s-toggle#status[checkbox] ✔ @1411 «»
+∅ input#status[checkbox] ✔ @0 «on» ⊂shadow
+↕ s-checkbox[checkbox] @1482 «تحديد الصف» aria=«تحديد الصف»
+∅ input#option_0[checkbox] @0 «undefined» ⊂shadow
+↕ h2{button} @1505 «BB200» aria=«Click to copy coupon code»
+↕ div#action-details-anchor-ru @1508 «»
+↕ s-button#dropdown-4[button] @1508 «»
+↕ button#dropdown-4[button]{button} @1508 «» ⊂shadow
+↕ label @1565 «الخصم»
+↕ label @1601 «تاريخ البداية»
+↕ label @1636 «تاريخ الانتهاء»
+↕ label @1674 «حالة الكوبون»
+↕ s-tag#1066631888 @1671 «مفعل»
+↕ s-toggle#status[checkbox] ✔ @1671 «»
+∅ input#status[checkbox] ✔ @0 «on» ⊂shadow
+∅ div#navigation-rail @0 «»
+∅ div#chat @0 «»
+∅ aside#sidebar @0 «»
+👁 footer#bottom-bar-container @535 «الرئيسية الطلبات المنتجات التقارير»
+👁 s-click-outside @550 «الرئيسية الطلبات المنتجات التقارير»
+👁 nav#nav-tabs @550 «الرئيسية الطلبات المنتجات التقارير»
+👁 a @555 «الرئيسية»
+👁 a @555 «الطلبات»
+👁 a @555 «المنتجات»
+👁 a @555 «التقارير»
+∅ div#fab-container @0 «»
+∅ div#root @0 «»
+👁 iframe#intercom-frame @0 «»
+∅ s-overlay @0 «تعديل الكوبونحذف الكوبون»
+∅ s-list-item{listitem} @0 «تعديل الكوبون»
+∅ s-list-item{listitem} @0 «حذف الكوبون»
+∅ s-overlay @0 «تعديل الكوبونحذف الكوبون»
+∅ s-list-item{listitem} @0 «تعديل الكوبون»
+∅ s-list-item{listitem} @0 «حذف الكوبون»
+∅ s-overlay @0 «تعديل الكوبونحذف الكوبون»
+∅ s-list-item{listitem} @0 «تعديل الكوبون»
+∅ s-list-item{listitem} @0 «حذف الكوبون»
+∅ s-overlay @0 «تعديل الكوبونحذف الكوبون»
+∅ s-list-item{listitem} @0 «تعديل الكوبون»
+∅ s-list-item{listitem} @0 «حذف الكوبون»
+∅ s-overlay @0 «تعديل الكوبونحذف الكوبون»
+∅ s-list-item{listitem} @0 «تعديل الكوبون»
+∅ s-list-item{listitem} @0 «حذف الكوبون»
+∅ div#intercom-tooltips-container @3224 «»
+∅ div#intercom-css-container @3224 «»
+∅ div#intercom-container @3224 «»
+∅ div#intercom-modal-container @3224 «»
+👁 div#radix-:rg:{dialog} @367 «كوبون جديد كوبون خصم اختر كوبون جاهز أو خصِّصه حسب هدفك مجموعة كوبونات»
+∅ h2#radix-:rf: @367 «»
+∅ p#radix-:r10: @367 «»
+👁 h2#radix-:rf: @387 «كوبون جديد»
+👁 s-list-item#sub-nav-dropdown-0-action-0{listitem} @435 «كوبون خصم اختر كوبون جاهز أو خصِّصه حسب هدفك»
+👁 s-list-item#sub-nav-dropdown-0-action-1{listitem} @501 «مجموعة كوبونات صدِّر أو استورد الكوبونات بضغطة زر»
+👁 s-list-item#sub-nav-dropdown-0-action-2{listitem} @567 «كوبون محلي أنشئ كوبونات لعملائك في تطبيق محلي»
