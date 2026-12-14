@@ -147,6 +147,7 @@ public class SallaWebActivity extends Activity {
 
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i); setIntent(i);
+        live = this;    // (Android may keep an older screen of this kind alive: the one that takes the job is the one ⏹ and «busy» mean)
         takeOrder(i);
     }
 
@@ -2734,10 +2735,12 @@ public class SallaWebActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        // a job going on: Back never cuts it (a page back would stop it in the middle, with no report) — the screen goes behind and the job carries on; ⏹ stops it
-        if (running) {
-            Toast.makeText(this, "الشغل مكمّل في الخلفية — ⏹ يوقفه", Toast.LENGTH_SHORT).show();
-            try { moveTaskToBack(true); } catch (Exception ignored) {}
+        // a delete going on: Back never cuts it (a page back would stop it in the middle, with no report). With the bubble the screen
+        // goes behind and the job carries on (⏹ stops it); without it the screen stays, as a page out of sight may stall
+        if (running && (cpTargets != null || prodTargets != null)) {
+            boolean behind = Bubble.on() && Order.prefs(this).getBoolean("floatOn", true);
+            Toast.makeText(this, behind ? "الحذف مكمّل في الخلفية — ⏹ يوقفه" : "الحذف شغّال — انتظره يخلص", Toast.LENGTH_SHORT).show();
+            if (behind) { try { moveTaskToBack(true); } catch (Exception ignored) {} }
             return;
         }
         if (web != null && web.canGoBack()) web.goBack();

@@ -112,18 +112,14 @@ tap "🗑 احذف"; tap "class:android.widget.EditText"; adb shell input text 9
 tap "=احذف"; shot 21-flow-deleting 12; tasks "deleting"
 waitfor "اللي انحذف" 420; shot 22-flow-report 1; tasks "the report"
 adb shell "run-as $PKG sh -c 'cat files/coupons*.json'" > "$OUT/flow-coupons.json" 2>/dev/null
-# Back pressed in the middle of a delete: the job must carry on behind and end with a fresh list (the scheduled ones gone)
-adb shell am start -W -n $PKG/.CouponsActivity > /dev/null; shot 23-flow-after 2
+# Back pressed in the middle of a delete: it must not cut the job (here the bubble is off: the screen stays) — the report still comes, the scheduled ones gone
+adb shell am start -W -f 0x18000000 -n $PKG/.CouponsActivity > /dev/null; shot 23-flow-after 2
 tap "كوبونات أحددها"; tap "☑️ مجدول"
 for i in 1 2 3 4 5 6 7 8 9 10 11 12; do swipe $CX $((HT * 8 / 10)) $CX $((HT * 1 / 10)) 120; done
 tap "🗑 احذف"; tap "class:android.widget.EditText"; adb shell input text 9; sleep 1
-tap "=احذف"; sleep 10; adb shell input keyevent 4; shot 24-flow-back-pressed 2; tasks "Back pressed while deleting"
-for i in $(seq 1 40); do
-  adb shell "run-as $PKG sh -c 'cat files/coupons*.json'" > "$OUT/flow-coupons-2.json" 2>/dev/null
-  grep -q '"old":true' "$OUT/flow-coupons-2.json" || break
-  sleep 5
-done
-shot 25-flow-back-end 3; tasks "after the job that had Back pressed"
+tap "=احذف"; sleep 10; adb shell input keyevent 4; shot 24-flow-back-pressed 1.5; tasks "Back pressed while deleting"
+waitfor "اللي انحذف" 300; shot 25-flow-back-end 1; tasks "after the job that had Back pressed"
+adb shell "run-as $PKG sh -c 'cat files/coupons*.json'" > "$OUT/flow-coupons-2.json" 2>/dev/null
 adb logcat -d -b crash >> "$OUT/crash-coupons.txt" 2>/dev/null
 adb logcat -d | grep -E "AndroidRuntime: (FATAL|Process|java|\tat)|chromium|com.aborazan.salla" | tail -200 > "$OUT/log-flow.txt" 2>/dev/null
 adb shell "run-as $PKG sh -c 'rm -rf files/test-pages files/coupons*.json'"
