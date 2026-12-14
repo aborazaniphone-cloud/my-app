@@ -950,7 +950,31 @@
   function noShipOV() {
     return [].slice.call(document.querySelectorAll('s-panel')).some(function (p) { var h = p.querySelector('s-panel-head'); return h && clean(h.innerText).indexOf('عنوان التوصيل') == 0 && /لا يتطلب شحن|استلام من/.test(clean(p.innerText)); });
   }
+  function panelNamed(re) { return [].slice.call(document.querySelectorAll('s-panel')).filter(function (p) { var h = p.querySelector('s-panel-head'); return h && re.test(clean(h.textContent)); }).pop() || null; }
+  // Salla shows no «ملخص سعر الطلب» before the payment is chosen: the draft's own figures then — each product line's price
+  // (after its weight) + the shipping written at «شركة التوصيل» («مجاني» = 0). null when any of it can't be read: never a guess
+  function draftTotal() {
+    var pp = panelNamed(/^المنتجات/); if (!pp) return null;
+    var pt = clean(digits(deepTxt(pp)).replace(/٫/g, '.')), m, sum = 0, n = 0, re = /(?:كجم|جم|كغ|غ)\s*([0-9][0-9.,]*)/g;
+    while ((m = re.exec(pt))) { sum += parseFloat(m[1].replace(/,/g, '')); n++; }
+    var cnt = (clean(pp.querySelector('s-panel-head').textContent).match(/\((\d+)\)/) || [])[1];
+    if (!n) return null;
+    var ship;
+    if (noShipOV()) ship = 0;
+    else {
+      var sp = panelNamed(/^شركة التوصيل/); if (!sp) return null;
+      var st = clean(digits(deepTxt(sp)).replace(/٫/g, '.'));
+      if (/لم يتم اختيار شركة/.test(st)) return null;
+      var sm = st.replace(/^شركة التوصيل/, '').match(/([0-9][0-9.,]*)/);
+      if (/مجاني/.test(st)) ship = 0; else if (sm) ship = parseFloat(sm[1].replace(/,/g, '')); else return null;
+    }
+    var tot = Math.round((sum + ship) * 100) / 100;
+    if (window.__dtLast != tot) { window.__dtLast = tot; L('ما فيه ملخص — من المسودة: المنتجات ' + Math.round(sum * 100) / 100 + (cnt ? ' (' + n + ' سطر)' : '') + ' + الشحن ' + (ship ? ship : 'مجاني/0') + ' = ' + tot); }
+    return tot;
+  }
   function grandTotal() {
+    // no summary on the page at all (Salla shows it only once a payment is chosen): the draft's own figures
+    if (!panelNamed(/ملخص سعر الطلب/)) return draftTotal();
     // the summary's own digits sit in shadow roots in a special font: read them as orderSum does
     var t = sumText();
     var re = /(?:^|[^ل])(?:الإجمالي|الاجمالي)(?!\s*السلة)[^0-9]{0,12}([0-9][0-9.,]*)/g, m, last = null;
