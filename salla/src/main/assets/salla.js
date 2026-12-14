@@ -298,6 +298,25 @@
     return h;
   }
 
+  // Salla's newer way: «طلب جديد» leaves the list and puts up a small window «لديك مسودة طلب بالفعل» (متابعة التعديل / مسح المسودة)
+  function draftAsk() { return dialogWith('لديك مسودة طلب بالفعل'); }
+  async function clearDraftAsk() {
+    var d = draftAsk(); if (!d) return false;
+    var no = (clean(d.innerText).match(/#\s*(\d{6,})/) || [])[1];
+    var btn = all(d).filter(function (e) { return (e.id == 'cancelBtn' || label(e) == 'مسح المسودة') && vis(e) && String(e.tagName).toLowerCase() != 'button'; })[0]
+      || all(d).filter(function (e) { return e.id == 'cancelBtn' && vis(e); })[0];
+    if (!btn) { L('⛔ نافذة المسودة: ما لقيت «مسح المسودة»'); return false; }
+    await sleep(500); // the window still sliding in ignores a tap
+    var inner = btn.shadowRoot && btn.shadowRoot.querySelector('button');
+    (inner || btn).click(); L('ضغط «مسح المسودة» في نافذة سلة');
+    // maybe Salla asks once more
+    var cf = await until(function () { var x = dialogWith('مسح هذه المسودة'); var c = x && x.querySelector('#confirmBtn'); return c && vis(c) ? c : null; }, 3000, null);
+    if (cf) { await sleep(500); var ci = cf.shadowRoot && cf.shadowRoot.querySelector('button'); (ci || cf).click(); L('أكّد المسح'); }
+    var gone = await until(function () { return !draftAsk() && !dialogWith('مسح هذه المسودة') ? 1 : null; }, 10000, 'اختفاء نافذة المسودة');
+    if (gone) L('🗑 مسحت مسودة قديمة' + (no ? ' #' + no : ''));
+    return !!gone;
+  }
+
   // «مسح المسودة» → its confirmation → wait till the draft is gone
   async function clearDraft() {
     var db = await until(function () { var b = buttons('مسح المسودة'); return b.length ? b[0] : null; }, 8000, null);
@@ -343,10 +362,16 @@
         var add = await until(function () { var a = document.querySelector('#add-new'); return a && vis(a) ? a : null; }, 8000, 'زر طلب جديد');
         if (!add) return;
         add.click(); L('ضغط طلب جديد' + (round ? ' (مرة ' + (round + 1) + ')' : ''));
-        var what = await until(function () { return productList() ? 'list' : (draftOpen() ? 'draft' : null); }, 12000, 'قائمة المنتجات');
+        var what = await until(function () { return productList() ? 'list' : draftAsk() ? 'ask' : (draftOpen() ? 'draft' : null); }, 12000, 'قائمة المنتجات');
         if (!what) return;
         if (what == 'list') break;
         if (round == 3) { L('⛔ المسودة القديمة رجعت ٣ مرات'); return; }
+        if (what == 'ask') {
+          L('طلعت نافذة «لديك مسودة طلب بالفعل»');
+          if (!(await clearDraftAsk())) { esc(); await sleep(1200); }
+          else if (await until(function () { return productList() ? 1 : null; }, 3000, null)) break;   // (Salla may go straight to the new order)
+          continue;
+        }
         L('طلعت مسودة قديمة بدل القائمة');
         if (!(await clearDraft())) {
           // the delete may just be slow: give it longer, close what's left, and try «طلب جديد» again
