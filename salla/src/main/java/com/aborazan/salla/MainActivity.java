@@ -143,7 +143,8 @@ public class MainActivity extends Activity {
         TextView appName = tv(this, "مساعد الطلبات", 24, WHITE, true);
         appName.setTypeface(title(this));
         names.addView(appName);
-        names.addView(tv(this, "من رسالة الواتساب إلى طلب في سلة", 13, SAGE, false));
+        int hr = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+        names.addView(tv(this, (hr < 12 ? "صباح الخير" : "مساء الخير") + " — " + new java.text.SimpleDateFormat("EEEE d MMMM", new java.util.Locale("ar")).format(new java.util.Date()), 13, GOLD2, false));
         brand.addView(names, new LinearLayout.LayoutParams(0, -2, 1));
         head.addView(brand);
 
@@ -232,19 +233,29 @@ public class MainActivity extends Activity {
         LinearLayout keep = list; list = ob; onboarding(); list = keep;
         if (ob.getChildCount() > 0) list.addView(ob);
 
-        // ---- the daily work: four big cards
+        // ---- the daily work: six tiles, three a row
         section("الشغل اليومي");
-        LinearLayout g1 = new LinearLayout(this), g2 = new LinearLayout(this);
-        g1.addView(bigCard("📋", "المتابعة", "الدفع، التتبع، المراجعة، السلات", true, v -> startActivity(new Intent(this, FollowActivity.class))), cell(0));
-        g1.addView(bigCard("📊", "تقرير اليوم", "الطلبات والمبالغ والبوليصات", false, v -> startActivity(new Intent(this, ReportActivity.class))), cell(1));
-        g2.addView(bigCard("🌐", "سلة", "لوحة التحكم داخل التطبيق", false, v -> startActivity(new Intent(this, SallaWebActivity.class))), cell(0));
-        g2.addView(bigCard("💬", "رسائل العميل", "مدفوع، غير مدفوع، عند الاستلام", false, v -> editMessage()), cell(1));
-        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(-1, -2);
-        gp.setMargins(dp(this, 10), 0, dp(this, 10), 0);
-        list.addView(g1, gp);
-        LinearLayout.LayoutParams gp2 = new LinearLayout.LayoutParams(-1, -2);
-        gp2.setMargins(dp(this, 10), dp(this, 12), dp(this, 10), 0);
-        list.addView(g2, gp2);
+        String[][] T = {
+                {"📋", "المتابعة", "الدفع والتتبع"},
+                {"🧰", "الأدوات", "قوائم وتتبع وحذف"},
+                {"📊", "تقرير اليوم", "الطلبات والمبالغ"},
+                {"🌐", "سلة", "لوحة التحكم"},
+                {"💬", "رسائل العميل", "التأكيد والتذكير"},
+                {License.owner(this) ? "🤖" : "📖", License.owner(this) ? "المساعد" : "دليل الرسائل", License.owner(this) ? "اطلب بكلامك" : "أمثلة الطلب"}};
+        View.OnClickListener[] go = {
+                v -> startActivity(new Intent(this, FollowActivity.class)),
+                v -> startActivity(new Intent(this, ToolsActivity.class)),
+                v -> startActivity(new Intent(this, ReportActivity.class)),
+                v -> startActivity(new Intent(this, SallaWebActivity.class)),
+                v -> editMessage(),
+                v -> startActivity(new Intent(this, License.owner(this) ? AssistActivity.class : GuideActivity.class))};
+        for (int r = 0; r < 2; r++) {
+            LinearLayout g = new LinearLayout(this);
+            for (int c = 0; c < 3; c++) { int k = r * 3 + c; g.addView(tile(T[k][0], T[k][1], T[k][2], k == 0, go[k]), cell(c)); }
+            LinearLayout.LayoutParams gq = new LinearLayout.LayoutParams(-1, -2);
+            gq.setMargins(dp(this, 10), r == 0 ? 0 : dp(this, 12), dp(this, 10), 0);
+            list.addView(g, gq);
+        }
         Follow.schedule(this);
         Report.schedule(this);
 
@@ -261,7 +272,6 @@ public class MainActivity extends Activity {
             String s = !Pilot.lastLog(this).isEmpty() ? Pilot.lastLog(this) : "(ما فيه سجل — صار شي غلط؟ اكتب وش صار)";
             Bubble.sendToDeveloper(this, "مساعد الطلبات " + versionName() + " — Android " + android.os.Build.VERSION.RELEASE + " — جهاز " + License.code(this) + "\n" + s);
         }));
-        menu.addView(row("🧰", "الأدوات", "قائمة طلبات، تتبع الشحنات، بوليصة، حذف", false, v -> startActivity(new Intent(this, ToolsActivity.class))));
         if (License.owner(this))
             menu.addView(row("٥", "إدارة الأجهزة", "التفعيل والتجربة لكل جهاز", false, v -> startActivity(new Intent(this, DevicesActivity.class))));
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, -2);
@@ -300,6 +310,33 @@ public class MainActivity extends Activity {
         vp.setMargins(px16, dp(this, 20), px16, 0);
         list.addView(ver, vp);
         sendsNote = null;
+    }
+
+    /** A square-ish tile: an icon in a soft circle, a name, one line under it; the first one filled. */
+    private View tile(String icon, String name, String sub, boolean hero, View.OnClickListener l) {
+        LinearLayout t = new LinearLayout(this);
+        t.setOrientation(LinearLayout.VERTICAL);
+        t.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        t.setPadding(dp(this, 6), dp(this, 16), dp(this, 6), dp(this, 14));
+        if (hero) t.setBackground(grad(TEAL, DEEP, dp(this, 22), dp(this, 22), dp(this, 22), dp(this, 22)));
+        else t.setBackground(stroke(this, WHITE, PALE, 22));
+        t.setElevation(dp(this, hero ? 5 : 1));
+        TextView ic = tv(this, icon, 22, INK, false);
+        ic.setGravity(android.view.Gravity.CENTER);
+        ic.setBackground(round(this, hero ? 0x29E7C987 : 0xFFEAF3F1, 26));
+        t.addView(ic, new LinearLayout.LayoutParams(dp(this, 52), dp(this, 52)));
+        TextView n = tv(this, name, 14, hero ? CREAM : INK, true);
+        n.setGravity(android.view.Gravity.CENTER);
+        n.setPadding(0, dp(this, 10), 0, 0);
+        t.addView(n);
+        TextView s2 = tv(this, sub, 11, hero ? SAGE : MUTED, false);
+        s2.setGravity(android.view.Gravity.CENTER);
+        s2.setMaxLines(1);
+        t.addView(s2);
+        t.setClickable(true);
+        t.setForeground(getDrawable(android.R.drawable.list_selector_background));
+        t.setOnClickListener(l);
+        return t;
     }
 
     private LinearLayout.LayoutParams cell(int i) {

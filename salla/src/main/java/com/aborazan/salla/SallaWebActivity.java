@@ -244,7 +244,7 @@ public class SallaWebActivity extends Activity {
                 if (toolsRun) { toolsRun = false; ResultActivity.show(this, "🗑 حذف المنتجات", "⛔ " + no); }
                 return;
             }
-            prodTargets = t; prodOkIds.clear(); prodOut = null; prodVerifying = false;
+            prodTargets = t; prodOkIds.clear(); prodOut = null; prodVerifying = false; prodWhys.clear(); prodRetried = false;
             prodTok = String.valueOf(System.currentTimeMillis());
             startRun();
             note("🗑 حذف " + t.length() + " منتج — 🏪 " + Stores.activeName(this));
@@ -1841,6 +1841,8 @@ public class SallaWebActivity extends Activity {
     private org.json.JSONArray prodTargets;      // [{id,n}]: chosen by him on the delete screen, from a whole read
     private final java.util.Set<String> prodOkIds = new java.util.LinkedHashSet<>();   // what the page said it deleted, as it went
     private org.json.JSONObject prodOut;
+    private final java.util.Map<String, String> prodWhys = new java.util.HashMap<>();
+    private boolean prodRetried;
     private boolean prodVerifying;
     private String prodTok = "";
 
@@ -1854,9 +1856,26 @@ public class SallaWebActivity extends Activity {
         }
         prodOut = j;
         org.json.JSONArray ok = j.optJSONArray("ok");
-        for (int k = 0; ok != null && k < ok.length(); k++) prodOkIds.add(ok.optString(k));
+        for (int k = 0; ok != null && k < ok.length(); k++) { prodOkIds.add(ok.optString(k)); prodWhys.remove(ok.optString(k)); }
+        org.json.JSONArray missing = new org.json.JSONArray();
+        for (String key : new String[]{"bad", "unsure"}) {
+            org.json.JSONArray a = j.optJSONArray(key);
+            for (int k = 0; a != null && k < a.length(); k++) {
+                org.json.JSONObject o = a.optJSONObject(k); if (o == null) continue;
+                prodWhys.put(o.optString("id"), o.optString("why"));
+                if (o.optString("why").startsWith("ما لقيته")) { try { missing.put(new org.json.JSONObject().put("id", o.optString("id")).put("n", o.optString("n"))); } catch (Exception ignored) {} }
+            }
+        }
         String err = j.optString("err");
         if (aborted || err.contains("أوقفته")) { prodReport(null, -1, "⏹ أوقفته قبل ما يخلص"); return; }
+        // not found in the list (Salla stops loading the rest after deletes): the page opened afresh, those looked for once more
+        if (missing.length() > 0 && !prodRetried && err.isEmpty()) {
+            prodRetried = true;
+            note("🔄 ما لقيت " + missing.length() + " — أفتح صفحة المنتجات من جديد وأدوّر عليهم");
+            prodTok = String.valueOf(System.currentTimeMillis());
+            startProducts("SP.prodDelete(" + missing + "," + org.json.JSONObject.quote(prodTok) + ")");
+            return;
+        }
         if (!err.isEmpty() && prodOkIds.isEmpty()) { prodReport(null, -1, "⛔ " + err); return; }
         // the truth: the list read again from the top
         note("🔎 خلص الحذف — أقرأ القائمة من جديد عشان أتأكد");
@@ -1884,11 +1903,7 @@ public class SallaWebActivity extends Activity {
         org.json.JSONArray targets = prodTargets;
         prodTargets = null; prodVerifying = false; pendingProducts = null;
         endRun();
-        java.util.Map<String, String> whys = new java.util.HashMap<>();
-        for (String key : new String[]{"bad", "unsure"}) {
-            org.json.JSONArray a = prodOut == null ? null : prodOut.optJSONArray(key);
-            for (int k = 0; a != null && k < a.length(); k++) { org.json.JSONObject o = a.optJSONObject(k); if (o != null) whys.put(o.optString("id"), o.optString("why")); }
-        }
+        java.util.Map<String, String> whys = new java.util.HashMap<>(prodWhys);
         java.util.List<String> gone = new java.util.ArrayList<>(), stay = new java.util.ArrayList<>();
         for (int k = 0; k < targets.length(); k++) {
             org.json.JSONObject t = targets.optJSONObject(k);
