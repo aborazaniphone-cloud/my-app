@@ -1,0 +1,152 @@
+===== after the read
+    * TaskRecord{ec79171 #10 A=com.aborazan.salla U=0 StackId=5 sz=1}
+      * Hist #0: ActivityRecord{b29bfe9 u0 com.aborazan.salla/.CouponsActivity t10}
+          frontOfTask=true task=TaskRecord{ec79171 #10 A=com.aborazan.salla U=0 StackId=5 sz=1}
+      TaskRecord{ec79171 #10 A=com.aborazan.salla U=0 StackId=5 sz=1}
+    mResumedActivity: ActivityRecord{b29bfe9 u0 com.aborazan.salla/.CouponsActivity t10}
+    * TaskRecord{7af8b56 #9 A=com.aborazan.salla U=0 StackId=4 sz=1}
+      * Hist #0: ActivityRecord{577f38 u0 com.aborazan.salla/.SallaWebActivity t9}
+          frontOfTask=true task=TaskRecord{7af8b56 #9 A=com.aborazan.salla U=0 StackId=4 sz=1}
+      TaskRecord{7af8b56 #9 A=com.aborazan.salla U=0 StackId=4 sz=1}
+===== deleting
+    * TaskRecord{ec79171 #10 A=com.aborazan.salla U=0 StackId=5 sz=1}
+      * Hist #0: ActivityRecord{5aa9087 u0 com.aborazan.salla/.SallaWebActivity t10}
+          frontOfTask=true task=TaskRecord{ec79171 #10 A=com.aborazan.salla U=0 StackId=5 sz=1}
+      TaskRecord{ec79171 #10 A=com.aborazan.salla U=0 StackId=5 sz=1}
+    mResumedActivity: ActivityRecord{5aa9087 u0 com.aborazan.salla/.SallaWebActivity t10}
+    * TaskRecord{7af8b56 #9 A=com.aborazan.salla U=0 StackId=4 sz=1}
+      * Hist #0: ActivityRecord{577f38 u0 com.aborazan.salla/.SallaWebActivity t9}
+          frontOfTask=true task=TaskRecord{7af8b56 #9 A=com.aborazan.salla U=0 StackId=4 sz=1}
+      TaskRecord{7af8b56 #9 A=com.aborazan.salla U=0 StackId=4 sz=1}
+===== the report
+    * TaskRecord{da31593 #11 A=com.aborazan.salla U=0 StackId=6 sz=1}
+      * Hist #0: ActivityRecord{250767d u0 com.aborazan.salla/.ResultActivity t11}
+          frontOfTask=true task=TaskRecord{da31593 #11 A=com.aborazan.salla U=0 StackId=6 sz=1}
+      TaskRecord{da31593 #11 A=com.aborazan.salla U=0 StackId=6 sz=1}
+    mResumedActivity: ActivityRecord{250767d u0 com.aborazan.salla/.ResultActivity t11}
+    * TaskRecord{ec79171 #10 A=com.aborazan.salla U=0 StackId=5 sz=1}
+      * Hist #0: ActivityRecord{5aa9087 u0 com.aborazan.salla/.SallaWebActivity t10}
+          frontOfTask=true task=TaskRecord{ec79171 #10 A=com.aborazan.salla U=0 StackId=5 sz=1}
+      TaskRecord{ec79171 #10 A=com.aborazan.salla U=0 StackId=5 sz=1}
+    * TaskRecord{7af8b56 #9 A=com.aborazan.salla U=0 StackId=4 sz=1}
+      * Hist #0: ActivityRecord{577f38 u0 com.aborazan.salla/.SallaWebActivity t9}
+          frontOfTask=true task=TaskRecord{7af8b56 #9 A=com.aborazan.salla U=0 StackId=4 sz=1}
+      TaskRecord{7af8b56 #9 A=com.aborazan.salla U=0 StackId=4 sz=1}
+===== Back pressed while deleting
+    * TaskRecord{b7afac5 #12 A=com.aborazan.salla U=0 StackId=7 sz=1}
+      * Hist #0: ActivityRecord{d5b1877 u0 com.aborazan.salla/.SallaWebActivity t12}
+          frontOfTask=true task=TaskRecord{b7afac5 #12 A=com.aborazan.salla U=0 StackId=7 sz=1}
+      TaskRecord{b7afac5 #12 A=com.aborazan.salla U=0 StackId=7 sz=1}
+    mResumedActivity: ActivityRecord{d5b1877 u0 com.aborazan.salla/.SallaWebActivity t12}
+    * TaskRecord{da31593 #11 A=com.aborazan.salla U=0 StackId=6 sz=1}
+      * Hist #0: ActivityRecord{250767d u0 com.aborazan.salla/.ResultActivity t11}
+          frontOfTask=true task=TaskRecord{da31593 #11 A=com.aborazan.salla U=0 StackId=6 sz=1}
+      TaskRecord{da31593 #11 A=com.aborazan.salla U=0 StackId=6 sz=1}
+    * TaskRecord{ec79171 #10 A=com.aborazan.salla U=0 StackId=5 sz=1}
+      * Hist #0: ActivityRecord{5aa9087 u0 com.aborazan.salla/.SallaWebActivity t10}
+          frontOfTask=true task=TaskRecord{ec79171 #10 A=com.aborazan.salla U=0 StackId=5 sz=1}
+      TaskRecord{ec79171 #10 A=com.aborazan.salla U=0 StackId=5 sz=1}
+    * TaskRecord{7af8b56 #9 A=com.aborazan.salla U=0 StackId=4 sz=1}
+      * Hist #0: ActivityRecord{577f38 u0 com.aborazan.salla/.SallaWebActivity t9}
+          frontOfTask=true task=TaskRecord{7af8b56 #9 A=com.aborazan.salla U=0 StackId=4 sz=1}
+      TaskRecord{7af8b56 #9 A=com.aborazan.salla U=0 StackId=4 sz=1}
+===== after the job that had Back pressed
+    * TaskRecord{e15e25c #13 A=com.aborazan.salla U=0 StackId=8 sz=1}
+      * Hist #0: ActivityRecord{a0b3121 u0 com.aborazan.salla/.ResultActivity t13}
+          frontOfTask=true task=TaskRecord{e15e25c #13 A=com.aborazan.salla U=0 StackId=8 sz=1}
+      TaskRecord{e15e25c #13 A=com.aborazan.salla U=0 StackId=8 sz=1}
+    mResumedActivity: ActivityRecord{a0b3121 u0 com.aborazan.salla/.ResultActivity t13}
+    * TaskRecord{b7afac5 #12 A=com.aborazan.salla U=0 StackId=7 sz=1}
+      * Hist #0: ActivityRecord{d5b1877 u0 com.aborazan.salla/.SallaWebActivity t12}
+          frontOfTask=true task=TaskRecord{b7afac5 #12 A=com.aborazan.salla U=0 StackId=7 sz=1}
+      TaskRecord{b7afac5 #12 A=com.aborazan.salla U=0 StackId=7 sz=1}
+    * TaskRecord{da31593 #11 A=com.aborazan.salla U=0 StackId=6 sz=1}
+      * Hist #0: ActivityRecord{250767d u0 com.aborazan.salla/.ResultActivity t11}
+          frontOfTask=true task=TaskRecord{da31593 #11 A=com.aborazan.salla U=0 StackId=6 sz=1}
+      TaskRecord{da31593 #11 A=com.aborazan.salla U=0 StackId=6 sz=1}
+    * TaskRecord{ec79171 #10 A=com.aborazan.salla U=0 StackId=5 sz=1}
+      * Hist #0: ActivityRecord{5aa9087 u0 com.aborazan.salla/.SallaWebActivity t10}
+          frontOfTask=true task=TaskRecord{ec79171 #10 A=com.aborazan.salla U=0 StackId=5 sz=1}
+      TaskRecord{ec79171 #10 A=com.aborazan.salla U=0 StackId=5 sz=1}
+    * TaskRecord{7af8b56 #9 A=com.aborazan.salla U=0 StackId=4 sz=1}
+      * Hist #0: ActivityRecord{577f38 u0 com.aborazan.salla/.SallaWebActivity t9}
+          frontOfTask=true task=TaskRecord{7af8b56 #9 A=com.aborazan.salla U=0 StackId=4 sz=1}
+      TaskRecord{7af8b56 #9 A=com.aborazan.salla U=0 StackId=4 sz=1}
+===== a new coupon
+    * TaskRecord{47f19bd #15 A=com.aborazan.salla U=0 StackId=10 sz=1}
+      * Hist #0: ActivityRecord{29f5284 u0 com.aborazan.salla/.ResultActivity t15}
+          frontOfTask=true task=TaskRecord{47f19bd #15 A=com.aborazan.salla U=0 StackId=10 sz=1}
+      TaskRecord{47f19bd #15 A=com.aborazan.salla U=0 StackId=10 sz=1}
+    mResumedActivity: ActivityRecord{29f5284 u0 com.aborazan.salla/.ResultActivity t15}
+    * TaskRecord{923bbb2 #14 A=com.aborazan.salla U=0 StackId=9 sz=2}
+      * Hist #1: ActivityRecord{80f4ed2 u0 com.aborazan.salla/.SallaWebActivity t14}
+          frontOfTask=false task=TaskRecord{923bbb2 #14 A=com.aborazan.salla U=0 StackId=9 sz=2}
+      * Hist #0: ActivityRecord{ed99033 u0 com.aborazan.salla/.CouponsActivity t14}
+          frontOfTask=true task=TaskRecord{923bbb2 #14 A=com.aborazan.salla U=0 StackId=9 sz=2}
+      TaskRecord{923bbb2 #14 A=com.aborazan.salla U=0 StackId=9 sz=2}
+    * TaskRecord{e15e25c #13 A=com.aborazan.salla U=0 StackId=8 sz=2}
+      * Hist #1: ActivityRecord{6766e1 u0 com.aborazan.salla/.SallaWebActivity t13}
+          frontOfTask=false task=TaskRecord{e15e25c #13 A=com.aborazan.salla U=0 StackId=8 sz=2}
+      * Hist #0: ActivityRecord{a0b3121 u0 com.aborazan.salla/.ResultActivity t13}
+          frontOfTask=true task=TaskRecord{e15e25c #13 A=com.aborazan.salla U=0 StackId=8 sz=2}
+      TaskRecord{e15e25c #13 A=com.aborazan.salla U=0 StackId=8 sz=2}
+    * TaskRecord{b7afac5 #12 A=com.aborazan.salla U=0 StackId=7 sz=1}
+      * Hist #0: ActivityRecord{d5b1877 u0 com.aborazan.salla/.SallaWebActivity t12}
+          frontOfTask=true task=TaskRecord{b7afac5 #12 A=com.aborazan.salla U=0 StackId=7 sz=1}
+      TaskRecord{b7afac5 #12 A=com.aborazan.salla U=0 StackId=7 sz=1}
+    * TaskRecord{da31593 #11 A=com.aborazan.salla U=0 StackId=6 sz=1}
+      * Hist #0: ActivityRecord{250767d u0 com.aborazan.salla/.ResultActivity t11}
+          frontOfTask=true task=TaskRecord{da31593 #11 A=com.aborazan.salla U=0 StackId=6 sz=1}
+      TaskRecord{da31593 #11 A=com.aborazan.salla U=0 StackId=6 sz=1}
+    * TaskRecord{ec79171 #10 A=com.aborazan.salla U=0 StackId=5 sz=1}
+      * Hist #0: ActivityRecord{5aa9087 u0 com.aborazan.salla/.SallaWebActivity t10}
+          frontOfTask=true task=TaskRecord{ec79171 #10 A=com.aborazan.salla U=0 StackId=5 sz=1}
+      TaskRecord{ec79171 #10 A=com.aborazan.salla U=0 StackId=5 sz=1}
+    * TaskRecord{7af8b56 #9 A=com.aborazan.salla U=0 StackId=4 sz=1}
+      * Hist #0: ActivityRecord{577f38 u0 com.aborazan.salla/.SallaWebActivity t9}
+          frontOfTask=true task=TaskRecord{7af8b56 #9 A=com.aborazan.salla U=0 StackId=4 sz=1}
+      TaskRecord{7af8b56 #9 A=com.aborazan.salla U=0 StackId=4 sz=1}
+===== a customer's coupon
+    mResumedActivity: ActivityRecord{5c2eefd u0 org.chromium.webview_shell/.WebViewBrowserActivity t18}
+    * TaskRecord{d3aa6be #17 A=com.aborazan.salla U=0 StackId=12 sz=1}
+      * Hist #0: ActivityRecord{f7e285c u0 com.aborazan.salla/.ResultActivity t17}
+          frontOfTask=true task=TaskRecord{d3aa6be #17 A=com.aborazan.salla U=0 StackId=12 sz=1}
+      TaskRecord{d3aa6be #17 A=com.aborazan.salla U=0 StackId=12 sz=1}
+    * TaskRecord{5bb131f #16 A=com.aborazan.salla U=0 StackId=11 sz=2}
+      * Hist #1: ActivityRecord{7ea5159 u0 com.aborazan.salla/.SallaWebActivity t16}
+          frontOfTask=false task=TaskRecord{5bb131f #16 A=com.aborazan.salla U=0 StackId=11 sz=2}
+      * Hist #0: ActivityRecord{8ea605f u0 com.aborazan.salla/.CouponsActivity t16}
+          frontOfTask=true task=TaskRecord{5bb131f #16 A=com.aborazan.salla U=0 StackId=11 sz=2}
+      TaskRecord{5bb131f #16 A=com.aborazan.salla U=0 StackId=11 sz=2}
+    * TaskRecord{47f19bd #15 A=com.aborazan.salla U=0 StackId=10 sz=1}
+      * Hist #0: ActivityRecord{29f5284 u0 com.aborazan.salla/.ResultActivity t15}
+          frontOfTask=true task=TaskRecord{47f19bd #15 A=com.aborazan.salla U=0 StackId=10 sz=1}
+      TaskRecord{47f19bd #15 A=com.aborazan.salla U=0 StackId=10 sz=1}
+    * TaskRecord{923bbb2 #14 A=com.aborazan.salla U=0 StackId=9 sz=2}
+      * Hist #1: ActivityRecord{80f4ed2 u0 com.aborazan.salla/.SallaWebActivity t14}
+          frontOfTask=false task=TaskRecord{923bbb2 #14 A=com.aborazan.salla U=0 StackId=9 sz=2}
+      * Hist #0: ActivityRecord{ed99033 u0 com.aborazan.salla/.CouponsActivity t14}
+          frontOfTask=true task=TaskRecord{923bbb2 #14 A=com.aborazan.salla U=0 StackId=9 sz=2}
+      TaskRecord{923bbb2 #14 A=com.aborazan.salla U=0 StackId=9 sz=2}
+    * TaskRecord{e15e25c #13 A=com.aborazan.salla U=0 StackId=8 sz=2}
+      * Hist #1: ActivityRecord{6766e1 u0 com.aborazan.salla/.SallaWebActivity t13}
+          frontOfTask=false task=TaskRecord{e15e25c #13 A=com.aborazan.salla U=0 StackId=8 sz=2}
+      * Hist #0: ActivityRecord{a0b3121 u0 com.aborazan.salla/.ResultActivity t13}
+          frontOfTask=true task=TaskRecord{e15e25c #13 A=com.aborazan.salla U=0 StackId=8 sz=2}
+      TaskRecord{e15e25c #13 A=com.aborazan.salla U=0 StackId=8 sz=2}
+    * TaskRecord{b7afac5 #12 A=com.aborazan.salla U=0 StackId=7 sz=1}
+      * Hist #0: ActivityRecord{d5b1877 u0 com.aborazan.salla/.SallaWebActivity t12}
+          frontOfTask=true task=TaskRecord{b7afac5 #12 A=com.aborazan.salla U=0 StackId=7 sz=1}
+      TaskRecord{b7afac5 #12 A=com.aborazan.salla U=0 StackId=7 sz=1}
+    * TaskRecord{da31593 #11 A=com.aborazan.salla U=0 StackId=6 sz=1}
+      * Hist #0: ActivityRecord{250767d u0 com.aborazan.salla/.ResultActivity t11}
+          frontOfTask=true task=TaskRecord{da31593 #11 A=com.aborazan.salla U=0 StackId=6 sz=1}
+      TaskRecord{da31593 #11 A=com.aborazan.salla U=0 StackId=6 sz=1}
+    * TaskRecord{ec79171 #10 A=com.aborazan.salla U=0 StackId=5 sz=1}
+      * Hist #0: ActivityRecord{5aa9087 u0 com.aborazan.salla/.SallaWebActivity t10}
+          frontOfTask=true task=TaskRecord{ec79171 #10 A=com.aborazan.salla U=0 StackId=5 sz=1}
+      TaskRecord{ec79171 #10 A=com.aborazan.salla U=0 StackId=5 sz=1}
+    * TaskRecord{7af8b56 #9 A=com.aborazan.salla U=0 StackId=4 sz=1}
+      * Hist #0: ActivityRecord{577f38 u0 com.aborazan.salla/.SallaWebActivity t9}
+          frontOfTask=true task=TaskRecord{7af8b56 #9 A=com.aborazan.salla U=0 StackId=4 sz=1}
+      TaskRecord{7af8b56 #9 A=com.aborazan.salla U=0 StackId=4 sz=1}
