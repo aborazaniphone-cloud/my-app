@@ -1,0 +1,58 @@
+🔭 استكشاف «marketing/coupons» — أمر 20261214-082934 — نسخة 17.77 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/marketing/coupons
+العنوان: سلة | breadcrumb./marketing | breadcrumb./marketing/coupons — عناصر: 639 — نص: 760 حرف — ارتفاع: 3223 — شاشة: 369x634
+أول الصفحة: التسويق كوبون جديد الكوبونات متاحة في باقتك استخدم الكوبونات كأداة تحفيز تشجّع العملاء المترددين على إتمام الشراء وارفع نسبة التحويل في متجرك. اعرف أكثر الكل مفعل معطل منتهي الصلاحية مجدول مكتمل الاستخدام كوبونات الخصم AMANI100 بدون وصف الخصم 100 تاريخ البداية - تاريخ الانتهاء بدون تاريخ انتهاء حالة الكوبون مفعل SARAHSTH11 بدون وصف الخصم 11% تاريخ البداية - تاريخ الانتهاء بدون تاريخ انتهاء حالة الكوبون مفعل NEWW5 بدون وصف الخصم 7% تاريخ البداية - تاريخ الانتهاء بدون تاريخ انتهاء حالة الكوبون مفعل DOJE20 كسرة عودة-13-06-2026-4-46pm الخصم 18% تاريخ البداية - تاريخ الانتهاء بدون تاريخ انتهاء حالة الكوبون مفعل BB200 كسرة عودة-09-06-2026-11-34am الخصم 200 تاريخ البداية - تاريخ الانتهاء بدون تاريخ
+
+===== 1) wait: 4 =====
+انتظرت
+
+===== 2) click: #dropdown-0 =====
+ضغطت: 👁 s-button#dropdown-0.w-full.text-start.s-btn.s-btn--white @43,477 47x38 «» ico=hgi.hgi-solid.hgi-more-vertical-circle-01
+بعدها — URL نفسه
+ظهر 21 عنصر جديد في 1 صندوق
+--- صندوق جديد 1: 👁 s-overlay.whitespace-normal.break-words.sheet.hydrated @0,0 369x634 «تعديل الكوبون حذف الكوبون» ico=hgi.hgi-stroke.hgi-edit-02
+<s-overlay class="whitespace-normal break-words sheet hydrated">
+ #shadow
+  <div>
+  <div role="dialog" aria-modal="true">
+   <div>
+    <div>
+    <s-button class="s-btn s-btn--white default md outlined rtl h-auto hydrated">
+     #shadow
+      <button class="s-btn__wrapper h-full" role="button" type="button">
+       <span class="s-btn__label text-center">
+        <slot ∅>
+     <s-icon class="hydrated">
+      #shadow
+       <i class="leading-none hgi-stroke hgi-cancel-01">
+   <div>
+    <slot ∅>
+ <div>
+  <s-list-item data-value="edit_coupon" class="clickable hydrated" role="listitem">
+   #shadow
+    <slot name="start" ∅>
+    <div class="item-inner">
+     <slot ∅>
+    <slot name="end" ∅>
+   <i slot="start" class="hgi hgi-stroke hgi-edit-02">
+   <span class>
+    "تعديل الكوبون"
+ <div>
+  <s-list-item data-value="delete_coupon" class="clickable hydrated" role="listitem">
+   #shadow
+    <slot name="start" ∅>
+    <div class="item-inner">
+     <slot ∅>
+    <slot name="end" ∅>
+   <i slot="start" class="hgi-stroke hgi-delete-03 text-danger">
+   <span class>
+    "حذف الكوبون"
+
+===== 3) wait: 2 =====
+انتظرت
+
+===== 4) count: li.st-card =====
+الكل: 5 — الظاهر: 5
+
+===== 5) text: div.st-footer =====
