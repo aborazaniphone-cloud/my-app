@@ -2,7 +2,7 @@
 """Made-up settings for the emulator pictures (see run.sh): writes the app's settings files into a folder.
 Nothing here is a real store's data — the names, numbers and amounts are invented.
 
-  seed.py <out dir> <the emulator clock's hours from UTC> [license|full]
+  seed.py <out dir> <the emulator clock's hours from UTC> [license|full|coupons]
 """
 import json, os, sys, time
 from xml.sax.saxutils import escape
@@ -35,6 +35,17 @@ def write(name, items):
     with open(os.path.join(out, name + '.xml'), 'w', encoding='utf-8') as f:
         f.write('\n'.join(s) + '\n')
 
+
+if what == 'coupons':
+    # 🎁 sixty-three made-up coupons as the coupons page would be read (the app keeps them in files/coupons.json)
+    states = ['مفعل', 'مفعل', 'معطل', 'منتهي الصلاحية', 'مفعل', 'مكتمل الاستخدام', 'مجدول']
+    names = ['RAMADAN', 'WELCOME', 'VIP', 'EID', 'SUMMER', 'FRIENDS', 'NEW', 'GIFT', 'OUD']
+    rows = [{'id': str(1900000000 + i * 7919), 'c': '%s%d' % (names[i % len(names)], 5 + i), 'd': '' if i % 4 else 'عرض خاص',
+             'a': str(50 + i) if i % 3 == 0 else '%d%%' % (5 + i % 20), 's': '2026-12-01' if i % 5 == 0 else '-',
+             'e': '2026-12-31' if i % 6 == 0 else 'بدون تاريخ انتهاء', 'st': states[i % len(states)]} for i in range(63)]
+    with open(os.path.join(out, 'coupons.json'), 'w', encoding='utf-8') as f:
+        json.dump({'at': now, 'rows': rows, 'complete': True, 'total': 63, 'store': ''}, f, ensure_ascii=False)
+    sys.exit(0)
 
 # the device is «مالك», checked a moment ago (so the app opens without the list on the internet)
 write('license', {'state': 'ok', 'checkedAt': Long(now), 'serverAt': Long(now), 'savedAt': Long(now),

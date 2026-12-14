@@ -3643,6 +3643,367 @@
   }
 
 
+
+  // ------------------------------------------------------------------ 🎁 Salla's coupons page (17.78): read whole, deleted from
+  // The list keeps only the cards near the screen (about seven of some sixty) and brings more as it goes down, ending with
+  // «عُرضت جميع الصفوف» — so it is read a short step at a time from the top, each card taken as it passes.
+  // One coupon = li.st-card: its code is the heading, then «الخصم … تاريخ البداية … تاريخ الانتهاء … حالة الكوبون …»; its menu the «⋮» button.
+  // In the log a code is never written whole (the log leaves the phone): its first and last letter, its length, its Salla number.
+  function cpMask(c) { c = String(c == null ? '' : c); return c ? c.charAt(0) + '***' + c.charAt(c.length - 1) + ' (' + c.length + ')' : '(بدون رمز)'; }
+  function cpName(t) { return cpMask(t && t.c) + (t && t.id ? ' #' + t.id : ''); }
+  function cpCards() {
+    var l = Array.prototype.slice.call(document.querySelectorAll('li.st-card'));
+    if (!l.length) l = all().filter(function (e) { return e.tagName == 'LI' && /(^|\s)st-card(\s|$)/.test(xClass(e)); });
+    return l.filter(vis);
+  }
+  function cpCodeOf(li) { var h = li.querySelector('h2[aria-label]') || li.querySelector('h2'); return h ? clean(h.innerText) : ''; }
+  // «label value» inside a card: the words beside the label
+  function cpField(li, name) {
+    var lab = all(li).filter(function (e) { return e.tagName == 'LABEL' && clean(e.innerText) == name; })[0];
+    for (var box = lab && lab.parentElement, k = 0; box && box !== li && k < 2; box = box.parentElement, k++) {
+      var t = clean(box.innerText);
+      if (t.indexOf(name) == 0 && t.length > name.length) return clean(t.slice(name.length));
+    }
+    return '';
+  }
+  // the same four from the card's words as a whole, when its labels are not where they were («… الخصم 100 تاريخ البداية - تاريخ الانتهاء … حالة الكوبون مفعل»)
+  function cpByText(li) {
+    var A = 'الخصم', S = 'تاريخ البداية', E = 'تاريخ الانتهاء', T = 'حالة الكوبون';
+    var t = clean(li.innerText), i2 = t.lastIndexOf(S), i3 = t.lastIndexOf(E), i4 = t.lastIndexOf(T), i1 = i2 > 0 ? t.lastIndexOf(A, i2) : -1;
+    var cut = function (a, n, b) { return a < 0 ? '' : clean(b > a ? t.slice(a + n, b) : t.slice(a + n)); };
+    return { a: cut(i1, A.length, i2), s: cut(i2, S.length, i3), e: cut(i3, E.length, i4), st: cut(i4, T.length, -1) };
+  }
+  function cpOf(li) {
+    var tag = all(li).filter(function (e) { return String(e.tagName).toLowerCase() == 's-tag' && /^\d+$/.test(e.id || ''); })[0]
+      || all(li).filter(function (e) { return String(e.tagName).toLowerCase() == 's-tag' && /status/.test(xClass(e)); })[0] || null;
+    var d = li.querySelector('span.truncate'), desc = d ? clean(d.innerText) : '';
+    var st = tag ? clean(tag.innerText) : '', f = null;
+    var get = function (name, k) { var v = cpField(li, name); if (v) return v; f = f || cpByText(li); return f[k]; };
+    return { id: tag && /^\d+$/.test(tag.id || '') ? tag.id : '', c: cpCodeOf(li), d: /^بدون وصف$/.test(desc) ? '' : desc,
+      a: get('الخصم', 'a'), s: get('تاريخ البداية', 's'), e: get('تاريخ الانتهاء', 'e'), st: st || get('حالة الكوبون', 'st') };
+  }
+  function cpKey(c) { return c.id ? '#' + c.id : c.c; }
+  function cpCard(t) {
+    return cpCards().filter(function (li) { var c = cpOf(li); return c.c === t.c && (!t.id || !c.id || String(c.id) == String(t.id)); })[0] || null;
+  }
+  // the coupons list's own requests (Salla's total, and whether a page of it is on its way) — as prodHook does for products
+  function cpHook() {
+    if (window.__cNet) return window.__cNet;
+    var st = window.__cNet = { busy: 0, last: 0, total: null, urls: [] };
+    function isList(u) { return /\/coupons(\?|\/|$)/.test(String(u || '')); }
+    function note(u) { var s = String(u || '').replace(/^https?:\/\//, '').replace(/\?.*$/, '').replace(/\d{5,}/g, '…').slice(0, 90); if (st.urls.length < 5 && st.urls.indexOf(s) < 0) st.urls.push(s); }
+    function totalIn(o) {
+      try {
+        if (!o || typeof o != 'object' || !Array.isArray(o.data)) return null;
+        var c = [o.pagination, o.meta && o.meta.pagination, o.meta];
+        for (var i = 0; i < c.length; i++) if (c[i] && typeof c[i] == 'object' && typeof c[i].total == 'number') return c[i].total;
+        if (typeof o.total == 'number') return o.total;
+      } catch (e) {}
+      return null;
+    }
+    // a list's answer is taken as the total only while nothing is searched or filtered (the read asks for «الكل» first)
+    function done(u, json) { st.busy = Math.max(0, st.busy - 1); st.last = Date.now(); if (json && st.take) { var t = totalIn(json); if (t != null) st.total = t; } }
+    try {
+      var of = window.fetch;
+      if (of) window.fetch = function (input) {
+        var u = typeof input == 'string' ? input : (input && input.url) || '';
+        var mine = isList(u);
+        if (mine) { st.busy++; st.last = Date.now(); note(u); }
+        var p = of.apply(this, arguments);
+        if (mine) p.then(function (r) { try { r.clone().json().then(function (o) { done(u, o); }, function () { done(u, null); }); } catch (e) { done(u, null); } }, function () { done(u, null); });
+        return p;
+      };
+    } catch (e) {}
+    try {
+      var xo = XMLHttpRequest.prototype.open, xs = XMLHttpRequest.prototype.send;
+      XMLHttpRequest.prototype.open = function (m, u) { try { this.__cu = u; } catch (e) {} return xo.apply(this, arguments); };
+      XMLHttpRequest.prototype.send = function () {
+        var x = this, u = x.__cu;
+        if (isList(u)) {
+          st.busy++; st.last = Date.now(); note(u);
+          try { x.addEventListener('loadend', function () {
+            var o = null;
+            try { o = x.responseType == 'json' ? x.response : (x.responseType == '' || x.responseType == 'text') ? JSON.parse(x.responseText) : null; } catch (e) {}
+            done(u, o);
+          }); } catch (e) { done(u, null); }
+        }
+        return xs.apply(this, arguments);
+      };
+    } catch (e) {}
+    return st;
+  }
+  function cpY() { return window.scrollY || document.documentElement.scrollTop || 0; }
+  function cpMax() { return Math.max(0, document.documentElement.scrollHeight - innerHeight); }
+  function cpTo(y) { window.scrollTo(0, Math.max(0, Math.round(y))); }
+  function cpStep() { var f = cpCards()[0], h = f ? rect(f).height : 0; return Math.round(Math.max(110, Math.min(h ? h * 0.85 : 200, innerHeight * 0.5))); }
+  // Salla's own word that the list is all there
+  function cpDoneMark() {
+    var m = document.querySelector('.st-footer-done');
+    if (m) return m;
+    return all().filter(function (e) { return /(^|\s)st-footer(\s|$)/.test(xClass(e)) && /جميع الصفوف/.test(clean(e.innerText)); })[0] || null;
+  }
+  // after a scroll the list draws its window again: wait for that (the cards on it change), a moment more for their words
+  async function cpSettle(before) {
+    var key = before.join('|'), t = Date.now();
+    while (Date.now() - t < 520 * SLOW) { await sleep(60); if (cpCards().map(cpCodeOf).join('|') != key) break; }
+    await sleep(80);
+  }
+  async function cpWaitNet(st, ms) { var t0 = Date.now(); while (st.busy && Date.now() - t0 < ms) await sleep(250); if (st.last && Date.now() - st.last < 400) await sleep(450); }
+  // the whole list from the top, a card's height at a time. gap = two looks with no card in common (a row may have slipped by)
+  async function cpSweep(limit, tell) {
+    var st = cpHook(), seen = {}, rows = [], prev = [], idle = 0, gap = 0, done = false, end = false;
+    cpTo(0);
+    await sleep(600);
+    var step = cpStep();
+    for (var r = 0; r < 8000; r++) {
+      var cur = [], added = 0;
+      cpCards().forEach(function (li) {
+        var c = cpOf(li);
+        if (!c.c) return;
+        var k = cpKey(c);
+        cur.push(k);
+        if (!seen[k]) { seen[k] = 1; rows.push(c); added++; }
+      });
+      if (added && tell) tell(rows.length);
+      if (prev.length && cur.length && !cur.some(function (k) { return prev.indexOf(k) >= 0; })) gap++;
+      if (cur.length) prev = cur;
+      if (rows.length >= limit) break;
+      var y = cpY(), max = cpMax();
+      done = !!cpDoneMark();
+      if (y >= max - 3) {
+        if (added) idle = 0; else idle++;
+        if (done && idle >= 2) { end = true; break; }
+        if (!done && idle >= 7 && !st.busy) { end = true; break; }
+        await sleep((done ? 250 : 900) * SLOW);
+        await cpWaitNet(st, 20000);
+        continue;
+      }
+      idle = 0;
+      cpTo(Math.min(max, y + step));
+      await cpSettle(cur);
+    }
+    return { rows: rows, gap: gap, done: done, end: end };
+  }
+  function cpTabs() { return Array.prototype.slice.call(document.querySelectorAll('button.filter-entry')).filter(vis); }
+  function cpActiveTab() { var a = cpTabs().filter(function (b) { return /(^|\s)active(\s|$)/.test(xClass(b)); })[0]; return a ? clean(a.innerText) : ''; }
+  // the page is the coupons list: its tabs or its cards are up
+  function cpPage() {
+    if (!/\/coupons\/?$/.test(location.pathname)) return null;
+    return cpTabs().length || cpCards().length || cpDoneMark() ? 1 : null;
+  }
+  // every coupon, not one state of them, and nothing typed in the search: '' = so, else why not
+  async function cpWhole() {
+    var tabs = cpTabs();
+    if (tabs.length && cpActiveTab() != 'الكل') {
+      var b = tabs.filter(function (x) { return clean(x.innerText) == 'الكل'; })[0];
+      if (!b) return 'ما لقيت تبويب «الكل»';
+      b.click();
+      if (!(await until(function () { return cpActiveTab() == 'الكل' ? 1 : null; }, 6000, null))) return 'ما انفتح تبويب «الكل»';
+      await sleep(1200);
+      await cpWaitNet(cpHook(), 15000);
+    }
+    var s = all().filter(function (e) { return e.tagName == 'INPUT' && e.id == 'resource-search'; })[0];
+    if (s && clean(s.value)) return 'خانة البحث في صفحة الكوبونات فيها كلام — امسحه وجرّب';
+    return '';
+  }
+  async function readCoupons(limit) {
+    keepT0 = true; T0 = Date.now(); window.__abort = 0;
+    limit = +limit || 5000;
+    var out = { rows: [], err: '', total: null, complete: false, page: false, urls: [] };
+    try {
+      var net = await netCheck();
+      if (net < 0) { out.err = 'النت مقطوع'; return; }
+      SLOW = net < 500 ? 1 : net < 2000 ? 1.5 : 2.5;
+      if (!(await until(cpPage, 25000, null))) { out.err = 'ما لقيت صفحة الكوبونات'; return; }
+      out.page = true;
+      var st = cpHook();
+      var why = await cpWhole();
+      if (why) { out.err = why; return; }
+      st.take = true;
+      await until(function () { return cpCards().length || cpDoneMark() ? 1 : null; }, 12000, null);
+      var got = await cpSweep(limit, function (c) { try { Pilot.progress(Math.min(92, 6 + Math.round(c * 1.2)), 'الكوبونات ' + c); } catch (e) {} });
+      out.rows = got.rows;
+      out.total = typeof st.total == 'number' ? st.total : null;
+      out.urls = st.urls;
+      if (out.rows.length >= limit) out.err = 'الكوبونات أكثر من ' + limit + ' — ما قريتها كلها';
+      else if (got.gap) out.err = 'القائمة قفزت وأنا أقراها — ما أضمن إنها كاملة';
+      else if (out.total != null && out.total != out.rows.length) out.err = 'قريت ' + out.rows.length + ' وسلة تقول ' + out.total;
+      else if (!got.done && out.total == null) out.err = 'ما تأكدت إني وصلت آخر القائمة';
+      else out.complete = true;
+      L('🎁 قريت ' + out.rows.length + ' كوبون' + (out.total != null ? ' — سلة تقول ' + out.total : '') + (got.done ? ' — سلة: «عُرضت جميع الصفوف»' : '') + (got.gap ? ' — قفزات: ' + got.gap : ''));
+    } catch (e) { out.err = String(e); }
+    finally { keepT0 = false; SLOW = 1; try { cpTo(0); } catch (e1) {} Pilot.couponsEnd(JSON.stringify(out)); }
+  }
+
+  // --- 🗑 deleting coupons: each one by its own «⋮» → «حذف الكوبون» → Salla's question, its code checked first
+  // an open window as a whole: when its frame sits in a component's own tree, that component (what is put into it counts)
+  function cpDlgs(base) {
+    var out = [];
+    all().forEach(function (e) {
+      var tg = String(e.tagName || '').toLowerCase(), role = (e.getAttribute && e.getAttribute('role')) || '';
+      if (!(tg == 's-modal' || tg == 'dialog' || role == 'dialog' || role == 'alertdialog')) return;
+      if (e.getAttribute('data-state') == 'closed' || !vis(e)) return;
+      var root = e.getRootNode && e.getRootNode(), top = root && root.host ? root.host : e;
+      if (out.indexOf(top) < 0 && !(base && base.has(top))) out.push(top);
+    });
+    return out;
+  }
+  function cpDeep(d) { var o = all(d); if (d.shadowRoot) all(d.shadowRoot, o); return o; }
+  function cpText(d) {
+    var t = clean(d.innerText);
+    if (d.shadowRoot) Array.prototype.forEach.call(d.shadowRoot.children, function (c) { var x = clean(c.innerText); if (x && t.indexOf(x) < 0) t += ' ' + x; });
+    return clean(t);
+  }
+  function cpDump(base) {
+    return cpDlgs(base).map(function (d) {
+      return '«' + cpText(d).slice(0, 160) + '» أزرار: ' + cpDeep(d).filter(function (b) { return clickable(b) && vis(b) && label(b); }).map(label).filter(function (t, i, a) { return a.indexOf(t) == i; }).slice(0, 14).join(' | ');
+    }).join(' ‖ ') || '(ما فيه نافذة مفتوحة)';
+  }
+  async function cpCloseAll(base) {
+    for (var k = 0; k < 4; k++) {
+      var open = cpDlgs(base);
+      if (!open.length) return true;
+      esc();
+      await sleep(650);
+      open = cpDlgs(base);
+      if (!open.length) return true;
+      var x = cpDeep(open[open.length - 1]).filter(function (e) { return e.tagName == 'I' && /hgi-cancel/.test(xClass(e)) && vis(e); })[0];   // its own ✕
+      if (x) { try { x.click(); } catch (e) {} }
+      await sleep(750);
+    }
+    return !cpDlgs(base).length;
+  }
+  // its card brought into the list's window: where the screen is, on down to the end, then once more from the top
+  async function cpFind(t) {
+    var li = cpCard(t);
+    if (li) return li;
+    var st = cpHook(), step = cpStep(), wrapped = false, idle = 0;
+    for (var r = 0; r < 8000; r++) {
+      var y = cpY(), max = cpMax();
+      if (y >= max - 3) {
+        idle++;
+        var done = !!cpDoneMark();
+        if ((done && idle >= 2) || (idle >= 7 && !st.busy)) {
+          if (wrapped) return null;
+          wrapped = true; idle = 0;
+          cpTo(0);
+          await sleep(700);
+        } else { await sleep((done ? 250 : 900) * SLOW); await cpWaitNet(st, 20000); }
+      } else {
+        idle = 0;
+        var before = cpCards().map(cpCodeOf);
+        cpTo(Math.min(max, y + step));
+        await cpSettle(before);
+      }
+      li = cpCard(t);
+      if (li) return li;
+    }
+    return null;
+  }
+  var CP_YES = /^(نعم|حذف|حذف الكوبون|حذف نهائي|حذف نهائيا|حذف نهائياً|تأكيد|تأكيد الحذف|نعم، احذف|نعم احذف|نعم، حذف|موافق|احذف)$/;
+  async function cpDeleteOne(t, base) {
+    // 1) its card (the list shows a few at a time: down until it comes)
+    var li = await cpFind(t);
+    if (!li) return { r: 'bad', why: 'ما لقيته في القائمة' };
+    // 2) nothing open from before
+    await cpCloseAll(base);
+    if (cpDlgs(base).length) return { r: 'bad', why: 'فيه نافذة مفتوحة ما تسكّرت — ما حذفته' };
+    li = cpCard(t);
+    if (!li) return { r: 'bad', why: 'ما لقيته في القائمة' };
+    try { li.scrollIntoView({ block: 'center' }); } catch (e0) {}
+    await sleep(350);
+    li = cpCard(t);                              // the list may have drawn it anew
+    if (!li) return { r: 'bad', why: 'ما لقيته في القائمة' };
+    var now = cpOf(li);
+    if (now.c !== t.c) return { r: 'bad', why: 'رمزه في سلة تغيّر — ما حذفته' };
+    if (t.id && now.id && String(t.id) != String(now.id)) return { r: 'bad', why: 'كوبون ثاني بنفس الرمز (رقمه في سلة غير) — ما حذفته' };
+    // 3) «⋮» → the sheet with «حذف الكوبون»
+    var ic = all(li).filter(function (e) { return e.tagName == 'I' && /hgi-more-(vertical|horizontal)/.test(xClass(e)); })[0];
+    if (!ic) return { r: 'bad', why: 'ما لقيت زر «⋮» حق الكوبون' };
+    var findDel = function () {
+      var its = all().filter(function (e) { return String(e.tagName).toLowerCase() == 's-list-item' && e.getAttribute('data-value') == 'delete_coupon' && vis(e); });
+      if (!its.length) its = all().filter(function (e) { return (String(e.tagName).toLowerCase() == 's-list-item' || clickable(e)) && vis(e) && label(e) == 'حذف الكوبون'; });
+      return its.length == 1 ? its[0] : null;      // two of them = two menus open: whose is whose is not sure
+    };
+    if (findDel()) return { r: 'bad', why: 'قائمة كوبون ثاني مفتوحة — ما حذفته' };
+    var host = xHost(ic, 's-button');
+    (host || ic).click();
+    var del = await until(findDel, 6000, null);
+    if (!del && host) { tap(host); del = await until(findDel, 6000, null); }
+    if (!del) { var seen = cpDump(base); await cpCloseAll(base); return { r: 'bad', why: 'ما طلعت قائمة الكوبون وفيها «حذف الكوبون» — اللي طلع: ' + seen }; }
+    if (del.disabled === true || (del.hasAttribute && del.hasAttribute('disabled') && del.getAttribute('disabled') != 'false')) { await cpCloseAll(base); return { r: 'bad', why: 'سلة ما تسمح بحذفه (الزر مقفل)' }; }
+    await sleep(400);
+    del.click();
+    // 4) Salla's own question (not the sheet, which has «تعديل الكوبون»): its yes button — never one that wants something typed
+    var findAsk = function () {
+      var ds = cpDlgs(base).filter(function (x) { var tx = cpText(x); return /حذف|متأكد|متاكد|التراجع/.test(tx) && tx.indexOf('تعديل الكوبون') < 0; });
+      for (var k = ds.length - 1; k >= 0; k--) {
+        var yes = cpDeep(ds[k]).filter(function (b) { return clickable(b) && vis(b) && CP_YES.test(label(b) || ''); }).pop();   // (the innermost: as with products)
+        if (yes) return { d: ds[k], yes: yes };
+      }
+      return null;
+    };
+    var sheetGone = function () { return findDel() ? null : 1; };
+    var ask = await until(function () { return findAsk() || (sheetGone() && !cpDlgs(base).length && !cpCard(t) ? 'gone' : null); }, 9000, null);
+    if (ask == 'gone') return { r: 'ok', how: 'راح من القائمة بدون سؤال' };
+    if (!ask) { var seen2 = cpDump(base); await cpCloseAll(base); return { r: 'bad', why: 'ما لقيت زر تأكيد الحذف — ما حذفته. اللي طلع: ' + seen2 }; }
+    var typing = cpDeep(ask.d).filter(function (e) { return (e.tagName == 'TEXTAREA' || (e.tagName == 'INPUT' && /^(text|search|)$/.test(e.type || ''))) && vis(e); });
+    if (typing.length) { var q0 = cpText(ask.d).slice(0, 120); await cpCloseAll(base); return { r: 'bad', why: 'سلة تطلب كتابة شي قبل الحذف («' + q0 + '») — ما حذفته' }; }
+    L('سؤال سلة: «' + cpText(ask.d).replace(t.c, cpMask(t.c)).slice(0, 140) + '» ← «' + label(ask.yes) + '»');
+    await sleep(350);
+    ask.yes.click();
+    // 5) done = the question closes and its card is not in the list's window any more
+    var askOpen = function () { return ask.d.isConnected && vis(ask.d) && cpDlgs(base).indexOf(ask.d) >= 0; };
+    var closedAt = 0;
+    var end = await until(function () {
+      if (askOpen()) return null;
+      if (!closedAt) closedAt = Date.now();
+      if (Date.now() - closedAt < 500) return null;        // the list a moment to draw again
+      if (!cpCard(t)) return 'gone';
+      return Date.now() - closedAt > 3500 ? 'closed' : null;
+    }, 15000, null);
+    var said = all().filter(function (e) { var k = xClass(e) + ' ' + ((e.getAttribute && e.getAttribute('role')) || ''); return /toast|alert|notif|snack/i.test(k) && !/(^|\s)st-footer(\s|$)/.test(xClass(e)) && vis(e) && clean(e.innerText).length > 2 && clean(e.innerText).length < 200; }).map(function (e) { return clean(e.innerText); }).filter(function (x, i, a) { return a.indexOf(x) == i; }).slice(0, 2).join(' / ');
+    if (said) L('📣 سلة: ' + said.replace(t.c, cpMask(t.c)));
+    await cpCloseAll(base);
+    if (/تعذ|خطأ|خطا|فشل|لا يمكن|غير مسموح|لم يتم|error|fail/i.test(said)) return { r: 'bad', why: 'سلة رفضت: ' + said };
+    if (end == 'gone') return { r: 'ok', how: 'راح من القائمة' };
+    if (end == 'closed') return { r: 'unsure', why: 'سلة سكّرت سؤالها بس الكوبون باقي قدامي في القائمة' };
+    return { r: 'unsure', why: 'ضغطت تأكيد الحذف بس سؤال سلة ما سكّر' + (said ? ' — ' + said : '') };
+  }
+  // targets: [{c, id}] (as read just before, chosen by him). Each one's end goes to the app as it happens.
+  async function cpDelete(targets, tok) {
+    keepT0 = true; T0 = Date.now(); window.__abort = 0;
+    tok = String(tok || '');
+    var out = { ok: [], bad: [], unsure: [], err: '', page: false };
+    try {
+      var net = await netCheck();
+      if (net < 0) { out.err = 'النت مقطوع — ما حذفت شي'; return; }
+      SLOW = net < 500 ? 1 : net < 2000 ? 1.5 : 2.5;
+      if (!(await until(cpPage, 25000, null))) { out.err = 'ما لقيت صفحة الكوبونات — ما حذفت شي'; return; }
+      out.page = true;
+      cpHook();
+      var why = await cpWhole();
+      if (why) { out.err = why + ' — ما حذفت شي'; return; }
+      await until(function () { return cpCards().length || cpDoneMark() ? 1 : null; }, 12000, null);
+      await sleep(600);
+      var base = new Set(cpDlgs(null));            // whatever is always up on this page: not ours to close
+      for (var i = 0; i < targets.length; i++) {
+        var t = targets[i] || {};
+        try { Pilot.progress(Math.round(i * 100 / targets.length), 'حذف ' + (i + 1) + '/' + targets.length); } catch (e) {}
+        L('🗑 ' + (i + 1) + ' من ' + targets.length + ': ' + cpName(t));
+        var r;
+        if (!t.c) r = { r: 'bad', why: 'بدون رمز' };
+        else { try { r = await cpDeleteOne(t, base); } catch (e) { if (String(e).indexOf('أوقفته') >= 0) throw e; r = { r: 'bad', why: String(e) }; } }
+        if (r.r == 'ok') { out.ok.push(String(t.c)); L('✅ انحذف: ' + cpName(t) + ' — ' + r.how); try { Pilot.couponDeleted(tok, String(t.c), r.how); } catch (e) {} }
+        else if (r.r == 'unsure') { out.unsure.push({ c: String(t.c), why: r.why }); L('⚠️ ' + cpName(t) + ': ' + String(r.why).split(String(t.c || '\u0000')).join(cpMask(t.c))); }
+        else { out.bad.push({ c: String(t.c), why: r.why }); L('⛔ ' + cpName(t) + ': ' + String(r.why).split(String(t.c || '\u0000')).join(cpMask(t.c))); }
+        await sleep(700);
+      }
+    } catch (e) { out.err = String(e); try { esc(); } catch (e2) {} }
+    finally { keepT0 = false; SLOW = 1; try { Pilot.couponDeleteEnd(tok, JSON.stringify(out)); } catch (e3) {} }
+  }
+
+
   // ------------------------------------------------------------------ 🔭 a page explored from the chat (17.74) — read-only
   // steps: [{do:'click'|'tap'|'hover'|'scroll'|'wait'|'count'|'html'|'text'|'outline'|'repeats'|'cap', v:'…'}]; the answer goes back as text.
   // never pressed while exploring: anything that changes the store
@@ -3847,5 +4208,5 @@
     finally { keepT0 = false; try { Pilot.exploreEnd(o.join('\n')); } catch (e2) {} }
   }
 
-  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), labelsBatch: once(labelsBatch), cancelBatch: once(cancelBatch), deleteBatch: once(deleteBatch), listStatus: once(listStatus), couriers: once(couriers), trackBatch: once(trackBatch), readProducts: once(readProducts), prodDelete: once(prodDelete), explore: once(explore), outlineDialog: outlineDialog, tryCloseRun: tryCloseRun, readBatch: once(readBatch), findRecent: findRecent, reprint: reprint, followList: once(followList), followBatch: once(followBatch), carts: once(carts), cartPhone: once(cartPhone) };
+  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), labelsBatch: once(labelsBatch), cancelBatch: once(cancelBatch), deleteBatch: once(deleteBatch), listStatus: once(listStatus), couriers: once(couriers), trackBatch: once(trackBatch), readProducts: once(readProducts), prodDelete: once(prodDelete), readCoupons: once(readCoupons), cpDelete: once(cpDelete), explore: once(explore), outlineDialog: outlineDialog, tryCloseRun: tryCloseRun, readBatch: once(readBatch), findRecent: findRecent, reprint: reprint, followList: once(followList), followBatch: once(followBatch), carts: once(carts), cartPhone: once(cartPhone) };
 })();

@@ -165,6 +165,13 @@ public class ToolsActivity extends Activity {
         c8.addView(button(this, "🗑 حذف المنتجات…", PALE, RED, v -> go(run().putExtra("products", true).putExtra("prodPurpose", "delete"), "📦 يقرأ المنتجات أول")), full(this, 46, 8));
         col.addView(c8);
 
+        // 🎁 the store's coupons: read whole from Salla, shown, deleted from (all / some / all but some)
+        LinearLayout c9 = card(this);
+        c9.addView(tv(this, "🎁 الكوبونات", 16, INK, true));
+        c9.addView(tv(this, "يقرأ كل كوبونات المتجر من سلة، وتشوفها بحالتها (مفعل، منتهي…). وتحذف منها: الكل، أو كوبونات تحددها، أو الكل إلا اللي تحدده — مثل «الكل إلا المفعّلة».", 13, MUTED, false));
+        c9.addView(button(this, "🎁 الكوبونات…", TEAL, WHITE, v -> startActivity(new Intent(this, CouponsActivity.class))), full(this, 46, 8));
+        col.addView(c9);
+
         // 🚚 couriers of this store
         LinearLayout c5 = card(this);
         c5.addView(tv(this, "🚚 شركات الشحن في هذا المتجر", 16, INK, true));

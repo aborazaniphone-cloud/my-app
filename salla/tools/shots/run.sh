@@ -67,6 +67,27 @@ shot 03-home 0.5
 for i in 1 2 3 4; do swipe $CX $((HT * 7 / 10)) $CX $((HT * 3 / 10)) 600; shot 04-home-down-$i 1; done
 adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && adb pull /sdcard/ui.xml "$OUT/ui-bottom.xml" > /dev/null 2>&1
 
+# ---- 2b. 🎁 the coupons screen: before any read, then with sixty-three made-up coupons read whole, a delete picked
+tap() { # tap «a text on the screen» [which one]
+  adb shell uiautomator dump /sdcard/t.xml > /dev/null 2>&1; adb pull /sdcard/t.xml /tmp/t.xml > /dev/null 2>&1
+  P=$(python3 "$HERE/tap.py" /tmp/t.xml "$1" "${2:-0}")
+  if [ -n "$P" ]; then adb shell input tap $P; sleep 1; else echo "⚠️ not on screen: $1"; fi
+}
+adb shell am start -W -n $PKG/.CouponsActivity > /dev/null; shot 10-coupons-never 2
+python3 "$HERE/seed.py" /tmp/seed-c "$OFF" coupons
+stop
+adb shell "run-as $PKG sh -c 'mkdir -p files && cat > files/coupons.json'" < /tmp/seed-c/coupons.json
+adb shell am start -W -n $PKG/.CouponsActivity > /dev/null; shot 11-coupons-read 2
+tap "كل الكوبونات إلا"; shot 12-coupons-all-but 0.5
+tap "☑️ مفعل"; shot 13-coupons-keep-active 0.5
+swipe $CX $((HT * 7 / 10)) $CX $((HT * 3 / 10)) 300; shot 14-coupons-list 0.8
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do swipe $CX $((HT * 8 / 10)) $CX $((HT * 1 / 10)) 120; done; shot 15-coupons-bottom 0.8
+tap "🗑 احذف"; shot 16-coupons-confirm 0.8
+tap "class:android.widget.EditText"; adb shell input text 36; shot 17-coupons-count-typed 0.8
+adb shell input keyevent 4; adb shell input keyevent 4; sleep 1
+adb logcat -d -b crash > "$OUT/crash-coupons.txt" 2>/dev/null
+stop; start; sleep 2
+
 # ---- 3. other screens: narrower, narrow, big letters, a tablet, Arabic phone
 view() { stop; start; shot "$1" 2.5; swipe $CX $((HT * 7 / 10)) $CX $((HT * 3 / 10)) 600; shot "$1-down" 1; }
 D=$(adb shell wm density | tail -1 | grep -oE '[0-9]+')

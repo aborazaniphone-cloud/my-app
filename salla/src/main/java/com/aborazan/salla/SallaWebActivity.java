@@ -129,6 +129,7 @@ public class SallaWebActivity extends Activity {
                 maybeRunPending(url);
                 maybeRunCarts(url);
                 maybeRunProducts(url);
+                maybeRunCoupons(url);
                 maybeRunExplore(url);
             }
         });
@@ -190,6 +191,8 @@ public class SallaWebActivity extends Activity {
             a.endRun();
             // 🗑 a delete job: its report anyway (the page answers when it stops; if it doesn't, in 4 s)
             if (a.prodTargets != null) a.root.postDelayed(() -> a.prodReport(null, -1, "⏹ أوقفته قبل ما يخلص"), 4000);
+            if (a.cpTargets != null) a.root.postDelayed(() -> a.cpReport(null, -1, "⏹ أوقفته قبل ما يخلص"), 4000);
+            a.pendingCoupons = null;
         });
     }
 
@@ -267,6 +270,50 @@ public class SallaWebActivity extends Activity {
             aborted = false; pageRetried = false;
             if (i.getBooleanExtra("bg", false)) { i.removeExtra("bg"); goBack(); }
             startProducts("SP.readProducts(5000)");
+            return;
+        }
+        String cd = i == null ? null : i.getStringExtra("couponDelete");
+        if (cd != null) {
+            // 🗑 the coupons he chose on the coupons screen (after a whole read), each one deleted by its own menu
+            i.removeExtra("couponDelete");
+            String st = i.getStringExtra("couponStore"); i.removeExtra("couponStore");
+            boolean bg = i.getBooleanExtra("bg", false); i.removeExtra("bg");
+            toolsRun = tl; orderId = 0; pending = null;
+            newRunLog();
+            org.json.JSONArray t;
+            try { t = new org.json.JSONArray(cd); } catch (Exception e) { t = new org.json.JSONArray(); }
+            String no = t.length() == 0 ? "ما فيه كوبونات محددة" : st == null || !st.equals(Stores.active(this)) ? "المتجر المفتوح تغيّر — ما حذفت شي" : null;
+            if (no != null) {
+                note("⛔ حذف الكوبونات: " + no);
+                toolsRun = false;
+                ResultActivity.show(this, "🗑 حذف الكوبونات", "⛔ " + no);
+                return;
+            }
+            cpTargets = t; cpOk.clear(); cpWhys.clear(); cpVerifying = false; cpRetried = false;
+            couponsQuiet = false; couponsScreen = false;
+            cpTok = String.valueOf(System.currentTimeMillis());
+            startRun();
+            note("🗑 حذف " + t.length() + " كوبون — 🏪 " + Stores.activeName(this));
+            aborted = false; pageRetried = false;
+            if (bg) goBack();
+            startCoupons("SP.cpDelete(" + t + "," + org.json.JSONObject.quote(cpTok) + ")");
+            return;
+        }
+        if (i != null && i.getBooleanExtra("coupons", false)) {
+            // 🎁 the store's coupons read whole from Salla's coupons page (nothing touched)
+            i.removeExtra("coupons");
+            couponsQuiet = i.getBooleanExtra("quiet", false); i.removeExtra("quiet");
+            couponsId = i.getStringExtra("remoteId"); i.removeExtra("remoteId");
+            couponsScreen = i.getBooleanExtra("couponsScreen", false); i.removeExtra("couponsScreen");
+            toolsRun = tl;
+            orderId = 0; pending = null;
+            cpTargets = null; cpVerifying = false;
+            startRun();
+            newRunLog();
+            note("🎁 يقرأ الكوبونات — 🏪 " + Stores.activeName(this));
+            aborted = false; pageRetried = false;
+            if (i.getBooleanExtra("bg", false)) { i.removeExtra("bg"); goBack(); }
+            startCoupons("SP.readCoupons(5000)");
             return;
         }
         if (i != null && i.getBooleanExtra("couriers", false)) {
@@ -623,6 +670,9 @@ public class SallaWebActivity extends Activity {
         @JavascriptInterface public void productsEnd(String json) { runOnUiThread(() -> productsDone(json)); }
         @JavascriptInterface public void prodDeleted(String tok, String id, String how) { lastSign = System.currentTimeMillis(); runOnUiThread(() -> { if (prodTargets != null && prodTok.equals(tok)) prodOkIds.add(id); }); }
         @JavascriptInterface public void prodDeleteEnd(String tok, String json) { runOnUiThread(() -> prodDeleteDone(tok, json)); }
+        @JavascriptInterface public void couponsEnd(String json) { runOnUiThread(() -> couponsDone(json)); }
+        @JavascriptInterface public void couponDeleted(String tok, String code, String how) { lastSign = System.currentTimeMillis(); runOnUiThread(() -> { if (cpTargets != null && cpTok.equals(tok)) cpOk.add(code); }); }
+        @JavascriptInterface public void couponDeleteEnd(String tok, String json) { runOnUiThread(() -> cpDeleteDone(tok, json)); }
         @JavascriptInterface public void exploreEnd(String text) { runOnUiThread(() -> exploreDone(text)); }
         @JavascriptInterface public void healDone(String step, String sel, String result) { lastSign = System.currentTimeMillis(); runOnUiThread(() -> healed(step, sel, result)); }
         @JavascriptInterface public void trackAt(String tok, String no) { lastSign = System.currentTimeMillis(); runOnUiThread(() -> trackOpening(tok, no)); }
@@ -1934,6 +1984,172 @@ public class SallaWebActivity extends Activity {
         else NoticeActivity.show(this, "🗑 حذف المنتجات", t.toString(), !stay.isEmpty());
     }
 
+    // ------------------------------------------------------------------ 🎁 الكوبونات: Salla's coupons page read whole, coupons deleted from it (17.78)
+    static final String COUPONS = "https://s.salla.sa/marketing/coupons";
+    private String pendingCoupons, couponsId;
+    private boolean couponsQuiet, couponsScreen;
+
+    /** A coupons job: run on the coupons page once it is up (if it never comes — logged out, no internet — it ends in half a minute). */
+    private void startCoupons(String call) {
+        pendingCoupons = call;
+        web.loadUrl(COUPONS);
+        root.removeCallbacks(couponsLate);
+        root.postDelayed(couponsLate, 35_000L);
+    }
+
+    private final Runnable couponsLate = this::couponsNeverCame;
+    private void couponsNeverCame() {
+        if (pendingCoupons == null) return;
+        pendingCoupons = null;
+        String u = web.getUrl();
+        String why = "ما انفتحت صفحة الكوبونات" + (u != null && u.contains("login") ? " — سجّل دخولك في سلة من التطبيق أول" : "");
+        note("⛔ " + why);
+        if (cpTargets != null) { if (cpVerifying) cpVerified(null, false, -1, why); else cpReport(null, -1, "⛔ " + why + (cpOk.isEmpty() ? " — ما حذفت شي" : "")); }
+        else couponsShow(new org.json.JSONArray(), false, false, -1, why);
+    }
+
+    private void maybeRunCoupons(String url) {
+        if (pendingCoupons == null || url == null || !url.contains("s.salla.sa/marketing/coupons")) return;
+        String call = pendingCoupons;
+        pendingCoupons = null;
+        root.removeCallbacks(couponsLate);
+        startRun();
+        web.postDelayed(() -> run(call), 2000);
+    }
+
+    private void couponsDone(String json) {
+        org.json.JSONObject j;
+        try { j = new org.json.JSONObject(json); } catch (Exception e) { j = new org.json.JSONObject(); }
+        String err = j.optString("err");
+        org.json.JSONArray rows = j.optJSONArray("rows");
+        if (rows == null) rows = new org.json.JSONArray();
+        boolean read = j.optBoolean("page") && !err.startsWith("النت") && (rows.length() > 0 || err.isEmpty());   // the list itself was read
+        boolean complete = read && j.optBoolean("complete") && err.isEmpty();
+        int total = j.isNull("total") ? -1 : j.optInt("total", -1);
+        org.json.JSONArray urls = j.optJSONArray("urls");
+        if (urls != null && urls.length() > 0) note("🔗 " + urls);
+        if (cpVerifying) { cpVerified(read ? rows : null, complete, total, err); return; }
+        if (read) Coupons.save(this, rows, complete, total);
+        couponsShow(rows, read, complete, total, err);
+    }
+
+    private void couponsShow(org.json.JSONArray rows, boolean read, boolean complete, int total, String err) {
+        endRun();
+        int n = rows.length();
+        Bubble.progress(read ? 100 : -1, read ? "🎁 " + n + " كوبون" : "الكوبونات");
+        String head = read ? (complete ? "✅ قريت كل الكوبونات: " : "⚠️ قراءة ناقصة: ") + n + " كوبون" + (total >= 0 ? " — سلة تقول " + total : "") + (err.isEmpty() ? "" : "\n⚠️ " + err)
+                : "⛔ " + (err.isEmpty() ? "ما قريت الكوبونات" : err);
+        note(read ? "🎁 انحفظ " + n + " كوبون" + (complete ? " (كاملة)" : " (ناقصة)") + (total >= 0 ? " — سلة تقول " + total : "") + (n > 0 ? " — " + Coupons.statesLine(rows) : "") : "⛔ الكوبونات: " + err);
+        boolean screen = couponsScreen;
+        couponsScreen = false;
+        if (couponsQuiet) {
+            // for the chat: counts, and each coupon without its whole code
+            couponsQuiet = false; toolsRun = false;
+            StringBuilder t = new StringBuilder(head).append("\n").append(Coupons.statesLine(rows)).append("\n\n");
+            for (int k = 0; k < n; k++) {
+                org.json.JSONObject p = rows.optJSONObject(k);
+                if (p == null) continue;
+                t.append("• ").append(Coupons.mask(p.optString("c"))).append(" #").append(p.optString("id")).append(" | ").append(p.optString("a")).append(" | ").append(Coupons.state(p))
+                        .append(" | ").append(p.optString("s")).append(" → ").append(p.optString("e")).append(p.optString("d").isEmpty() ? "" : " | وصف").append('\n');
+            }
+            LogSync.put(this, LogSync.path(this, System.currentTimeMillis(), "كوبونات", couponsId == null ? "" : couponsId),
+                    "🎁 كوبونات — أمر " + couponsId + " — نسخة " + verName() + " — 🏪 " + Stores.activeName(this) + "\n\n" + t + "\n===== السجل =====\n" + lines);
+            return;
+        }
+        toolsRun = false;
+        if (screen || read) CouponsActivity.open(this, read && complete ? "" : read ? "القراءة ناقصة" + (err.isEmpty() ? "" : ": " + err) : head);
+        else NoticeActivity.show(this, "🎁 الكوبونات", head, true);
+    }
+
+    // ---- 🗑 the coupons he chose on the coupons screen (after a whole read), each deleted by its own menu
+    private org.json.JSONArray cpTargets;        // [{c,id}]
+    private final java.util.Set<String> cpOk = new java.util.LinkedHashSet<>();     // the codes the page said it deleted, as it went
+    private final java.util.Map<String, String> cpWhys = new java.util.HashMap<>();
+    private boolean cpRetried, cpVerifying;
+    private String cpTok = "";
+
+    private void cpDeleteDone(String tok, String json) {
+        if (cpTargets == null || !cpTok.equals(tok)) return;
+        org.json.JSONObject j;
+        try { j = new org.json.JSONObject(json); } catch (Exception e) { j = new org.json.JSONObject(); }
+        org.json.JSONArray ok = j.optJSONArray("ok");
+        for (int k = 0; ok != null && k < ok.length(); k++) { cpOk.add(ok.optString(k)); cpWhys.remove(ok.optString(k)); }
+        org.json.JSONArray missing = new org.json.JSONArray();
+        for (String key : new String[]{"bad", "unsure"}) {
+            org.json.JSONArray a = j.optJSONArray(key);
+            for (int k = 0; a != null && k < a.length(); k++) {
+                org.json.JSONObject o = a.optJSONObject(k); if (o == null) continue;
+                cpWhys.put(o.optString("c"), o.optString("why"));
+                if (o.optString("why").startsWith("ما لقيته")) {
+                    for (int q = 0; q < cpTargets.length(); q++) { org.json.JSONObject t = cpTargets.optJSONObject(q); if (t != null && t.optString("c").equals(o.optString("c"))) missing.put(t); }
+                }
+            }
+        }
+        String err = j.optString("err");
+        if (aborted || err.contains("أوقفته")) { cpReport(null, -1, "⏹ أوقفته قبل ما يخلص"); return; }
+        // not found in the list: the page opened afresh and those looked for once more
+        if (missing.length() > 0 && !cpRetried && err.isEmpty()) {
+            cpRetried = true;
+            note("🔄 ما لقيت " + missing.length() + " — أفتح صفحة الكوبونات من جديد وأدوّر عليهم");
+            cpTok = String.valueOf(System.currentTimeMillis());
+            startCoupons("SP.cpDelete(" + missing + "," + org.json.JSONObject.quote(cpTok) + ")");
+            return;
+        }
+        if (!err.isEmpty() && cpOk.isEmpty() && cpWhys.isEmpty()) { cpReport(null, -1, "⛔ " + err); return; }
+        // the truth: the list read again from the top
+        note("🔎 خلص الحذف — أقرأ القائمة من جديد عشان أتأكد");
+        Bubble.progress(96, "يتأكد من القائمة");
+        cpVerifying = true;
+        startCoupons("SP.readCoupons(5000)");
+    }
+
+    /** rows = the list after the deleting (null: it couldn't be read). */
+    private void cpVerified(org.json.JSONArray rows, boolean complete, int total, String err) {
+        cpVerifying = false;
+        if (rows == null) { cpReport(null, -1, "⚠️ ما قدرت أقرأ القائمة بعد الحذف" + (err.isEmpty() ? "" : " (" + err + ")")); return; }
+        Coupons.save(this, rows, complete, total);
+        cpReport(rows, rows.length(), complete ? "" : "⚠️ القراءة بعد الحذف ناقصة" + (err.isEmpty() ? "" : ": " + err));
+    }
+
+    /** after = Salla's list after the job (null = not read: then what the page said as it went). */
+    private void cpReport(org.json.JSONArray after, int left, String why) {
+        if (cpTargets == null) return;
+        org.json.JSONArray targets = cpTargets;
+        cpTargets = null; cpVerifying = false; pendingCoupons = null;
+        root.removeCallbacks(couponsLate);
+        endRun();
+        java.util.List<String> gone = new java.util.ArrayList<>(), stay = new java.util.ArrayList<>();
+        for (int k = 0; k < targets.length(); k++) {
+            org.json.JSONObject t = targets.optJSONObject(k);
+            if (t == null) continue;
+            String code = t.optString("c");
+            boolean deleted = after != null ? !Coupons.has(after, code, t.optString("id")) : cpOk.contains(code);
+            if (deleted) gone.add(code);
+            else stay.add(code + " — " + (cpWhys.containsKey(code) ? cpWhys.get(code) : after != null && cpOk.contains(code) ? "سلة قالت انحذف بس هو باقي في القائمة" : "ما وصله الدور"));
+        }
+        StringBuilder t = new StringBuilder("🗑 *حذف الكوبونات — " + Stores.activeName(this) + "*\n");
+        if (!why.isEmpty()) t.append(why).append('\n');
+        t.append("\n✅ انحذف: ").append(gone.size()).append(" من ").append(targets.length());
+        if (!stay.isEmpty()) {
+            t.append("\n⛔ ما انحذف: ").append(stay.size());
+            for (int k = 0; k < stay.size() && k < 40; k++) t.append("\n• ").append(stay.get(k));
+            if (stay.size() > 40) t.append("\n… و").append(stay.size() - 40).append(" غيرها");
+        }
+        if (left >= 0) t.append("\n\n🎁 الباقي في المتجر الحين: ").append(left).append(" كوبون").append(after != null && after.length() > 0 ? " (" + Coupons.statesLine(after) + ")" : "");
+        else t.append("\n\n(الأرقام حسب اللي قالته سلة وقت الحذف — افتح «الكوبونات» واقرأها من جديد للتأكد)");
+        if (!gone.isEmpty()) {
+            t.append("\n\nاللي انحذف:");
+            for (int k = 0; k < gone.size() && k < 80; k++) t.append("\n• ").append(gone.get(k));
+            if (gone.size() > 80) t.append("\n… و").append(gone.size() - 80).append(" غيرها");
+        }
+        // (the log gets the counts only: the codes stay on the phone)
+        note("🗑 حذف الكوبونات: انحذف " + gone.size() + " من " + targets.length() + (stay.isEmpty() ? "" : " — ما انحذف " + stay.size()) + (left >= 0 ? " — الباقي " + left : "") + (why.isEmpty() ? "" : " — " + why));
+        Bubble.progress(stay.isEmpty() && why.isEmpty() ? 100 : -1, "حذف الكوبونات: " + gone.size() + "/" + targets.length());
+        cpOk.clear(); cpWhys.clear();
+        toolsRun = false;
+        ResultActivity.show(this, "🗑 حذف الكوبونات", t.toString());
+    }
+
     // ------------------------------------------------------------------ 🔭 a page explored from the chat (17.74)
     private String pendingExplore, explorePath, exploreId;
 
@@ -2232,6 +2448,8 @@ public class SallaWebActivity extends Activity {
                 Bubble.progress(-1, "وقف: الصفحة سكتت");
                 endRun();
                 if (prodTargets != null) prodReport(null, -1, "⛔ صفحة سلة سكتت — وقّفت");
+                if (cpTargets != null) cpReport(null, -1, "⛔ صفحة سلة سكتت — وقّفت");
+                else if (couponsScreen || couponsQuiet) couponsShow(new org.json.JSONArray(), false, false, -1, "صفحة سلة سكتت — وقّفت");
                 return;
             }
             root.postDelayed(this, 15000);
