@@ -1,0 +1,351 @@
+🔭 استكشاف «marketing/coupons/new» — أمر 20261214-082735 — نسخة 17.77 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/marketing/coupons/new
+العنوان: سلة | breadcrumb./marketing | breadcrumb./marketing/coupons | كوبون جديد — عناصر: 276 — نص: 1040 حرف — ارتفاع: 2859 — شاشة: 369x634
+أول الصفحة: التسويق إنشاء كوبون جديد شاهد كيف تُنشئ كوبون خصم يجذب عملاءك ويزيد مبيعاتك! أضف شروطك الخاصة لتطبيق الكوبون. تمتَّع بتحكُّم كامل ومرونة تامة. اختر كوبونًا جاهزًا أو خصِّصه حسب هدفك كوبون لمجموعة عملاء أنشئ كوبونًا موجهًا لمجموعة تختارها من عملائك. كوبون طريقة دفع امنح عميلك خصمًا عند استخدام وسيلة دفع محددة. كوبون شحن مجاني أنشئ كوبون خصم يمنح عميلك شحنًا مجانيًا لطلبه. كوبون دولة محددة وسِّع نطاق مبيعاتك بكوبونات تُخصَّص حسب الدولة. كوبون العملاء المميزين كافئ عملاءك الذين اشتروا أكثر من مرة بخصم خاص. كوبون منتج محدد قدِّم لعملائك خصمًا على منتجات مختارة من متجرك. كوبون تصنيف محدد قدِّم لعملائك خصمًا على تصنيفات مختارة من متجرك. كوبون الطلب عبر التطبيق شجِّع العملاء على الشراء من التطبيق ب
+
+===== 1) wait: 4 =====
+انتظرت
+
+===== 2) click: text:كوبون لعميل محدد =====
+ضغطت: 👁 h3.font-bold.transition.group-hover:text-primary @125,306 120x23 «كوبون لعميل محدد»
+بعدها — URL https://s.salla.sa/marketing/coupons/new?template_id=specific-customer
+ظهر 393 عنصر جديد في 5 صندوق
+--- صندوق جديد 1: 👁 div.container.container--mobile @0,60 369x2185 «كيف تُنشئ كوبونًا جديدًا؟ عرض الإرشادات المعلومات الأساسية اسم الكوبون» ico=leading-none.hgi-stroke.hgi-cancel-01
+<div class="container container--mobile">
+ <div class="sections-page sections-page--default">
+  <section class="sections-page__slot">
+   <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div class="flex flex-col gap-4 lg:gap-6 w-full lg:col-span-8">
+     <s-alert-box class="s-alert-box s-alert-box--info closable default rtl hydrated">
+      #shadow
+       <div class="s-alert-box__wrapper items-center">
+        <slot name="icon" ∅>
+        <div class="inner">
+         <div ∅>
+          <slot name="desc" ∅>
+         <slot name="action" ∅>
+        <s-button class="s-alert-box__close s-btn s-btn--danger circular sm outlined rtl hydrated" aria-label="Close alert">
+         #shadow
+          <button class="s-btn__wrapper !h-[calc(var(--sm-height)-0.65rem)]" role="button" type="button" aria-label="Close alert">
+           <span class="s-btn__label text-center">
+            <slot ∅>
+         <s-icon class="hydrated">
+          #shadow
+           <i class="leading-none hgi-stroke hgi-cancel-01">
+      <s-icon slot="icon" class="w-14 h-14 rounded-full bg-info-100 shrink-0 hydrated">
+       #shadow
+        <i class="leading-none hgi hgi-stroke hgi-coupon-01">
+      <p slot="desc" class="text-lg font-medium">
+       "كيف تُنشئ كوبونًا جديدًا؟"
+      <s-alert-box-action href="https://help.salla.sa/article/468993326" slot="action" class="hydrated">
+       #shadow
+        <a href="https://help.salla.sa/article/468993326" class="s-alert-box-action s-alert-box-action--info rtl btn">
+         <slot ∅>
+       "عرض الإرشادات"
+     <div class="w-full h-full">
+      <form-builder id="new-coupon-specific-customer" class>
+       <div class="salla-form-builder-horizontal salla-form-builder-new-coupon-specific-customer flex flex-col gap-4 w-full p-0.5">
+        <div class="form--root-wrapper relative">
+         <div class="transition-opacity duration-300 visible opacity-100">
+          <div class="flex flex-col gap-4 w-full">
+           <form class="form--elements-wrapper w-full ">
+            <s-panel name="basic_information" class="s-panel rtl hydrated" data-collapsed="false">
+             #shadow
+              <slot ∅>
+             <s-panel-head data-collapsed="false" class="hydrated">
+              #shadow
+               <div class="w-full flex items-center justify-between gap-4">
+                <slot name="title" ∅>
+                <slot name="actions" ∅>
+                <button role="button" class="s-panel-head__collapse">
+                 <s-icon class="s-panel-head__icon s-panel-head__icon--closed hydrated" ∅>
+                  #shadow
+                   <i class="leading-none hgi-stroke hgi-unfold-more" ∅>
+                 <s-icon class="s-panel-head__icon s-panel-head__icon--open hydrated">
+                  #shadow
+                   <i class="leading-none hgi-stroke hgi-unfold-less">
+              <h1 slot="title">
+               "المعلومات الأساسية"
+             <s-panel-body class="grid grid-cols-4 gap-3 hydrated" data-collapsed="false">
+              #shadow
+…✂ (ارفع الحد)
+--- صندوق جديد 2: ↕ div @145,887 16x16 «» ⊂
+<div>
+ <slot name="toggle" ∅>
+--- صندوق جديد 3: ↕ s-icon.hydrated @145,887 16x16 «» ⊂
+<s-icon slot="toggle" class="hydrated">
+ #shadow
+  <i class="leading-none hgi hgi-stroke hgi-alert-circle">
+--- صندوق جديد 4: ↕ div @160,1143 16x16 «» ⊂
+<div>
+ <slot name="toggle" ∅>
+
+===== 3) wait: 4 =====
+انتظرت
+
+===== 4) outline =====
+👁 div#main @0,0 369x2343 «التسويق كيف تُنشئ كوبونًا جديدًا؟ عرض الإرشادات المعلومات الأساسية اسم» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+∅ div#header @0,0 0x0 «التسويق» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 header#header-container.header__main @0,0 369x60 «التسويق» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 div.cursor-pointer @248,15 106x30 «التسويق» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 h2.flex.items-center.justify-center.gap-2 @248,15 106x30 «التسويق» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 div#app.coupons @0,60 369x2283 «كيف تُنشئ كوبونًا جديدًا؟ عرض الإرشادات المعلومات الأساسية اسم الكوبون» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ div#page-header-slot @0,60 369x0 «»
+∅ s-tooltip#tooltip.s-tooltip.s-tooltip--feature.rtl.hydrated @0,0 0x0 «»
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+∅ s-modal.h-full.s-modal.s-modal--default.closable{dialog} @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ div @0,0 0x0 «» ⊂
+∅ s-modal-head.hydrated @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ s-button.s-btn.s-btn--transparent.default.sm @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @0,0 0x0 «» ⊂
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ i.leading-none.hgi-stroke.hgi-cancel-01 @0,0 0x0 «» ⊂
+∅ s-modal-body.hydrated @0,0 0x0 «»
+👁 s-alert-box.s-alert-box.s-alert-box--info.closable.default @0,60 369x101 «كيف تُنشئ كوبونًا جديدًا؟ عرض الإرشادات» ico=leading-none.hgi.hgi-stroke
+👁 s-button.s-alert-box__close.s-btn.s-btn--danger.circular @15,97 26x26 «» aria=«Close alert» ico=leading-none.hgi-stroke.hgi-cancel-01 ⊂
+👁 button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @15,97 26x26 «» aria=«Close alert» ⊂
+👁 s-icon.hydrated @21,103 15x15 «» ⊂
+👁 i.leading-none.hgi-stroke.hgi-cancel-01 @21,103 15x15 «» ⊂
+👁 s-icon.w-14.h-14.rounded-full.bg-info-100 @298,84 53x53 «»
+👁 s-alert-box-action.hydrated @166,108 117x38 «عرض الإرشادات»
+👁 a.s-alert-box-action.s-alert-box-action--info.rtl.btn @166,108 117x38 «» →https://help.salla.sa/article/468993326 ⊂
+👁 form-builder#new-coupon-specific-customer @0,176 369x2069 «المعلومات الأساسية اسم الكوبون * اختر اسمًا للكوبون يسهل عليك تمييزه و» ico=leading-none.hgi-stroke.hgi-unfold-more
+👁 s-panel.s-panel.rtl.hydrated @2,178 365x481 «المعلومات الأساسية اسم الكوبون * اختر اسمًا للكوبون يسهل عليك تمييزه و» ico=leading-none.hgi-stroke.hgi-unfold-more
+👁 s-panel-head.hydrated @2,178 365x58 «المعلومات الأساسية»
+👁 div.w-full.flex.items-center.justify-between @17,193 335x28 «» ico=leading-none.hgi-stroke.hgi-unfold-more ⊂
+👁 button.s-panel-head__collapse[submit]{button} @17,193 28x28 «» ico=leading-none.hgi-stroke.hgi-unfold-more ⊂
+∅ s-icon.s-panel-head__icon.s-panel-head__icon--closed.hydrated @0,0 0x0 «» ⊂
+∅ i.leading-none.hgi-stroke.hgi-unfold-more @0,0 0x0 «» ⊂
+👁 s-icon.s-panel-head__icon.s-panel-head__icon--open.hydrated @22,197 19x19 «» ⊂
+👁 i.leading-none.hgi-stroke.hgi-unfold-less @22,197 19x19 «» ⊂
+👁 h1 @60,194 292x25 «المعلومات الأساسية»
+👁 s-panel-body.grid.grid-cols-4.gap-3.hydrated @2,236 365x423 «اسم الكوبون * اختر اسمًا للكوبون يسهل عليك تمييزه ولا يظهر للعميل. رمز»
+👁 label.field-wrapper__label @17,251 335x49 «اسم الكوبون * اختر اسمًا للكوبون يسهل عليك تمييزه ولا يظهر للعميل.»
+👁 s-input#name.rounded.w-full.placeholder-gray-400.required @17,308 335x38 «»
+👁 input#name.input.text-start[text] @33,308 304x36 «كسرة عودة-14-12-2026-8-28am» ph=«اكتب اسم الكوبون، مثل: كوبون ع» ⊂
+👁 label.field-wrapper__label @17,356 335x49 «رمز الكوبون * يُسمح بالحروف العربية أو الإنجليزية والأرقام دون مسافات.»
+👁 s-input#code.rounded.w-full.placeholder-gray-400.required @17,413 335x38 «إنشاء رمز تلقائي»
+👁 input#code.input.text-start[text] @148,414 188x36 «kvabko» ph=«خصِّص الرمز أو أنشئ رمزًا تلقا» ⊂
+👁 s-button#generate_coupon.s-btn.s-btn--default.default.md @22,418 119x28 «إنشاء رمز تلقائي»
+👁 button#generate_coupon.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][submit]{button} @22,418 119x28 «» ⊂
+👁 label.field-wrapper__label @17,462 335x23 «نوع الخصم *»
+👁 s-radio#type.s-radio.s-radio--text.group.w-full @17,492 335x73 «»
+∅ input#option_percentage.input[radio] ✔ @0,0 0x0 «percentage» ⊂
+👁 label @169,492 183x31 «نسبة من إجمالي المشتريات» ⊂
+👁 h4 @185,500 151x14 «نسبة من إجمالي المشتريات» ⊂
+∅ input#option_fixed.input[radio] @0,0 0x0 «fixed» ⊂
+👁 label @146,534 206x31 «مبلغ ثابت من إجمالي المشتريات» ⊂
+👁 h4 @162,542 174x14 «مبلغ ثابت من إجمالي المشتريات» ⊂
+👁 label.field-wrapper__label @17,576 335x23 «نسبة الخصم *»
+👁 s-input#amount.rounded.w-full.placeholder-gray-400.required @17,606 335x38 «%»
+👁 input#amount.input.text-start[text] @54,607 283x36 «5» ph=«أدخل نسبة الخصم» ⊂
+↕ s-panel.s-panel.rtl.hydrated @2,682 365x751 «الشروط حدِّد شروط الكوبون خصِّص الكوبون حسب تخصيص ما يشمله الكوبون إضا» ico=leading-none.hgi-stroke.hgi-unfold-more
+↕ s-panel-head.hydrated @2,682 365x58 «الشروط»
+↕ div.w-full.flex.items-center.justify-between @17,697 335x28 «» ico=leading-none.hgi-stroke.hgi-unfold-more ⊂
+↕ button.s-panel-head__collapse[submit]{button} @17,697 28x28 «» ico=leading-none.hgi-stroke.hgi-unfold-more ⊂
+∅ s-icon.s-panel-head__icon.s-panel-head__icon--closed.hydrated @0,0 0x0 «» ⊂
+∅ i.leading-none.hgi-stroke.hgi-unfold-more @0,0 0x0 «» ⊂
+↕ s-icon.s-panel-head__icon.s-panel-head__icon--open.hydrated @22,702 19x19 «» ⊂
+↕ i.leading-none.hgi-stroke.hgi-unfold-less @22,702 19x19 «» ⊂
+↕ h1 @60,699 292x25 «الشروط»
+↕ s-panel-body.flex.flex-col.gap-5.hydrated @2,740 365x693 «حدِّد شروط الكوبون خصِّص الكوبون حسب تخصيص ما يشمله الكوبون إضافة عميل» ico=leading-none.hgi.hgi-stroke
+↕ h3 @17,755 335x24 «حدِّد شروط الكوبون»
+↕ s-checkbox#coupon_start_date.s-checkbox.s-checkbox--default.rtl.hydrated @212,798 140x24 «»
+∅ input#option_coupon_start_date.input[checkbox] @0,0 0x0 «undefined» ⊂
+↕ label @202,788 160x44 «تاريخ بداية الكوبون» ⊂
+↕ h4.flex.items-center.gap-2 @212,798 109x23 «تاريخ بداية الكوبون» ⊂
+↕ s-checkbox#coupon_expiry_date.s-checkbox.s-checkbox--default.rtl.hydrated @210,841 143x24 «»
+∅ input#option_coupon_expiry_date.input[checkbox] @0,0 0x0 «undefined» ⊂
+↕ label @200,831 163x44 «تاريخ انتهاء الكوبون» ⊂
+↕ h4.flex.items-center.gap-2 @210,841 111x23 «تاريخ انتهاء الكوبون» ⊂
+↕ s-checkbox#coupon_maximum_amount.s-checkbox.s-checkbox--default.rtl.hydrated @145,883 207x24 «»
+∅ input#option_coupon_maximum_amount.input[checkbox] @0,0 0x0 «coupon_maximum_amount» ⊂
+↕ label @135,873 227x44 «الحد الأقصى لمبلغ الخصم» ico=leading-none.hgi.hgi-stroke ⊂
+↕ h4.flex.items-center.gap-2 @145,883 176x23 «الحد الأقصى لمبلغ الخصم» ico=leading-none.hgi.hgi-stroke ⊂
+∅ s-tooltip#coupon_maximum_amount.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «» ico=leading-none.hgi.hgi-stroke ⊂
+↕ div @145,887 16x16 «» ⊂
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+↕ s-icon.hydrated @145,887 16x16 «» ⊂
+↕ i.leading-none.hgi.hgi-stroke.hgi-alert-circle @145,887 16x16 «» ⊂
+↕ s-checkbox#coupon_minimum_amount.s-checkbox.s-checkbox--default.rtl.hydrated @190,926 162x24 «»
+∅ input#option_coupon_minimum_amount.input[checkbox] @0,0 0x0 «undefined» ⊂
+↕ label @180,916 182x44 «الحد الأدنى للمشتريات» ⊂
+↕ h4.flex.items-center.gap-2 @190,926 130x23 «الحد الأدنى للمشتريات» ⊂
+↕ s-checkbox#coupon_usage_limit.s-checkbox.s-checkbox--default.rtl.hydrated @123,969 229x24 «»
+∅ input#option_coupon_usage_limit.input[checkbox] @0,0 0x0 «undefined» ⊂
+↕ label @113,959 249x44 «عدد مرات الاستخدام لكل العملاء» ⊂
+↕ h4.flex.items-center.gap-2 @123,969 198x23 «عدد مرات الاستخدام لكل العملاء» ⊂
+↕ s-checkbox#coupon_usage_limit_per_user.s-checkbox.s-checkbox--default.rtl.hydrated @107,1012 245x24 «»
+∅ input#option_coupon_usage_limit_per_user.input[checkbox] @0,0 0x0 «undefined» ⊂
+↕ label @97,1002 265x44 «عدد مرات الاستخدام للعميل الواحد» ⊂
+↕ h4.flex.items-center.gap-2 @107,1012 214x23 «عدد مرات الاستخدام للعميل الواحد» ⊂
+↕ h3 @17,1054 335x24 «خصِّص الكوبون حسب»
+↕ s-checkbox#coupon_countries.s-checkbox.s-checkbox--default.rtl.hydrated @229,1097 123x24 «»
+∅ input#option_coupon_countries.input[checkbox] @0,0 0x0 «undefined» ⊂
+↕ label @219,1087 143x44 «تخصيص الدول» ⊂
+↕ h4.flex.items-center.gap-2 @229,1097 92x23 «تخصيص الدول» ⊂
+↕ s-checkbox#coupon_beneficiary_domain.s-checkbox.s-checkbox--default.rtl.hydrated @160,1139 192x24 «»
+∅ input#option_coupon_beneficiary_domain.input[checkbox] @0,0 0x0 «coupon_beneficiary_domain» ⊂
+↕ label @150,1129 212x44 «تخصيص دومين العميل» ico=leading-none.hgi.hgi-stroke ⊂
+↕ h4.flex.items-center.gap-2 @160,1139 161x23 «تخصيص دومين العميل» ico=leading-none.hgi.hgi-stroke ⊂
+∅ s-tooltip#coupon_beneficiary_domain.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «» ico=leading-none.hgi.hgi-stroke ⊂
+↕ div @160,1143 16x16 «» ⊂
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+↕ s-icon.hydrated @160,1143 16x16 «» ⊂
+↕ i.leading-none.hgi.hgi-stroke.hgi-alert-circle @160,1143 16x16 «» ⊂
+↕ div#include_collection.field-wrapper.text-start.border.p-3 @17,1201 335x137 «تخصيص ما يشمله الكوبون إضافة عميل محدد» ico=leading-none.hgi.hgi-stroke
+↕ label.field-wrapper__label @156,1221 185x23 «تخصيص ما يشمله الكوبون» ico=leading-none.hgi.hgi-stroke
+↕ s-icon.hydrated @325,1224 15x15 «»
+↕ s-dropdown.sheet.end.rtl.hydrated @29,1213 91x38 «إضافة» ico=leading-none.hgi-stroke.hgi-add-01
+↕ s-button.flex.form--collection-add.top-2.pb-2 @29,1221 91x38 «إضافة» ico=leading-none.hgi-stroke.hgi-add-01
+↕ button.s-btn__wrapper[button]{button} @29,1221 91x30 «» ⊂
+↕ s-icon.hydrated @89,1228 15x15 «»
+↕ i.leading-none.hgi-stroke.hgi-add-01 @89,1228 15x15 «» ⊂
+↕ label.field-wrapper__label @29,1258 311x23 «عميل محدد»
+↕ s-select#customer_id.w-full.md.rtl.hydrated @73,1288 267x38 «»
+∅ select#customer_id.hidden @0,0 0x0 «» aria=«select dropdown» ⊂
+↕ div.input-wrapper{button} @73,1288 267x38 «ابحث عن عميل» aria=«Select dropdown» ico=leading-none.hgi-stroke.hgi-arrow-down-01 ⊂
+↕ label.input.py-1.false.truncate @112,1296 212x23 «ابحث عن عميل» ⊂
+↕ s-icon.hydrated @89,1299 15x15 «» ⊂
+↕ i.leading-none.hgi-stroke.hgi-arrow-down-01 @89,1299 15x15 «» ⊂
+↕ s-button.s-btn.s-btn--danger.default.sm @29,1288 37x30 «» ico=leading-none.hgi-stroke.hgi-delete-02
+↕ button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @29,1288 37x30 «» ⊂
+↕ s-icon.cursor-pointer.text-danger.hover:text-danger.transition @37,1293 20x20 «»
+↕ i.leading-none.hgi-stroke.hgi-delete-02 @37,1293 20x20 «» ⊂
+↕ div#exclude_collection.field-wrapper.text-start.border.p-3 @17,1356 335x62 «تخصيص ما يُستثنى من الكوبون استثناء» ico=leading-none.hgi.hgi-stroke
+↕ label.field-wrapper__label @132,1376 208x23 «تخصيص ما يُستثنى من الكوبون» ico=leading-none.hgi.hgi-stroke
+↕ s-icon.hydrated @325,1380 15x15 «»
+↕ s-dropdown.sheet.end.rtl.hydrated @29,1369 95x38 «استثناء» ico=leading-none.hgi-stroke.hgi-add-01
+↕ s-button.flex.form--collection-add.top-2.pb-2 @29,1376 95x38 «استثناء» ico=leading-none.hgi-stroke.hgi-add-01
+↕ button.s-btn__wrapper[button]{button} @29,1376 95x30 «» ⊂
+↕ s-icon.hydrated @93,1384 15x15 «»
+↕ i.leading-none.hgi-stroke.hgi-add-01 @93,1384 15x15 «» ⊂
+↕ s-panel.s-panel.rtl.hydrated @2,1457 365x695 «الإعدادات إتاحة استخدام الكوبون في» ico=leading-none.hgi-stroke.hgi-unfold-more
+↕ s-panel-head.hydrated @2,1457 365x58 «الإعدادات»
+↕ div.w-full.flex.items-center.justify-between @17,1472 335x28 «» ico=leading-none.hgi-stroke.hgi-unfold-more ⊂
+↕ button.s-panel-head__collapse[submit]{button} @17,1472 28x28 «» ico=leading-none.hgi-stroke.hgi-unfold-more ⊂
+∅ s-icon.s-panel-head__icon.s-panel-head__icon--closed.hydrated @0,0 0x0 «» ⊂
+∅ i.leading-none.hgi-stroke.hgi-unfold-more @0,0 0x0 «» ⊂
+↕ s-icon.s-panel-head__icon.s-panel-head__icon--open.hydrated @22,1477 19x19 «» ⊂
+↕ i.leading-none.hgi-stroke.hgi-unfold-less @22,1477 19x19 «» ⊂
+↕ h1 @60,1474 292x25 «الإعدادات»
+↕ s-panel-body.flex.flex-col.gap-5.hydrated @2,1515 365x636 «إتاحة استخدام الكوبون في»
+↕ label.field-wrapper__label @17,1530 335x23 «إتاحة استخدام الكوبون في»
+↕ s-radio#applied_in.s-radio.s-radio--text.group.w-full @17,1560 335x73 «»
+∅ input#option_web.input[radio] @0,0 0x0 «web» ⊂
+↕ label @251,1560 101x31 «موقع المتجر» ⊂
+↕ h4 @267,1569 69x14 «موقع المتجر» ⊂
+∅ input#option_app.input[radio] @0,0 0x0 «app» ⊂
+↕ label @136,1560 104x31 «تطبيق المتجر» ⊂
+↕ h4 @152,1569 72x14 «تطبيق المتجر» ⊂
+∅ input#option_pos.input[radio] @0,0 0x0 «pos» ⊂
+↕ label @34,1560 91x31 «سلة بوينت» ⊂
+↕ h4 @50,1569 59x14 «سلة بوينت» ⊂
+∅ input#option_all.input[radio] ✔ @0,0 0x0 «all» ⊂
+↕ label @240,1602 112x31 «كل قنوات البيع» ⊂
+↕ h4 @256,1611 80x14 «كل قنوات البيع» ⊂
+↕ s-toggle#is_apply_with_offer.s-toggle.w-full.end.md ✔ @17,1652 335x65 «»
+↕ label @17,1652 335x65 «إمكانية الجمع بين الكوبون والعروض عند التعطيل، لا يمكن استخدام الكوبون» ⊂
+∅ input#is_apply_with_offer[checkbox] ✔ @0,0 0x0 «true» ⊂
+↕ h4 @137,1652 215x23 «إمكانية الجمع بين الكوبون والعروض» ⊂
+↕ s-toggle#free_shipping.s-toggle.w-full.end.md @17,1736 335x65 «»
+↕ label @17,1736 335x65 «تقديم شحن مجاني مع الكوبون قدِّم لعميلك شحنًا مجانيًا عند استخدام الكو» ⊂
+∅ input#free_shipping[checkbox] @0,0 0x0 «false» ⊂
+↕ h4 @169,1736 183x23 «تقديم شحن مجاني مع الكوبون» ⊂
+↕ s-toggle#show_checkout_coupon.s-toggle.w-full.end.md @17,1819 335x65 «»
+↕ label @17,1819 335x65 «إظهار الكوبون في السلة وصفحة الدفع يظهر الكوبون ضمن الكوبونات المتاحة » ⊂
+∅ input#show_checkout_coupon[checkbox] @0,0 0x0 «false» ⊂
+↕ h4 @129,1819 224x23 «إظهار الكوبون في السلة وصفحة الدفع» ⊂
+↕ s-toggle#show_thankyou_coupon.s-toggle.w-full.end.md @17,1903 335x65 «»
+↕ label @17,1903 335x65 «كوبون للطلب القادم قدِّم لعملائك خصمًا يظهر في صفحة تأكيد الطلب لتحفيز» ⊂
+∅ input#show_thankyou_coupon[checkbox] @0,0 0x0 «false» ⊂
+↕ h4 @232,1903 120x23 «كوبون للطلب القادم» ⊂
+↕ s-toggle#exclude_sale_products.s-toggle.w-full.end.md @17,1986 335x65 «»
+↕ label @17,1986 335x65 «استثناء المنتجات المخفضة فعِّل الكوبون على جميع منتجات متجرك باستثناء » ⊂
+∅ input#exclude_sale_products[checkbox] @0,0 0x0 «false» ⊂
+↕ h4 @190,1986 162x23 «استثناء المنتجات المخفضة» ⊂
+↕ s-toggle#marketing_active.s-toggle.is-feature.disabled.w-full ⛔ @17,2070 335x67 «»
+↕ label @17,2070 335x67 «كوبون تسويقي سبيشل أدخل بيانات المسوِّق وعمولته وشاركه رابط الإحصائيات» ⊂
+∅ input#marketing_active[checkbox] ⛔ @0,0 0x0 «false» ⊂
+↕ h4 @181,2070 171x25 «كوبون تسويقي سبيشل» ⊂
+↕ s-tag.min-w-10.s-tag.s-tag--feature.whitespace-nowrap @181,2070 79x25 «سبيشل» ⊂
+∅ slot @0,0 0x0 «» ⊂
+↕ s-panel.s-panel.rtl.hydrated @2,2176 365x68 «حفظ»
+↕ s-panel-body.w-full.hydrated @2,2176 365x68 «حفظ»
+↕ s-button#form-new-coupon-specific-customer-submit-button.s-btn.s-btn--default.default.md @292,2191 60x38 «حفظ»
+↕ button#form-new-coupon-specific-customer-submit-button.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} @292,2191 60x38 «» ⊂
+👁 s-panel.s-panel.rtl.hydrated @2,178 365x522 «»
+👁 s-panel-body.flex.flex-col.gap-4.w-full @2,178 365x522 «»
+👁 s-skeleton.w-full.s-skeleton.s-skeleton--rich-content.hydrated{status} @17,193 335x239 «»
+👁 s-list-entry-skeleton.w-full.hydrated @17,193 335x56 «» ⊂
+👁 s-box-skeleton.hydrated @277,193 75x56 «» ⊂
+👁 s-box-skeleton.hydrated @137,204 125x9 «» ⊂
+👁 s-box-skeleton.hydrated @137,228 125x9 «» ⊂
+👁 s-box-skeleton.hydrated @17,204 90x9 «» ⊂
+👁 s-box-skeleton.hydrated @17,228 45x9 «» ⊂
+👁 s-article-skeleton.w-full.hydrated @17,264 335x167 «» ⊂
+👁 s-list-entry-skeleton.w-full.hydrated @17,264 335x56 «» ⊂
+👁 s-box-skeleton.hydrated @277,264 75x56 «» ⊂
+👁 s-box-skeleton.hydrated @137,275 125x9 «» ⊂
+👁 s-box-skeleton.hydrated @137,299 125x9 «» ⊂
+👁 s-box-skeleton.hydrated @17,275 90x9 «» ⊂
+👁 s-box-skeleton.hydrated @17,299 45x9 «» ⊂
+👁 s-skeleton.w-full.s-skeleton.s-skeleton--rich-content.hydrated{status} @17,446 335x239 «»
+👁 s-list-entry-skeleton.w-full.hydrated @17,446 335x56 «» ⊂
+👁 s-box-skeleton.hydrated @277,446 75x56 «» ⊂
+👁 s-box-skeleton.hydrated @137,458 125x9 «» ⊂
+👁 s-box-skeleton.hydrated @137,482 125x9 «» ⊂
+👁 s-box-skeleton.hydrated @17,458 90x9 «» ⊂
+👁 s-box-skeleton.hydrated @17,482 45x9 «» ⊂
+👁 s-article-skeleton.w-full.hydrated @17,517 335x167 «» ⊂
+👁 s-list-entry-skeleton.w-full.hydrated @17,517 335x56 «» ⊂
+👁 s-box-skeleton.hydrated @277,517 75x56 «» ⊂
+👁 s-box-skeleton.hydrated @137,529 125x9 «» ⊂
+👁 s-box-skeleton.hydrated @137,553 125x9 «» ⊂
+👁 s-box-skeleton.hydrated @17,529 90x9 «» ⊂
+👁 s-box-skeleton.hydrated @17,553 45x9 «» ⊂
+↕ s-panel.s-panel.rtl.hydrated @2,700 365x86 «»
+↕ s-panel-body.flex.flex-col.gap-4.w-full @2,700 365x86 «»
+↕ s-skeleton.w-full.s-skeleton.s-skeleton--list-entry.hydrated{status} @17,715 335x56 «»
+↕ s-list-entry-skeleton.w-full.hydrated @17,715 335x56 «» ⊂
+↕ s-box-skeleton.hydrated @277,715 75x56 «» ⊂
+↕ s-box-skeleton.hydrated @137,726 125x9 «» ⊂
+↕ s-box-skeleton.hydrated @137,750 125x9 «» ⊂
+↕ s-box-skeleton.hydrated @17,726 90x9 «» ⊂
+↕ s-box-skeleton.hydrated @17,750 45x9 «» ⊂
+∅ s-panel.md:sticky.md:top-6.s-panel.rtl @0,0 0x0 «ملخص الكوبونkvabkoالمعلومات الأساسيةكسرة عودة-14-12-2026-8-28amالشروطل» ico=shrink-0.text-primary.text-xl
+∅ s-panel-head.hydrated @0,0 0x0 «ملخص الكوبون»
+∅ h2 @0,0 0x0 «ملخص الكوبون»
+∅ s-panel-body.hydrated @0,0 0x0 «kvabkoالمعلومات الأساسيةكسرة عودة-14-12-2026-8-28amالشروطلم تُحدد أي ش» ico=shrink-0.text-primary.text-xl
+∅ h2.text-md.font-medium @0,0 0x0 «المعلومات الأساسية»
+∅ h2.text-md.font-medium @0,0 0x0 «الشروط»
+∅ h2.text-md.font-medium @0,0 0x0 «الإعدادات»
+∅ div#navigation-rail @0,0 0x0 «»
+∅ div#chat @0,0 0x0 «»
+∅ aside#sidebar @369,0 0x634 «»
+👁 footer#bottom-bar-container @0,537 369x98 «الرئيسية الطلبات المنتجات التقارير» ico=hgi-menu-11.text-2xl.font-normal
+👁 s-click-outside.hydrated @15,552 339x68 «الرئيسية الطلبات المنتجات التقارير» ico=hgi-menu-11.text-2xl.font-normal
+👁 nav#nav-tabs.nav.nav--tabs.!static @15,552 339x68 «الرئيسية الطلبات المنتجات التقارير» ico=hgi-menu-11.text-2xl.font-normal
+👁 button.nav-tab-action.font-normal.text-dark[button] @302,559 53x53 «» ico=hgi-menu-11.text-2xl.font-normal
+👁 a.w-full.h-full.flex.flex-col @242,557 52x58 «الرئيسية» →/ ico=sicon-light.sicon-light-salla.text-xl
+👁 a.w-full.h-full.flex.flex-col @186,557 52x58 «الطلبات» →/orders ico=hgi-stroke.hgi-delivery-box-02.text-xl
+👁 a.w-full.h-full.flex.flex-col @131,557 52x58 «المنتجات» →/products ico=hgi-stroke.hgi-shirt-01.text-xl
+👁 a.w-full.h-full.flex.flex-col @76,557 52x58 «التقارير» →/reports/performance ico=hgi-stroke.hgi-pie-chart.text-xl
+👁 button[button] @15,559 53x53 «» aria=«اسأل أو اطلب من مشمر»
+👁 s-ai-icon.s-ai-icon--solid.hydrated @19,563 45x45 «»
+👁 div.s-ai-icon__bg @-4,541 90x90 «» ⊂
+👁 div.s-ai-icon__sparkle @28,572 27x27 «» ⊂
+∅ div#fab-container @0,0 0x0 «»
+∅ div#root @0,0 0x0 «»
+👁 iframe#intercom-frame @0,0 1x1 «» aria=«Intercom»
+∅ div#intercom-tooltips-container.intercom-namespace @0,2343 369x0 «»
+∅ div#intercom-css-container @0,2343 369x0 «»
+∅ div#intercom-container.intercom-namespace @0,2343 369x0 «»
+∅ div#intercom-modal-container @0,2343 369x0 «»
+
+===== 5) cap: 400 =====
+الحد 400
