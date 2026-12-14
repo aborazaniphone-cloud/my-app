@@ -66,7 +66,7 @@ final class Look {
     static void touch(View v, int radiusDp, boolean onDark, boolean shrink) {
         Context c = v.getContext();
         v.setForeground(new RippleDrawable(ColorStateList.valueOf(onDark ? 0x2EFFFFFF : 0x1A0F5450), null,
-                radiusDp > 0 ? round(c, WHITE, radiusDp) : null));
+                radiusDp > 0 ? round(c, WHITE, radiusDp) : new android.graphics.drawable.ColorDrawable(WHITE)));
         if (!shrink) return;
         v.setOnTouchListener((x, e) -> {
             switch (e.getActionMasked()) {
@@ -139,6 +139,7 @@ final class Look {
         }
 
         @Override protected void onBoundsChange(Rect b) {
+            if (b.isEmpty()) return;
             box.set(b);
             clip.reset();
             clip.addRoundRect(box, new float[]{0, 0, 0, 0, r, r, r, r}, Path.Direction.CW);
@@ -164,6 +165,7 @@ final class Look {
         }
 
         @Override public void draw(Canvas cv) {
+            if (box.isEmpty()) return;
             int s = cv.save();
             cv.clipPath(clip);
             cv.drawRect(box, base);
@@ -234,6 +236,7 @@ final class Look {
             for (int i = 0; i < 7; i++) {
                 float x = i * (bw + gap);
                 float h = Math.max(minH, (chart - 2) * v[i] / max) * grow;
+                if (h < 0.5f) continue;
                 r.set(x, chart - h, x + bw, chart);
                 if (i == 6) {
                     gold.setShader(new LinearGradient(0, r.top, 0, r.bottom, 0xFFF2D89A, 0xFFBE9246, Shader.TileMode.CLAMP));

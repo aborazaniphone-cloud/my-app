@@ -272,12 +272,12 @@ public class MainActivity extends Activity {
         row.addView(big);
         LinearLayout lab = new LinearLayout(this);
         lab.setOrientation(LinearLayout.VERTICAL);
-        lab.setBaselineAlignedChildIndex(0);
         lab.setPaddingRelative(px(9), 0, px(6), 0);
         lab.addView(tv(this, "طلب اليوم", 15, INK, true));
         TextView ys = tv(this, yesterday(h), 11.5f, MUTED, false);
         ys.setMaxLines(2);
         lab.addView(ys);
+        lab.setBaselineAlignedChildIndex(0); // (only once it has the line)
         row.addView(lab, new LinearLayout.LayoutParams(0, -2, 1));
         Look.Bars bars = new Look.Bars(this, narrow);
         bars.set(h.week, letters());

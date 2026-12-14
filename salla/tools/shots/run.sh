@@ -77,7 +77,13 @@ adb shell settings put system font_scale 1.3; view 07-big-letters; adb shell set
 adb shell wm size 1600x2560; adb shell wm density 320; W=1600; HT=2560; CX=800; view 08-tablet
 adb shell wm size reset; adb shell wm density reset
 W=$(size | cut -dx -f1); HT=$(size | cut -dx -f2); CX=$((W / 2))
-adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote" ; sleep 25; adb wait-for-device
-for i in $(seq 1 40); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ] && break; sleep 2; done
-sleep 8; adb shell wm dismiss-keyguard; adb shell input keyevent 82; view 09-arabic-phone
+adb logcat -d -b crash > "$OUT/crash.txt" 2>/dev/null
+adb logcat -d | grep -E "AndroidRuntime|com.aborazan.salla|requestLayout" | tail -300 > "$OUT/log.txt" 2>/dev/null
+# a phone set to Arabic (the system restarts: only where it comes back quickly)
+if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 30 ]; then
+  adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; timeout 90 adb wait-for-device
+  for i in $(seq 1 40); do [ "$(timeout 5 adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ] && break; sleep 2; done
+  sleep 8; adb shell wm dismiss-keyguard; adb shell input keyevent 82; view 09-arabic-phone
+  adb logcat -d -b crash >> "$OUT/crash.txt" 2>/dev/null
+fi
 ls -la "$OUT"

@@ -49,29 +49,15 @@ jobs:
           disable-animations: false
           script: bash salla/tools/shots/run.sh
 
-      - uses: actions/upload-artifact@v4
+      # only the newest pictures: one commit, force-pushed to salla-shots-<api> (made-up data only)
+      - name: Pictures to their branch
         if: always()
-        with:
-          name: salla-shots-${{ matrix.api }}
-          path: shots/
-
-  publish:
-    needs: shots
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: salla-shots-*
-          path: shots
-      # only the newest pictures: one commit, force-pushed (the pictures hold made-up data only)
-      - name: Pictures to the salla-shots branch
         env:
           T: ${{ secrets.GITHUB_TOKEN }}
+          API: ${{ matrix.api }}
         run: |
           cd shots
-          ls -R | head -80
-          git init -q -b salla-shots
+          git init -q -b "salla-shots-$API"
           git add -A
-          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Salla shots ${GITHUB_SHA::7}"
-          git push -qf "https://x-access-token:${T}@github.com/${GITHUB_REPOSITORY}.git" salla-shots
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Salla shots ${GITHUB_SHA::7} (Android API $API)"
+          git push -qf "https://x-access-token:${T}@github.com/${GITHUB_REPOSITORY}.git" "salla-shots-$API"
