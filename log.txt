@@ -1,0 +1,300 @@
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{50fd790 com.android.internal.systemui.navbar.transparent/10033} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{1d7d3c8 org.chromium.webview_shell/10101} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{828208e com.android.systemui.emulation.pixel_3a_xl/10028} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{ed550af com.android.systemui.emulation.pixel_6_pro/10050} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{5c2dcbc com.android.systemui.emulation.pixel_7_pro/10020} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{8a17445 com.android.systemui.emulation.pixel_8_pro/10023} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{ecc714a com.android.dreams.phototable/10098} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{ccf8bb com.android.providers.partnerbookmarks/10084} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{6b111d8 com.android.wallpaper.livepicker/10068} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{1e49931 com.android.cellbroadcastreceiver.module/10128} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{b3bb366 com.android.phone.auto_generated_rro_vendor__/10054} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{1e85816 com.android.apps.tag/10073} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{1c86597 com.android.imsserviceentitlement/10094} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{8c6e6fd com.android.internal.emulation.pixel_2_xl/10041} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{bbf9ff2 com.android.internal.emulation.pixel_3_xl/10007} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{a7f0643 com.android.internal.emulation.pixel_4_xl/10002} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{6d044c0 com.android.internal.emulation.pixel_fold/10032} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{b117384 com.android.bookmarkprovider/10090} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{a23c93e com.android.systemui.emulation.pixel_3a/10024} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{c81c39f com.android.systemui.emulation.pixel_4a/10021} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{8d4ecec com.android.systemui.emulation.pixel_6a/10027} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{d60f8b5 com.android.systemui.emulation.pixel_7a/10015} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{e60ce76 com.android.cts.ctsshim/10120} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{f0f3b4a com.android.connectivity.resources.goldfish.overlay/10055} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{3b8976d com.android.music/10102} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{f09dfa2 com.android.hotspot2.osulogin/10132} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{f756b31 com.android.internal.systemui.navbar.gestural/10014} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{2a3c433 com.android.deskclock/10105} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{7f443f0 com.android.bluetoothmidiservice/10088} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{b543d69 com.android.wallpaperpicker/10100} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{5ca53ee com.android.captiveportallogin/10080} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{79be9a2 com.android.internal.systemui.navbar.gestural_narrow_back/10005} BLOCKED
+12-14 14:06:48.551   503  2099 I AppsFilter: interaction: PackageSetting{e30761c com.aborazan.salla/10141} -> PackageSetting{3de0633 android.auto_generated_rro_vendor__/10053} BLOCKED
+12-14 14:06:48.693  4567  4599 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.aborazan.salla/app_webview/variations_seed_new"
+12-14 14:06:48.693  4567  4599 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.aborazan.salla/app_webview/variations_seed"
+12-14 14:06:48.763   503  2099 D CoreBackPreview: Window{337f452 u0 com.aborazan.salla/com.aborazan.salla.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@eaca020, mPriority=0, mIsAnimationCallback=false}
+12-14 14:06:49.741   503   520 W ziparchive: Unable to open '/data/app/~~C9xCZw0wNZ522ojJT55-dA==/com.aborazan.salla-2Oxci3H9C4U6EpXvxUmkQQ==/base.dm': No such file or directory
+12-14 14:06:49.741   503   520 I ActivityTaskManager: Displayed com.aborazan.salla/.MainActivity for user 0: +1s965ms
+12-14 14:06:50.003   503  1973 I ImeTracker: com.aborazan.salla:5511f235: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-14 14:06:50.003   503  1973 I ImeTracker: com.aborazan.salla:5511f235: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-14 14:06:50.352   503  2099 D CoreBackPreview: Window{4001687 u0 Splash Screen com.aborazan.salla EXITING}: Setting back callback null
+12-14 14:06:50.421   503  1558 W InputManager-JNI: Input channel object '4001687 Splash Screen com.aborazan.salla (client)' was disposed without first being removed with the input manager!
+12-14 14:06:54.482   503  4556 D CoreBackPreview: Window{337f452 u0 com.aborazan.salla/com.aborazan.salla.MainActivity}: Setting back callback null
+12-14 14:06:54.529   503  4556 W InputManager-JNI: Input channel object '337f452 com.aborazan.salla/com.aborazan.salla.MainActivity (client)' was disposed without first being removed with the input manager!
+12-14 14:06:54.566   503  2681 I ActivityManager: Force stopping com.aborazan.salla appid=10141 user=0: from pid 4637
+12-14 14:06:54.578   503  2681 I ActivityManager: Killing 4567:com.aborazan.salla/u0a141 (adj 0): stop com.aborazan.salla due to from pid 4637
+12-14 14:06:54.578   503  2681 W ActivityTaskManager: Force removing ActivityRecord{7567aab u0 com.aborazan.salla/.MainActivity t23 f}}: app died, no saved state
+12-14 14:06:54.620   503  4396 I ImeTracker: com.aborazan.salla:c7ef7398: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_REMOVE_CLIENT
+12-14 14:06:54.620   503  4396 I ImeTracker: com.aborazan.salla:c7ef7398: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-14 14:06:54.623   503  1730 V ActivityManager: Got obituary of 4567:com.aborazan.salla
+12-14 14:06:54.645   994   994 D CarrierSvcBindHelper: onHandleForceStop: [com.aborazan.salla]
+12-14 14:06:54.661   503  4396 V SplashScreenExceptionList: SplashScreen checking exception for package com.aborazan.salla (target sdk:34) -> false
+12-14 14:06:54.662   503  4396 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.aborazan.salla/.MainActivity} with LAUNCH_SINGLE_TOP from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0
+12-14 14:06:54.684   503  2681 D CoreBackPreview: Window{f016b3b u0 Splash Screen com.aborazan.salla}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@d7083e9, mPriority=0, mIsAnimationCallback=false}
+12-14 14:06:54.697   503   531 I ActivityManager: Start proc 4649:com.aborazan.salla/u0a141 for next-top-activity {com.aborazan.salla/com.aborazan.salla.MainActivity}
+12-14 14:06:54.799  4649  4649 W ziparchive: Unable to open '/data/app/~~C9xCZw0wNZ522ojJT55-dA==/com.aborazan.salla-2Oxci3H9C4U6EpXvxUmkQQ==/base.dm': No such file or directory
+12-14 14:06:54.799  4649  4649 W ziparchive: Unable to open '/data/app/~~C9xCZw0wNZ522ojJT55-dA==/com.aborazan.salla-2Oxci3H9C4U6EpXvxUmkQQ==/base.dm': No such file or directory
+12-14 14:06:54.804  4649  4649 D nativeloader: Configuring clns-6 for other apk /data/app/~~C9xCZw0wNZ522ojJT55-dA==/com.aborazan.salla-2Oxci3H9C4U6EpXvxUmkQQ==/base.apk. target_sdk_version=34, uses_libraries=, library_path=/data/app/~~C9xCZw0wNZ522ojJT55-dA==/com.aborazan.salla-2Oxci3H9C4U6EpXvxUmkQQ==/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.aborazan.salla
+12-14 14:06:54.813  4649  4649 V GraphicsEnvironment: ANGLE GameManagerService for com.aborazan.salla: false
+12-14 14:06:54.813  4649  4649 V GraphicsEnvironment: com.aborazan.salla is not listed in per-application setting
+12-14 14:06:54.991  1036  1092 I Launcher.IconCache: Database bulk icon loading failed, using fallback bulk icon loading for: ComponentInfo{com.aborazan.salla/com.aborazan.salla.MainActivity}
+12-14 14:06:55.131   503   520 V WindowManager:     info={id=37 t=CHANGE f=0x0 trk=0 r=[0@Point(0, 0)] c=[{WCT{RemoteToken{1ac36e8 Task{e0a6b6c #24 type=standard A=10141:com.aborazan.salla}}} m=OPEN f=MOVE_TO_TOP leash=Surface(name=Task=24)/@0xd012bda sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=0},{WCT{RemoteToken{32caf45 Display{#0 state=ON size=1080x2400 ROTATION_0}}} m=CHANGE f=IS_DISPLAY leash=Surface(name=WindowedMagnification:0:31)/@0xd19651c sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=0}]}
+12-14 14:06:55.327   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{fd9e51 com.android.cts.priv.ctsshim/10119} BLOCKED
+12-14 14:06:55.327   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{5df46b6 com.android.uwb.resources/10121} BLOCKED
+12-14 14:06:55.327   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{efabac9 com.android.internal.display.cutout.emulation.corner/10035} BLOCKED
+12-14 14:06:55.327   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{620f5ce com.android.internal.display.cutout.emulation.double/10010} BLOCKED
+12-14 14:06:55.327   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{e60bfb7 com.android.healthconnect.controller/10125} BLOCKED
+12-14 14:06:55.327   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{8259324 com.android.health.connect.backuprestore/10126} BLOCKED
+12-14 14:06:55.327   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{66b3a85 com.android.internal.systemui.navbar.gestural_wide_back/10045} BLOCKED
+12-14 14:06:55.327   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{cacce8d com.android.virtualmachine.res/10133} BLOCKED
+12-14 14:06:55.327   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{935190b com.android.carrierconfig.auto_generated_rro_vendor__/10052} BLOCKED
+12-14 14:06:55.328   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{2bf33e8 com.android.systemui.emulation.pixel_3_xl/10018} BLOCKED
+12-14 14:06:55.328   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{aa9fa01 com.android.systemui.emulation.pixel_4_xl/10039} BLOCKED
+12-14 14:06:55.328   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{251f0a6 com.android.systemui.emulation.pixel_fold/10016} BLOCKED
+12-14 14:06:55.328   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{a911842 com.android.htmlviewer/10091} BLOCKED
+12-14 14:06:55.328   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{a37a053 com.android.quicksearchbox/10106} BLOCKED
+12-14 14:06:55.328   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{fbabd90 com.android.federatedcompute.services/10138} BLOCKED
+12-14 14:06:55.328   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{c1c7132 com.android.networkstack.tethering.emulator/10031} BLOCKED
+12-14 14:06:55.328   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{1459e83 com.android.internal.emulation.pixel_3a_xl/10006} BLOCKED
+12-14 14:06:55.328   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{d429800 com.android.internal.emulation.pixel_6_pro/10013} BLOCKED
+12-14 14:06:55.328   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{faae839 com.android.internal.emulation.pixel_7_pro/10040} BLOCKED
+12-14 14:06:55.328   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{39c6e7e com.android.internal.emulation.pixel_8_pro/10029} BLOCKED
+12-14 14:06:55.328   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{6b99fdf com.android.internal.emulation.pixel_3a/10047} BLOCKED
+12-14 14:06:55.328   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{139342c com.android.internal.emulation.pixel_4a/10000} BLOCKED
+12-14 14:06:55.328   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{948cef5 com.android.internal.emulation.pixel_6a/10044} BLOCKED
+12-14 14:06:55.328   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{98cf48a com.android.internal.emulation.pixel_7a/10025} BLOCKED
+12-14 14:06:55.328   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{5a4c689 com.android.safetycenter.resources/10134} BLOCKED
+12-14 14:06:55.329   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{29c768e com.android.simappdialog/10077} BLOCKED
+12-14 14:06:55.329   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{891eeaf com.android.connectivity.resources/10122} BLOCKED
+12-14 14:06:55.329   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{d4dcf56 com.android.internal.display.cutout.emulation.hole/10019} BLOCKED
+12-14 14:06:55.329   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{1d1abd7 com.android.internal.display.cutout.emulation.tall/10038} BLOCKED
+12-14 14:06:55.329   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{73622bc com.android.modulemetadata/10097} BLOCKED
+12-14 14:06:55.329   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{48e7ad com.android.internal.systemui.navbar.threebutton/10037} BLOCKED
+12-14 14:06:55.329   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{a0a4245 com.android.wifi.dialog/10131} BLOCKED
+12-14 14:06:55.329   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{ced6d9a com.android.contacts/10095} BLOCKED
+12-14 14:06:55.329   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{798c6cb com.android.camera2/10103} BLOCKED
+12-14 14:06:55.329   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{4a0aea8 com.android.launcher3/10112} BLOCKED
+12-14 14:06:55.329   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{2ff732e com.android.systemui.auto_generated_rro_vendor__/10056} BLOCKED
+12-14 14:06:55.332   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{f703ecf com.android.internal.systemui.navbar.twobutton/10030} BLOCKED
+12-14 14:06:55.332   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{b91bdc1 com.android.settings.intelligence/10093} BLOCKED
+12-14 14:06:55.332   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{924c966 com.android.calendar/10099} BLOCKED
+12-14 14:06:55.332   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{a93943a com.android.internal.systemui.navbar.gestural_extra_wide_back/10012} BLOCKED
+12-14 14:06:55.332   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{6dbf8eb com.android.systemui.emulation.pixel_3/10048} BLOCKED
+12-14 14:06:55.332   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{242c648 com.android.systemui.emulation.pixel_4/10049} BLOCKED
+12-14 14:06:55.332   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{2888ce1 com.android.systemui.emulation.pixel_5/10046} BLOCKED
+12-14 14:06:55.332   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{616ba06 com.android.systemui.emulation.pixel_6/10008} BLOCKED
+12-14 14:06:55.332   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{aff38c7 com.android.systemui.emulation.pixel_7/10036} BLOCKED
+12-14 14:06:55.332   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{2e1fef4 com.android.systemui.emulation.pixel_8/10043} BLOCKED
+12-14 14:06:55.332   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{4eb04a7 com.android.printspooler/10078} BLOCKED
+12-14 14:06:55.332   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{3a60d54 com.android.dreams.basic/10087} BLOCKED
+12-14 14:06:55.332   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{8bb74fd com.android.rkpdapp/10136} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{69a1660 com.android.internal.emulation.pixel_3/10011} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{acf719 com.android.internal.emulation.pixel_4/10022} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{34503de com.android.internal.emulation.pixel_5/10009} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{74479bf com.android.internal.emulation.pixel_6/10017} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{dfa388c com.android.internal.emulation.pixel_7/10003} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{90cebd5 com.android.internal.emulation.pixel_8/10001} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{e2415f2 com.android.musicfx/10074} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{6d0f2db com.android.providers.settings.auto_generated_rro_vendor__/10051} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{f394443 com.android.printservice.recommendation/10081} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{d00aac0 com.android.dialer/10096} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{dcf63f9 com.android.gallery3d/10107} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{d599f3e com.android.wifi.resources/10130} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{67d0d24 com.android.theme.font.notoserifsource/10034} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{b17c08d com.android.internal.display.cutout.emulation.waterfall/10042} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{5a1e19f com.android.nearby.halfsheet/10123} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{8a5b2ec com.android.inputmethod.latin/10109} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{50fd790 com.android.internal.systemui.navbar.transparent/10033} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{1d7d3c8 org.chromium.webview_shell/10101} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{828208e com.android.systemui.emulation.pixel_3a_xl/10028} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{ed550af com.android.systemui.emulation.pixel_6_pro/10050} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{5c2dcbc com.android.systemui.emulation.pixel_7_pro/10020} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{8a17445 com.android.systemui.emulation.pixel_8_pro/10023} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{ecc714a com.android.dreams.phototable/10098} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{ccf8bb com.android.providers.partnerbookmarks/10084} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{6b111d8 com.android.wallpaper.livepicker/10068} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{1e49931 com.android.cellbroadcastreceiver.module/10128} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{b3bb366 com.android.phone.auto_generated_rro_vendor__/10054} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{1e85816 com.android.apps.tag/10073} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{1c86597 com.android.imsserviceentitlement/10094} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{8c6e6fd com.android.internal.emulation.pixel_2_xl/10041} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{bbf9ff2 com.android.internal.emulation.pixel_3_xl/10007} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{a7f0643 com.android.internal.emulation.pixel_4_xl/10002} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{6d044c0 com.android.internal.emulation.pixel_fold/10032} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{b117384 com.android.bookmarkprovider/10090} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{a23c93e com.android.systemui.emulation.pixel_3a/10024} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{c81c39f com.android.systemui.emulation.pixel_4a/10021} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{8d4ecec com.android.systemui.emulation.pixel_6a/10027} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{d60f8b5 com.android.systemui.emulation.pixel_7a/10015} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{e60ce76 com.android.cts.ctsshim/10120} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{f0f3b4a com.android.connectivity.resources.goldfish.overlay/10055} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{3b8976d com.android.music/10102} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{f09dfa2 com.android.hotspot2.osulogin/10132} BLOCKED
+12-14 14:06:55.333   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{f756b31 com.android.internal.systemui.navbar.gestural/10014} BLOCKED
+12-14 14:06:55.334   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{2a3c433 com.android.deskclock/10105} BLOCKED
+12-14 14:06:55.334   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{7f443f0 com.android.bluetoothmidiservice/10088} BLOCKED
+12-14 14:06:55.334   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{b543d69 com.android.wallpaperpicker/10100} BLOCKED
+12-14 14:06:55.334   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{5ca53ee com.android.captiveportallogin/10080} BLOCKED
+12-14 14:06:55.334   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{79be9a2 com.android.internal.systemui.navbar.gestural_narrow_back/10005} BLOCKED
+12-14 14:06:55.334   503  1730 I AppsFilter: interaction: PackageSetting{99fdcf com.aborazan.salla/10141} -> PackageSetting{3de0633 android.auto_generated_rro_vendor__/10053} BLOCKED
+12-14 14:06:55.357  4649  4685 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.aborazan.salla/app_webview/variations_seed_new"
+12-14 14:06:55.357  4649  4685 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.aborazan.salla/app_webview/variations_seed"
+12-14 14:06:55.403   503  1730 D CoreBackPreview: Window{99f1ede u0 com.aborazan.salla/com.aborazan.salla.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@ce161db, mPriority=0, mIsAnimationCallback=false}
+12-14 14:06:56.832   503   520 W ziparchive: Unable to open '/data/app/~~C9xCZw0wNZ522ojJT55-dA==/com.aborazan.salla-2Oxci3H9C4U6EpXvxUmkQQ==/base.dm': No such file or directory
+12-14 14:06:56.832   503   520 I ActivityTaskManager: Displayed com.aborazan.salla/.MainActivity for user 0: +2s178ms
+12-14 14:06:57.132   503  4396 I ImeTracker: com.aborazan.salla:cf8bd62e: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-14 14:06:57.132   503  4396 I ImeTracker: com.aborazan.salla:cf8bd62e: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-14 14:06:57.328   503  1730 D CoreBackPreview: Window{f016b3b u0 Splash Screen com.aborazan.salla EXITING}: Setting back callback null
+12-14 14:06:57.391   503  1591 W InputManager-JNI: Input channel object 'f016b3b Splash Screen com.aborazan.salla (client)' was disposed without first being removed with the input manager!
+12-14 14:07:01.571   503  1591 D CoreBackPreview: Window{99f1ede u0 com.aborazan.salla/com.aborazan.salla.MainActivity}: Setting back callback null
+12-14 14:07:01.577   503  1591 W InputManager-JNI: Input channel object '99f1ede com.aborazan.salla/com.aborazan.salla.MainActivity (client)' was disposed without first being removed with the input manager!
+12-14 14:07:01.716   503  1274 I ActivityManager: Force stopping com.aborazan.salla appid=10141 user=0: from pid 4734
+12-14 14:07:01.717   503  1274 I ActivityManager: Killing 4649:com.aborazan.salla/u0a141 (adj 0): stop com.aborazan.salla due to from pid 4734
+12-14 14:07:01.717   503  1274 W ActivityTaskManager: Force removing ActivityRecord{3c2c1f u0 com.aborazan.salla/.MainActivity t24 f}}: app died, no saved state
+12-14 14:07:01.730   503  2681 I ImeTracker: com.aborazan.salla:46ccffe0: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_REMOVE_CLIENT
+12-14 14:07:01.731   503  2681 I ImeTracker: com.aborazan.salla:46ccffe0: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-14 14:07:01.778   503  2422 V ActivityManager: Got obituary of 4649:com.aborazan.salla
+12-14 14:07:01.793   994   994 D CarrierSvcBindHelper: onHandleForceStop: [com.aborazan.salla]
+12-14 14:07:01.819   503  2422 V SplashScreenExceptionList: SplashScreen checking exception for package com.aborazan.salla (target sdk:34) -> false
+12-14 14:07:01.849   503  2422 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.aborazan.salla/.MainActivity} with LAUNCH_SINGLE_TOP from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0
+12-14 14:07:01.875   503   531 I ActivityManager: Start proc 4744:com.aborazan.salla/u0a141 for next-top-activity {com.aborazan.salla/com.aborazan.salla.MainActivity}
+12-14 14:07:01.877   503  1730 D CoreBackPreview: Window{964f528 u0 Splash Screen com.aborazan.salla}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@d0eb3e6, mPriority=0, mIsAnimationCallback=false}
+12-14 14:07:02.179  4744  4744 W ziparchive: Unable to open '/data/app/~~C9xCZw0wNZ522ojJT55-dA==/com.aborazan.salla-2Oxci3H9C4U6EpXvxUmkQQ==/base.dm': No such file or directory
+12-14 14:07:02.179  4744  4744 W ziparchive: Unable to open '/data/app/~~C9xCZw0wNZ522ojJT55-dA==/com.aborazan.salla-2Oxci3H9C4U6EpXvxUmkQQ==/base.dm': No such file or directory
+12-14 14:07:02.184  4744  4744 D nativeloader: Configuring clns-6 for other apk /data/app/~~C9xCZw0wNZ522ojJT55-dA==/com.aborazan.salla-2Oxci3H9C4U6EpXvxUmkQQ==/base.apk. target_sdk_version=34, uses_libraries=, library_path=/data/app/~~C9xCZw0wNZ522ojJT55-dA==/com.aborazan.salla-2Oxci3H9C4U6EpXvxUmkQQ==/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.aborazan.salla
+12-14 14:07:02.191  4744  4744 V GraphicsEnvironment: ANGLE GameManagerService for com.aborazan.salla: false
+12-14 14:07:02.191  4744  4744 V GraphicsEnvironment: com.aborazan.salla is not listed in per-application setting
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{fd9e51 com.android.cts.priv.ctsshim/10119} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{5df46b6 com.android.uwb.resources/10121} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{efabac9 com.android.internal.display.cutout.emulation.corner/10035} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{620f5ce com.android.internal.display.cutout.emulation.double/10010} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{e60bfb7 com.android.healthconnect.controller/10125} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{8259324 com.android.health.connect.backuprestore/10126} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{66b3a85 com.android.internal.systemui.navbar.gestural_wide_back/10045} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{cacce8d com.android.virtualmachine.res/10133} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{935190b com.android.carrierconfig.auto_generated_rro_vendor__/10052} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{2bf33e8 com.android.systemui.emulation.pixel_3_xl/10018} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{aa9fa01 com.android.systemui.emulation.pixel_4_xl/10039} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{251f0a6 com.android.systemui.emulation.pixel_fold/10016} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{a911842 com.android.htmlviewer/10091} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{a37a053 com.android.quicksearchbox/10106} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{fbabd90 com.android.federatedcompute.services/10138} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{c1c7132 com.android.networkstack.tethering.emulator/10031} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{1459e83 com.android.internal.emulation.pixel_3a_xl/10006} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{d429800 com.android.internal.emulation.pixel_6_pro/10013} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{faae839 com.android.internal.emulation.pixel_7_pro/10040} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{39c6e7e com.android.internal.emulation.pixel_8_pro/10029} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{6b99fdf com.android.internal.emulation.pixel_3a/10047} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{139342c com.android.internal.emulation.pixel_4a/10000} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{948cef5 com.android.internal.emulation.pixel_6a/10044} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{98cf48a com.android.internal.emulation.pixel_7a/10025} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{5a4c689 com.android.safetycenter.resources/10134} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{29c768e com.android.simappdialog/10077} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{891eeaf com.android.connectivity.resources/10122} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{d4dcf56 com.android.internal.display.cutout.emulation.hole/10019} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{1d1abd7 com.android.internal.display.cutout.emulation.tall/10038} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{73622bc com.android.modulemetadata/10097} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{48e7ad com.android.internal.systemui.navbar.threebutton/10037} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{a0a4245 com.android.wifi.dialog/10131} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{ced6d9a com.android.contacts/10095} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{798c6cb com.android.camera2/10103} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{4a0aea8 com.android.launcher3/10112} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{2ff732e com.android.systemui.auto_generated_rro_vendor__/10056} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{f703ecf com.android.internal.systemui.navbar.twobutton/10030} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{b91bdc1 com.android.settings.intelligence/10093} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{924c966 com.android.calendar/10099} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{a93943a com.android.internal.systemui.navbar.gestural_extra_wide_back/10012} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{6dbf8eb com.android.systemui.emulation.pixel_3/10048} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{242c648 com.android.systemui.emulation.pixel_4/10049} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{2888ce1 com.android.systemui.emulation.pixel_5/10046} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{616ba06 com.android.systemui.emulation.pixel_6/10008} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{aff38c7 com.android.systemui.emulation.pixel_7/10036} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{2e1fef4 com.android.systemui.emulation.pixel_8/10043} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{4eb04a7 com.android.printspooler/10078} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{3a60d54 com.android.dreams.basic/10087} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{8bb74fd com.android.rkpdapp/10136} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{69a1660 com.android.internal.emulation.pixel_3/10011} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{acf719 com.android.internal.emulation.pixel_4/10022} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{34503de com.android.internal.emulation.pixel_5/10009} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{74479bf com.android.internal.emulation.pixel_6/10017} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{dfa388c com.android.internal.emulation.pixel_7/10003} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{90cebd5 com.android.internal.emulation.pixel_8/10001} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{e2415f2 com.android.musicfx/10074} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{6d0f2db com.android.providers.settings.auto_generated_rro_vendor__/10051} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{f394443 com.android.printservice.recommendation/10081} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{d00aac0 com.android.dialer/10096} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{dcf63f9 com.android.gallery3d/10107} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{d599f3e com.android.wifi.resources/10130} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{67d0d24 com.android.theme.font.notoserifsource/10034} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{b17c08d com.android.internal.display.cutout.emulation.waterfall/10042} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{5a1e19f com.android.nearby.halfsheet/10123} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{8a5b2ec com.android.inputmethod.latin/10109} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{50fd790 com.android.internal.systemui.navbar.transparent/10033} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{1d7d3c8 org.chromium.webview_shell/10101} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{828208e com.android.systemui.emulation.pixel_3a_xl/10028} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{ed550af com.android.systemui.emulation.pixel_6_pro/10050} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{5c2dcbc com.android.systemui.emulation.pixel_7_pro/10020} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{8a17445 com.android.systemui.emulation.pixel_8_pro/10023} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{ecc714a com.android.dreams.phototable/10098} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{ccf8bb com.android.providers.partnerbookmarks/10084} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{6b111d8 com.android.wallpaper.livepicker/10068} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{1e49931 com.android.cellbroadcastreceiver.module/10128} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{b3bb366 com.android.phone.auto_generated_rro_vendor__/10054} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{1e85816 com.android.apps.tag/10073} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{1c86597 com.android.imsserviceentitlement/10094} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{8c6e6fd com.android.internal.emulation.pixel_2_xl/10041} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{bbf9ff2 com.android.internal.emulation.pixel_3_xl/10007} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{a7f0643 com.android.internal.emulation.pixel_4_xl/10002} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{6d044c0 com.android.internal.emulation.pixel_fold/10032} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{b117384 com.android.bookmarkprovider/10090} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{a23c93e com.android.systemui.emulation.pixel_3a/10024} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{c81c39f com.android.systemui.emulation.pixel_4a/10021} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{8d4ecec com.android.systemui.emulation.pixel_6a/10027} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{d60f8b5 com.android.systemui.emulation.pixel_7a/10015} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{e60ce76 com.android.cts.ctsshim/10120} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{f0f3b4a com.android.connectivity.resources.goldfish.overlay/10055} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{3b8976d com.android.music/10102} BLOCKED
+12-14 14:07:02.805   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{f09dfa2 com.android.hotspot2.osulogin/10132} BLOCKED
+12-14 14:07:02.806   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{f756b31 com.android.internal.systemui.navbar.gestural/10014} BLOCKED
+12-14 14:07:02.806   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{2a3c433 com.android.deskclock/10105} BLOCKED
+12-14 14:07:02.806   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{7f443f0 com.android.bluetoothmidiservice/10088} BLOCKED
+12-14 14:07:02.806   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{b543d69 com.android.wallpaperpicker/10100} BLOCKED
+12-14 14:07:02.806   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{5ca53ee com.android.captiveportallogin/10080} BLOCKED
+12-14 14:07:02.806   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{79be9a2 com.android.internal.systemui.navbar.gestural_narrow_back/10005} BLOCKED
+12-14 14:07:02.806   503  1274 I AppsFilter: interaction: PackageSetting{f4eeca com.aborazan.salla/10141} -> PackageSetting{3de0633 android.auto_generated_rro_vendor__/10053} BLOCKED
+12-14 14:07:02.837  4744  4785 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.aborazan.salla/app_webview/variations_seed_new"
+12-14 14:07:02.838  4744  4785 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.aborazan.salla/app_webview/variations_seed"
+12-14 14:07:02.985   503  4466 W InputManager-JNI: Input channel object 'c4af09c com.aborazan.salla/com.aborazan.salla.MainActivity (client)' was disposed without first being removed with the input manager!
+12-14 14:07:03.015   503   520 V WindowManager:     info={id=39 t=CHANGE f=0x0 trk=0 r=[0@Point(0, 0)] c=[{null m=CHANGE f=TRANSLUCENT|FLAG_IS_SYSTEM_WINDOW p=WCT{RemoteToken{32caf45 Display{#0 state=ON size=1600x2560 ROTATION_0}}} leash=Surface(name=WindowToken{3b83e2c type=2000 android.os.BinderProxy@a1de87e})/@0xd70ff91 sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1600, 2560) d=0},{WCT{RemoteToken{cb422f7 Task{5d7bb09 #25 type=standard A=10141:com.aborazan.salla}}} m=OPEN f=MOVE_TO_TOP p=WCT{RemoteToken{d645564 DefaultTaskDisplayArea@162093416}} leash=Surface(name=Task=25)/@0x26f95b8 sb=Rect(0, 0 - 1600, 2560) eb=Rect(0, 0 - 1600, 2560) d=0},{WCT{RemoteToken{d645564 DefaultTaskDisplayArea@162093416}} m=CHANGE f=NONE p=WCT{RemoteToken{32caf45 Display{#0 state=ON size=1600x2560 ROTATION_0}}} leash=Surface(name=DefaultTaskDisplayArea)/@0xd60f46b sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1600, 2560) d=0},{WCT{RemoteToken{32caf45 Display{#0 state=ON size=1600x2560 ROTATION_0}}} m=CHANGE f=IS_DISPLAY leash=Surface(name=WindowedMagnification:0:31)/@0xd19651c sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1600, 2560) d=0}]}
+12-14 14:07:03.472   503   903 D CoreBackPreview: Window{5285018 u0 com.aborazan.salla/com.aborazan.salla.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@c36056, mPriority=0, mIsAnimationCallback=false}
+12-14 14:07:03.810  1036  1092 I Launcher.IconCache: Database bulk icon loading failed, using fallback bulk icon loading for: ComponentInfo{com.aborazan.salla/com.aborazan.salla.MainActivity}
+12-14 14:07:04.632   503  1644 I WindowManager: finishDrawing of relaunch: Window{5285018 u0 com.aborazan.salla/com.aborazan.salla.MainActivity} 2226ms
+12-14 14:07:04.642   503   520 W ziparchive: Unable to open '/data/app/~~C9xCZw0wNZ522ojJT55-dA==/com.aborazan.salla-2Oxci3H9C4U6EpXvxUmkQQ==/base.dm': No such file or directory
+12-14 14:07:04.642   503   520 I ActivityTaskManager: Displayed com.aborazan.salla/.MainActivity for user 0: +2s820ms
+12-14 14:07:05.051   503  1644 I ImeTracker: com.aborazan.salla:ffbf6082: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-14 14:07:05.051   503  1644 I ImeTracker: com.aborazan.salla:ffbf6082: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-14 14:07:05.088   503   903 D CoreBackPreview: Window{964f528 u0 Splash Screen com.aborazan.salla EXITING}: Setting back callback null
+12-14 14:07:05.088   503  4466 W InputManager-JNI: Input channel object '964f528 Splash Screen com.aborazan.salla (client)' was disposed without first being removed with the input manager!
+12-14 14:07:09.494   503  1507 D CoreBackPreview: Window{5285018 u0 com.aborazan.salla/com.aborazan.salla.MainActivity}: Setting back callback null
+12-14 14:07:09.498   503  2422 W InputManager-JNI: Input channel object '5285018 com.aborazan.salla/com.aborazan.salla.MainActivity (client)' was disposed without first being removed with the input manager!

@@ -1,0 +1,115 @@
+===== after the read
+  * Task{ec88b1e #12 type=standard A=10141:com.aborazan.salla U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
+    topResumedActivity=ActivityRecord{5f91359 u0 com.aborazan.salla/.CouponsActivity t12}
+    * Hist  #0: ActivityRecord{5f91359 u0 com.aborazan.salla/.CouponsActivity t12}
+  * Task{a7d1396 #11 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+    * Hist  #0: ActivityRecord{8288973 u0 com.aborazan.salla/.SallaWebActivity t11}
+      * Task{ec88b1e #12 type=standard A=10141:com.aborazan.salla U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
+      * Task{a7d1396 #11 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+===== deleting
+  * Task{ec88b1e #12 type=standard A=10141:com.aborazan.salla U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
+    topResumedActivity=ActivityRecord{7aa4bd3 u0 com.aborazan.salla/.SallaWebActivity t12}
+    * Hist  #0: ActivityRecord{7aa4bd3 u0 com.aborazan.salla/.SallaWebActivity t12}
+  * Task{a7d1396 #11 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+    * Hist  #0: ActivityRecord{8288973 u0 com.aborazan.salla/.SallaWebActivity t11}
+      * Task{ec88b1e #12 type=standard A=10141:com.aborazan.salla U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
+      * Task{a7d1396 #11 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+===== the report
+  * Task{265871d #13 type=standard A=10141:com.aborazan.salla U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
+    topResumedActivity=ActivityRecord{b8293f4 u0 com.aborazan.salla/.ResultActivity t13}
+    * Hist  #0: ActivityRecord{b8293f4 u0 com.aborazan.salla/.ResultActivity t13}
+  * Task{ec88b1e #12 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+    * Hist  #0: ActivityRecord{7aa4bd3 u0 com.aborazan.salla/.SallaWebActivity t12}
+  * Task{a7d1396 #11 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+    * Hist  #0: ActivityRecord{8288973 u0 com.aborazan.salla/.SallaWebActivity t11}
+      * Task{265871d #13 type=standard A=10141:com.aborazan.salla U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
+      * Task{ec88b1e #12 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+      * Task{a7d1396 #11 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+===== Back pressed while deleting
+  * Task{de7ca25 #14 type=standard A=10141:com.aborazan.salla U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
+    topResumedActivity=ActivityRecord{7c1f4c4 u0 com.aborazan.salla/.SallaWebActivity t14}
+    * Hist  #0: ActivityRecord{7c1f4c4 u0 com.aborazan.salla/.SallaWebActivity t14}
+  * Task{265871d #13 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+    * Hist  #0: ActivityRecord{b8293f4 u0 com.aborazan.salla/.ResultActivity t13}
+  * Task{ec88b1e #12 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+    * Hist  #0: ActivityRecord{7aa4bd3 u0 com.aborazan.salla/.SallaWebActivity t12}
+  * Task{a7d1396 #11 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+    * Hist  #0: ActivityRecord{8288973 u0 com.aborazan.salla/.SallaWebActivity t11}
+      * Task{de7ca25 #14 type=standard A=10141:com.aborazan.salla U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
+      * Task{265871d #13 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+      * Task{ec88b1e #12 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+      * Task{a7d1396 #11 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+===== after the job that had Back pressed
+  * Task{92490bd #15 type=standard A=10141:com.aborazan.salla U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
+    topResumedActivity=ActivityRecord{7574014 u0 com.aborazan.salla/.ResultActivity t15}
+    * Hist  #0: ActivityRecord{7574014 u0 com.aborazan.salla/.ResultActivity t15}
+  * Task{de7ca25 #14 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+    * Hist  #0: ActivityRecord{7c1f4c4 u0 com.aborazan.salla/.SallaWebActivity t14}
+  * Task{265871d #13 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+    * Hist  #0: ActivityRecord{b8293f4 u0 com.aborazan.salla/.ResultActivity t13}
+  * Task{ec88b1e #12 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+    * Hist  #0: ActivityRecord{7aa4bd3 u0 com.aborazan.salla/.SallaWebActivity t12}
+  * Task{a7d1396 #11 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+    * Hist  #0: ActivityRecord{8288973 u0 com.aborazan.salla/.SallaWebActivity t11}
+      * Task{92490bd #15 type=standard A=10141:com.aborazan.salla U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
+      * Task{de7ca25 #14 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+      * Task{265871d #13 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+      * Task{ec88b1e #12 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+      * Task{a7d1396 #11 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+===== a new coupon
+  * Task{282599f #17 type=standard A=10141:com.aborazan.salla U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
+    topResumedActivity=ActivityRecord{810f73e u0 com.aborazan.salla/.ResultActivity t17}
+    * Hist  #0: ActivityRecord{810f73e u0 com.aborazan.salla/.ResultActivity t17}
+  * Task{8b2aa1b #16 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=2}
+    * Hist  #1: ActivityRecord{77c60c9 u0 com.aborazan.salla/.SallaWebActivity t16}
+    * Hist  #0: ActivityRecord{49e8c2a u0 com.aborazan.salla/.CouponsActivity t16}
+  * Task{92490bd #15 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=2}
+    * Hist  #1: ActivityRecord{2bc0c09 u0 com.aborazan.salla/.SallaWebActivity t15}
+    * Hist  #0: ActivityRecord{7574014 u0 com.aborazan.salla/.ResultActivity t15}
+  * Task{de7ca25 #14 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+    * Hist  #0: ActivityRecord{7c1f4c4 u0 com.aborazan.salla/.SallaWebActivity t14}
+  * Task{265871d #13 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+    * Hist  #0: ActivityRecord{b8293f4 u0 com.aborazan.salla/.ResultActivity t13}
+  * Task{ec88b1e #12 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+    * Hist  #0: ActivityRecord{7aa4bd3 u0 com.aborazan.salla/.SallaWebActivity t12}
+  * Task{a7d1396 #11 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+    * Hist  #0: ActivityRecord{8288973 u0 com.aborazan.salla/.SallaWebActivity t11}
+      * Task{282599f #17 type=standard A=10141:com.aborazan.salla U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
+      * Task{8b2aa1b #16 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=2}
+      * Task{92490bd #15 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=2}
+      * Task{de7ca25 #14 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+      * Task{265871d #13 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+      * Task{ec88b1e #12 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+      * Task{a7d1396 #11 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+===== a customer's coupon
+    topResumedActivity=ActivityRecord{95ae68 u0 org.chromium.webview_shell/.WebViewBrowserActivity t20}
+  * Task{dbd6c69 #19 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+    * Hist  #0: ActivityRecord{98cef0 u0 com.aborazan.salla/.ResultActivity t19}
+  * Task{d9be9b9 #18 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=2}
+    * Hist  #1: ActivityRecord{38d7230 u0 com.aborazan.salla/.SallaWebActivity t18}
+    * Hist  #0: ActivityRecord{f38af80 u0 com.aborazan.salla/.CouponsActivity t18}
+  * Task{282599f #17 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+    * Hist  #0: ActivityRecord{810f73e u0 com.aborazan.salla/.ResultActivity t17}
+  * Task{8b2aa1b #16 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=2}
+    * Hist  #1: ActivityRecord{77c60c9 u0 com.aborazan.salla/.SallaWebActivity t16}
+    * Hist  #0: ActivityRecord{49e8c2a u0 com.aborazan.salla/.CouponsActivity t16}
+  * Task{92490bd #15 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=2}
+    * Hist  #1: ActivityRecord{2bc0c09 u0 com.aborazan.salla/.SallaWebActivity t15}
+    * Hist  #0: ActivityRecord{7574014 u0 com.aborazan.salla/.ResultActivity t15}
+  * Task{de7ca25 #14 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+    * Hist  #0: ActivityRecord{7c1f4c4 u0 com.aborazan.salla/.SallaWebActivity t14}
+  * Task{265871d #13 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+    * Hist  #0: ActivityRecord{b8293f4 u0 com.aborazan.salla/.ResultActivity t13}
+  * Task{ec88b1e #12 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+    * Hist  #0: ActivityRecord{7aa4bd3 u0 com.aborazan.salla/.SallaWebActivity t12}
+  * Task{a7d1396 #11 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+    * Hist  #0: ActivityRecord{8288973 u0 com.aborazan.salla/.SallaWebActivity t11}
+      * Task{dbd6c69 #19 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+      * Task{d9be9b9 #18 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=2}
+      * Task{282599f #17 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+      * Task{8b2aa1b #16 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=2}
+      * Task{92490bd #15 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=2}
+      * Task{de7ca25 #14 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+      * Task{265871d #13 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+      * Task{ec88b1e #12 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+      * Task{a7d1396 #11 type=standard A=10141:com.aborazan.salla U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
