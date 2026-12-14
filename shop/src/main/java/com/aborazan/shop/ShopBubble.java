@@ -1904,7 +1904,9 @@ public class ShopBubble extends AccessibilityService {
     private static final int C_OFF = 0, C_NAV = 1, C_PICK = 2, C_FORM = 3, C_SAVE = 4;
     private int cStage, cTries, cPhotos, cPicked, cDone, cFillTries, cSaveTries, cOk, cSame, cAddTries, cOkTaps;
     private long cUntil;
-    private boolean cImages, cMenuTried, cRecentTapped, cGalleryTapped, cManual, cFresh, cLeftForm;
+    private boolean cImages, cMenuTried, cCatTapped, cGalleryTapped, cManual, cFresh, cLeftForm;
+    private int cFolder, cFolderTries;
+    private int[] cOrder = new int[0];
     private String cLast = "";
     private final ArrayList<String> cQueue = new ArrayList<>(), cMissed = new ArrayList<>();
 
@@ -1919,7 +1921,7 @@ public class ShopBubble extends AccessibilityService {
     /** The picker's «all the newest» folder, when it opens on a list of folders. */
     private static final String[] W_RECENT = {"Recent", "Recents", "All media", "All photos", "All", "Camera roll",
             "الأحدث", "الحديثة", "حديثة", "الأخيرة", "كل الوسائط", "جميع الوسائط", "كل الصور", "جميع الصور", "الكل"};
-    private static final String[] W_DONE = {"Done", "OK", "Next", "Add", "Select", "Send", "Confirm", "تم", "موافق", "التالي", "إضافة", "تحديد", "إرسال", "تأكيد"};
+    private static final String[] W_DONE = {"Confirm selection", "تأكيد التحديد", "تأكيد الاختيار", "Done", "OK", "Next", "Add", "Select", "Send", "Confirm", "تم", "موافق", "التالي", "إضافة", "تحديد", "إرسال", "تأكيد"};
     private static final String[] W_SAVE = {"Save", "حفظ", "احفظ"};
     private static final String[] W_OK = {"OK", "Got it", "Done", "حسنًا", "حسناً", "موافق", "فهمت", "تم"};
 
@@ -1960,7 +1962,7 @@ public class ShopBubble extends AccessibilityService {
         if (e == null) { cQueue.remove(0); catNext(); return; }
         cStage = C_NAV;
         cTries = 0; cPicked = 0; cDone = 0; cFillTries = 0; cSaveTries = 0; cSame = 0; cAddTries = 0; cOkTaps = 0; cPhotos = 0;
-        cImages = false; cMenuTried = false; cRecentTapped = false; cGalleryTapped = false; cManual = false; cLeftForm = false; cLast = "";
+        cImages = false; cMenuTried = false; cCatTapped = false; cGalleryTapped = false; cFolder = 0; cFolderTries = 0; cOrder = new int[0]; cManual = false; cLeftForm = false; cLast = "";
         cUntil = System.currentTimeMillis() + 150_000;
         paintBubble();
         Journal.w(this, "🛒 «" + e.title + "»");
@@ -2013,6 +2015,16 @@ public class ShopBubble extends AccessibilityService {
             return;
         }
         AccessibilityNodeInfo n;
+        if (cCatTapped && (n = catWord(W_ADD_ITEM, false)) == null) { // in the catalog: «Add new item» comes when it has loaded
+            if (++cTries > 7) { catMiss("فتحت الكتالوج وما طلع «Add new item» — على الشاشة: " + dump()); return; }
+            if (cTries == 4) {
+                AccessibilityNodeInfo sc = null;
+                for (AccessibilityNodeInfo r : waRoots()) { sc = biggestScrollable(r); if (sc != null) break; }
+                if (sc != null) sc.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
+            }
+            catLater(1200);
+            return;
+        }
         if ((n = catWord(W_ADD_ITEM, false)) == null && (n = catWord(W_CATALOG, false)) == null && (n = catWord(W_TOOLS, false)) == null
                 && (!cMenuTried || (n = catWord(W_SETTINGS, false)) == null)) {
             n = null;
@@ -2028,6 +2040,7 @@ public class ShopBubble extends AccessibilityService {
         cLast = label;
         if (cSame >= 3) { catMiss("ضغطت «" + label + "» 3 مرات وما تغيّر شي — على الشاشة: " + dump()); return; }
         Journal.w(this, "👆 أضغط «" + label + "»");
+        for (String w : W_CATALOG) if (w.equalsIgnoreCase(label)) { cCatTapped = true; cTries = 0; }
         tap(n);
         catLater(1700);
     }
@@ -2135,23 +2148,63 @@ public class ShopBubble extends AccessibilityService {
                 catLater(1600);
                 return;
             }
-            ArrayList<AccessibilityNodeInfo> cells = pickCells();
-            if (cells.isEmpty() && !cRecentTapped && (n = catWord(W_RECENT, true)) != null) { // opened on a list of folders
-                cRecentTapped = true;
-                Journal.w(this, "📂 أفتح «" + labelOf(n) + "»");
+            // only the folder «متجري» is used: it holds this ad's files and nothing else
+            if (cFolder == 0) {
+                AccessibilityNodeInfo title = byIdAny("title");
+                if (title != null && title.getText() != null && Album.NAME.equals(title.getText().toString().trim())) { cFolder = 2; catLater(300); return; }
+                AccessibilityNodeInfo sp = byIdAny("gallery_spinner");
+                if (sp == null) sp = catWord(new String[]{"Select folder", "اختيار مجلد", "اختر مجلدًا", "تحديد مجلد"}, true);
+                if (sp == null) sp = title;
+                if (sp == null) {
+                    if (form && ++cTries > 3) { cStage = C_FORM; cTries = 0; catLater(500); return; } // the picker didn't open: try the button again
+                    if (++cTries > 6) { Journal.w(this, "⚠️ ما لقيت زر المجلدات — " + dumpOf(otherRoots())); manualPick(false); return; }
+                    catLater(1200);
+                    return;
+                }
+                Journal.w(this, "📂 أفتح قائمة المجلدات");
+                tap(sp);
+                cFolder = 1; cTries = 0;
+                catLater(1400);
+                return;
+            }
+            if (cFolder == 1) {
+                n = catWord(new String[]{Album.NAME}, true);
+                if (n == null) {
+                    if (++cFolderTries > 4) { Journal.w(this, "⚠️ ما لقيت مجلد «" + Album.NAME + "» — " + dumpOf(otherRoots())); manualPick(false); return; }
+                    if (cFolderTries == 2) { // the list may need scrolling
+                        for (AccessibilityNodeInfo r : otherRoots()) { AccessibilityNodeInfo sc = biggestScrollable(r); if (sc != null) { sc.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD); break; } }
+                    }
+                    catLater(1200);
+                    return;
+                }
+                Journal.w(this, "📂 أفتح مجلد «" + Album.NAME + "»");
                 tap(n);
+                cFolder = 2; cTries = 0;
                 catLater(1600);
                 return;
             }
-            if (cells.isEmpty()) {
-                if (form && ++cTries > 3) { cStage = C_FORM; cTries = 0; catLater(500); return; } // the picker didn't open: try the button again
-                if (!form && ++cTries > 6) { Journal.w(this, "⚠️ ما عرفت شاشة الصور — " + dumpOf(otherRoots())); manualPick(false); return; }
+            ArrayList<AccessibilityNodeInfo> cells = mediaCells();
+            if (cells.size() != cPhotos) {
+                if (++cTries > 3) {
+                    Journal.w(this, "⚠️ في مجلد «" + Album.NAME + "» " + cells.size() + " ملف، وأنا حافظ " + cPhotos + " — ما أختار شي لحالي");
+                    manualPick(false);
+                    return;
+                }
                 catLater(1200);
                 return;
             }
-            AccessibilityNodeInfo first = cells.get(0);
+            // the cover (a photo) first, then the video, then the other photos
+            ArrayList<Integer> ph = new ArrayList<>(), vd = new ArrayList<>();
+            for (int i = 0; i < cells.size(); i++) (isVideoCell(cells.get(i)) ? vd : ph).add(i);
+            ArrayList<Integer> order = new ArrayList<>();
+            if (!ph.isEmpty()) order.add(ph.remove(0));
+            order.addAll(vd);
+            order.addAll(ph);
+            cOrder = new int[order.size()];
+            for (int i = 0; i < cOrder.length; i++) cOrder[i] = order.get(i);
+            AccessibilityNodeInfo first = cells.get(cOrder[0]);
             boolean wa = first.getPackageName() != null && first.getPackageName().toString().startsWith("com.whatsapp");
-            Journal.w(this, "📷 " + cells.size() + " صورة على الشاشة — أختار أول " + cPhotos + (wa && cPhotos > 1 ? " (أول وحدة بضغطة مطوّلة)" : ""));
+            Journal.w(this, "📷 في مجلد «" + Album.NAME + "» " + cells.size() + " ملف (" + (cells.size() - vd.size()) + " صورة، " + vd.size() + " فيديو) — أختارهم بالترتيب");
             if (wa && cPhotos > 1) longPress(first); else tap(first);
             cPicked = 1; cTries = 0;
             catLater(1400);
@@ -2159,19 +2212,20 @@ public class ShopBubble extends AccessibilityService {
         }
         if (cPicked < cPhotos) {
             if (!picked()) {
-                if (++cTries > 2) { Journal.w(this, "⚠️ ما بان إن الصورة انختارت — " + dumpOf(otherRoots())); manualPick(false); return; }
+                if (++cTries > 2) { Journal.w(this, "⚠️ ما بان إن الملف انختار — " + dumpOf(otherRoots())); manualPick(false); return; }
                 catLater(1000);
                 return;
             }
-            ArrayList<AccessibilityNodeInfo> cells = pickCells();
-            if (cells.size() <= cPicked) { Journal.w(this, "⚠️ الصور اللي على الشاشة أقل من " + cPhotos); manualPick(false); return; }
-            tap(cells.get(cPicked));
+            ArrayList<AccessibilityNodeInfo> cells = mediaCells();
+            if (cells.size() != cPhotos) { Journal.w(this, "⚠️ تغيّرت الملفات في المجلد"); manualPick(false); return; }
+            Journal.w(this, "📷 أختار " + (isVideoCell(cells.get(cOrder[cPicked])) ? "الفيديو" : "صورة") + " (" + (cPicked + 1) + " من " + cPhotos + ")");
+            tap(cells.get(cOrder[cPicked]));
             cPicked++;
             cTries = 0;
             catLater(900 + rnd.nextInt(400));
             return;
         }
-        if (cDone < 3 && (n = catWord(W_DONE, true)) != null) {
+        if (cDone < 3 && ((n = byIdAny("gallery_done_btn")) != null || (n = catWord(W_DONE, true)) != null)) {
             cDone++;
             Journal.w(this, "✔️ أضغط «" + labelOf(n) + "»");
             tap(n);
@@ -2182,12 +2236,49 @@ public class ShopBubble extends AccessibilityService {
         catLater(1200);
     }
 
+    /** A visible view by its id (the part after «:id/»), in any window but متجري's. */
+    private AccessibilityNodeInfo byIdAny(String id) {
+        for (AccessibilityNodeInfo r : otherRoots()) {
+            if (r.getPackageName() == null) continue;
+            List<AccessibilityNodeInfo> l = r.findAccessibilityNodeInfosByViewId(r.getPackageName() + ":id/" + id);
+            if (l != null) for (AccessibilityNodeInfo x : l) if (x.isVisibleToUser()) return x;
+        }
+        return null;
+    }
+
+    /** The picker's files on screen, in its order: WhatsApp's own cells by id, else any square cells. */
+    private ArrayList<AccessibilityNodeInfo> mediaCells() {
+        ArrayList<AccessibilityNodeInfo> out = new ArrayList<>();
+        for (AccessibilityNodeInfo r : otherRoots()) {
+            if (r.getPackageName() == null) continue;
+            List<AccessibilityNodeInfo> l = r.findAccessibilityNodeInfosByViewId(r.getPackageName() + ":id/media_item_view");
+            if (l != null) for (AccessibilityNodeInfo x : l) if (x.isVisibleToUser()) out.add(x);
+            if (!out.isEmpty()) return out;
+        }
+        return pickCells();
+    }
+
+    private static boolean isVideoCell(AccessibilityNodeInfo cell) {
+        ArrayList<AccessibilityNodeInfo> st = new ArrayList<>();
+        st.add(cell);
+        int guard = 0;
+        while (!st.isEmpty() && guard++ < 60) {
+            AccessibilityNodeInfo x = st.remove(st.size() - 1);
+            if (x == null) continue;
+            for (int i = 0; i < x.getChildCount(); i++) st.add(x.getChild(i));
+            CharSequence d = x.getContentDescription(), t = x.getText();
+            String all = ((d == null ? "" : d) + " " + (t == null ? "" : t)).toLowerCase();
+            if (all.contains("video") || all.contains("فيديو") || all.matches("(?s).*\\b\\d{1,2}:\\d{2}\\b.*")) return true;
+        }
+        return false;
+    }
+
     /** When the picker can't be read: you pick the photos, the bubble waits and goes on. */
     private void manualPick(boolean openIt) {
         cManual = true;
         Journal.w(this, "🙋 طلبت منك تختار الصور");
-        toast((openIt ? "📷 اضغط إضافة الصور، و" : "📷 ") + "اختر أحدث " + cPhotos + (cPhotos == 1 ? " ملف" : " ملفات")
-                + " في معرضك بالترتيب واضغط تم — وأنا أكمل");
+        toast((openIt ? "📷 اضغط إضافة الصور، و" : "📷 ") + "افتح مجلد «" + Album.NAME + "» واختر الغلاف، بعدين الفيديو، بعدين الصور ("
+                + cPhotos + (cPhotos == 1 ? " ملف" : " ملفات") + ") واضغط ✓ — وأنا أكمل");
         cUntil = Math.max(cUntil, System.currentTimeMillis() + 120_000);
         paintBubble();
         catLater(1500);
