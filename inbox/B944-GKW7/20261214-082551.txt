@@ -1,0 +1,6 @@
+#استكشاف: marketing/coupons
+#انتظر: 3
+#اضغط: text:كوبون جديد
+#انتظر: 3
+#شكل: [role=dialog], s-modal, form, .s-drawer, [data-vaul-drawer]
+#حد: 300
