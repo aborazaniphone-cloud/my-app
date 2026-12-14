@@ -1,0 +1,84 @@
+🔭 استكشاف «marketing/coupons» — أمر 20261214-082551 — نسخة 17.77 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/marketing/coupons
+العنوان: سلة | breadcrumb./marketing | breadcrumb./marketing/coupons — عناصر: 639 — نص: 760 حرف — ارتفاع: 3223 — شاشة: 369x634
+أول الصفحة: التسويق كوبون جديد الكوبونات متاحة في باقتك استخدم الكوبونات كأداة تحفيز تشجّع العملاء المترددين على إتمام الشراء وارفع نسبة التحويل في متجرك. اعرف أكثر الكل مفعل معطل منتهي الصلاحية مجدول مكتمل الاستخدام كوبونات الخصم AMANI100 بدون وصف الخصم 100 تاريخ البداية - تاريخ الانتهاء بدون تاريخ انتهاء حالة الكوبون مفعل SARAHSTH11 بدون وصف الخصم 11% تاريخ البداية - تاريخ الانتهاء بدون تاريخ انتهاء حالة الكوبون مفعل NEWW5 بدون وصف الخصم 7% تاريخ البداية - تاريخ الانتهاء بدون تاريخ انتهاء حالة الكوبون مفعل DOJE20 كسرة عودة-13-06-2026-4-46pm الخصم 18% تاريخ البداية - تاريخ الانتهاء بدون تاريخ انتهاء حالة الكوبون مفعل BB200 كسرة عودة-09-06-2026-11-34am الخصم 200 تاريخ البداية - تاريخ الانتهاء بدون تاريخ
+
+===== 1) wait: 3 =====
+انتظرت
+
+===== 2) click: text:كوبون جديد =====
+ضغطت: 👁 s-button#sub-nav-dropdown-0.s-btn.s-btn--white.default.lg @15,15 126x45 «كوبون جديد» ico=hgi-stroke.hgi-add-01
+بعدها — URL نفسه
+ظهر 31 عنصر جديد في 2 صندوق
+--- صندوق جديد 1: 👁 div.drawer__overlay.bg-gray/80.dark:bg-white-300/80 @0,0 369x634 «»
+<div class="drawer__overlay bg-gray/80 dark:bg-white-300/80 " data-aria-hidden="true" aria-hidden="true">
+--- صندوق جديد 2: 👁 div#radix-:rg:.drawer.fixed.main-actions-drawer.drawer--sheet{dialog} @0,369 369x265 «كوبون جديد كوبون خصم اختر كوبون جاهز أو خصِّصه حسب هدفك مجموعة كوبونات» ico=leading-none.hgi-stroke.hgi-cancel-01
+<div role="dialog" id="radix-:rg:" data-state="open" data-vaul-drawer-direction="bottom" data-vaul-drawer data-vaul-delayed-snap-points="false" data-vaul-snap-points="false" data-vaul-custom-container="false" data-vaul-animate="true" class="drawer fixed main-actions-drawer drawer--sheet bottom-0 end-0 lg:max-w-lg" aria-labelledby="radix-:rf:" aria-describedby="radix-:r10:">
+ <h2 id="radix-:rf:" ∅>
+ <p id="radix-:r10:" ∅>
+ <header class="drawer__header">
+  <div data-vaul-drawer-visible="true" data-vaul-handle aria-hidden="true" class="cursor-pointer">
+   <span data-vaul-handle-hitarea aria-hidden="true">
+  <div class="flex flex-col gap-1">
+   <h2 id="radix-:rf:" class="drawer__header__title">
+    "كوبون جديد"
+  <s-button class="w-10 !h-10 s-btn s-btn--white default md outlined rtl h-auto hydrated">
+   #shadow
+    <button class="s-btn__wrapper h-full" role="button" type="button">
+     <span class="s-btn__label text-center">
+      <slot ∅>
+   <s-icon class="hydrated">
+    #shadow
+     <i class="leading-none hgi-stroke hgi-cancel-01">
+ <main class="drawer__slot scrollable scrollable--y ">
+  <s-list-item id="sub-nav-dropdown-0-action-0" class="gap-4 clickable hydrated" role="listitem">
+   #shadow
+    <slot name="start" ∅>
+    <div class="item-inner">
+     <slot ∅>
+    <slot name="end" ∅>
+   <i slot="start" class="text-primary/75 text-2xl font-normal leading-none pt-1 hgi hgi-stroke hgi-coupon-percent">
+   <div class="flex flex-col gap-1">
+    <h4 class="text-primary font-medium text-base">
+     "كوبون خصم"
+    <small class="text-xs text-dark-100">
+     "اختر كوبون جاهز أو خصِّصه حسب هدفك"
+  <s-list-item id="sub-nav-dropdown-0-action-1" class="gap-4 clickable hydrated" role="listitem">
+   #shadow
+    <slot name="start" ∅>
+    <div class="item-inner">
+     <slot ∅>
+    <slot name="end" ∅>
+   <i slot="start" class="text-primary/75 text-2xl font-normal leading-none pt-1 hgi hgi-stroke hgi-coupon-01">
+   <div class="flex flex-col gap-1">
+    <h4 class="text-primary font-medium text-base">
+     "مجموعة كوبونات"
+    <small class="text-xs text-dark-100">
+     "صدِّر أو استورد الكوبونات بضغطة زر"
+  <s-list-item id="sub-nav-dropdown-0-action-2" class="gap-4 clickable hydrated" role="listitem">
+   #shadow
+    <slot name="start" ∅>
+    <div class="item-inner">
+     <slot ∅>
+    <slot name="end" ∅>
+   <i slot="start" class="text-primary/75 text-2xl font-normal leading-none pt-1 sicon-light sicon-light-mahally">
+   <div class="flex flex-col gap-1">
+    <h4 class="text-primary font-medium text-base">
+     "كوبون محلي"
+    <small class="text-xs text-dark-100">
+     "أنشئ كوبونات لعملائك في تطبيق محلي"
+
+===== 3) wait: 3 =====
+انتظرت
+
+===== 4) outline: [role=dialog], s-modal, form, .s-drawer, [data-vaul-drawer] =====
+∅ s-modal-head.hydrated @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ s-button.s-btn.s-btn--transparent.default.sm @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @0,0 0x0 «» ⊂
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ i.leading-none.hgi-stroke.hgi-cancel-01 @0,0 0x0 «» ⊂
+∅ s-modal-body.hydrated @0,0 0x0 «»
+
+===== 5) cap: 300 =====
+الحد 300
