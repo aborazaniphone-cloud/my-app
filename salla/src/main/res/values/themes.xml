@@ -1,0 +1,6 @@
+<resources>
+    <!-- the home screen: cream behind it while it opens (no white flash) -->
+    <style name="Home" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/cream</item>
+    </style>
+</resources>

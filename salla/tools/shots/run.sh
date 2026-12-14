@@ -59,9 +59,9 @@ adb shell settings put secure accessibility_enabled 1
 sleep 3
 
 # the opening, filmed (its frames are cut out later)
-adb shell "screenrecord --time-limit 5 --bit-rate 6000000 /sdcard/intro.mp4" < /dev/null &
+adb shell "screenrecord --time-limit 9 --bit-rate 6000000 /sdcard/intro.mp4" < /dev/null &
 REC=$!
-sleep 1.2; adb shell am start -n $PKG/.MainActivity > /dev/null
+sleep 1.5; adb shell am start -n $PKG/.MainActivity > /dev/null
 wait $REC; adb pull /sdcard/intro.mp4 "$OUT/intro.mp4" > /dev/null 2>&1 || echo "⚠️ no film"
 shot 03-home 0.5
 for i in 1 2 3 4; do swipe $CX $((HT * 7 / 10)) $CX $((HT * 3 / 10)) 600; shot 04-home-down-$i 1; done

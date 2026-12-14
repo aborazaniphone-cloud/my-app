@@ -1,0 +1,7 @@
+<resources>
+    <!-- Android 12+: the opening screen in the header's deep green, then the cream home -->
+    <style name="Home" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/cream</item>
+        <item name="android:windowSplashScreenBackground">@color/deep</item>
+    </style>
+</resources>

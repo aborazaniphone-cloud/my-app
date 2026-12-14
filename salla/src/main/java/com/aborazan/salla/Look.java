@@ -194,7 +194,7 @@ final class Look {
         private float grow = 1f;
         private final Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG), gold = new Paint(Paint.ANTI_ALIAS_FLAG), txt = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF r = new RectF();
-        private final float bw, gap, chart, label;
+        private final float bw, gap, chart, label, base;
 
         Bars(Context c, boolean narrow) {
             super(c);
@@ -202,12 +202,14 @@ final class Look {
             bw = (narrow ? 9 : 11) * d;
             gap = (narrow ? 5 : 6) * d;
             chart = 56 * d;
-            label = 4 * d + sp(c, 10);
             bar.setColor(0xFFD6E6E2);
             txt.setColor(0xFF93A5A2);
-            txt.setTextSize(sp(c, 8.5f));
+            txt.setTextSize(sp(c, 9f));
             txt.setTypeface(font(c, true));
             txt.setTextAlign(Paint.Align.CENTER);
+            Paint.FontMetrics fm = txt.getFontMetrics(); // the letters' room: their dots and tails too
+            base = chart + 3 * d - fm.ascent * 0.8f;
+            label = base - chart + fm.descent;
             setLayoutDirection(LAYOUT_DIRECTION_LTR); // oldest on the left, today on the right (as drawn in the design)
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
@@ -242,7 +244,7 @@ final class Look {
                     gold.setShader(new LinearGradient(0, r.top, 0, r.bottom, 0xFFF2D89A, 0xFFBE9246, Shader.TileMode.CLAMP));
                     cv.drawRoundRect(r, bw / 2, bw / 2, gold);
                 } else cv.drawRoundRect(r, bw / 2, bw / 2, bar);
-                if (days[i] != null) cv.drawText(days[i], x + bw / 2, getHeight() - 2, txt);
+                if (days[i] != null) cv.drawText(days[i], x + bw / 2, base, txt);
             }
         }
     }

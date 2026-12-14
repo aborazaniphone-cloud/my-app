@@ -72,6 +72,7 @@ public class MainActivity extends Activity {
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         list.setPadding(0, 0, 0, px(122)); // room above the floating bar
+        list.setClipChildren(false);        // the tiles' shadows reach past their rows
         sv.addView(list);
         root.addView(sv, new FrameLayout.LayoutParams(-1, -1));
         View fade = new View(this); // the content fades out under the floating bar
@@ -265,23 +266,32 @@ public class MainActivity extends Activity {
         c.setPaddingRelative(px(18), px(12), px(18), px(13));
 
         boolean narrow = getResources().getConfiguration().screenWidthDp < 380;
-        LinearLayout row = new LinearLayout(this); // the count, what it is, the week — on one baseline
-        TextView big = tv(this, "0", narrow ? 46 : 52, TEAL, true);
+        LinearLayout row = new LinearLayout(this); // the count with what it is and yesterday; the week at the end, both on the bottom
+        row.setBaselineAligned(false);
+        row.setGravity(Gravity.BOTTOM);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout line1 = new LinearLayout(this); // the number and «طلب اليوم» on one baseline
+        float bigSp = narrow ? 46 : 52;
+        TextView big = tv(this, "0", bigSp, TEAL, true);
         big.setTypeface(title(this));
         big.setIncludeFontPadding(false);
-        row.addView(big);
-        LinearLayout lab = new LinearLayout(this);
-        lab.setOrientation(LinearLayout.VERTICAL);
-        lab.setPaddingRelative(px(9), 0, px(6), 0);
-        lab.addView(tv(this, "طلب اليوم", 15, INK, true));
+        LinearLayout.LayoutParams bq = new LinearLayout.LayoutParams(-2, -2);
+        bq.bottomMargin = -(int) (Look.sp(this, bigSp) * 0.38f); // digits have no tails: the font's room under the line goes
+        line1.addView(big, bq);
+        TextView tl = tv(this, "طلب اليوم", 15, INK, true);
+        tl.setPaddingRelative(px(9), 0, px(4), 0);
+        line1.addView(tl);
+        col.addView(line1);
         TextView ys = tv(this, yesterday(h), 11.5f, MUTED, false);
         ys.setMaxLines(2);
-        lab.addView(ys);
-        lab.setBaselineAlignedChildIndex(0); // (only once it has the line)
-        row.addView(lab, new LinearLayout.LayoutParams(0, -2, 1));
+        col.addView(ys);
+        row.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
         Look.Bars bars = new Look.Bars(this, narrow);
         bars.set(h.week, letters());
-        row.addView(bars);
+        LinearLayout.LayoutParams wq = new LinearLayout.LayoutParams(-2, -2);
+        wq.setMarginStart(px(8));
+        row.addView(bars, wq);
         c.addView(row);
 
         LinearLayout pills = new LinearLayout(this);
@@ -291,7 +301,7 @@ public class MainActivity extends Activity {
         lb.setText(String.valueOf(d.labels()));
         st.setText(String.valueOf(d.stops));
         LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, -2);
-        pp.topMargin = px(6);
+        pp.topMargin = px(12);
         c.addView(pills, pp);
 
         View line = new View(this);
@@ -505,6 +515,7 @@ public class MainActivity extends Activity {
                 v -> startActivity(new Intent(this, own ? AssistActivity.class : GuideActivity.class))};
         for (int r = 0; r < 2; r++) {
             LinearLayout g = new LinearLayout(this);
+            g.setClipChildren(false);
             for (int c = 0; c < 3; c++) {
                 int k = r * 3 + c;
                 g.addView(tile(icon[k], T[k][0], T[k][1], k == 0, k == 0 ? pay : 0, go[k]), new LinearLayout.LayoutParams(0, -1, 1));
