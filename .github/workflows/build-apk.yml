@@ -77,6 +77,7 @@ jobs:
           cp farraz/build/outputs/apk/debug/farraz-debug.apk Farraz.apk
           cp nasher/build/outputs/apk/debug/nasher-debug.apk Nasher.apk
           cp tasmee/build/outputs/apk/debug/tasmee-debug.apk Tasmee.apk
+          cp rasail/build/outputs/apk/debug/rasail-debug.apk Rasail.apk
           grep -oE "versionCode [0-9]+" tasmee/build.gradle | grep -oE "[0-9]+" > tasmee-version.txt
           grep -oE "versionName '[^']+'" tasmee/build.gradle | cut -d"'" -f2 > tasmee-name.txt
           grep -oE "versionCode [0-9]+" nasher/build.gradle | grep -oE "[0-9]+" > nasher-version.txt
@@ -101,6 +102,7 @@ jobs:
             Farraz.apk
             Nasher.apk
             Tasmee.apk
+            Rasail.apk
 
       - name: Publish to Releases (latest)
         uses: softprops/action-gh-release@v2
@@ -123,6 +125,7 @@ jobs:
             Farraz.apk
             Nasher.apk
             Tasmee.apk
+            Rasail.apk
           make_latest: true
 
       # in-app updates: Salla's APK and its version also go to a PUBLIC repo that holds nothing else
