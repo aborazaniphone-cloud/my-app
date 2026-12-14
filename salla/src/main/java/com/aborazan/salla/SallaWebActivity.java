@@ -196,6 +196,7 @@ public class SallaWebActivity extends Activity {
             // 🗑 a delete job: its report anyway (the page answers when it stops; if it doesn't, in 4 s)
             if (a.prodTargets != null) a.root.postDelayed(() -> a.prodReport(null, -1, "⏹ أوقفته قبل ما يخلص"), 4000);
             if (a.cpTargets != null) a.root.postDelayed(() -> a.cpReport(null, -1, "⏹ أوقفته قبل ما يخلص"), 4000);
+            if (a.rvNos != null) a.root.postDelayed(() -> a.rvEnd("⏹ أوقفته قبل ما يخلص"), 1500);
             if (a.cpNew != null && !a.cpNewDry) a.root.postDelayed(() -> { if (a.cpNewPressed && !a.cpNewVerifying && !a.cpNewTok.isEmpty()) a.cpNewDone(a.cpNewTok, "{\"pressed\":true}"); else if (!a.cpNewVerifying) a.cpNewEnd(null, false, "⏹ أوقفته قبل الحفظ — ما انضاف شي"); }, 4000);
             a.pendingCoupons = null;
         });
@@ -505,6 +506,29 @@ public class SallaWebActivity extends Activity {
             freshOrders();
             return;
         }
+        String rvj = i == null ? null : i.getStringExtra("reviewJob");
+        if (rvj != null) {
+            // 👀 the «بإنتظار المراجعة» orders he ticked: labels issued (and sent, or kept for printing), or printed with their invoices
+            i.removeExtra("reviewJob");
+            boolean bg = i.getBooleanExtra("bg", false); i.removeExtra("bg");
+            try {
+                org.json.JSONObject j = new org.json.JSONObject(rvj);
+                org.json.JSONArray a = j.optJSONArray("nos");
+                rvNos = new java.util.ArrayList<>();
+                for (int k = 0; a != null && k < a.length(); k++) rvNos.add(a.optString(k));
+                rvMode = j.optInt("mode");
+            } catch (Exception e) { rvNos = null; }
+            if (rvNos == null || rvNos.isEmpty()) { rvNos = null; return; }
+            rvIdx = 0; rvFiles.clear(); rvOk.clear(); rvBad.clear(); rvTok++;
+            orderId = 0; pending = null; multi = false; intlBatch = false; labelsBatch = false;
+            newRunLog();
+            startRun();
+            note(RV_NAMES[rvMode] + " — " + rvNos.size() + " طلب: #" + String.join(" #", rvNos));
+            aborted = false; pageRetried = false;
+            if (bg) goBack();
+            rvGo();
+            return;
+        }
         String lno = i == null ? null : i.getStringExtra("labelNo");
         if (lno != null && !lno.isEmpty()) {
             i.removeExtra("labelNo");
@@ -752,6 +776,8 @@ public class SallaWebActivity extends Activity {
         @JavascriptInterface public void followEnd(String kind, int ok, String bad) { runOnUiThread(() -> followDone(kind, ok, bad)); }
         @JavascriptInterface public void cartList(String json, String err) { runOnUiThread(() -> followListed(Follow.CARTS, json, err)); }
         @JavascriptInterface public void cartPhone(String name, String phone, String err) { runOnUiThread(() -> cartFound(name, phone, err)); }
+        @JavascriptInterface public void rvSkip(String no, String why) { runOnUiThread(() -> { if (rvNos != null) { rvBad.add("#" + no + " — " + why); note("— #" + no + ": " + why); rvNext(); } }); }
+        @JavascriptInterface public void rvNoLabel(String no) { runOnUiThread(() -> { if (rvNos != null) { labelWanted = false; rvNoLbl = true; } }); }
         @JavascriptInterface public void labelFailed(String why) { runOnUiThread(() -> SallaWebActivity.this.labelFailed(why)); }
         @JavascriptInterface public void stopped(String where) {
             if (aborted) return; // ⏹ pressed: the chip already says so
@@ -1228,6 +1254,17 @@ public class SallaWebActivity extends Activity {
         if (labelsBatch) { labelArmedNo = null; labelDone = true; note("⛔ " + why); run("window.__lblWhy=" + org.json.JSONObject.quote(why) + ";window.__lblDone=2"); return; }
         if (labelDone && labelFile != null) return;
         labelArmedNo = null;
+        if (rvNos != null) {
+            labelDone = true; labelWanted = false;
+            String no = rvIdx > 0 ? rvNos.get(rvIdx - 1) : "?";
+            note("⛔ #" + no + ": " + why);
+            java.io.File held = heldInvoice; heldInvoice = null;
+            if (held != null && rvMode == RV_PRINT_INV) { rvFiles.add(held); rvBad.add("#" + no + " — الفاتورة بس: " + why); rvNext(); return; }
+            if (held != null && rvMode == RV_SEND) { rvBad.add("#" + no + " — البوليصة ما انعملت: " + why + " (الفاتورة انرسلت)"); labelFile = null; rvInvoice(held); return; }
+            rvBad.add("#" + no + " — " + why);
+            rvNext();
+            return;
+        }
         if (intlBatch) {
             // one order of the batch: its reason is in the summary; the next one goes on
             labelDone = true; heldInvoice = null;
@@ -1240,6 +1277,103 @@ public class SallaWebActivity extends Activity {
         note("⛔ البوليصة: " + why);
         NoticeActivity.show(this, "📦 البوليصة ما انعملت", why + "\n\nالطلب نفسه سليم" + (heldInvoice != null ? "، والفاتورة بترسل للعميل بدون البوليصة." : "."));
         if (heldInvoice != null) { java.io.File f = heldInvoice; heldInvoice = null; sendInvoice(f); }
+    }
+
+    // ---- 👀 «بإنتظار المراجعة» (17.84): the ticked orders one after another
+    static final int RV_SEND = 0, RV_ISSUE = 1, RV_PRINT = 2, RV_PRINT_INV = 3;
+    static final String[] RV_NAMES = {"🏷 بوليصات + إرسال للعميل", "🏷 إصدار بوليصات (بدون إرسال)", "🖨️ طباعة البوليصات", "🖨️ طباعة الفواتير مع البوليصات"};
+    private java.util.List<String> rvNos;
+    private int rvIdx, rvMode, rvTok;
+    private boolean rvNoLbl;
+    private final java.util.List<java.io.File> rvFiles = new java.util.ArrayList<>();
+    private final java.util.List<String> rvOk = new java.util.ArrayList<>(), rvBad = new java.util.ArrayList<>();
+
+    private void rvGo() {
+        if (rvNos == null) return;
+        if (aborted) { rvEnd("⏹ أوقفته قبل ما يخلص"); return; }
+        if (rvIdx >= rvNos.size()) { rvEnd(""); return; }
+        String no = rvNos.get(rvIdx++);
+        resetLabel(true); rvNoLbl = false; invInfo = null; invDone = false;
+        orderId = 0;
+        boolean print = rvMode == RV_PRINT || rvMode == RV_PRINT_INV, inv = rvMode == RV_SEND || rvMode == RV_PRINT_INV;
+        try { Bubble.progress(Math.round((rvIdx - 1) * 100f / rvNos.size()), "#" + no + " (" + rvIdx + "/" + rvNos.size() + ")"); } catch (Exception ignored) {}
+        note("— " + rvIdx + " من " + rvNos.size() + ": #" + no);
+        pending = "SP.labelOnly(" + org.json.JSONObject.quote(no) + ",{noIssue:" + print + ",inv:" + inv + "})";
+        lastSign = System.currentTimeMillis();
+        web.loadUrl(HOME);
+    }
+
+    private void rvNext() {
+        if (rvNos == null) return;
+        final int tok = ++rvTok;
+        root.postDelayed(() -> { if (rvNos != null && tok == rvTok) rvGo(); }, 1500);
+    }
+
+    /** The order's invoice is ready (its label with it, unless it has none). */
+    private void rvInvoice(java.io.File f) {
+        java.io.File label = labelFile;
+        labelFile = null; labelWanted = false;
+        String name = "", phone = "", total = "", no = rvIdx > 0 ? rvNos.get(rvIdx - 1) : "", link = "";
+        boolean paid = true, cod = false;
+        try {
+            org.json.JSONObject j = new org.json.JSONObject(invInfo == null ? "{}" : invInfo);
+            name = j.optString("name"); phone = j.optString("phone").replaceAll("\\D", ""); total = j.optString("total"); if (!j.optString("no").isEmpty()) no = j.optString("no");
+            paid = j.optBoolean("paid", true); link = j.optString("link"); cod = j.optBoolean("cod");
+        } catch (Exception ignored) {}
+        if (rvMode == RV_PRINT_INV) {
+            rvFiles.add(f);
+            if (label != null) rvFiles.add(label);
+            if (label != null) rvOk.add("#" + no); else if (!rvNoLbl) rvBad.add("#" + no + " — الفاتورة بس");
+            else rvBad.add("#" + no + " — الفاتورة بس (البوليصة ما هي صادرة)");
+            note("✅ #" + no + " — الفاتورة" + (label != null ? " + البوليصة" : ""));
+            rvNext();
+            return;
+        }
+        // RV_SEND: as a new order's — his settings decide what goes; the next order once it is sent
+        if (label != null) { Report.label(this, no); rvOk.add("#" + no + (name.isEmpty() ? "" : " " + name)); }
+        final int tok = rvTok;
+        Runnable next = () -> runOnUiThread(() -> { if (rvNos != null && tok == rvTok) rvNext(); });
+        if (phone.length() < 8 || total.isEmpty() || !Bubble.sendOrderToCustomer(name, phone, no, total, paid, f, label, link, cod, next)) {
+            rvBad.add("#" + no + " — ما انرسل للعميل" + (phone.length() < 8 ? " (ما لقيت جواله)" : ""));
+            note("⚠️ #" + no + " ما انرسل للعميل — للطلب اللي بعده");
+            rvNext();
+            return;
+        }
+        note("📤 #" + no + " يرسل للعميل +" + phone + (label != null ? " (مع البوليصة)" : ""));
+    }
+
+    private void rvEnd(String why) {
+        if (rvNos == null) return;
+        int n = rvNos.size(), mode = rvMode;
+        rvNos = null; rvTok++; pending = null;
+        resetLabel(false);
+        endRun();
+        StringBuilder t = new StringBuilder(RV_NAMES[mode]).append(" — ").append(Stores.activeName(this)).append('\n');
+        if (!why.isEmpty()) t.append(why).append('\n');
+        t.append("\n✅ ").append(rvOk.size()).append(" من ").append(n);
+        for (String x : rvOk) t.append("\n• ").append(x);
+        if (!rvBad.isEmpty()) { t.append("\n\n⚠️ ").append(rvBad.size()); for (String x : rvBad) t.append("\n• ").append(x); }
+        final String sum = t.toString();
+        note(sum.replace('\n', ' '));
+        Bubble.progress(rvBad.isEmpty() && why.isEmpty() ? 100 : -1, RV_NAMES[mode]);
+        final java.util.List<java.io.File> fs = new java.util.ArrayList<>(rvFiles);
+        rvFiles.clear();
+        if (fs.isEmpty()) { ResultActivity.show(this, RV_NAMES[mode], sum); return; }
+        note("📄 يجمع " + fs.size() + " ورقة في ملف واحد…");
+        final java.io.File out = new java.io.File(Waybill.dir(this), (mode == RV_PRINT_INV ? "orders-" : "labels-") + new java.text.SimpleDateFormat("MM-dd-HHmm", java.util.Locale.US).format(new java.util.Date()) + ".pdf");
+        new Thread(() -> {
+            String err = null;
+            try { mergePdfs(fs, out); } catch (Throwable e) { err = String.valueOf(e.getMessage()); }
+            final String e2 = err;
+            runOnUiThread(() -> {
+                if (e2 != null) { ResultActivity.show(this, RV_NAMES[mode], sum + "\n\n⛔ ما قدرت أجمعها في ملف: " + e2); return; }
+                note("✅ الملف جاهز (" + (out.length() / 1024) + " ك.ب)");
+                String staff = Store.staffPhone(this);
+                boolean sent = !staff.isEmpty() && Bubble.sendToStaff(staff, sum, java.util.Collections.singletonList(out), null);
+                if (!sent) viewPdf(out);
+                ResultActivity.show(this, RV_NAMES[mode], sum + (sent ? "\n\n📤 الملف راح لرقم الأوراق في الواتساب" : "\n\n📄 فتحت لك الملف" + (staff.isEmpty() ? " (حط رقم الشباب في «إعدادات متجري» ← رقم الأوراق، ويروح لهم بنفسه)" : "")));
+            });
+        }).start();
     }
 
     /** An international order done: its label + invoice (+ what was really ordered) to his own number, then the next order. */
@@ -2488,6 +2622,15 @@ public class SallaWebActivity extends Activity {
         labelArmedNo = null;
         note("✅ البوليصة PDF جاهزة (" + (f.length() / 1024) + " ك.ب)");
         if (labelsBatch) { labelDone = true; batchFiles.add(f); run("window.__lblDone=1"); return; }
+        if (rvNos != null && (rvMode == RV_ISSUE || rvMode == RV_PRINT)) {
+            // no invoice in this job: the label file is the order's whole part
+            labelDone = true; labelFile = null; labelWanted = false;
+            String no = rvNos.get(rvIdx - 1);
+            rvFiles.add(f); rvOk.add("#" + no); note("✅ #" + no + " — البوليصة");
+            if (rvMode == RV_ISSUE) Report.label(this, no);
+            rvNext();
+            return;
+        }
         if (!labelWanted) { viewPdf(f); return; } // he pressed «طباعة» himself: just open it
         labelFile = f;
         labelDone = true;
@@ -2603,6 +2746,7 @@ public class SallaWebActivity extends Activity {
                 Bubble.progress(-1, "وقف: الصفحة سكتت");
                 endRun();
                 if (prodTargets != null) prodReport(null, -1, "⛔ صفحة سلة سكتت — وقّفت");
+                if (rvNos != null) rvEnd("⛔ صفحة سلة سكتت — وقّفت");
                 if (cpTargets != null) cpReport(null, -1, "⛔ صفحة سلة سكتت — وقّفت");
                 else if (cpNew != null) { if (cpNewDry) { cpNewDone(cpNewTok, "{\"err\":\"صفحة سلة سكتت\"}"); cpNew = null; } else cpNewEnd(null, false, cpNewPressed ? "⚠️ ضغطت «حفظ» وصفحة سلة سكتت — افتح «الكوبونات» واقرأها قبل ما تعيد المحاولة" : "⛔ صفحة سلة سكتت — ما انضاف شي"); }
                 else if (couponsScreen || couponsQuiet) couponsShow(new org.json.JSONArray(), false, false, -1, "صفحة سلة سكتت — وقّفت");
@@ -2673,6 +2817,7 @@ public class SallaWebActivity extends Activity {
 
     private void sendInvoice(java.io.File f) {
         if (intlBatch) { sendIntl(f); return; }
+        if (rvNos != null) { rvInvoice(f); return; }
         endRun();
         if (aborted) { note("⏹ موقوف — ما أرسلت شيء"); return; }
         try { Bubble.progress(100, "#" + new org.json.JSONObject(invInfo == null ? "{}" : invInfo).optString("no")); } catch (Exception e) { Bubble.progress(100, ""); }

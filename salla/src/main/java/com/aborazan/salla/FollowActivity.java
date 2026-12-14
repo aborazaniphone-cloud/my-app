@@ -200,6 +200,58 @@ public class FollowActivity extends Activity {
         list.addView(c);
     }
 
+    // ---- 🏷 the «بإنتظار المراجعة» orders: labels issued (sent to the customer or not), or printed with their invoices for the warehouse (17.84)
+    private void labelsPart(LinearLayout c) {
+        JSONArray rows = Follow.list(this, Follow.REVIEW).optJSONArray("rows");
+        if (rows == null || rows.length() == 0) return;
+        TextView h = tv(this, "🏷 البوليصات والطباعة", 16, INK, true);
+        h.setPadding(0, dp(this, 16), 0, dp(this, 4));
+        c.addView(h);
+        c.addView(tv(this, "حدد الطلبات، واختر وش تبي. الملف للطباعة يروح لرقم الأوراق (إعدادات متجري)، وإذا ما فيه رقم ينفتح عندك.", 12, MUTED, false));
+        final List<CheckBox> boxes = new ArrayList<>();
+        final List<String> nos = new ArrayList<>();
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject r = rows.optJSONObject(i);
+            if (r == null) continue;
+            int lbl = r.optInt("lbl", -1);
+            CheckBox cb = new CheckBox(this);
+            cb.setText("#" + r.optString("no") + " — " + r.optString("name") + (r.optString("amount").isEmpty() ? "" : " — " + r.optString("amount") + " ريال")
+                    + (lbl == 1 ? "\n✅ البوليصة صادرة" : lbl == 0 ? "\n⬜ البوليصة ما صدرت" : "") + (r.optBoolean("cod") ? " • عند الاستلام" : ""));
+            cb.setTextSize(14);
+            c.addView(cb);
+            boxes.add(cb);
+            nos.add(r.optString("no"));
+        }
+        c.addView(button(this, "☑️ حدد الكل", PALE, INK, v -> { boolean all = true; for (CheckBox x : boxes) all &= x.isChecked(); for (CheckBox x : boxes) x.setChecked(!all); }), full(this, 40, 8));
+        final CheckBox send = new CheckBox(this);
+        send.setText("📤 أرسل للعميل بعد البوليصة (التأكيد والفاتورة والبوليصة حسب إعداداتك)");
+        send.setTextSize(14);
+        send.setChecked(true);
+        c.addView(send);
+        c.addView(button(this, "🏷 طلّع البوليصة للمحددين", TEAL, WHITE, v -> labelsGo(boxes, nos, send.isChecked() ? SallaWebActivity.RV_SEND : SallaWebActivity.RV_ISSUE)), full(this, 46, 6));
+        c.addView(button(this, "🖨️ اطبع البوليصات", PALE, INK, v -> labelsGo(boxes, nos, SallaWebActivity.RV_PRINT)), full(this, 44, 6));
+        c.addView(button(this, "🖨️ اطبع الفواتير مع البوليصات", PALE, INK, v -> labelsGo(boxes, nos, SallaWebActivity.RV_PRINT_INV)), full(this, 44, 6));
+    }
+
+    private void labelsGo(List<CheckBox> boxes, List<String> nos, int mode) {
+        JSONArray pick = new JSONArray();
+        for (int k = 0; k < boxes.size(); k++) if (boxes.get(k).isChecked()) pick.put(nos.get(k));
+        if (pick.length() == 0) { Toast.makeText(this, "حدد طلب واحد على الأقل", Toast.LENGTH_SHORT).show(); return; }
+        if (SallaWebActivity.busy()) { Toast.makeText(this, "فيه شغل شغّال، انتظره يخلص", Toast.LENGTH_SHORT).show(); return; }
+        if (mode == SallaWebActivity.RV_SEND && !Bubble.on()) { Toast.makeText(this, "⚠️ الفقاعة مطفية — شغّلها أول عشان تضغط إرسال", Toast.LENGTH_LONG).show(); return; }
+        String what = mode == SallaWebActivity.RV_SEND ? "يصدر بوليصة كل طلب (اللي صادرة يطبعها بس)، ويرسل للعميل حسب إعداداتك. غير المدفوع يتخطاه."
+                : mode == SallaWebActivity.RV_ISSUE ? "يصدر بوليصة كل طلب بدون ما يرسل لأحد، وفي الأخير ملف واحد فيها كلها للطباعة. غير المدفوع يتخطاه."
+                : mode == SallaWebActivity.RV_PRINT ? "ملف واحد فيه بوليصات المحددين (اللي صادرة بس — ما يصدر شي جديد)."
+                : "ملف واحد: فاتورة الطلب ثم بوليصته، طلب ورا طلب (ما يصدر بوليصة جديدة — اللي ما صدرت تطلع فاتورته بس).";
+        final String job = "{\"nos\":" + pick + ",\"mode\":" + mode + "}";
+        new AlertDialog.Builder(this).setTitle(SallaWebActivity.RV_NAMES[mode] + " — " + pick.length() + " طلب")
+                .setMessage(what + (mode <= SallaWebActivity.RV_ISSUE ? "\n\n⚠️ إصدار البوليصة ينخصم من محفظة الشحن." : ""))
+                .setPositiveButton("ابدأ", (d, w) -> startActivity(new Intent(this, SallaWebActivity.class).putExtra("reviewJob", job)
+                        .putExtra("bg", Order.prefs(this).getBoolean("floatOn", true) && Bubble.on())
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)))
+                .setNegativeButton("إلغاء", null).show();
+    }
+
     // ------------------------------------------------------------------ 👀 بإنتظار المراجعة
 
     private void reviewCard() {
@@ -207,6 +259,7 @@ public class FollowActivity extends Activity {
                 "يرسل لكل عميل إن طلبه وصل وجاري مراجعته (الفقاعة تضغط إرسال).\nالعميل اللي له أكثر من طلب توصله رسالة وحدة.\nواللي انرسل له ينشال من القائمة لين بكرة.");
         LinearLayout c = (LinearLayout) list.getChildAt(list.getChildCount() - 1);
         c.addView(button(this, "👀 افتحها في سلة", PALE, TEAL, v -> refresh(Follow.REVIEW_OPEN)), full(this, 42, 6));
+        labelsPart(c);
         CheckBox on = new CheckBox(this);
         on.setText("⏰ ذكّرني كل يوم الساعة " + Follow.time(this));
         on.setTextSize(14);

@@ -1845,7 +1845,11 @@
     return true;
   }
   // an order made before: find it by its number, issue its label, then its invoice (and WhatsApp)
-  async function labelOnly(no) {
+  // opt (👀 بإنتظار المراجعة, 17.84): noIssue = print only a label already issued (none issued: the invoice alone, or skipped);
+  // inv = false: no invoice at all (the label file is all the app waits for)
+  async function labelOnly(no, opt) {
+    opt = opt || {};
+    var wantInv = opt.inv !== false;
     keepT0 = true; T0 = Date.now();
     window.__abort = 0; window.__why = ''; window.__amt = -1; window.__pay = '';
     try {
@@ -1869,9 +1873,18 @@
         await sleep(800);
       }
       var ov = clean((orderView(no) || document.body).innerText); // this order only, not the list behind
-      if (ov.indexOf('الطلب مدفوع') < 0 && ov.indexOf('عند الاستلام') < 0) { Pilot.labelFailed('الطلب غير مدفوع — ما تنصدر بوليصة قبل الدفع'); return false; }
-      try { Pilot.progress(40, 'البوليصة'); } catch (e) {}
-      if (!(await waybill(no))) return false;
+      var issued = !!(await until(function () { return labelIssued(no) ? 1 : inside(shipPanel(no), 'إصدار البوليصة') ? 2 : null; }, 8000, null) == 1);
+      if (opt.noIssue && !issued) {
+        // printing only: its label is not out — never issued here
+        L('— #' + no + ' البوليصة ما هي صادرة' + (wantInv ? ' — الفاتورة بس' : ''));
+        if (!wantInv) { Pilot.rvSkip(no, 'البوليصة ما هي صادرة'); return false; }
+        Pilot.rvNoLabel(no);
+      } else {
+        if (!issued && ov.indexOf('الطلب مدفوع') < 0 && ov.indexOf('عند الاستلام') < 0) { Pilot.labelFailed('الطلب غير مدفوع — ما تنصدر بوليصة قبل الدفع'); return false; }
+        try { Pilot.progress(40, 'البوليصة'); } catch (e) {}
+        if (!(await waybill(no))) return false;
+        if (!wantInv) { L('📄 البوليصة بس — بدون فاتورة'); return true; }
+      }
       try { Pilot.progress(80, 'الفاتورة'); } catch (e) {}
       var id = orderId();
       var info = orderInfo();
@@ -3184,7 +3197,7 @@
     var am = after.match(/([0-9][0-9,]*\.[0-9]{2})/);
     var cut = am ? after.indexOf(am[0]) : after.search(/\s(عند الاستلام|توصيل|استلام من الفرع|لا يتطلب شحن)/);
     var name = clean(cut >= 0 ? after.slice(0, cut) : after.split(' ').slice(0, 3).join(' ')).replace(/-{2,}/g, '').trim();
-    return { no: m[1], name: name, amount: am ? am[1].replace(/,/g, '') : '', cod: after.indexOf('عند الاستلام') >= 0, ago: ago };
+    return { no: m[1], name: name, amount: am ? am[1].replace(/,/g, '') : '', cod: after.indexOf('عند الاستلام') >= 0, ago: ago, lbl: t.indexOf('طباعة بوليصة الشحن') >= 0 ? 1 : t.indexOf('إصدار البوليصة') >= 0 ? 0 : -1 };
   }
   // «منذ 3 أيام» / «منذ 12 ساعات» / «منذ يومين» / «أمس» / «منذ 3 أعوام» → days; -1 when not understood
   function ageDays(ago) {
