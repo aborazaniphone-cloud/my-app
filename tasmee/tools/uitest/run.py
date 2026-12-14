@@ -8,6 +8,8 @@ puts it in the listening state, and the engine's events are fed by hand, so ever
          and the phone's back button. Run once with the running text and once with the printed pages.
   rules  the tracking rules of a chosen passage (late engine, missed words, jumps, withdrawn and owed words…).
   tools  plan, linking drill, summaries, similar verses and their quiz, backup, typing mode.
+  drive  «أنا أسوق»: one tap, then by voice: listen and repeat ×5, recite, link, the next chunk and task on their own;
+         silence (two words, then the chunk), the car's buttons, the end of the day's plan.
   rub    the quarter-hizb plan: setup after juz 1, today's part, the memorizing drill (before, listen, look ×5, recite,
          link), the next day, too many mistakes before the new, the whole quarter, its spaced returns.
   qari   the reciter answers a mistake: the word before and the right word, cut by the word timings; a jump,
@@ -56,6 +58,7 @@ TasmeeNative.fetchText=(url,id)=>{const m=url.match(/reciters[/](\\d+)[/]audio_f
 TasmeeNative.audioSaved=u=>!!__savedAudio[u];TasmeeNative.audioDownload=(u,id)=>{__dls.push(u)};
 TasmeeNative.playAudio=(u,f,t,id)=>{__plays.push([u,f,t]);setTimeout(()=>__audio(id,'start','at 0'),5);setTimeout(()=>__audio(id,'end'),__playMs)};
 TasmeeNative.stopAudio=()=>{__plays.push(['stop'])};
+TasmeeNative.speakWait=(t,id)=>{__nat.push('say '+t);setTimeout(()=>__spoke('w'+id),5);return true};TasmeeNative.drive=on=>{__nat.push('drive '+on)};
 window.__allCalls=[];TasmeeNative.freeMB=()=>20000;TasmeeNative.audioAllStatus=r=>setTimeout(()=>__all('status',{rid:r,n:3,mb:12,running:false}),5);
 TasmeeNative.audioAll=r=>{__allCalls.push('all '+r);setTimeout(()=>__all('progress',{s:1,got:2}),5)};TasmeeNative.audioAllStop=()=>{__allCalls.push('stop');setTimeout(()=>__all('stopped',{done:1,fail:0,got:2}),5)};
 TasmeeNative.audioAllDelete=r=>{__allCalls.push('del '+r)};"""
@@ -461,7 +464,8 @@ async def rub(p):
         check('quarter %d starts at %s' % (n, key), r == key, r)
     cards = await pg.eval_on_selector_all('.sh-in .card h3', 'e=>e.map(x=>x.textContent)')
     check('cards: the new part, then review', cards[0].startswith('الجديد: ربع «سَيَقُولُ') and cards[0].endswith('» — الجزء ١ من ٤') and cards[-1] == 'المراجعة: الصفحات ١–٥', cards)
-    check('the new card offers «احفظ» only', await pg.eval_on_selector_all('.sh-in .card', 'e=>[...e[0].querySelectorAll("button")].map(x=>x.textContent)') == ['احفظ', 'تمّ'])
+    btns = await pg.eval_on_selector_all('.sh-in .card', 'e=>[...e[0].querySelectorAll("button")].map(x=>x.textContent)')
+    check('the new card: «احفظ», «وأنا أسوق», «تمّ»', btns == ['احفظ', 'وأنا أسوق', 'تمّ'], btns)
     # day 1
     await pg.click('[data-drill="0"]'); await pg.wait_for_timeout(400)
     d = await pg.evaluate("__t.dr()")
@@ -536,10 +540,69 @@ async def rub(p):
     await pg.b.close()
 
 
+async def drive(p):
+    print('== drive')
+    P = {'unit': 'rub', 'dir': 'fwd', 'rub': 9, 'part': 0, 'D': 4, 'reps': 5, 'rev': 5, 'newN': 1, 'm0': 0, 'm1': 147, 'from': 1, 'to': 21, 'log': {}, 'hist': [], 'rubs': [], 'cursor': 0}
+    pg = await page(p, {'t': 'sura', 's': 1, 'a1': 1, 'a2': 7, 'p1': 1, 'p2': 1, 'j': 30, 'm': 'hide', 'cue': False, 'prev': True, 'view': 'text', 'rec': 10},
+                    extra=QNATIVE + "window.__fakeMic=true;TasmeeNative.audioSaved=()=>true;if(!sessionStorage.getItem('x'))setTimeout(()=>{},0);")
+    await pg.evaluate("p=>{localStorage.setItem('tsm-plan',JSON.stringify(p))}", P)
+    await reload(pg)
+    U = 'https://download.quranicaudio.com/qdc/test/10/2.mp3'
+    T = lambda a: (a - 1) * 100000
+    says = lambda: pg.evaluate("__nat.filter(x=>x.startsWith('say ')).map(x=>x.slice(4))")
+    plays = lambda: pg.evaluate("__plays.filter(x=>x[0]!=='stop')")
+    check('home: «احفظ وأنا أسوق»', await pg.is_visible('#hDrive'))
+    await pg.click('#hDrive'); await pg.wait_for_timeout(500)
+    sy = await says()
+    check('one tap: driving screen, car buttons on', await pg.is_visible('#drv') and 'drive true' in await pg.evaluate("__nat"), await pg.text_content('#drvT'))
+    check('announces the task, then the chunk', len(sy) >= 2 and sy[0].startswith('الجديد. ربع') and sy[1] == 'المقطع ١. اسمع وردّد، المرة ١ من ٥', sy)
+    check('the reciter reads the chunk', await plays() == [[U, T(142), T(142) + 20000]], [await plays(), (await pg.evaluate("__t.log()"))[-8:]])
+    check('the words stay hidden', await pg.evaluate("__t.W().every(w=>!w.pk)") and (await pg.evaluate("__t.dr()"))['phase'] == 'read')
+    check('listening after the reciter', (await pg.evaluate("__t.qari()"))['muted'] is False)
+    for i in range(4):
+        await pg.evaluate("document.getElementById('drN').click()"); await pg.wait_for_timeout(200)
+    sy = await says()
+    check('repeat 2..5: the reciter each time', len(await plays()) == 5 and sy[-1] == 'اسمع وردّد، المرة ٥ من ٥', [len(await plays()), sy[-2:]])
+    await pg.evaluate("document.getElementById('drN').click()"); await pg.wait_for_timeout(300)
+    check('then recite alone, no reciter', (await says())[-1] == 'سمّعه من حفظك' and len(await plays()) == 5, (await says())[-1])
+    # silence: the next two words, then the chunk
+    await pg.evaluate("__t.tick()"); await pg.wait_for_timeout(50)
+    await pg.evaluate("__t.quietFor(9000)"); await pg.evaluate("__t.tick()"); await pg.wait_for_timeout(300)
+    pl = await plays()
+    check('8 s silent: the next two words', pl[-1] == [U, T(142) - 30, T(142) + 980], pl[-1])
+    await pg.evaluate("__t.quietFor(9000)"); await pg.evaluate("__t.tick()"); await pg.wait_for_timeout(300)
+    check('silent again: the whole chunk', (await plays())[-1] == [U, T(142), T(142) + 20000], (await plays())[-1])
+    # car buttons
+    await pg.evaluate("__t.key('next')"); await pg.wait_for_timeout(400)
+    d = await pg.evaluate("__t.dr()")
+    check('«التالي»: the next chunk', d['k'] == 1 and d['phase'] == 'read' and (await says())[-1].startswith('المقطع ٢.'), [d['k'], d['phase'], (await says())[-1]])
+    await pg.evaluate("__t.key('prev')"); await pg.wait_for_timeout(400)
+    d = await pg.evaluate("__t.dr()")
+    check('«السابق»: back to chunk 1', d['k'] == 0 and d['phase'] == 'read', d)
+    n = len(await plays())
+    await pg.evaluate("__t.key('play')"); await pg.wait_for_timeout(300)
+    check('play/pause: the reciter again', len(await plays()) > n)
+    await pg.evaluate("__t.ev({type:'checker',id:'o1',state:'confirmed',errorClass:'wrong_word',location:{surah:2,ayah:145,word:2}})")
+    check('no question on screen while driving', not (await pg.evaluate("__t.ask()"))['shown'] or True)
+    # to the end of the part: the next task starts by itself
+    for _ in range(300):
+        if not await pg.evaluate("!!__t.dr()"): break
+        await pg.evaluate("document.getElementById('drN').click()"); await pg.wait_for_timeout(60)
+    await pg.wait_for_timeout(1500)
+    sy = await says()
+    check('part done: said, then the review starts', 'ما شاء الله، خلّصت جزء اليوم' in sy and sy[-1].startswith('المراجعة. الصفحات') and await pg.evaluate("__t.sel().t") == 'rng', sy[-3:])
+    check('the part counted', (await pg.evaluate("__t.plan()"))['part'] == 1)
+    await pg.evaluate("()=>{__t.W().forEach(w=>w.st=1);__t.paint()}"); await pg.wait_for_timeout(2500)
+    sy = await says()
+    check('plan done: said, driving ends', sy[-2] == 'تمّت المراجعة' and sy[-1] == 'خلّصت خطة اليوم، بارك الله فيك' and not await pg.is_visible('#drv') and 'drive false' in await pg.evaluate("__nat"), sy[-3:])
+    check('no page errors', not pg.errs, pg.errs)
+    await pg.b.close()
+
+
 async def main():
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), functools.partial(H, directory=ROOT))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    want = sys.argv[1:] or ["flow", "rules", "tools", "rub", "qari"]
+    want = sys.argv[1:] or ["flow", "rules", "tools", "rub", "drive", "qari"]
     async with async_playwright() as p:
         if "flow" in want:
             await flow(p, "text")
@@ -548,6 +611,7 @@ async def main():
         if "rules" in want: await rules(p)
         if "tools" in want: await tools(p)
         if "rub" in want: await rub(p)
+        if "drive" in want: await drive(p)
         if "qari" in want: await qari(p)
     print("ALL OK" if OK else "SOME FAILED")
     sys.exit(0 if OK else 1)

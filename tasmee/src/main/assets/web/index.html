@@ -172,6 +172,13 @@ body[data-seek=found] .h-title{font-family:Hafs,serif;font-size:30px;font-weight
 .dock .ask,.dock .drill{flex:0 0 100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-radius:18px;background:var(--paper);box-shadow:var(--shadow)}
 .dock .ask span{flex:1 1 auto;font-weight:500}
 .dock .ask button,.dock .drill button{flex:0 0 auto;min-height:44px;min-width:72px;padding:0 14px}
+/* «أنا أسوق»: شاشة كبيرة هادئة، ما تحتاج تطالع فيها */
+.drv{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:32px 24px calc(32px + env(safe-area-inset-bottom));background:var(--air);text-align:center}
+.drv[hidden]{display:none}
+.drv .dv1{font-size:15px;color:var(--mute);letter-spacing:0}
+.drv .dv2{font-size:30px;line-height:1.5;font-weight:600;color:var(--green);max-width:22ch}
+.drv .dv3{font-size:22px;line-height:1.6;color:var(--ink);min-height:3.2em;max-width:22ch}
+.drv button{min-height:56px;min-width:160px;font-size:18px;border-radius:28px}
 .dock .drill .dtx{flex:1 1 auto;display:grid;font-size:14px;line-height:1.45}.dock .drill b{color:var(--green)}
 .ty{display:none;width:100%;gap:8px;flex-direction:column}
 .ty textarea{width:100%;min-height:76px;font-family:Hafs,serif;font-size:22px;padding:8px 12px;border-radius:14px;border:1px solid var(--line);background:var(--paper);resize:vertical}
@@ -250,6 +257,7 @@ body[data-seek=found] .h-title{font-family:Hafs,serif;font-size:30px;font-weight
     <p class="h-sub" id="hSub">أعرف السورة والآية، وأفتح لك الصفحة وأتابعك</p>
     <nav class="h-rows" id="hRows" hidden>
       <button class="h-row" id="hResume"><span><b id="hResumeT">تابع من حيث وقفت</b><small id="hResumeS"></small></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6 8.5 12l6 6"/></svg></button>
+      <button class="h-row" id="hDrive" hidden><span><b>احفظ وأنا أسوق</b><small>خطة اليوم بالصوت بلا لمس، اضغطه قبل ما تتحرك</small></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6 8.5 12l6 6"/></svg></button>
       <button class="h-row" id="hPlan"><span><b id="hPlanT">خطة اليوم</b><small id="hPlanS"></small></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6 8.5 12l6 6"/></svg></button>
     </nav>
   </div>
@@ -269,6 +277,7 @@ body[data-seek=found] .h-title{font-family:Hafs,serif;font-size:30px;font-weight
 </main>
 <nav class="dock">
   <div class="in" id="btns">
+    <div class="drv" id="drv" hidden role="status" aria-live="polite"><p class="dv1">أنا أسوق — كل شي بالصوت</p><p class="dv2" id="drvT"></p><p class="dv3" id="drvS"></p><button id="drvX">إنهاء</button></div>
     <div class="drill" id="drill" hidden><div class="dtx"><b id="drT"></b><span id="drS"></span></div><button id="drL" hidden>استمع</button><button class="main" id="drN">التالي</button><button id="drX">إنهاء</button></div>
     <div class="ask" id="ask" hidden><span id="askT"></span><button class="main" id="askY">نعم</button><button id="askN">لا</button><button id="askC" hidden>إغلاق</button></div>
     <div class="live" id="live" aria-live="polite"></div>
@@ -642,6 +651,7 @@ function engineLoad(quiet){
 }
 /* any: «اقرأ من أي موضع» — جلسة حرة يبحث فيها المحرك في المصحف كله، وأول موضع يثبت عليه يُفتح */
 async function tStart(opt){
+  if(window.__fakeMic&&location.search.includes('test')){if(!tMic){tMic={stop:async()=>{}};listening=true;freeSes=false;newTake();micUi()}return} // للاختبار فقط
   // follow: المقطع فُتح بـ«اقرأ من أي موضع»، فزر «سمّع بصوتك» يكمل قراءة حرة مفتوحة (تتبع القارئ وتضيف الصفحات)
   let any=!!(opt&&opt.any);const follow=!any&&!!sel.any&&sel.t==='page';
   if(tBusy||tMic||(!any&&!W.length))return;
@@ -1145,7 +1155,7 @@ $('dlDel').onclick=()=>{const d=$('dlDel');if(!d.dataset.ok){d.dataset.ok=1;allU
 
 /* ===== الانتقال لآية: ما قبلها يُكشف كأنه سُمِّع، وهي وما بعدها مخفي ===== */
 let askAi=-1,askMode='';
-function showAsk(mode,text,yes,no,third){askMode=mode;$('askT').textContent=text;$('askY').textContent=yes;$('askN').textContent=no;$('askC').hidden=!third;if(third)$('askC').textContent=third;$('ask').hidden=false}
+function showAsk(mode,text,yes,no,third){if(DRIVE&&mode!=='here')return;askMode=mode;$('askT').textContent=text;$('askY').textContent=yes;$('askN').textContent=no;$('askC').hidden=!third;if(third)$('askC').textContent=third;$('ask').hidden=false}
 function ayaMenu(ai){askAi=ai;const play=NAT&&NAT.playAudio;showAsk('aya',ayaName(ayat[ai]),play?'استمع بصوت القارئ':'ابدأ التسميع منها',play?'ابدأ التسميع منها':'إغلاق',play?'إغلاق':'')}
 function hideAsk(mode){if(!mode||askMode===mode){$('ask').hidden=true;askMode=''}}
 const ayaName=t=>'آية '+AR(t[1])+(sel.t!=='sura'?' ('+names[t[0]-1]+')':'');
@@ -1478,11 +1488,12 @@ function showPlan(){
   const T=planTasks(),m=memCount();
   const what=rubMode()?(PLAN.m0>=0?ayRange(PLAN.m0,PLAN.m1)+' (قرابة '+AR(m)+' صفحة)':'لم تبدأ بعد'):(m?pagesTxt(PLAN.from,PLAN.to)+' ('+AR(m)+' صفحة، تقريبًا '+AR(Math.round(m/20*10)/10)+' جزء)':'لم تبدأ بعد');
   const html=`<p class="note">محفوظك: ${what}${rubMode()?' · ربع كل '+(PLAN.D===1?'يوم':PLAN.D===2?'يومين':AR(PLAN.D)+' أيام'):''}</p>`+
-    T.map((t,i)=>`<div class="card${t.done?' done':''}"><h3>${t.t}: ${esc(t.h)}</h3><p>${t.sub}</p>${t.sel?`<div class="row">${t.drill!=null?`<button class="main" data-drill="${i}">${rubMode()?'احفظ':'احفظ بالربط'}</button>`:''}${t.drill!=null&&rubMode()?'':`<button class="${t.drill!=null?'':'main'}" data-go="${i}">سمّع</button>`}<button data-done="${i}">${t.done?'إلغاء التمام':'تمّ'}</button></div>`:''}</div>`).join('')+
+    T.map((t,i)=>`<div class="card${t.done?' done':''}"><h3>${t.t}: ${esc(t.h)}</h3><p>${t.sub}</p>${t.sel?`<div class="row">${t.drill!=null?`<button class="main" data-drill="${i}">${rubMode()?'احفظ':'احفظ بالربط'}</button>`:''}${t.drill!=null&&rubMode()?'':`<button class="${t.drill!=null?'':'main'}" data-go="${i}">سمّع</button>`}${t.done?'':`<button data-drv="${i}">وأنا أسوق</button>`}<button data-done="${i}">${t.done?'إلغاء التمام':'تمّ'}</button></div>`:''}</div>`).join('')+
     `<div class="row"><button id="plEdit">تعديل الخطة</button></div><p class="note">${rubMode()?'الجديد ينحسب إذا خلّصت مقاطعه، والربع ينضاف لمحفوظك إذا سمّعته كامل بـ٣ أخطاء أو أقل.':'تنعلّم المهمة «تمّت» لحالها إذا سمّعتها كاملة، والجديد ينضاف لمحفوظك إذا ما زادت أخطاؤه عن ٣.'}</p>`;
   sheet('خطة اليوم',html);
   $('shB').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>planGo(T[+b.dataset.go]));
   $('shB').querySelectorAll('[data-drill]').forEach(b=>b.onclick=()=>planGo(T[+b.dataset.drill],true));
+  $('shB').querySelectorAll('[data-drv]').forEach(b=>b.onclick=()=>{closeSheet();driveStart(T[+b.dataset.drv])});
   $('shB').querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>{const t=T[+b.dataset.done],l=PLAN.log[today()];if(t.done)planUndo(t.k,l);else markTask(t.k,0);savePlan();showMine('plan')});
   $('plEdit').onclick=planSetup;
 }
@@ -1530,13 +1541,13 @@ function planSetup(){
   };
 }
 let planTask=null;
-function planGo(t,drill){
+function planGo(t,drill,drive){
   Object.assign(sel,t.sel);if(sel.m==='type')sel.m='hide';
   delete sel.any;delete sel.back;closeSheet();
   LS.set(progKey(),null); // مهمة الخطة تبدأ من أولها
   planTask={k:t.k,key:progKey()};
   drawPick();start();enterRead();
-  if(drill){const j=t.drill?W.findIndex(w=>w.ai===t.drill-sel.i1):0;drillStart({from:Math.max(0,j)})}
+  if(drill){const j=t.drill?W.findIndex(w=>w.ai===t.drill-sel.i1):0;drillStart({from:Math.max(0,j),drive})}
 }
 /* اكتمال مهمة من خطة اليوم */
 function markTask(k,errCount){
@@ -1583,13 +1594,15 @@ function planDone(){
   const e=W.filter(w=>w.st===3||(w.st===0&&w.sk)).length;
   const k=planTask.k;planTask=null;
   markTask(k,e);
+  // «أنا أسوق»: النتيجة بالصوت، ثم المهمة التالية
+  const tell=m=>{say(m);if(DRIVE)announce(m.replace(/[✓«»]/g,'').replace(' — خطة اليوم','').trim()).then(()=>sleep(800)).then(driveNext)};
   if(k==='rubtest'){
-    if(e<=3){say('ما شاء الله، أتممت '+sel.lab+' ✓ وانضاف لمحفوظك');voice(['أحسنت'])}
-    else say('أخطاؤك '+AR(e)+'. ثبّته وسمّعه مرة ثانية من «خطة اليوم»');
+    if(e<=3){tell('ما شاء الله، أتممت '+sel.lab+' ✓ وانضاف لمحفوظك');voice(['أحسنت'])}
+    else tell('أخطاؤك '+AR(e)+'. ثبّته وسمّعه مرة ثانية من «خطة اليوم»');
     return;
   }
-  if(k.startsWith('sp')){say(e<=3?'تمّ التثبيت ✓':'أخطاؤك '+AR(e)+'، يرجع لك هذا الربع بكرة');return}
-  say((k==='new'?'تمّ الجديد':k==='recent'?'تمّ القريب':'تمّت المراجعة')+' ✓ — خطة اليوم');
+  if(k.startsWith('sp')){tell(e<=3?'تمّ التثبيت ✓':'أخطاؤك '+AR(e)+'، يرجع لك هذا الربع بكرة');return}
+  tell((k==='new'?'تمّ الجديد':k==='recent'?'تمّ القريب':'تمّت المراجعة')+' ✓ — خطة اليوم');
 }
 
 /* ---------- الحفظ: مقاطع من آيتين إلى أربع (لا تنقطع آية) ----------
@@ -1612,7 +1625,7 @@ const repsN=()=>PLAN&&PLAN.reps||5;
 function drillStart(o){
   if(!W.length)return;
   const from=o&&o.from||0;
-  DR={C:drillChunks(from),from,k:0,phase:from>0?'prev':'read',rep:0,asked:false,err:0};
+  DR={C:drillChunks(from),from,k:0,phase:from>0?'prev':'read',rep:0,asked:false,err:0,drive:!!(o&&o.drive)};
   drillSet();
 }
 function drillRange(){
@@ -1624,14 +1637,15 @@ function drillSet(){
   const[a,b]=drillRange(),look=DR.phase==='read'||DR.phase==='prevRead',need=DR.phase==='read'?repsN():DR.phase==='prevRead'?2:1;DR.need=need;
   W.forEach((w,j)=>{w.out=j>b;w.pk=false;
     if(j<a){if(w.st===0){w.st=1}w.sk=false}
-    else{w.st=0;w.sk=false;w.pk=look&&j<=b}
+    else{w.st=0;w.sk=false;w.pk=look&&!DR.drive&&j<=b}
   });
   hist=[];clearTimeout(stuckT);stuckI=-1;skipAt=-1;
   const pre=DR.phase==='prev'||DR.phase==='prevRead';
   $('drT').textContent=pre?'قبل الجديد':'المقطع '+AR(DR.k+1)+' من '+AR(DR.C.length)+' · '+ayRange(sel.t==='rng'?sel.i1+W[a].ai:qi(W[a].s,W[a].a),sel.t==='rng'?sel.i1+W[b].ai:qi(W[b].s,W[b].a));
   $('drS').textContent=DRN[DR.phase]+(need>1?' — المرة '+AR(DR.rep+1)+' من '+AR(need):'');
   $('drill').hidden=false;paint();
-  if(tMic){tStop().then(()=>tStart())}
+  if(DR.drive){drvSeq++;const r=tMic?tStop().then(()=>tStart()):tStart();Promise.resolve(r).then(driveStep)}
+  else if(tMic){tStop().then(()=>tStart())}
 }
 const drErrs=(a,b)=>W.slice(a,b+1).filter(w=>w.st===3||w.sk).length;
 /* كلما انكشفت آخر كلمة في المطلوب: تكرار جديد أو المرحلة التالية */
@@ -1640,10 +1654,11 @@ function drillCheck(){
   const[a,b]=drillRange();
   if(W[b].st===0)return;
   DR.rep++;
-  if(DR.rep<DR.need){voice(['أحسنت']);W.forEach((w,j)=>{if(j>=a&&j<=b){w.st=0;w.sk=false;w.pk=true}});$('drS').textContent=DRN[DR.phase]+' — المرة '+AR(DR.rep+1)+' من '+AR(DR.need);setTimeout(paint,0);return}
+  if(DR.rep<DR.need){if(!DR.drive)voice(['أحسنت']);W.forEach((w,j)=>{if(j>=a&&j<=b){w.st=0;w.sk=false;w.pk=!DR.drive}});$('drS').textContent=DRN[DR.phase]+' — المرة '+AR(DR.rep+1)+' من '+AR(DR.need);setTimeout(paint,0);if(DR.drive)driveStep();return}
   if(DR.phase!=='read'&&DR.phase!=='prevRead')DR.err+=drErrs(a,b);
   if(DR.phase==='prev'&&!DR.asked){
     const e=drErrs(a,b);
+    if(e>3&&DR.drive){DR.asked=true;DR.phase='prevRead';DR.rep=0;announce('أخطاؤك فيما حفظته قبل '+AR(e)).then(()=>{if(DR)drillSet()});return}
     if(e>3){DR.asked=true;if(tMic)tStop();showAsk('drp','أخطاؤك فيما حفظته قبل: '+AR(e)+'. تثبّته قبل الجديد؟','ثبّته','كمّل الجديد');return}
   }
   drillNext();
@@ -1661,7 +1676,7 @@ function drillNext(){
     if(DR.k>=DR.C.length){drillEnd(true);return}
     DR.phase='read';
   }
-  voice(['أحسنت']);
+  if(!DR.drive)voice(['أحسنت']);
   setTimeout(drillSet,0);
 }
 function drillEnd(done){
@@ -1673,7 +1688,8 @@ function drillEnd(done){
       const last=PLAN.part>=rubParts(PLAN.rub,PLAN.D).length;
       say('ما شاء الله، حفظت جزء اليوم وربطته ✓'+(last?' — باقي تسمّع الربع كامل من «خطة اليوم»':''));
     }else say('ما شاء الله، ربطت المقطع كله ✓ — سمّعه الآن كاملًا من «خطة اليوم»');
-    voice(['أحسنت']);if(tMic)tStop();
+    if(was.drive&&DRIVE){if(tMic)tStop();announce('ما شاء الله، خلّصت جزء اليوم').then(driveNext)}
+    else{voice(['أحسنت']);if(tMic)tStop()}
   }
   paint();
 }
@@ -1701,12 +1717,129 @@ $('drN').onclick=()=>{if(!DR)return;const[a,b]=drillRange();W.forEach((w,j)=>{if
 $('drX').onclick=()=>drillEnd(false);
 $('drL').onclick=drillListen;
 if(NAT&&NAT.playAudio)$('drL').hidden=false;
+
+/* ===== «أنا أسوق»: الحفظ والتسميع بلا لمس =====
+   زر واحد قبل ما تتحرك، وبعدها كل شي بالصوت: صوت الجوال يعلن الخطوة، القارئ يقرأ المقطع وأنت تردّد (٥ مرات)،
+   ثم تسمّعه وحدك، ثم تربطه، وينتقل لحاله للمقطع والمهمة التالية. إذا سكتّ ٨ ثوانٍ يقرأ القارئ الكلمتين التاليتين،
+   وإذا سكتّ مرة ثانية يعيد المقطع. أزرار السيارة: تشغيل/إيقاف يعيد المقطع، التالي يتخطى خطوة، السابق يرجع خطوة. */
+let DRIVE=false,drvTried=new Set(),drvSil=null,drvSeq=0,spkSeq=0;
+const SPOKE={};window.__spoke=id=>{const f=SPOKE[id.slice(1)];if(f){delete SPOKE[id.slice(1)];f()}};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function drvShow(t,s){$('drvT').textContent=t;if(s!=null)$('drvS').textContent=s}
+// إعلان بصوت الجوال والميكروفون ساكت حتى ينتهي (لا يسمعه المحرك)
+async function announce(t){
+  logE('drive: '+t);$('drvS').textContent=t;
+  await pauseVoice();
+  const id=String(++spkSeq);let ok=false;
+  try{ok=!!(NAT&&NAT.speakWait&&NAT.speakWait(t,id))}catch(e){}
+  if(ok)await Promise.race([new Promise(r=>{SPOKE[id]=r}),sleep(1500+t.length*140)]);
+  else await sleep(300);
+  delete SPOKE[id];
+}
+function driveOn(){
+  if(DRIVE)return;DRIVE=true;drvTried=new Set();
+  document.body.dataset.drive='1';$('drv').hidden=false;
+  try{NAT&&NAT.drive&&NAT.drive(true)}catch(e){}
+  drvSil={last:Date.now(),stage:0,sig:-1};
+  clearInterval(drvSil.t);drvSil.t=setInterval(driveTick,1000);
+  logE('drive: on');
+}
+function driveOff(){
+  if(!DRIVE)return;DRIVE=false;delete document.body.dataset.drive;$('drv').hidden=true;
+  try{NAT&&NAT.drive&&NAT.drive(false)}catch(e){}
+  if(drvSil)clearInterval(drvSil.t);drvSil=null;
+  logE('drive: off');
+}
+// خطوة الحفظ الحالية: الإعلان، ثم القارئ في «اسمع وردّد»، ثم الاستماع
+async function driveStep(){
+  if(!DRIVE||!DR)return;
+  const seq=++drvSeq,P=DR.phase,look=P==='read'||P==='prevRead';
+  const head=P==='prev'||P==='prevRead'?'قبل الجديد':'المقطع '+AR(DR.k+1)+' من '+AR(DR.C.length);
+  drvShow(head);
+  let t;
+  if(P==='prev')t='سمّع ما حفظته من الربع قبل';
+  else if(P==='prevRead')t=(DR.rep?'':'نثبّته. ')+'اسمع وردّد، المرة '+AR(DR.rep+1);
+  else if(P==='read')t=(DR.rep?'':'المقطع '+AR(DR.k+1)+'. ')+'اسمع وردّد، المرة '+AR(DR.rep+1)+' من '+AR(DR.need);
+  else if(P==='recite')t='سمّعه من حفظك';
+  else t='اربط من البداية';
+  await announce(t);
+  if(seq!==drvSeq||!DRIVE||!DR)return;
+  if(look){await drillListen();}else resumeVoice();
+  if(drvSil){drvSil.last=Date.now();drvSil.stage=0}
+}
+// السكوت: الكلمتان التاليتان بصوت القارئ، ثم المقطع (أو الآية) كاملًا
+async function driveTick(){
+  if(!DRIVE||!drvSil||!tMic||paused||qariLive||qariOn||tqBusy||askMode)return;
+  const sig=W.reduce((n,w)=>n+(w.st?1:0),0);
+  if(sig!==drvSil.sig){drvSil.sig=sig;drvSil.last=Date.now();drvSil.stage=0;return}
+  if(Date.now()-drvSil.last<8000)return;
+  drvSil.last=Date.now();
+  const c=cur();if(c<0)return;
+  if(drvSil.stage++===0){logE('drive: silence, the next two words');await hintPlay(c)}
+  else if(DR){logE('drive: silence again, the chunk');await drillListen()}
+  else{logE('drive: silence again, the verse');await hintPlay(c,true)}
+  if(drvSil)drvSil.last=Date.now();
+}
+// القارئ يقرأ الكلمتين من موضعك (أو الآية كلها من أولها)
+async function hintPlay(c,verse){
+  const w=W[c];if(!w||tqBusy)return;
+  tqBusy=true;
+  try{
+    await pauseVoice();
+    let t=null;try{t=await timings(w.s)}catch(e){}
+    const v=t&&t.a[w.a];
+    if(v&&NAT&&NAT.playAudio&&(NAT.audioSaved(t.u)||!VBR.has(recId()))){
+      let a,b;
+      if(verse){a=v[0];b=v[1]}
+      else{
+        const x=wordSpan(v,qcWords(w.s,w.a,w.wi));a=x&&x[0];b=x&&x[1];
+        const n=W[c+1];if(n&&n.s===w.s&&n.a===w.a){const y=wordSpan(v,qcWords(n.s,n.a,n.wi));if(y&&y[1]>b&&y[0]-b<1500)b=y[1]}
+      }
+      if(a!=null)await playRange(t.u,Math.max(0,a-30),b);
+    }else if(NAT&&NAT.speak)NAT.speak(w.t);
+  }catch(e){logE('drive hint error '+(e&&e.message))}
+  tqBusy=false;resumeVoice();
+}
+// مهمة الخطة التالية (ما لم تُجرَّب في هذا المشوار)
+async function driveNext(){
+  if(!DRIVE)return;
+  if(tMic)await tStop();
+  let T=[];try{T=planTasks().filter(t=>!t.done&&t.sel&&!drvTried.has(t.k))}catch(e){}
+  const t=T[0];
+  if(!t){await announce('خلّصت خطة اليوم، بارك الله فيك');driveOff();return}
+  drvTried.add(t.k);
+  drvShow(t.t+': '+t.h,'');
+  await announce(t.t+'. '+t.h.replace(/[«»]/g,''));
+  if(!DRIVE)return;
+  if(t.drill!=null)planGo(t,true,true);
+  else{planGo(t);await tStart();if(DRIVE&&drvSil){drvSil.last=Date.now();drvSil.stage=0}}
+}
+function driveStart(t){driveOn();if(t){drvTried.add(t.k);drvShow(t.t+': '+t.h,'');announce(t.t+'. '+t.h.replace(/[«»]/g,'')).then(()=>{if(!DRIVE)return;if(t.drill!=null)planGo(t,true,true);else{planGo(t);tStart()}})}else driveNext()}
+// خطوة للخلف في الحفظ
+function drillPrev(){
+  if(!DR)return;DR.rep=0;
+  const P=DR.phase;
+  if(P==='link')DR.phase='recite';
+  else if(P==='recite')DR.phase='read';
+  else if(P==='read'&&DR.k>0){DR.k--;DR.phase='read'}
+  else return;
+  drillSet();
+}
+window.__key=k=>{
+  if(!DRIVE)return;logE('drive key '+k);
+  if(k==='play'){qariHush();stopAudio();if(DR)drillListen();else{const c=cur();if(c>=0)hintPlay(c,true)}}
+  else if(k==='next'){qariHush();stopAudio();if(DR)drillNext();else driveNext()}
+  else if(k==='prev'){qariHush();stopAudio();drillPrev()}
+};
+$('drvX').onclick=async()=>{driveOff();qariHush();stopAudio();if(DR)drillEnd(false);if(tMic)await tStop();say('انتهى وضع «أنا أسوق»')};
+$('hDrive').onclick=()=>driveStart();
+
 /* للاختبار فقط (عنوان فيه ?test): لا يظهر في الاستخدام */
 if(/[?&]test\b/.test(location.search))window.__t={newTake:()=>newTake(),finishTake:o=>finishTake(o),W:()=>W,paint:()=>paint(),simNote:(a,b)=>simNote(a,b),hintFirst:(i)=>hintFirst(i,''),reveal:(a,b)=>reveal(a,b),sel:()=>sel,start:()=>start(),log:()=>LOG.slice(),ask:()=>({shown:!$('ask').hidden,t:$('askT').textContent}),live:()=>$('live').textContent,
   view:()=>view,layers:()=>LAYERS.slice(),any:()=>ANY&&ANY.phase,take:()=>TK&&{any:!!TK.any,clips:TK.clips?[...TK.clips.keys()]:[]},enterRead:()=>enterRead(),home:d=>home(d),
   // محرك وهمي: يضع التطبيق في حالة الاستماع، ثم تُغذّى أحداث المحرك يدويًا
   fake:(any,free)=>{const follow=!any&&!!sel.any&&sel.t==='page';tMic={stop:async()=>{}};listening=true;freeSes=!!(any||free||follow);if(any){ANY={phase:'seek',buf:[],amb:0,hint:false};seekUi('seek');if(view==='home')layerOpen('seek')}else{ANY=follow?{phase:'follow',buf:[],amb:0,hint:false}:null;newTake();if(follow)TK.any=true;qariPrep()}micUi()},
-  Q:()=>Q,plan:()=>PLAN,tasks:()=>planTasks().map(t=>({k:t.k,t:t.t,h:t.h,done:t.done,sel:t.sel,drill:t.drill})),go:(i,d)=>planGo(planTasks()[i],d),rubParts:(n,D)=>rubParts(n,D),
+  Q:()=>Q,plan:()=>PLAN,drive:()=>({on:DRIVE,tried:[...drvTried],sil:drvSil&&drvSil.stage}),key:k=>__key(k),tick:()=>driveTick(),quietFor:ms=>{if(drvSil){drvSil.last=Date.now()-ms}},tasks:()=>planTasks().map(t=>({k:t.k,t:t.t,h:t.h,done:t.done,sel:t.sel,drill:t.drill})),go:(i,d)=>planGo(planTasks()[i],d),rubParts:(n,D)=>rubParts(n,D),
   dr:()=>DR&&{phase:DR.phase,k:DR.k,n:DR.C.length,rep:DR.rep,need:DR.need,from:DR.from,C:DR.C,range:drillRange()},
   qari:()=>({on:qariOn,live:qariLive,muted,quiet:quietUntil>Date.now(),mode:errMode()}),ranges:(s,a,w)=>{const t=TIM['tsm-tim-'+recId()+'-'+s],x=W.find(x=>x.s===s&&x.a===a&&x.wi===w-1)||{s,a,wi:w-1};return t&&answerRanges(t,x)},
   ev:e=>{if(ANY&&ANY.phase==='seek')seekEv(e);else onT(e)},stop:()=>tStop().then(()=>finishTake()),pcm:n=>recPush(new Float32Array(n).map((_,i)=>Math.sin(i/9)*.3)),all:()=>{W.forEach(w=>{if(!w.st)w.st=1});paint()}};
@@ -1960,6 +2093,7 @@ function homeRows(){
   $('hResumeS').textContent=pct>=1?lab+'، أتممته':pct>0?lab+'، وصلت '+AR(Math.round(pct*100))+'٪':lab;
   if(PLAN){
     let left=[];try{left=planTasks().filter(t=>!t.done&&t.sel).map(t=>t.k==='new'&&rubMode()?'الجديد ('+t.h+')':t.t)}catch(e){}
+    $('hDrive').hidden=!left.length;
     $('hPlanT').textContent='خطة اليوم';$('hPlanS').textContent=left.length?'باقي: '+left.join('، '):'أتممت خطة اليوم، بارك الله فيك';
   }else{$('hPlanT').textContent='خطة الحفظ';$('hPlanS').textContent='رتّب جديدك ومراجعتك كل يوم'}
 }

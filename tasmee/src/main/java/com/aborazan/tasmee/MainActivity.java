@@ -192,6 +192,12 @@ public class MainActivity extends Activity {
             int r = tts.setLanguage(new Locale("ar", "SA"));
             if (r < 0) r = tts.setLanguage(new Locale("ar"));
             ttsOk = r >= 0;
+            // «أنا أسوق»: the page waits until an announcement ends before the reciter starts
+            tts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
+                @Override public void onStart(String id) { }
+                @Override public void onDone(String id) { if (id.startsWith("w")) js("window.__spoke&&__spoke(" + JSONObject.quote(id) + ")"); }
+                @Override public void onError(String id) { onDone(id); }
+            });
         });
         web.setOverScrollMode(android.view.View.OVER_SCROLL_NEVER);
         setContentView(web);
@@ -236,6 +242,15 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void stop() { h.post(MainActivity.this::end); }
         @JavascriptInterface public String version() { return Updater.myName(MainActivity.this); }
+
+        /** An announcement that the page waits for: window.__spoke(id) when it ends ("w…" ids). */
+        @JavascriptInterface public boolean speakWait(String text, String id) {
+            if (!ttsOk) return false;
+            h.post(() -> tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "w" + id));
+            return true;
+        }
+        /** «أنا أسوق»: the car's (or headset's) play, next and previous buttons go to the page: window.__key(k) */
+        @JavascriptInterface public void drive(boolean on) { h.post(() -> driveKeys(on)); }
 
         /** A short alert in the phone's Arabic voice. */
         @JavascriptInterface public void speak(String text) {
@@ -856,6 +871,33 @@ public class MainActivity extends Activity {
 
     private void js(String code) { web.post(() -> web.evaluateJavascript(code, null)); }
 
+    /* ---------- «أنا أسوق»: the steering-wheel buttons ---------- */
+    private android.media.session.MediaSession keys;
+
+    private void driveKeys(boolean on) {
+        if (!on) { if (keys != null) { keys.setActive(false); keys.release(); keys = null; } return; }
+        if (keys != null) return;
+        keys = new android.media.session.MediaSession(this, "tasmee-drive");
+        keys.setCallback(new android.media.session.MediaSession.Callback() {
+            private void k(String x) { js("window.__key&&__key(" + JSONObject.quote(x) + ")"); }
+            @Override public void onPlay() { k("play"); }
+            @Override public void onPause() { k("play"); }
+            @Override public void onStop() { k("play"); }
+            @Override public void onSkipToNext() { k("next"); }
+            @Override public void onSkipToPrevious() { k("prev"); }
+            @Override public void onFastForward() { k("next"); }
+            @Override public void onRewind() { k("prev"); }
+        });
+        keys.setPlaybackState(new android.media.session.PlaybackState.Builder()
+                .setActions(android.media.session.PlaybackState.ACTION_PLAY | android.media.session.PlaybackState.ACTION_PAUSE
+                        | android.media.session.PlaybackState.ACTION_PLAY_PAUSE | android.media.session.PlaybackState.ACTION_SKIP_TO_NEXT
+                        | android.media.session.PlaybackState.ACTION_SKIP_TO_PREVIOUS | android.media.session.PlaybackState.ACTION_STOP)
+                .setState(android.media.session.PlaybackState.STATE_PLAYING, 0, 1f).build());
+        keys.setMetadata(new android.media.MediaMetadata.Builder()
+                .putString(android.media.MediaMetadata.METADATA_KEY_TITLE, "تسميع — الحفظ وأنا أسوق").build());
+        keys.setActive(true);
+    }
+
     private static String readAll(java.io.InputStream in) throws java.io.IOException {
         if (in == null) return "";
         try (java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream()) {
@@ -898,6 +940,7 @@ public class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); if (!rendererGone) web.saveState(out); }
 
     @Override protected void onDestroy() {
+        driveKeys(false);
         mute(false);
         stopPlayer(null);
         if (onceSr != null) onceSr.destroy();
