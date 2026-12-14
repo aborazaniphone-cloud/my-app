@@ -352,8 +352,15 @@
     try { var m = memAll(); m[norm(q)] = { real: real, opt: opt || '' }; localStorage.setItem('__prodMem', JSON.stringify(m)); } catch (e) {}
   }
 
+  // how many pieces the open draft holds: its «المنتجات (N)» (0 = not told yet)
+  function draftItems() {
+    var hs = all().filter(function (e) { return e.tagName == 'H2' && /^المنتجات\s*\(\s*\d+\s*\)$/.test(clean(e.textContent)); });
+    var m = hs.length ? clean(hs[0].textContent).match(/(\d+)/) : null;
+    return m ? +m[1] : 0;
+  }
   // light test: «طلب جديد» → (an old draft: clear it, again) → the product → the draft
-  async function test(name) {
+  async function test(name, again) {
+    if (!again) window.__oldDrafts = 0;
     if (!keepT0) T0 = Date.now();
     name = clean(name);
     try {
@@ -446,7 +453,20 @@
       await press(h.closest('button') || h, 'اختار «' + name + '»');
       if (!(await chooseOptions(name))) return;
       var d = await until(function () { return hasText('تفاصيل الطلب') && hasText('مسح المسودة') ? 1 : null; }, 15000, 'المسودة');
-      if (d) { window.__draftNo = ''; window.__reopens = 0; await noteDraft(); memPut(orig, name, window.__opt[name] || ''); L('✅ المسودة مفتوحة — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية'); return true; }
+      if (d) {
+        // an old draft can come in its place (Salla keeps more than one): it holds products of its own — cleared, and «طلب جديد» once more
+        var nIn = await until(function () { var x = draftItems(); return x > 0 ? x : null; }, 5000, null);
+        if (nIn > 1) {
+          var oldNo = draftNoNow();
+          L('⛔ المسودة' + (oldNo ? ' #' + oldNo : '') + ' فيها ' + nIn + ' منتج — مسودة قديمة مو طلبنا');
+          if ((window.__oldDrafts = (window.__oldDrafts || 0) + 1) > 2) { window.__why = 'سلة تفتح مسودات قديمة بدل طلب جديد — امسحها من سلة'; L('⛔ ' + window.__why); return; }
+          if (!(await clearDraft())) { window.__why = 'ما قدرت أمسح المسودة القديمة' + (oldNo ? ' #' + oldNo : ''); L('⛔ ' + window.__why); return; }
+          L('🗑 مسحت المسودة القديمة' + (oldNo ? ' #' + oldNo : '') + ' — أبدأ من جديد');
+          await sleep(1200);
+          return await test(orig, true);
+        }
+        window.__oldDrafts = 0;
+        window.__draftNo = ''; window.__reopens = 0; await noteDraft(); memPut(orig, name, window.__opt[name] || ''); L('✅ المسودة مفتوحة — المجموع ' + ((Date.now() - T0) / 1000).toFixed(1) + ' ثانية'); return true; }
     } catch (e) { L('⛔ ' + e); }
   }
 
@@ -2663,7 +2683,7 @@
 
   // «قائمة: <حالة>» (from the Claude chat): the orders page, that status tab, scrolled to the end; read only
   // Salla's «منذ …» in days (0 = minutes/hours)
-  function ageDays(s) {
+  function agoDays(s) {
     var m = digits(String(s || '')).match(/منذ\s*(\d+)?\s*(ثانية|ثوان|دقيقة|دقيقتين|دقائق|ساعة|ساعتين|ساعات|يومين|يوم|أيام|ايام|أسبوعين|أسبوع|أسابيع|اسبوع|شهرين|شهر|أشهر|اشهر|سنتين|سنة|سنوات|عامين|عام|أعوام|اعوام)/);
     if (!m) return 9999;
     var n = m[1] ? +m[1] : 1, u = m[2];
@@ -2719,7 +2739,7 @@
         var cur = rows().length;
         if (wanted().length >= limit) break;
         // a period asked («اليوم» / «هالأسبوع»): down only till the orders get older than it
-        if (maxAge >= 0) { var lr = rows().pop(); if (lr && ageDays(lr.innerText) > maxAge) break; }
+        if (maxAge >= 0) { var lr = rows().pop(); if (lr && agoDays(lr.innerText) > maxAge) break; }
         if (out.count && cur >= +out.count) break;
         if (cur == n) still++; else { still = 0; n = cur; }
         var last = rows().pop(); if (last) { try { last.scrollIntoView({ block: 'end' }); } catch (e) {} }
@@ -2817,7 +2837,7 @@
   async function closeAll() { for (var k = 0; k < 4 && dialogWith(''); k++) { esc(); await sleep(500); } }
 
   // 🧰 this store's couriers ({id, name}) — ids when Salla shows them, names always
-  async function couriers() {
+  async function courierList() {
     var out = { list: [], err: '' };
     try {
       var c = await courierBox();
@@ -3221,7 +3241,7 @@
       Pilot.followList(kind, JSON.stringify({ count: count, rows: out }), '');
     } catch (e) { Pilot.followList(kind, '', String(e)); }
   }
-  function closeOrder() { for (var k = 0; k < 2; k++) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); }
+  function closeOrderQuick() { for (var k = 0; k < 2; k++) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); }
   function courierOf(no) {
     var sp = shipPanel(no);
     var t = sp ? clean(sp.innerText) : '';
@@ -3264,7 +3284,7 @@
         var r = await followOne(kind, no);
         if (typeof r == 'string') { bad.push('#' + no + ': ' + r); L('⛔ #' + no + ': ' + r); }
         else infos.push(r);
-        closeOrder();
+        closeOrderQuick();
         await sleep(2000);
       }
       // a customer with several orders gets one message (payment: every order's number, total and link)
@@ -4502,5 +4522,5 @@
     finally { keepT0 = false; try { Pilot.exploreEnd(o.join('\n')); } catch (e2) {} }
   }
 
-  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), labelsBatch: once(labelsBatch), cancelBatch: once(cancelBatch), deleteBatch: once(deleteBatch), listStatus: once(listStatus), couriers: once(couriers), trackBatch: once(trackBatch), readProducts: once(readProducts), prodDelete: once(prodDelete), readCoupons: once(readCoupons), cpDelete: once(cpDelete), cpCreate: once(cpCreate), explore: once(explore), outlineDialog: outlineDialog, tryCloseRun: tryCloseRun, readBatch: once(readBatch), findRecent: findRecent, reprint: reprint, followList: once(followList), followBatch: once(followBatch), carts: once(carts), cartPhone: once(cartPhone) };
+  window.SP = { test: once(test), dump: dump, clearDraft: clearDraft, products: once(products), payment: once(payment), customer: once(customer), address: once(address), create: once(create), full: once(full), waybill: once(waybill), labelOnly: once(labelOnly), intlBatch: once(intlBatch), labelsBatch: once(labelsBatch), cancelBatch: once(cancelBatch), deleteBatch: once(deleteBatch), listStatus: once(listStatus), couriers: once(courierList), trackBatch: once(trackBatch), readProducts: once(readProducts), prodDelete: once(prodDelete), readCoupons: once(readCoupons), cpDelete: once(cpDelete), cpCreate: once(cpCreate), explore: once(explore), outlineDialog: outlineDialog, tryCloseRun: tryCloseRun, readBatch: once(readBatch), findRecent: findRecent, reprint: reprint, followList: once(followList), followBatch: once(followBatch), carts: once(carts), cartPhone: once(cartPhone) };
 })();
