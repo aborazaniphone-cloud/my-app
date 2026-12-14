@@ -203,6 +203,15 @@ final class Publish {
         // Ignore a second call while a round is still running (the app and the bubble can both ask).
         if (selecting || sending || System.currentTimeMillis() - lastNext < gap(c)) return new ArrayList<>();
         if (ShopBubble.fwdBusy()) return new ArrayList<>();
+        if (!License.usable(c)) { stop(c); throw new License.Limit(License.TRIAL_OVER); }
+        int trialLeft = License.sendsLeft(c, e.id, people(c));
+        if (trialLeft <= 0) {
+            stop(c);
+            Journal.w(c, "🎁 وصل حد التجربة لهذا العرض");
+            throw new License.Limit(License.trialStop(people(c)
+                    ? "النشر لـ" + License.TRIAL_PEOPLE + " أشخاص بس لكل عرض"
+                    : "النشر لـ" + License.TRIAL_GROUPS + " جروبات بس لكل عرض"));
+        }
         if (forward(c) && !e.id.equals(readyFor)) {
             // Step 1: the offer goes to your own number first; the bubble waits for ✓, then the forwarding rounds start.
             Journal.w(c, "━━ «" + e.title + "» 📩 أرسله لرقمك أول (+" + myNum(c) + ")");
@@ -214,7 +223,7 @@ final class Publish {
             self.add("📩 رقمك");
             return self;
         }
-        int n = Math.min(mode(c), rest.size());
+        int n = Math.min(Math.min(mode(c), rest.size()), trialLeft);
         if (auto(c)) {
             int left = cap(c) - sentToday(c);
             if (left <= 0) { stop(c); Journal.w(c, "⏹ وصلت حد اليوم"); throw new IllegalStateException("وصلت حد اليوم (" + cap(c) + " جروب)"); }
@@ -223,6 +232,7 @@ final class Publish {
         }
         lastNext = System.currentTimeMillis();
         ArrayList<String> now = new ArrayList<>(rest.subList(0, n));
+        License.addSends(c, e.id, people(c), n);
         e.doneGroups.addAll(now);
         Stats.add(c, people(c) ? Stats.PEOPLE : Stats.GROUPS, now.size());
         e.published++;

@@ -422,7 +422,7 @@ public class ShopBubble extends AccessibilityService {
                     try {
                         ArrayList<String> now = Publish.next(ShopBubble.this);
                         if (now != null && !now.isEmpty()) toast("↪️ " + String.join("، ", now));
-                    } catch (IllegalStateException ex) { toast(ex.getMessage()); paintBubble(); }
+                    } catch (IllegalStateException ex) { limitOr(ex); paintBubble(); }
                     catch (Exception ex) { Journal.w(ShopBubble.this, "❌ خطأ: " + ex); }
                 }, 1500);
                 return;
@@ -1416,7 +1416,7 @@ public class ShopBubble extends AccessibilityService {
                 if (now != null && !now.isEmpty()) toast("🤖 " + (Publish.people(this) ? "التالي: " : "الدفعة الجاية: ") + String.join("، ", now));
             } catch (IllegalStateException ex) {
                 Journal.w(this, "⏹ " + ex.getMessage());
-                toast(ex.getMessage());
+                limitOr(ex);
                 paintBubble();
             } catch (Exception ex) {
                 Journal.w(this, "❌ خطأ: " + ex);
@@ -1702,6 +1702,7 @@ public class ShopBubble extends AccessibilityService {
             }
         });
         bubble.setOnClickListener(v -> {
+            if (!License.usable(this)) { if (panel == null) trialPanel(License.TRIAL_OVER); else hidePanel(); return; }
             if (Publish.active(this) && Publish.auto(this)) {
                 Publish.stop(this);
                 h.removeCallbacks(send);
@@ -1714,7 +1715,8 @@ public class ShopBubble extends AccessibilityService {
                 try {
                     java.util.ArrayList<String> now = Publish.next(this);
                     if (now != null) toast("أختار: " + String.join("، ", now));
-                } catch (Exception ex) { toast("افتح متجري وكمّل من هناك"); }
+                } catch (License.Limit ex) { trialPanel(ex.getMessage()); }
+                catch (Exception ex) { toast("افتح متجري وكمّل من هناك"); }
                 paintBubble();
                 return;
             }
@@ -1862,7 +1864,7 @@ public class ShopBubble extends AccessibilityService {
     // are saved as «<group> 1», «<group> 2»… — skipping any number already in the contacts and your own.
 
     private static final java.util.regex.Pattern PHONE = java.util.regex.Pattern.compile("^\\s*\\u202A?\\+?[0-9٠-٩][0-9٠-٩ \\-\\u00A0()]{7,}[0-9٠-٩]\\u202C?\\s*$");
-    private int mStage, mTries, mStill, mScrolls, mSame;
+    private int mStage, mTries, mStill, mScrolls, mSame, mLimit = Integer.MAX_VALUE;
     private String mSig = "";
 
     /** A real finger drag up the list: about half its height, a little different each time in place, length and speed. */
@@ -1952,6 +1954,9 @@ public class ShopBubble extends AccessibilityService {
         }
         mGroup = group.replaceAll("[\\p{So}\\p{Cn}\\u200d\\ufe0f]", "").replaceAll("\\s+", " ").trim();
         if (mGroup.isEmpty()) mGroup = "جروب";
+        if (!License.usable(this)) { trialPanel(License.TRIAL_OVER); return; }
+        mLimit = License.numsLeft(this, mGroup);
+        if (mLimit <= 0) { trialPanel(License.trialStop("تحفظ " + License.TRIAL_NUMS + " أرقام بس من كل جروب، وخلصتها في هذا الجروب")); return; }
         mNums.clear(); mStage = 1; mTries = 0; mStill = 0; mScrolls = 0; mSame = 0; mSig = ""; mViewAll = false;
         Journal.w(this, "━━ 📇 أجمع أرقام «" + group + "»");
         toast("📇 أفتح معلومات الجروب… لا تلمس الشاشة");
@@ -2011,6 +2016,7 @@ public class ShopBubble extends AccessibilityService {
             // mStage 2: on the info / members screen
             if (chatRoot() != null) { if (++mTries > 8) { membersStop("ما انفتحت معلومات الجروب"); return; } h.postDelayed(this, 900); return; }
             int got = grabNumbers();
+            if (mNums.size() >= mLimit) { Journal.w(ShopBubble.this, "🎁 جمعت " + mNums.size() + " — حد التجربة"); membersDone(); return; }
             if (!mViewAll) {
                 for (AccessibilityNodeInfo w : waRoots()) for (String word : new String[]{"View all", "See all", "عرض الكل", "عرض جميع", "مشاهدة الكل"}) {
                     List<AccessibilityNodeInfo> l = w.findAccessibilityNodeInfosByText(word);
@@ -2040,8 +2046,10 @@ public class ShopBubble extends AccessibilityService {
     private void membersDone() {
         mStage = 0;
         paintBubble();
-        ArrayList<String> nums = new ArrayList<>(mNums.keySet());
+        ArrayList<String> found = new ArrayList<>(mNums.keySet());
         java.util.HashMap<String, String> owns = new java.util.HashMap<>(mNums);
+        boolean trial = !License.licensed(this);
+        ArrayList<String> nums = trial && found.size() > mLimit ? new ArrayList<>(found.subList(0, mLimit)) : found;
         Journal.w(this, "📇 لقيت " + nums.size() + " رقم غير محفوظ في «" + mGroup + "»");
         if (nums.isEmpty()) { toast("ما لقيت أرقام غير محفوظة — كلهم عندك"); return; }
         int start = Data.prefs(this).getInt("cn:" + mGroup, 0) + 1;
@@ -2059,6 +2067,7 @@ public class ShopBubble extends AccessibilityService {
         box.setElevation(px(12));
         box.setPadding(px(14), px(12), px(14), px(12));
         box.addView(tv(this, "📇 لقيت " + nums.size() + " رقم غير محفوظ", 17, INK, true));
+        if (trial) box.addView(tv(this, "🎁 في التجربة المجانية تحفظ " + License.TRIAL_NUMS + " أرقام بس من كل جروب", 13, RED, true));
         box.addView(tv(this, withName + " منهم كاتبين اسم لأنفسهم. اكتب طريقة الاسم:", 13, MUTED, false));
 
         android.widget.EditText pat = new android.widget.EditText(this);
@@ -2123,6 +2132,42 @@ public class ShopBubble extends AccessibilityService {
         try { wm.addView(panel, p); } catch (Exception ex) { panel = null; }
     }
 
+    private void limitOr(IllegalStateException ex) {
+        if (ex instanceof License.Limit) trialPanel(ex.getMessage()); else toast(ex.getMessage());
+    }
+
+    /** A trial limit (or the end of the trial): the message and «اطلب التفعيل». */
+    private void trialPanel(String msg) {
+        Journal.w(this, "🎁 " + msg.replace("\n", " "));
+        hidePanel();
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        box.setBackground(round(this, CREAM, 18));
+        box.setElevation(px(12));
+        box.setPadding(px(16), px(14), px(16), px(14));
+        box.addView(tv(this, "🎁 التجربة المجانية", 18, INK, true));
+        TextView m = tv(this, msg, 15, INK, false);
+        m.setPadding(0, px(6), 0, 0);
+        box.addView(m);
+        LinearLayout r = new LinearLayout(this);
+        r.setPadding(0, px(12), 0, 0);
+        r.addView(button(this, "💬 اطلب التفعيل", OK, WHITE, v -> {
+            hidePanel();
+            try { startActivity(new Intent(this, LicenseActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) {}
+        }), new LinearLayout.LayoutParams(0, px(46), 1.4f));
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, px(46), 1);
+        cp.setMarginStart(px(6));
+        r.addView(button(this, "حسناً", GREEN2, 0xFFF3E9D2, v -> hidePanel()), cp);
+        box.addView(r);
+        WindowManager.LayoutParams p = new WindowManager.LayoutParams((int) (dm.widthPixels * 0.9), WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
+        p.gravity = Gravity.CENTER;
+        panel = box;
+        try { wm.addView(panel, p); } catch (Exception ex) { panel = null; toast(msg); }
+    }
+
     private boolean inContacts(String num) {
         try (Cursor c = getContentResolver().query(android.net.Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, android.net.Uri.encode(num)),
                 new String[]{ContactsContract.PhoneLookup._ID}, null, null, null)) {
@@ -2160,6 +2205,7 @@ public class ShopBubble extends AccessibilityService {
                 }
                 if (!ops.isEmpty()) getContentResolver().applyBatch(ContactsContract.AUTHORITY, ops);
                 Data.prefs(this).edit().putInt("cn:" + group, next - 1).apply();
+                License.addNums(this, group, saved);
             } catch (Exception ex) { err = ex.getMessage() == null ? ex.toString() : ex.getMessage(); }
             int s = saved, hd = had;
             String e = err;
@@ -2168,6 +2214,9 @@ public class ShopBubble extends AccessibilityService {
                         : "✅ انحفظ " + s + " رقم باسم «" + group + "»" + (hd > 0 ? " — و" + hd + " موجودين من قبل" : "");
                 Journal.w(this, "📇 " + msg);
                 toast(msg);
+                if (e == null && !License.licensed(this) && License.numsLeft(this, group) <= 0)
+                    h.postDelayed(() -> trialPanel("✅ انحفظ " + s + " رقم.\n" + License.trialStop("تحفظ " + License.TRIAL_NUMS
+                            + " أرقام بس من كل جروب، ما نقدر نكمل في هذا الجروب")), 1800);
             });
         }).start();
     }

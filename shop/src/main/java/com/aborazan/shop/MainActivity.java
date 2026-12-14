@@ -38,6 +38,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (!gate()) return;
         getWindow().setStatusBarColor(GREEN);
         tab = getIntent().getIntExtra("tab", 0);
         if (getIntent().getBooleanExtra("askContacts", false))
@@ -58,6 +59,10 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams up = new LinearLayout.LayoutParams(-1, dp(this, 42));
         up.topMargin = dp(this, 8);
         header.addView(updateBar, up);
+        trialBar = button(this, "", 0xFF3E6B54, 0xFFF3E9D2, v -> startActivity(new Intent(this, LicenseActivity.class)));
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, dp(this, 40));
+        tp.topMargin = dp(this, 8);
+        header.addView(trialBar, tp);
         root.addView(header);
         LinearLayout bar = new LinearLayout(this);
         bar.setBackgroundColor(GREEN);
@@ -130,6 +135,39 @@ public class MainActivity extends Activity {
         });
     }
 
+    private Button trialBar;
+
+    /** Welcome screen first; after the trial without activation, only the activation screen. */
+    private boolean gate() {
+        if (!License.accepted(this)) { startActivity(new Intent(this, WelcomeActivity.class)); finish(); return false; }
+        if (!License.usable(this)) {
+            startActivity(new Intent(this, LicenseActivity.class).putExtra("locked", true)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            finish();
+            return false;
+        }
+        return true;
+    }
+
+    private static long lastCheck;
+
+    /** Is this phone activated? asked quietly now and then; the trial bar follows the answer. */
+    private void checkLicense() {
+        if (System.currentTimeMillis() - lastCheck < 10 * 60_000L) return;
+        lastCheck = System.currentTimeMillis();
+        new Thread(() -> {
+            Boolean ok = License.check(getApplicationContext());
+            if (ok != null) runOnUiThread(() -> { if (!isFinishing()) { if (gate()) paintTrial(); } });
+        }).start();
+    }
+
+    private void paintTrial() {
+        if (trialBar == null) return;
+        if (License.licensed(this)) { trialBar.setVisibility(View.GONE); return; }
+        trialBar.setVisibility(View.VISIBLE);
+        trialBar.setText("🎁 تجربة مجانية — باقي " + License.daysLeft(this) + " يوم  •  فعّل التطبيق");
+    }
+
     @Override
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
@@ -141,6 +179,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (!gate()) return;
+        paintTrial();
+        checkLicense();
         render();
         if (Publish.active(this) && Publish.auto(this) && !Publish.selecting && !Publish.sending)
             body.postDelayed(() -> { if (Publish.active(this) && Publish.auto(this)) nextRound(); },
@@ -504,6 +545,9 @@ public class MainActivity extends Activity {
             }
             Toast.makeText(this, (ShopBubble.on() ? "الفقاعة بتختار: " : "اختر: ") + String.join("، ", now)
                     + " — وبعدها اضغط إرسال", Toast.LENGTH_LONG).show();
+        } catch (License.Limit ex) {
+            trialDialog(ex.getMessage());
+            render();
         } catch (IllegalStateException ex) {
             Toast.makeText(this, ex.getMessage(), Toast.LENGTH_LONG).show();
             render();
@@ -511,6 +555,13 @@ public class MainActivity extends Activity {
             Journal.w(this, "❌ ما انفتح الواتساب: " + ex);
             Toast.makeText(this, "ما لقيت الواتساب", Toast.LENGTH_LONG).show();
         }
+    }
+
+    /** A trial limit: the message and «اطلب التفعيل». */
+    private void trialDialog(String msg) {
+        new AlertDialog.Builder(this).setTitle("🎁 التجربة المجانية").setMessage(msg)
+                .setPositiveButton("💬 اطلب التفعيل", (d, w) -> startActivity(new Intent(this, LicenseActivity.class)))
+                .setNegativeButton("حسناً", null).show();
     }
 
     /** The log: what the bubble did, to see a problem or send it. */
@@ -577,6 +628,24 @@ public class MainActivity extends Activity {
 
         col.addView(button(this, "⬆️ تحديث التطبيق (نسختك " + Updater.myName(this) + ")", PALE, INK, v -> askUpdate()),
                 full(this, 44, 0));
+
+        LinearLayout lic = card(this);
+        boolean act = License.licensed(this);
+        lic.addView(tv(this, act ? "✅ 🔐 متجري مفعّل مدى الحياة" : "🔐 التفعيل", 17, INK, true));
+        lic.addView(tv(this, act ? "كود جهازك: " + License.code(this)
+                : "🎁 أنت في التجربة المجانية — باقي " + License.daysLeft(this) + " يوم.\n"
+                + "في التجربة: " + License.TRIAL_NUMS + " أرقام لكل جروب، و" + License.TRIAL_GROUPS + " جروبات و" + License.TRIAL_PEOPLE
+                + " أشخاص لكل عرض.", 14, MUTED, false));
+        LinearLayout lr = new LinearLayout(this);
+        lr.setPadding(0, dp(this, 10), 0, 0);
+        lr.addView(button(this, act ? "🔐 التفعيل" : "🔓 فعّل التطبيق", act ? PALE : GOLD, INK,
+                v -> startActivity(new Intent(this, LicenseActivity.class))), new LinearLayout.LayoutParams(0, dp(this, 44), 1));
+        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, dp(this, 44), 1);
+        lp2.setMarginStart(dp(this, 6));
+        lr.addView(button(this, "📜 التعهد", PALE, INK,
+                v -> startActivity(new Intent(this, WelcomeActivity.class).putExtra("view", true))), lp2);
+        lic.addView(lr);
+        col.addView(lic);
 
         LinearLayout b1 = card(this);
         b1.addView(tv(this, (bubbleOn() ? "✅ " : "") + "🛍️ فقاعة متجري", 17, INK, true));
@@ -882,6 +951,7 @@ public class MainActivity extends Activity {
         a.addView(tv(this, (Ai.key(this).isEmpty() ? "" : "✅ ") + "💬 الرد الذكي على الخاص", 17, INK, true));
         a.addView(tv(this, "في محادثة عميل خاصة: اضغط الفقاعة ← 💬 اقترح رد. يقرأ آخر الرسائل اللي على الشاشة، ويكتب رد بأصنافك وأسعارك. "
                 + "ما ينرسل شي: تضغط «حطه في الرسالة» وتعدّله وترسله أنت.\n"
+                + "لما تضغط «اقترح رد»، نص المحادثة اللي على الشاشة ينرسل لخدمة الذكاء الاصطناعي عشان يقترح الرد.\n"
                 + "يحتاج مفتاح من console.anthropic.com ← API keys. كل رد يكلّف أقل من سنت. المفتاح يبقى في جوالك بس، وما يدخل النسخة الاحتياطية.", 13, MUTED, false));
         EditText key = input(this, Ai.key(this), "sk-ant-…", false);
         key.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);

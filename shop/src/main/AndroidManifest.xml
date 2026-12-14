@@ -32,6 +32,15 @@
         </activity>
 
         <activity
+            android:name=".WelcomeActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".LicenseActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".EditActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
