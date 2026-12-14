@@ -1,0 +1,6 @@
+#استكشاف: marketing/coupons
+#انتظر: 4
+#اضغط: #dropdown-0
+#انتظر: 2
+#كم: li.st-card
+#نص: div.st-footer
