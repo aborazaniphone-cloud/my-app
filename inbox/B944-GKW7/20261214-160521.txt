@@ -1,0 +1,13 @@
+#استكشاف: marketing/coupons/new?template_id=custom_coupon
+#انتظر: 5
+#اضغط: button.s-panel-head__collapse|1
+#انتظر: 2
+#اضغط: text:الحد الأقصى لمبلغ الخصم
+#انتظر: 1
+#اضغط: text:تاريخ بداية الكوبون
+#انتظر: 1
+#اضغط: text:مبلغ ثابت من إجمالي المشتريات
+#انتظر: 2
+#حد: 260
+#شكل: s-panel|0
+#شكل: s-panel|1
