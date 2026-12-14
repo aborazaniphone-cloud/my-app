@@ -75,6 +75,28 @@ final class Follow {
         return "قبل " + (m / 1440) + " يوم";
     }
 
+    /**
+     * How many in a list are still to be sent, as 📋 المتابعة counts them (its 📅 range, who was sent already);
+     * -1 when the list was never read or is more than a day old.
+     */
+    static int left(Context c, String kind) {
+        long at = at(c, kind);
+        if (at <= 0 || System.currentTimeMillis() - at > 24L * 3600 * 1000) return -1;
+        JSONArray rows = list(c, kind).optJSONArray("rows");
+        if (rows == null) return -1;
+        JSONObject sent;
+        try { sent = new JSONObject(p(c).getString("sent_" + kind, "{}")); } catch (Exception e) { sent = new JSONObject(); }
+        int days = days(c, kind), n = 0;
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject r = rows.optJSONObject(i);
+            if (r == null) continue;
+            if (days > 0 && r.has("age") && (r.optDouble("age", -1) < 0 || r.optDouble("age", -1) > days)) continue;
+            long t = sent.optLong(r.optString("no"), 0);
+            if (!(TRACK.equals(kind) ? t > 0 : today(t))) n++;
+        }
+        return n;
+    }
+
     // ---- 📅 how far back a list is read (days; 0 = all)
 
     static final int[] DAYS = {3, 7, 10, 14, 30, 0};

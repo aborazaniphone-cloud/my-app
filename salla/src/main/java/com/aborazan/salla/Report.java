@@ -173,6 +173,66 @@ final class Report {
         return n;
     }
 
+    /** One day's work, as the home screen shows it. */
+    static final class Day {
+        int orders, local, intl, prints, stops;
+        double sum;
+        int labels() { return local + intl; }
+        /** by hand: ~4 min an order in Salla, +2 a label, +6 an international label, +2 a reprint (as in the report) */
+        int mins() { return orders * 4 + local * 2 + intl * 6 + prints * 2; }
+    }
+
+    /** Everything the home screen needs, from one read of the log. */
+    static final class Home {
+        final Day today = new Day();
+        int yesterday;
+        final int[] week = new int[7]; // orders a day: [0] six days ago … [6] today
+        final java.util.List<JSONObject> recent = new ArrayList<>(); // the newest orders and stops, newest first
+    }
+
+    static Home home(Context c, int recent) {
+        Home h = new Home();
+        JSONArray a = events(c);
+        long[] start = new long[7];
+        for (int j = 0; j < 7; j++) start[j] = dayStart(j);
+        long end = dayStart(-1), yStart = dayStart(1);
+        Map<String, String> lab = new java.util.HashMap<>();
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject x = a.optJSONObject(i);
+            if (x == null) continue;
+            long t = x.optLong("t");
+            String k = x.optString("k");
+            if ("label".equals(k)) lab.put(x.optString("no"), "بوليصة");
+            else if ("intl".equals(k)) lab.put(x.optString("no"), x.optString("courier", "DHL"));
+            if (t >= end || t < start[6]) continue;
+            if ("new".equals(k)) {
+                for (int j = 0; j < 7; j++) if (t >= start[j]) { h.week[6 - j]++; break; }
+                if (t >= yStart && t < start[0]) h.yesterday++;
+            }
+            if (t < start[0]) continue;
+            switch (k) {
+                case "new": h.today.orders++; h.today.sum += x.optDouble("amt", 0); break;
+                case "label": h.today.local++; break;
+                case "intl": h.today.intl++; break;
+                case "print": h.today.prints++; break;
+                case "stop": h.today.stops++; break;
+            }
+        }
+        for (int i = a.length() - 1; i >= 0 && h.recent.size() < recent; i--) {
+            JSONObject x = a.optJSONObject(i);
+            if (x == null) continue;
+            String k = x.optString("k");
+            if (!"new".equals(k) && !"stop".equals(k)) continue;
+            try {
+                JSONObject y = new JSONObject(x.toString());
+                String l = lab.get(x.optString("no"));
+                y.put("lab", l == null ? "" : l);
+                h.recent.add(y);
+            } catch (Exception ignored) {}
+        }
+        return h;
+    }
+
     static String today(Context c) {
         return text(c, dayStart(0), dayStart(-1), "تقرير اليوم — " + new java.text.SimpleDateFormat("EEEE d MMMM", new Locale("ar")).format(new java.util.Date()));
     }

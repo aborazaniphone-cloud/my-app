@@ -1,7 +1,7 @@
 name: Salla screenshots
 
-# Pictures of مساعد الطلبات's screens from an Android emulator, with made-up data (salla/tools/shots):
-# a design is looked at here before it reaches any phone. Runs on pushes to a salla-ui branch, or by hand.
+# Pictures of مساعد الطلبات's screens from Android emulators (Android 14 and Android 10), with made-up data
+# (salla/tools/shots): a design is looked at here before it reaches any phone. Runs on pushes to a salla-ui branch, or by hand.
 on:
   push:
     branches: ['salla-ui', 'salla-ui-*']
@@ -14,6 +14,10 @@ jobs:
   shots:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 29]
     steps:
       - uses: actions/checkout@v4
 
@@ -38,20 +42,35 @@ jobs:
       - name: Pictures
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           target: default
           arch: x86_64
           profile: pixel_6
           disable-animations: false
           script: bash salla/tools/shots/run.sh
 
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: salla-shots-${{ matrix.api }}
+          path: shots/
+
+  publish:
+    needs: shots
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: salla-shots-*
+          path: shots
       # only the newest pictures: one commit, force-pushed (the pictures hold made-up data only)
       - name: Pictures to the salla-shots branch
-        if: always()
         env:
           T: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd shots
+          ls -R | head -80
           git init -q -b salla-shots
           git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Salla shots ${GITHUB_SHA::7}"
