@@ -33,9 +33,18 @@ final class DefaultApp {
 
     static final String PREV = "prev_default";
 
+    /** Asks both ways: some phones answer one and not the other right after the switch. */
     static boolean isDefault(Context c) {
-        String p = Telephony.Sms.getDefaultSmsPackage(c);
-        return c.getPackageName().equals(p);
+        try {
+            android.app.role.RoleManager rm = c.getSystemService(android.app.role.RoleManager.class);
+            if (rm != null && rm.isRoleAvailable(android.app.role.RoleManager.ROLE_SMS)
+                    && rm.isRoleHeld(android.app.role.RoleManager.ROLE_SMS)) return true;
+        } catch (RuntimeException ignored) { }
+        try {
+            return c.getPackageName().equals(Telephony.Sms.getDefaultSmsPackage(c));
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     /** The label of the app that was the default before Rasail took over, or null. */

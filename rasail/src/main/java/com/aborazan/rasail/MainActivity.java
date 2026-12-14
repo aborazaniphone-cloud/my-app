@@ -462,7 +462,8 @@ public class MainActivity extends Activity {
                 load();
                 String msg = file == null
                         ? "ما قدرت أحفظ النسخة الاحتياطية، فما حذفت شي."
-                        : "✅ انحذف " + n + " من " + targets.size() + " رسالة.\nالنسخة: التنزيلات ← Rasail ← " + file;
+                        : (n == 0 ? "⚠️ الجوال ما سمح بالحذف (انحذف 0 من " + targets.size() + "). أرسل صورة هالشاشة لمطوّر التطبيق."
+                        : "✅ انحذف " + n + " من " + targets.size() + " رسالة.") + "\nالنسخة: التنزيلات ← Rasail ← " + file;
                 new AlertDialog.Builder(this)
                         .setTitle(file == null ? "ما انحذف شي" : "تم الحذف")
                         .setMessage(msg + "\n\nالحين رجّع تطبيق رسائلك الأصلي:\n" + DefaultApp.backHint(this))
