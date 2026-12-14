@@ -133,7 +133,9 @@ public class MainActivity extends Activity {
         body = new FrameLayout(this);
         banner = tv(this, "", 13, INK, true);
         banner.setBackgroundColor(GOLD);
-        banner.setPadding(dp(this, 16), dp(this, 10), dp(this, 16), dp(this, 10));
+        banner.setPadding(dp(this, 16), dp(this, 6), dp(this, 16), dp(this, 6));
+        banner.setSingleLine(true);
+        banner.setEllipsize(TextUtils.TruncateAt.END);
         banner.setOnClickListener(v -> DefaultApp.openDefaultApps(this));
         root.addView(banner, new LinearLayout.LayoutParams(-1, -2));
         root.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -217,7 +219,7 @@ public class MainActivity extends Activity {
         subtitle.setText(loaded ? all.size() + " رسالة في جوالك · ما يطلع شي منه" : "يرتّب رسائلك ويحسب مصاريفك");
         boolean isDef = DefaultApp.isDefault(this);
         banner.setVisibility(isDef ? View.VISIBLE : View.GONE);
-        if (isDef) banner.setText("⚠️ رسائلي هو تطبيق الرسائل الافتراضي الحين، وما يرسل. اضغط هنا ورجّع تطبيقك:\n" + DefaultApp.backHint(this));
+        if (isDef) banner.setText("⚠️ رسائلي هو الافتراضي · اضغط للرجوع");
         body.removeAllViews();
         if (!canRead()) { noPermission(); return; }
         if (!loaded) {
@@ -379,7 +381,7 @@ public class MainActivity extends Activity {
             col.addView(t);
         }
         if (n > 25) col.addView(tv(this, "… و" + (n - 25) + " غيرها", 13, MUTED, true));
-        col.addView(tv(this, "\nأندرويد ما يسمح بالحذف إلا لتطبيق الرسائل الافتراضي، فبيسألك الجوال تخلي «رسائلي» الافتراضي. بعد الحذف رجّع تطبيقك الأصلي من الشاشة اللي بتنفتح لك.", 13, MUTED, false));
+        col.addView(tv(this, "\nأندرويد ما يسمح بالحذف إلا لتطبيق الرسائل الافتراضي، فإذا مو الافتراضي بيسألك الجوال تخليه الافتراضي.", 13, MUTED, false));
         ScrollView sv = new ScrollView(this);
         sv.addView(col);
         new AlertDialog.Builder(this)
@@ -444,15 +446,49 @@ public class MainActivity extends Activity {
         if (cat < 0 || cat >= Sms.CATS) return;
         List<Sms> targets = targets(cat);
         if (targets.isEmpty()) return;
-        AlertDialog wait = new AlertDialog.Builder(this).setMessage("⏳ أحفظ النسخة وأحذف " + targets.size() + " رسالة…")
-                .setCancelable(false).show();
+        int total = targets.size();
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        box.setPadding(dp(this, 22), dp(this, 18), dp(this, 22), dp(this, 14));
+        TextView pct = tv(this, "0%", 30, NAVY, true);
+        pct.setGravity(Gravity.CENTER);
+        pct.setTextDirection(View.TEXT_DIRECTION_LTR);
+        box.addView(pct, new LinearLayout.LayoutParams(-1, -2));
+        ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(total);
+        box.addView(bar, full(this, 18, 8));
+        TextView line = tv(this, "⏳ أحفظ النسخة…", 14, MUTED, false);
+        line.setGravity(Gravity.CENTER);
+        box.addView(line, new LinearLayout.LayoutParams(-1, -2));
+        AlertDialog wait = new AlertDialog.Builder(this).setView(box).setCancelable(false).show();
+
         bg.execute(() -> {
             String file = backup(targets, FILE[cat]);
-            int done = 0;
+            int done = 0, passed = 0;
             if (file != null) {
-                for (Sms s : targets) {
-                    try { done += getContentResolver().delete(Uri.parse("content://sms/" + s.id), null, null); }
+                for (int i = 0; i < total; i += 100) {
+                    List<Sms> part = targets.subList(i, Math.min(total, i + 100));
+                    StringBuilder ids = new StringBuilder();
+                    for (Sms s : part) { if (ids.length() > 0) ids.append(','); ids.append(s.id); }
+                    int got = 0;
+                    try { got = getContentResolver().delete(Uri.parse("content://sms"), "_id IN (" + ids + ")", null); }
                     catch (RuntimeException ignored) { }
+                    if (got == 0) { // some phones refuse a batch: one by one
+                        for (Sms s : part) {
+                            try { got += getContentResolver().delete(Uri.parse("content://sms/" + s.id), null, null); }
+                            catch (RuntimeException ignored) { }
+                        }
+                    }
+                    done += got;
+                    passed += part.size();
+                    final int p = passed, d = done;
+                    ui.post(() -> {
+                        bar.setProgress(p);
+                        pct.setText((int) (100L * p / total) + "%");
+                        line.setText("أحذف… " + p + " من " + total);
+                    });
                 }
             }
             final int n = done;
@@ -460,16 +496,10 @@ public class MainActivity extends Activity {
                 wait.dismiss();
                 loaded = false;
                 load();
-                String msg = file == null
-                        ? "ما قدرت أحفظ النسخة الاحتياطية، فما حذفت شي."
-                        : (n == 0 ? "⚠️ الجوال ما سمح بالحذف (انحذف 0 من " + targets.size() + "). أرسل صورة هالشاشة لمطوّر التطبيق."
-                        : "✅ انحذف " + n + " من " + targets.size() + " رسالة.") + "\nالنسخة: التنزيلات ← Rasail ← " + file;
-                new AlertDialog.Builder(this)
-                        .setTitle(file == null ? "ما انحذف شي" : "تم الحذف")
-                        .setMessage(msg + "\n\nالحين رجّع تطبيق رسائلك الأصلي:\n" + DefaultApp.backHint(this))
-                        .setPositiveButton("⚙️ رجّع تطبيقي", (d, w) -> DefaultApp.openDefaultApps(this))
-                        .setCancelable(false)
-                        .show();
+                String msg = file == null ? "ما قدرت أحفظ النسخة، فما حذفت شي"
+                        : n == 0 ? "⚠️ الجوال ما سمح بالحذف"
+                        : "✅ انحذف " + n + " رسالة";
+                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
             });
         });
     }
