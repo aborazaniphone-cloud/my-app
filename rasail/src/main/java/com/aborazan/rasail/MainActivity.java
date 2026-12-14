@@ -59,6 +59,10 @@ public class MainActivity extends Activity {
     private static int tab = MONEY;
     /** The sender picked in the strip under the tab's header, or null for all of them. */
     private static String source = null;
+    /** What the red button calls each tab's messages, and the backup file's name. */
+    private static final String[] WORD = {"رسائل البنوك", "الرموز", "العروض", "الرسائل الشخصية", "الرسائل الأخرى"};
+    private static final String[] FILE = {"بنوك", "رموز", "عروض", "شخصية", "أخرى"};
+    private static final String PENDING_CAT = "pending_cat";
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService bg = Executors.newSingleThreadExecutor();
@@ -232,6 +236,7 @@ public class MainActivity extends Activity {
             LinearLayout head = new LinearLayout(this);
             head.setOrientation(LinearLayout.VERTICAL);
             if (tab == Sms.OTP) head.addView(otpHeader());
+            else { View del = deleteButton(tab); if (del != null) head.addView(del); }
             head.addView(sourceStrip(cats.get(tab)));
             list(shown, head, false);
         }
@@ -267,7 +272,20 @@ public class MainActivity extends Activity {
     }
 
     /** The codes the red button deletes: all of them, or only the picked sender's. */
-    private List<Sms> otpTargets() { return new ArrayList<>(filtered(cats.get(Sms.OTP))); }
+    private List<Sms> targets(int cat) { return new ArrayList<>(filtered(cats.get(cat))); }
+
+    /** The red button: everything in the tab, or only the picked sender's; null when there is nothing. */
+    private Button deleteButton(int cat) {
+        int n = targets(cat).size();
+        if (n == 0) return null;
+        String label = source == null ? "🗑️ احذف كل " + WORD[cat] + " (" + n + ")" : "🗑️ احذف رسائل " + source + " (" + n + ")";
+        Button b = button(this, label, RED, WHITE, v -> askDelete(cat));
+        b.setFocusable(false);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(this, 46));
+        p.setMargins(dp(this, 4), dp(this, 8), dp(this, 4), 0);
+        b.setLayoutParams(p);
+        return b;
+    }
 
     /** One thin row of senders with their counts, scrolling sideways; tap one to see only its messages. */
     private View sourceStrip(List<Sms> list) {
@@ -329,30 +347,34 @@ public class MainActivity extends Activity {
             note += "\n⚠️ الإشعارات مقفلة، فما راح يطلع لك الإشعار.";
         }
         c.addView(tv(this, note, 13, MUTED, false));
-        int n = otpTargets().size();
-        if (n > 0) {
-            c.addView(button(this, (source == null ? "🗑️ احذف كل الرموز (" : "🗑️ احذف رموز " + source + " (") + n + ")", RED, WHITE, v -> askDeleteOtp()), full(this, 46, 12));
+        Button del = deleteButton(Sms.OTP);
+        if (del != null) {
+            LinearLayout.LayoutParams p = (LinearLayout.LayoutParams) del.getLayoutParams();
+            p.setMargins(0, dp(this, 12), 0, 0);
+            c.addView(del);
         }
         return c;
     }
 
-    // ───────────────────────── deleting codes ─────────────────────────
+    // ───────────────────────── deleting ─────────────────────────
 
-    private void askDeleteOtp() {
-        List<Sms> list = otpTargets();
+    private void askDelete(int cat) {
+        List<Sms> list = targets(cat);
         int n = list.size();
         if (n == 0) return;
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         col.setPadding(dp(this, 20), dp(this, 8), dp(this, 20), dp(this, 8));
-        col.addView(tv(this, "بس الرسائل اللي في تبويب الرموز، والباقي ما ينلمس. قبل الحذف تنحفظ نسخة في التنزيلات ← Rasail.", 14, INK, false));
-        col.addView(tv(this, "\n👀 عينة من اللي بينحذف (والكل تشوفه في تبويب الرموز):", 14, NAVY, true));
+        col.addView(tv(this, "بس " + (source == null ? WORD[cat] : "رسائل " + source + " في هذا القسم") + "، والباقي ما ينلمس. قبل الحذف تنحفظ نسخة في التنزيلات ← Rasail.", 14, INK, false));
+        if (cat == Sms.BANK) col.addView(tv(this, "\n⚠️ المصاريف محسوبة من رسائل البنوك، فلو حذفتها تختفي عملياتها من ملخص المصاريف.", 14, RED, true));
+        if (cat == Sms.PERSONAL) col.addView(tv(this, "\n⚠️ هذي رسائل ناس، وبعد الحذف ما ترجع لصندوق الرسائل (تبقى بس في ملف النسخة).", 14, RED, true));
+        col.addView(tv(this, "\n👀 عينة من اللي بينحذف (والكل تشوفه في القائمة):", 14, NAVY, true));
         for (int i = 0; i < Math.min(25, n); i++) {
             Sms s = list.get(i);
             String one = s.body.replace('\n', ' ');
             if (one.length() > 70) one = one.substring(0, 70) + "…";
-            TextView t = tv(this, "🔑 " + s.code + "  ·  " + s.address + "\n" + one, 13, MUTED, false);
+            TextView t = tv(this, (s.code != null ? "🔑 " + s.code + "  ·  " : "✉️ ") + s.address + "\n" + one, 13, MUTED, false);
             t.setPadding(0, dp(this, 6), 0, dp(this, 6));
             col.addView(t);
         }
@@ -361,9 +383,17 @@ public class MainActivity extends Activity {
         ScrollView sv = new ScrollView(this);
         sv.addView(col);
         new AlertDialog.Builder(this)
-                .setTitle("🗑️ تحذف " + n + " رسالة رمز تحقق" + (source == null ? "" : " من " + source) + "؟")
+                .setTitle("🗑️ تحذف " + n + " رسالة" + (source == null ? " من " + WORD[cat] : " من " + source) + "؟")
                 .setView(sv)
-                .setPositiveButton("احذف", (d, w) -> becomeDefaultThenDelete())
+                .setPositiveButton("احذف", (d, w) -> {
+                    if (cat != Sms.PERSONAL) { becomeDefaultThenDelete(cat); return; }
+                    new AlertDialog.Builder(this)
+                            .setTitle("متأكد؟")
+                            .setMessage("بتنحذف " + n + " رسالة شخصية من جوالك.")
+                            .setPositiveButton("إيه، احذف", (d2, w2) -> becomeDefaultThenDelete(cat))
+                            .setNegativeButton("لا", null)
+                            .show();
+                })
                 .setNegativeButton("إلغاء", null)
                 .show();
     }
@@ -384,12 +414,13 @@ public class MainActivity extends Activity {
     private void resumePendingDelete() {
         if (loaded && !loading && pending() && DefaultApp.isDefault(this)) {
             setPending(false);
-            deleteOtp();
+            deleteMessages(prefs().getInt(PENDING_CAT, Sms.OTP));
         }
     }
 
-    private void becomeDefaultThenDelete() {
-        if (DefaultApp.isDefault(this)) { deleteOtp(); return; }
+    private void becomeDefaultThenDelete(int cat) {
+        prefs().edit().putInt(PENDING_CAT, cat).apply();
+        if (DefaultApp.isDefault(this)) { deleteMessages(cat); return; }
         DefaultApp.rememberPrevious(this);
         setPending(true);
         RoleManager rm = getSystemService(RoleManager.class);
@@ -405,17 +436,18 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (req != ROLE_REQ) return;
-        if (DefaultApp.isDefault(this)) { setPending(false); deleteOtp(); }
+        if (DefaultApp.isDefault(this)) { setPending(false); deleteMessages(prefs().getInt(PENDING_CAT, Sms.OTP)); }
         else Toast.makeText(this, "رسائلي ما صار الافتراضي للحين. إذا خليته الافتراضي من الإعدادات، ارجع هنا ويكمل الحذف لحاله.", Toast.LENGTH_LONG).show();
     }
 
-    private void deleteOtp() {
-        List<Sms> targets = otpTargets();
+    private void deleteMessages(int cat) {
+        if (cat < 0 || cat >= Sms.CATS) return;
+        List<Sms> targets = targets(cat);
         if (targets.isEmpty()) return;
         AlertDialog wait = new AlertDialog.Builder(this).setMessage("⏳ أحفظ النسخة وأحذف " + targets.size() + " رسالة…")
                 .setCancelable(false).show();
         bg.execute(() -> {
-            String file = backup(targets);
+            String file = backup(targets, FILE[cat]);
             int done = 0;
             if (file != null) {
                 for (Sms s : targets) {
@@ -442,8 +474,8 @@ public class MainActivity extends Activity {
     }
 
     /** Every message to delete, as text in Download/Rasail; the file name, or null when it could not be written. */
-    private String backup(List<Sms> items) {
-        String name = "رموز-" + new SimpleDateFormat("yyyy-MM-dd-HHmm", Locale.US).format(new Date()) + ".txt";
+    private String backup(List<Sms> items, String kind) {
+        String name = kind + "-" + new SimpleDateFormat("yyyy-MM-dd-HHmm", Locale.US).format(new Date()) + ".txt";
         StringBuilder sb = new StringBuilder();
         for (Sms s : items) {
             sb.append(s.address).append("  |  ").append(longDate(s.date)).append('\n').append(s.body).append("\n──────────\n");
