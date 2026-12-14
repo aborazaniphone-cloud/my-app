@@ -1,0 +1,15 @@
+#استكشاف: marketing/coupons
+#انتظر: 4
+#كم: li.st-card
+#مرر: 1200
+#انتظر: 2
+#كم: li.st-card
+#مرر: 1200
+#انتظر: 2
+#كم: li.st-card
+#مرر: 1500
+#انتظر: 3
+#كم: li.st-card
+#كود: div.st-footer 500
+#كم: s-skeleton
+#كم: s-tag.s-tag--status
