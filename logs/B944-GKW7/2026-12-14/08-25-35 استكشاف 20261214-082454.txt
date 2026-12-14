@@ -1,0 +1,205 @@
+🔭 استكشاف «marketing/coupons/create» — أمر 20261214-082454 — نسخة 17.77 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/marketing/coupons/create
+العنوان: سلة | breadcrumb./marketing | breadcrumb./marketing/coupons — عناصر: 657 — نص: 717 حرف — ارتفاع: 3245 — شاشة: 369x634
+أول الصفحة: التسويق كوبون جديد الكل مفعل معطل منتهي الصلاحية مجدول مكتمل الاستخدام كوبونات الخصم AMANI100 بدون وصف الخصم 100 تاريخ البداية - تاريخ الانتهاء بدون تاريخ انتهاء حالة الكوبون مفعل SARAHSTH11 بدون وصف الخصم 11% تاريخ البداية - تاريخ الانتهاء بدون تاريخ انتهاء حالة الكوبون مفعل NEWW5 بدون وصف الخصم 7% تاريخ البداية - تاريخ الانتهاء بدون تاريخ انتهاء حالة الكوبون مفعل DOJE20 كسرة عودة-13-06-2026-4-46pm الخصم 18% تاريخ البداية - تاريخ الانتهاء بدون تاريخ انتهاء حالة الكوبون مفعل BB200 كسرة عودة-09-06-2026-11-34am الخصم 200 تاريخ البداية - تاريخ الانتهاء بدون تاريخ انتهاء حالة الكوبون مفعل G100 بدون وصف الخصم 100 تاريخ البداية - تاريخ الانتهاء بدون تاريخ انتهاء حالة الكوبون مفعل الرئيسية الطلبات 
+
+===== 1) wait: 4 =====
+انتظرت
+
+===== 2) outline =====
+👁 div#main @0,0 369x3245 «التسويق كوبون جديد الكل مفعل معطل منتهي الصلاحية مجدول مكتمل الاستخدام» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+∅ div#header @0,0 0x0 «التسويق كوبون جديد» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 header#header-container.header__main @0,0 369x75 «التسويق كوبون جديد» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 div.cursor-pointer @248,23 106x30 «التسويق» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 h2.flex.items-center.justify-center.gap-2 @248,23 106x30 «التسويق» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 s-button#sub-nav-dropdown-0.s-btn.s-btn--white.default.lg @15,15 126x45 «كوبون جديد» ico=hgi-stroke.hgi-add-01
+👁 button#sub-nav-dropdown-0.s-btn__wrapper.!h-[calc(var(--lg-height)-0.65rem)].shadow-sm[button]{button} @15,15 126x45 «» ⊂
+👁 i.hgi-stroke.hgi-add-01 @111,30 15x15 «»
+👁 div#app.coupons @0,75 369x3170 «الكل مفعل معطل منتهي الصلاحية مجدول مكتمل الاستخدام كوبونات الخصم AMAN» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ div#page-header-slot @0,75 369x0 «»
+∅ s-tooltip#tooltip.s-tooltip.s-tooltip--feature.rtl.hydrated @0,0 0x0 «»
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+∅ s-modal.h-full.s-modal.s-modal--default.closable{dialog} @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ div @0,0 0x0 «» ⊂
+∅ s-modal-head.hydrated @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ s-button.s-btn.s-btn--transparent.default.sm @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @0,0 0x0 «» ⊂
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ i.leading-none.hgi-stroke.hgi-cancel-01 @0,0 0x0 «» ⊂
+∅ s-modal-body.hydrated @0,0 0x0 «»
+👁 button.filter-entry.active.md:rounded-t-xl[submit] @327,79 38x30 «الكل»
+👁 button.filter-entry[submit] @278,79 45x30 «مفعل»
+👁 button.filter-entry[submit] @226,79 48x30 «معطل»
+👁 button.filter-entry[submit] @125,79 98x30 «منتهي الصلاحية»
+👁 button.filter-entry[submit] @65,79 56x30 «مجدول»
+👁 button.filter-entry.md:rounded-b-xl[submit] @-47,79 109x30 «مكتمل الاستخدام»
+👁 s-button.tv2-strip__arrow.tv2-strip__arrow--end.s-btn.s-btn--secondary @8,79 30x30 «» aria=«المزيد من التبويبات» ico=hgi-stroke.hgi-arrow-left-01.rtl:rotate-0
+👁 button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @8,79 30x30 «» aria=«المزيد من التبويبات» ⊂
+👁 i.hgi-stroke.hgi-arrow-left-01.rtl:rotate-0.ltr:rotate-180 @15,83 15x23 «»
+👁 s-panel.rounded-none.md:rounded-2xl.border-t.border-t-gray-400 @0,128 369x3020 «كوبونات الخصم AMANI100 بدون وصف الخصم 100 تاريخ البداية - تاريخ الانته» ico=hgi.hgi-stroke.hgi-copy-01
+👁 s-panel-head.hydrated @0,128 369x55 «كوبونات الخصم»
+👁 h2 @15,143 339x25 «كوبونات الخصم»
+👁 s-panel-body.hydrated @0,183 369x2964 «AMANI100 بدون وصف الخصم 100 تاريخ البداية - تاريخ الانتهاء بدون تاريخ » ico=hgi.hgi-stroke.hgi-copy-01
+👁 s-checkbox.s-checkbox.s-checkbox--default.rtl.hydrated @317,203 24x44 «» aria=«تحديد الصف»
+∅ input#option_0.input[checkbox] @0,0 0x0 «undefined» ⊂
+👁 label @307,203 44x44 «» ⊂
+👁 h2.flex.items-center.gap-1.text-base{button} @214,226 91x23 «AMANI100» aria=«Click to copy coupon code» ico=hgi.hgi-stroke.hgi-copy-01
+👁 div#action-details-anchor-rj.flex.flex-col.gap-4 @43,229 101x38 «» ico=hgi.hgi-stroke.hgi-chart-evaluation
+👁 s-button.s-btn.s-btn--default.default.!w-full @97,229 47x38 «» ico=hgi.hgi-stroke.hgi-chart-evaluation
+👁 button.s-btn__wrapper.!w-full[button]{button} @97,229 47x38 «» ⊂
+👁 span.flex.items-center.gap-2 @113,240 15x15 «» ico=hgi.hgi-stroke.hgi-chart-evaluation
+👁 s-button#dropdown-0.w-full.text-start.s-btn.s-btn--white @43,229 47x38 «» ico=hgi.hgi-solid.hgi-more-vertical-circle-01
+👁 button#dropdown-0.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} @43,229 47x38 «» ⊂
+👁 i.hgi.hgi-solid.hgi-more-vertical-circle-01 @59,240 15x15 «»
+👁 label.text-sm.font-medium.text-dark-100 @264,286 41x19 «الخصم»
+👁 s-icon.inline-block.hydrated @43,284 13x23 «»
+👁 label.text-sm.font-medium.text-dark-100 @241,322 64x19 «تاريخ البداية»
+👁 label.text-sm.font-medium.text-dark-100 @239,357 67x19 «تاريخ الانتهاء»
+👁 label.text-sm.font-medium.text-dark-100 @234,395 72x19 «حالة الكوبون»
+👁 s-tag#1926027524.s-tag.s-tag--success.s-tag--status.whitespace-nowrap @95,392 66x25 «مفعل»
+👁 s-toggle#status.s-toggle.start.md.rtl ✔ @43,392 41x26 «»
+👁 label @43,392 41x26 «» ⊂
+∅ input#status[checkbox] ✔ @0,0 0x0 «on» ⊂
+👁 s-checkbox.s-checkbox.s-checkbox--default.rtl.hydrated @317,463 24x44 «» aria=«تحديد الصف»
+∅ input#option_0.input[checkbox] @0,0 0x0 «undefined» ⊂
+👁 label @307,463 44x44 «» ⊂
+👁 h2.flex.items-center.gap-1.text-base{button} @198,486 107x23 «SARAHSTH11» aria=«Click to copy coupon code» ico=hgi.hgi-stroke.hgi-copy-01
+👁 div#action-details-anchor-rk.flex.flex-col.gap-4 @43,488 101x38 «» ico=hgi.hgi-stroke.hgi-chart-evaluation
+👁 s-button.s-btn.s-btn--default.default.!w-full @97,488 47x38 «» ico=hgi.hgi-stroke.hgi-chart-evaluation
+👁 button.s-btn__wrapper.!w-full[button]{button} @97,488 47x38 «» ⊂
+👁 span.flex.items-center.gap-2 @113,500 15x15 «» ico=hgi.hgi-stroke.hgi-chart-evaluation
+👁 s-button#dropdown-1.w-full.text-start.s-btn.s-btn--white @43,488 47x38 «» ico=hgi.hgi-solid.hgi-more-vertical-circle-01
+👁 button#dropdown-1.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} @43,488 47x38 «» ⊂
+👁 i.hgi.hgi-solid.hgi-more-vertical-circle-01 @59,500 15x15 «»
+👁 label.text-sm.font-medium.text-dark-100 @264,544 41x19 «الخصم»
+👁 label.text-sm.font-medium.text-dark-100 @241,579 64x19 «تاريخ البداية»
+👁 label.text-sm.font-medium.text-dark-100 @239,614 67x19 «تاريخ الانتهاء»
+↕ label.text-sm.font-medium.text-dark-100 @234,652 72x19 «حالة الكوبون»
+↕ s-tag#1912458491.s-tag.s-tag--success.s-tag--status.whitespace-nowrap @95,649 66x25 «مفعل»
+↕ s-toggle#status.s-toggle.start.md.rtl ✔ @43,649 41x26 «»
+↕ label @43,649 41x26 «» ⊂
+∅ input#status[checkbox] ✔ @0,0 0x0 «on» ⊂
+↕ s-checkbox.s-checkbox.s-checkbox--default.rtl.hydrated @317,719 24x44 «» aria=«تحديد الصف»
+∅ input#option_0.input[checkbox] @0,0 0x0 «undefined» ⊂
+↕ label @307,719 44x44 «» ⊂
+↕ h2.flex.items-center.gap-1.text-base{button} @230,742 75x23 «NEWW5» aria=«Click to copy coupon code» ico=hgi.hgi-stroke.hgi-copy-01
+↕ div#action-details-anchor-rl.flex.flex-col.gap-4 @43,745 101x38 «» ico=hgi.hgi-stroke.hgi-chart-evaluation
+↕ s-button.s-btn.s-btn--default.default.!w-full @97,745 47x38 «» ico=hgi.hgi-stroke.hgi-chart-evaluation
+↕ button.s-btn__wrapper.!w-full[button]{button} @97,745 47x38 «» ⊂
+↕ span.flex.items-center.gap-2 @113,757 15x15 «» ico=hgi.hgi-stroke.hgi-chart-evaluation
+↕ s-button#dropdown-2.w-full.text-start.s-btn.s-btn--white @43,745 47x38 «» ico=hgi.hgi-solid.hgi-more-vertical-circle-01
+↕ button#dropdown-2.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} @43,745 47x38 «» ⊂
+↕ i.hgi.hgi-solid.hgi-more-vertical-circle-01 @59,757 15x15 «»
+↕ label.text-sm.font-medium.text-dark-100 @264,801 41x19 «الخصم»
+↕ label.text-sm.font-medium.text-dark-100 @241,836 64x19 «تاريخ البداية»
+↕ label.text-sm.font-medium.text-dark-100 @239,871 67x19 «تاريخ الانتهاء»
+↕ label.text-sm.font-medium.text-dark-100 @234,909 72x19 «حالة الكوبون»
+↕ s-tag#1997512850.s-tag.s-tag--success.s-tag--status.whitespace-nowrap @95,906 66x25 «مفعل»
+↕ s-toggle#status.s-toggle.start.md.rtl ✔ @43,906 41x26 «»
+↕ label @43,906 41x26 «» ⊂
+∅ input#status[checkbox] ✔ @0,0 0x0 «on» ⊂
+↕ s-checkbox.s-checkbox.s-checkbox--default.rtl.hydrated @317,976 24x44 «» aria=«تحديد الصف»
+∅ input#option_0.input[checkbox] @0,0 0x0 «undefined» ⊂
+↕ label @307,976 44x44 «» ⊂
+↕ h2.flex.items-center.gap-1.text-base{button} @232,999 73x23 «DOJE20» aria=«Click to copy coupon code» ico=hgi.hgi-stroke.hgi-copy-01
+↕ div#action-details-anchor-rm.flex.flex-col.gap-4 @22,1002 101x38 «» ico=hgi.hgi-stroke.hgi-chart-evaluation
+↕ s-button.s-btn.s-btn--default.default.!w-full @76,1002 47x38 «» ico=hgi.hgi-stroke.hgi-chart-evaluation
+↕ button.s-btn__wrapper.!w-full[button]{button} @76,1002 47x38 «» ⊂
+↕ span.flex.items-center.gap-2 @92,1014 15x15 «» ico=hgi.hgi-stroke.hgi-chart-evaluation
+↕ s-button#dropdown-3.w-full.text-start.s-btn.s-btn--white @22,1002 47x38 «» ico=hgi.hgi-solid.hgi-more-vertical-circle-01
+↕ button#dropdown-3.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} @22,1002 47x38 «» ⊂
+↕ i.hgi.hgi-solid.hgi-more-vertical-circle-01 @38,1014 15x15 «»
+↕ label.text-sm.font-medium.text-dark-100 @264,1058 41x19 «الخصم»
+↕ label.text-sm.font-medium.text-dark-100 @241,1093 64x19 «تاريخ البداية»
+↕ label.text-sm.font-medium.text-dark-100 @239,1128 67x19 «تاريخ الانتهاء»
+↕ label.text-sm.font-medium.text-dark-100 @234,1166 72x19 «حالة الكوبون»
+↕ s-tag#285020114.s-tag.s-tag--success.s-tag--status.whitespace-nowrap @95,1163 66x25 «مفعل»
+↕ s-toggle#status.s-toggle.start.md.rtl ✔ @43,1163 41x26 «»
+↕ label @43,1163 41x26 «» ⊂
+∅ input#status[checkbox] ✔ @0,0 0x0 «on» ⊂
+↕ s-checkbox.s-checkbox.s-checkbox--default.rtl.hydrated @317,1233 24x44 «» aria=«تحديد الصف»
+∅ input#option_0.input[checkbox] @0,0 0x0 «undefined» ⊂
+↕ label @307,1233 44x44 «» ⊂
+↕ h2.flex.items-center.gap-1.text-base{button} @242,1256 63x22 «BB200» aria=«Click to copy coupon code» ico=hgi.hgi-stroke.hgi-copy-01
+↕ div#action-details-anchor-rn.flex.flex-col.gap-4 @17,1259 101x37 «» ico=hgi.hgi-stroke.hgi-chart-evaluation
+↕ s-button.s-btn.s-btn--default.default.!w-full @71,1259 47x37 «» ico=hgi.hgi-stroke.hgi-chart-evaluation
+↕ button.s-btn__wrapper.!w-full[button]{button} @71,1259 47x37 «» ⊂
+↕ span.flex.items-center.gap-2 @87,1271 15x15 «» ico=hgi.hgi-stroke.hgi-chart-evaluation
+↕ s-button#dropdown-4.w-full.text-start.s-btn.s-btn--white @17,1259 47x37 «» ico=hgi.hgi-solid.hgi-more-vertical-circle-01
+↕ button#dropdown-4.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} @17,1259 47x37 «» ⊂
+↕ i.hgi.hgi-solid.hgi-more-vertical-circle-01 @33,1271 15x15 «»
+↕ label.text-sm.font-medium.text-dark-100 @264,1316 41x19 «الخصم»
+↕ s-icon.inline-block.hydrated @43,1315 13x23 «»
+↕ label.text-sm.font-medium.text-dark-100 @241,1353 64x19 «تاريخ البداية»
+↕ label.text-sm.font-medium.text-dark-100 @239,1388 67x19 «تاريخ الانتهاء»
+↕ label.text-sm.font-medium.text-dark-100 @234,1425 72x19 «حالة الكوبون»
+↕ s-tag#1066631888.s-tag.s-tag--success.s-tag--status.whitespace-nowrap @95,1423 66x25 «مفعل»
+↕ s-toggle#status.s-toggle.start.md.rtl ✔ @43,1422 41x26 «»
+↕ label @43,1422 41x26 «» ⊂
+∅ input#status[checkbox] ✔ @0,0 0x0 «on» ⊂
+↕ s-checkbox.s-checkbox.s-checkbox--default.rtl.hydrated @317,1493 24x44 «» aria=«تحديد الصف»
+∅ input#option_0.input[checkbox] @0,0 0x0 «undefined» ⊂
+↕ label @307,1493 44x44 «» ⊂
+↕ h2.flex.items-center.gap-1.text-base{button} @251,1516 54x23 «G100» aria=«Click to copy coupon code» ico=hgi.hgi-stroke.hgi-copy-01
+↕ div#action-details-anchor-ro.flex.flex-col.gap-4 @43,1519 101x38 «» ico=hgi.hgi-stroke.hgi-chart-evaluation
+↕ s-button.s-btn.s-btn--default.default.!w-full @97,1519 47x38 «» ico=hgi.hgi-stroke.hgi-chart-evaluation
+↕ button.s-btn__wrapper.!w-full[button]{button} @97,1519 47x38 «» ⊂
+↕ span.flex.items-center.gap-2 @113,1530 15x15 «» ico=hgi.hgi-stroke.hgi-chart-evaluation
+↕ s-button#dropdown-5.w-full.text-start.s-btn.s-btn--white @43,1519 47x38 «» ico=hgi.hgi-solid.hgi-more-vertical-circle-01
+↕ button#dropdown-5.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} @43,1519 47x38 «» ⊂
+↕ i.hgi.hgi-solid.hgi-more-vertical-circle-01 @59,1530 15x15 «»
+↕ label.text-sm.font-medium.text-dark-100 @264,1576 41x19 «الخصم»
+↕ s-icon.inline-block.hydrated @43,1574 13x23 «»
+↕ label.text-sm.font-medium.text-dark-100 @241,1612 64x19 «تاريخ البداية»
+↕ label.text-sm.font-medium.text-dark-100 @239,1647 67x19 «تاريخ الانتهاء»
+↕ label.text-sm.font-medium.text-dark-100 @234,1685 72x19 «حالة الكوبون»
+↕ s-tag#775456721.s-tag.s-tag--success.s-tag--status.whitespace-nowrap @95,1682 66x25 «مفعل»
+↕ s-toggle#status.s-toggle.start.md.rtl ✔ @43,1682 41x26 «»
+↕ label @43,1682 41x26 «» ⊂
+∅ input#status[checkbox] ✔ @0,0 0x0 «on» ⊂
+↕ div.st-footer{status} @0,3104 369x43 «»
+∅ div#navigation-rail @0,0 0x0 «»
+∅ div#chat @0,0 0x0 «»
+∅ aside#sidebar @369,0 0x634 «»
+👁 footer#bottom-bar-container @0,537 369x98 «الرئيسية الطلبات المنتجات التقارير» ico=hgi-menu-11.text-2xl.font-normal
+👁 s-click-outside.hydrated @15,552 339x68 «الرئيسية الطلبات المنتجات التقارير» ico=hgi-menu-11.text-2xl.font-normal
+👁 nav#nav-tabs.nav.nav--tabs.!static @15,552 339x68 «الرئيسية الطلبات المنتجات التقارير» ico=hgi-menu-11.text-2xl.font-normal
+👁 button.nav-tab-action.font-normal.text-dark[button] @302,559 53x53 «» ico=hgi-menu-11.text-2xl.font-normal
+👁 a.w-full.h-full.flex.flex-col @242,557 52x58 «الرئيسية» →/ ico=sicon-light.sicon-light-salla.text-xl
+👁 a.w-full.h-full.flex.flex-col @186,557 52x58 «الطلبات» →/orders ico=hgi-stroke.hgi-delivery-box-02.text-xl
+👁 a.w-full.h-full.flex.flex-col @131,557 52x58 «المنتجات» →/products ico=hgi-stroke.hgi-shirt-01.text-xl
+👁 a.w-full.h-full.flex.flex-col @76,557 52x58 «التقارير» →/reports/performance ico=hgi-stroke.hgi-pie-chart.text-xl
+👁 button[button] @15,559 53x53 «» aria=«اسأل أو اطلب من مشمر»
+👁 s-ai-icon.s-ai-icon--solid.hydrated @19,563 45x45 «»
+👁 div.s-ai-icon__bg @-4,541 90x90 «» ⊂
+👁 div.s-ai-icon__sparkle @28,572 27x27 «» ⊂
+∅ div#fab-container @0,0 0x0 «»
+∅ div#root @0,0 0x0 «»
+∅ s-overlay.whitespace-normal.break-words.sheet.hydrated @0,0 0x0 «تعديل الكوبونحذف الكوبون» ico=hgi.hgi-stroke.hgi-edit-02
+∅ s-list-item.clickable.hydrated{listitem} @0,0 0x0 «تعديل الكوبون» ico=hgi.hgi-stroke.hgi-edit-02
+∅ s-list-item.clickable.hydrated{listitem} @0,0 0x0 «حذف الكوبون» ico=hgi-stroke.hgi-delete-03.text-danger
+∅ s-overlay.whitespace-normal.break-words.sheet.hydrated @0,0 0x0 «تعديل الكوبونحذف الكوبون» ico=hgi.hgi-stroke.hgi-edit-02
+∅ s-list-item.clickable.hydrated{listitem} @0,0 0x0 «تعديل الكوبون» ico=hgi.hgi-stroke.hgi-edit-02
+∅ s-list-item.clickable.hydrated{listitem} @0,0 0x0 «حذف الكوبون» ico=hgi-stroke.hgi-delete-03.text-danger
+∅ s-overlay.whitespace-normal.break-words.sheet.hydrated @0,0 0x0 «تعديل الكوبونحذف الكوبون» ico=hgi.hgi-stroke.hgi-edit-02
+∅ s-list-item.clickable.hydrated{listitem} @0,0 0x0 «تعديل الكوبون» ico=hgi.hgi-stroke.hgi-edit-02
+∅ s-list-item.clickable.hydrated{listitem} @0,0 0x0 «حذف الكوبون» ico=hgi-stroke.hgi-delete-03.text-danger
+∅ s-overlay.whitespace-normal.break-words.sheet.hydrated @0,0 0x0 «تعديل الكوبونحذف الكوبون» ico=hgi.hgi-stroke.hgi-edit-02
+∅ s-list-item.clickable.hydrated{listitem} @0,0 0x0 «تعديل الكوبون» ico=hgi.hgi-stroke.hgi-edit-02
+∅ s-list-item.clickable.hydrated{listitem} @0,0 0x0 «حذف الكوبون» ico=hgi-stroke.hgi-delete-03.text-danger
+∅ s-overlay.whitespace-normal.break-words.sheet.hydrated @0,0 0x0 «تعديل الكوبونحذف الكوبون» ico=hgi.hgi-stroke.hgi-edit-02
+∅ s-list-item.clickable.hydrated{listitem} @0,0 0x0 «تعديل الكوبون» ico=hgi.hgi-stroke.hgi-edit-02
+∅ s-list-item.clickable.hydrated{listitem} @0,0 0x0 «حذف الكوبون» ico=hgi-stroke.hgi-delete-03.text-danger
+∅ s-overlay.whitespace-normal.break-words.sheet.hydrated @0,0 0x0 «تعديل الكوبونحذف الكوبون» ico=hgi.hgi-stroke.hgi-edit-02
+∅ s-list-item.clickable.hydrated{listitem} @0,0 0x0 «تعديل الكوبون» ico=hgi.hgi-stroke.hgi-edit-02
+∅ s-list-item.clickable.hydrated{listitem} @0,0 0x0 «حذف الكوبون» ico=hgi-stroke.hgi-delete-03.text-danger
+👁 iframe#intercom-frame @0,0 1x1 «» aria=«Intercom»
+∅ div#intercom-tooltips-container.intercom-namespace @0,3245 369x0 «»
+∅ div#intercom-css-container @0,3245 369x0 «»
+∅ div#intercom-container.intercom-namespace @0,3245 369x0 «»
+∅ div#intercom-modal-container @0,3245 369x0 «»
+
+===== 3) cap: 260 =====
+الحد 260
