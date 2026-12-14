@@ -143,7 +143,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (canRead()) { load(); render(); }
+        if (canRead()) { load(); render(); resumePendingDelete(); }
         else if (!asked) { asked = true; askPermissions(); }
         else render();
     }
@@ -191,6 +191,7 @@ public class MainActivity extends Activity {
                 loaded = true;
                 loading = false;
                 render();
+                resumePendingDelete();
             });
         });
     }
@@ -271,20 +272,59 @@ public class MainActivity extends Activity {
     // ───────────────────────── deleting codes ─────────────────────────
 
     private void askDeleteOtp() {
-        int n = cats.get(Sms.OTP).size();
+        List<Sms> list = cats.get(Sms.OTP);
+        int n = list.size();
         if (n == 0) return;
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        col.setPadding(dp(this, 20), dp(this, 8), dp(this, 20), dp(this, 8));
+        col.addView(tv(this, "بس الرسائل اللي في تبويب الرموز، والباقي ما ينلمس. قبل الحذف تنحفظ نسخة في التنزيلات ← Rasail.", 14, INK, false));
+        col.addView(tv(this, "\n👀 عينة من اللي بينحذف (والكل تشوفه في تبويب الرموز):", 14, NAVY, true));
+        for (int i = 0; i < Math.min(25, n); i++) {
+            Sms s = list.get(i);
+            String one = s.body.replace('\n', ' ');
+            if (one.length() > 70) one = one.substring(0, 70) + "…";
+            TextView t = tv(this, "🔑 " + s.code + "  ·  " + s.address + "\n" + one, 13, MUTED, false);
+            t.setPadding(0, dp(this, 6), 0, dp(this, 6));
+            col.addView(t);
+        }
+        if (n > 25) col.addView(tv(this, "… و" + (n - 25) + " غيرها", 13, MUTED, true));
+        col.addView(tv(this, "\nأندرويد ما يسمح بالحذف إلا لتطبيق الرسائل الافتراضي، فبيسألك الجوال تخلي «رسائلي» الافتراضي. بعد الحذف رجّع تطبيقك الأصلي من الشاشة اللي بتنفتح لك.", 13, MUTED, false));
+        ScrollView sv = new ScrollView(this);
+        sv.addView(col);
         new AlertDialog.Builder(this)
                 .setTitle("🗑️ تحذف " + n + " رسالة رمز تحقق؟")
-                .setMessage("بس الرسائل اللي في تبويب الرموز، والباقي ما ينلمس. قبل الحذف تنحفظ نسخة في التنزيلات ← Rasail.\n\n"
-                        + "أندرويد ما يسمح بالحذف إلا لتطبيق الرسائل الافتراضي، فبيسألك الجوال تخلي «رسائلي» الافتراضي. بعد الحذف رجّع تطبيقك الأصلي من الشاشة اللي بتنفتح لك.")
+                .setView(sv)
                 .setPositiveButton("احذف", (d, w) -> becomeDefaultThenDelete())
                 .setNegativeButton("إلغاء", null)
                 .show();
     }
 
+    private static final String PENDING = "pending_delete";
+
+    /** The person said "delete" and went to make Rasail the default: finish the job when they come back (10 minutes). */
+    private void setPending(boolean on) {
+        prefs().edit().putLong(PENDING, on ? System.currentTimeMillis() : 0).apply();
+    }
+
+    private boolean pending() {
+        long t = prefs().getLong(PENDING, 0);
+        return t > 0 && System.currentTimeMillis() - t < 10 * 60 * 1000L;
+    }
+
+    /** Called on return to the app and after each load: deletes when it was asked for and Rasail is now the default. */
+    private void resumePendingDelete() {
+        if (loaded && !loading && pending() && DefaultApp.isDefault(this)) {
+            setPending(false);
+            deleteOtp();
+        }
+    }
+
     private void becomeDefaultThenDelete() {
         if (DefaultApp.isDefault(this)) { deleteOtp(); return; }
         DefaultApp.rememberPrevious(this);
+        setPending(true);
         RoleManager rm = getSystemService(RoleManager.class);
         if (rm == null || !rm.isRoleAvailable(RoleManager.ROLE_SMS)) {
             Toast.makeText(this, "جوالك ما يسمح بتغيير تطبيق الرسائل", Toast.LENGTH_LONG).show();
@@ -298,8 +338,8 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (req != ROLE_REQ) return;
-        if (DefaultApp.isDefault(this)) deleteOtp();
-        else Toast.makeText(this, "ما انحذف شي: لازم توافق إن رسائلي يصير الافتراضي", Toast.LENGTH_LONG).show();
+        if (DefaultApp.isDefault(this)) { setPending(false); deleteOtp(); }
+        else Toast.makeText(this, "رسائلي ما صار الافتراضي للحين. إذا خليته الافتراضي من الإعدادات، ارجع هنا ويكمل الحذف لحاله.", Toast.LENGTH_LONG).show();
     }
 
     private void deleteOtp() {
