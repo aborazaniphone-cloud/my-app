@@ -231,7 +231,7 @@ public class FollowActivity extends Activity {
         c.addView(send);
         c.addView(button(this, "🏷 طلّع البوليصة للمحددين", TEAL, WHITE, v -> labelsGo(boxes, nos, send.isChecked() ? SallaWebActivity.RV_SEND : SallaWebActivity.RV_ISSUE)), full(this, 46, 6));
         c.addView(button(this, "🖨️ اطبع البوليصات", PALE, INK, v -> labelsGo(boxes, nos, SallaWebActivity.RV_PRINT)), full(this, 44, 6));
-        c.addView(button(this, "🖨️ اطبع الفواتير مع البوليصات", PALE, INK, v -> labelsGo(boxes, nos, SallaWebActivity.RV_PRINT_INV)), full(this, 44, 6));
+        c.addView(button(this, "🖨️ اطبع الفواتير + البوليصات (ملفين)", PALE, INK, v -> labelsGo(boxes, nos, SallaWebActivity.RV_PRINT_INV)), full(this, 44, 6));
     }
 
     // ---- 🖨️ أوراق للفريق: the latest orders whose label is out, all ticked — one press for the warehouse's file (17.85)
@@ -255,7 +255,7 @@ public class FollowActivity extends Activity {
                 boxes.add(cb);
                 nos.add(r.optString("no"));
             }
-            c.addView(button(this, "🖨️ الفواتير مع البوليصات", TEAL, WHITE, v -> labelsGo(boxes, nos, SallaWebActivity.RV_PRINT_INV)), full(this, 46, 8));
+            c.addView(button(this, "🖨️ الفواتير + البوليصات (ملفين)", TEAL, WHITE, v -> labelsGo(boxes, nos, SallaWebActivity.RV_PRINT_INV)), full(this, 46, 8));
             c.addView(button(this, "🖨️ البوليصات بس", PALE, INK, v -> labelsGo(boxes, nos, SallaWebActivity.RV_PRINT)), full(this, 44, 6));
         }
         list.addView(c);
@@ -270,7 +270,7 @@ public class FollowActivity extends Activity {
         String what = mode == SallaWebActivity.RV_SEND ? "يصدر بوليصة كل طلب (اللي صادرة يطبعها بس)، ويرسل للعميل حسب إعداداتك. غير المدفوع يتخطاه."
                 : mode == SallaWebActivity.RV_ISSUE ? "يصدر بوليصة كل طلب بدون ما يرسل لأحد، وفي الأخير ملف واحد فيها كلها للطباعة. غير المدفوع يتخطاه."
                 : mode == SallaWebActivity.RV_PRINT ? "ملف واحد فيه بوليصات المحددين (اللي صادرة بس — ما يصدر شي جديد)."
-                : "ملف واحد: فاتورة الطلب ثم بوليصته، طلب ورا طلب (ما يصدر بوليصة جديدة — اللي ما صدرت تطلع فاتورته بس).";
+                : "ملفين: الفواتير كلها في ملف، والبوليصات كلها في ملف ثاني، بنفس ترتيب الطلبات (ما يصدر بوليصة جديدة — اللي ما صدرت تطلع فاتورته بس).";
         final String job = "{\"nos\":" + pick + ",\"mode\":" + mode + "}";
         new AlertDialog.Builder(this).setTitle(SallaWebActivity.RV_NAMES[mode] + " — " + pick.length() + " طلب")
                 .setMessage(what + (mode <= SallaWebActivity.RV_ISSUE ? "\n\n⚠️ إصدار البوليصة ينخصم من محفظة الشحن." : ""))

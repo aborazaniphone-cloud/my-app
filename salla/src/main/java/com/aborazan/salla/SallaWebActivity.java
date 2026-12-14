@@ -519,7 +519,7 @@ public class SallaWebActivity extends Activity {
                 rvMode = j.optInt("mode");
             } catch (Exception e) { rvNos = null; }
             if (rvNos == null || rvNos.isEmpty()) { rvNos = null; return; }
-            rvIdx = 0; rvFiles.clear(); rvOk.clear(); rvBad.clear(); rvRetry.clear(); rvTok++;
+            rvIdx = 0; rvFiles.clear(); rvInvs.clear(); rvOk.clear(); rvBad.clear(); rvRetry.clear(); rvTok++;
             orderId = 0; pending = null; multi = false; intlBatch = false; labelsBatch = false;
             newRunLog();
             startRun();
@@ -1266,7 +1266,7 @@ public class SallaWebActivity extends Activity {
                 rvNext();
                 return;
             }
-            if (held != null && rvMode == RV_PRINT_INV) { rvFiles.add(held); rvBad.add("#" + no + " — الفاتورة بس: " + why); rvNext(); return; }
+            if (held != null && rvMode == RV_PRINT_INV) { rvInvs.add(held); rvBad.add("#" + no + " — الفاتورة بس: " + why); rvNext(); return; }
             if (held != null && rvMode == RV_SEND) { rvBad.add("#" + no + " — البوليصة ما انعملت: " + why + " (الفاتورة انرسلت)"); labelFile = null; rvInvoice(held); return; }
             rvBad.add("#" + no + " — " + why);
             rvNext();
@@ -1288,11 +1288,11 @@ public class SallaWebActivity extends Activity {
 
     // ---- 👀 «بإنتظار المراجعة» (17.84): the ticked orders one after another
     static final int RV_SEND = 0, RV_ISSUE = 1, RV_PRINT = 2, RV_PRINT_INV = 3;
-    static final String[] RV_NAMES = {"🏷 بوليصات + إرسال للعميل", "🏷 إصدار بوليصات (بدون إرسال)", "🖨️ طباعة البوليصات", "🖨️ طباعة الفواتير مع البوليصات"};
+    static final String[] RV_NAMES = {"🏷 بوليصات + إرسال للعميل", "🏷 إصدار بوليصات (بدون إرسال)", "🖨️ طباعة البوليصات", "🖨️ الفواتير + البوليصات"};
     private java.util.List<String> rvNos;
     private int rvIdx, rvMode, rvTok;
     private boolean rvNoLbl;
-    private final java.util.List<java.io.File> rvFiles = new java.util.ArrayList<>();
+    private final java.util.List<java.io.File> rvFiles = new java.util.ArrayList<>(), rvInvs = new java.util.ArrayList<>();
     private final java.util.List<String> rvOk = new java.util.ArrayList<>(), rvBad = new java.util.ArrayList<>();
     private final java.util.Set<String> rvRetry = new java.util.HashSet<>();
 
@@ -1329,7 +1329,7 @@ public class SallaWebActivity extends Activity {
             paid = j.optBoolean("paid", true); link = j.optString("link"); cod = j.optBoolean("cod");
         } catch (Exception ignored) {}
         if (rvMode == RV_PRINT_INV) {
-            rvFiles.add(f);
+            rvInvs.add(f);                       // the invoices in one file, the labels in another (two printers' worth)
             if (label != null) rvFiles.add(label);
             if (label != null) rvOk.add("#" + no); else if (!rvNoLbl) rvBad.add("#" + no + " — الفاتورة بس");
             else rvBad.add("#" + no + " — الفاتورة بس (البوليصة ما هي صادرة)");
@@ -1365,22 +1365,29 @@ public class SallaWebActivity extends Activity {
         final String sum = t.toString();
         note(sum.replace('\n', ' '));
         Bubble.progress(rvBad.isEmpty() && why.isEmpty() ? 100 : -1, RV_NAMES[mode]);
-        final java.util.List<java.io.File> fs = new java.util.ArrayList<>(rvFiles);
-        rvFiles.clear();
-        if (fs.isEmpty()) { ResultActivity.show(this, RV_NAMES[mode], sum); return; }
-        note("📄 يجمع " + fs.size() + " ورقة في ملف واحد…");
-        final java.io.File out = new java.io.File(Waybill.dir(this), (mode == RV_PRINT_INV ? "orders-" : "labels-") + new java.text.SimpleDateFormat("MM-dd-HHmm", java.util.Locale.US).format(new java.util.Date()) + ".pdf");
+        final java.util.List<java.io.File> fs = new java.util.ArrayList<>(rvFiles), is = new java.util.ArrayList<>(rvInvs);
+        rvFiles.clear(); rvInvs.clear();
+        if (fs.isEmpty() && is.isEmpty()) { ResultActivity.show(this, RV_NAMES[mode], sum); return; }
+        String stamp = new java.text.SimpleDateFormat("MM-dd-HHmm", java.util.Locale.US).format(new java.util.Date());
+        final java.io.File outL = new java.io.File(Waybill.dir(this), "labels-" + stamp + ".pdf"), outI = new java.io.File(Waybill.dir(this), "invoices-" + stamp + ".pdf");
+        note("📄 يجمع " + (is.isEmpty() ? "" : is.size() + " فاتورة في ملف، و") + fs.size() + " بوليصة في ملف…");
         new Thread(() -> {
             String err = null;
-            try { mergePdfs(fs, out); } catch (Throwable e) { err = String.valueOf(e.getMessage()); }
+            try { if (!is.isEmpty()) mergePdfs(is, outI); if (!fs.isEmpty()) mergePdfs(fs, outL); } catch (Throwable e) { err = String.valueOf(e.getMessage()); }
             final String e2 = err;
             runOnUiThread(() -> {
                 if (e2 != null) { ResultActivity.show(this, RV_NAMES[mode], sum + "\n\n⛔ ما قدرت أجمعها في ملف: " + e2); return; }
-                note("✅ الملف جاهز (" + (out.length() / 1024) + " ك.ب)");
+                // two files, each for its own printing: the invoices, then the labels
+                java.util.List<java.io.File> outs = new java.util.ArrayList<>();
+                if (!is.isEmpty()) outs.add(outI);
+                if (!fs.isEmpty()) outs.add(outL);
+                note("✅ " + (outs.size() == 2 ? "الملفين جاهزين" : "الملف جاهز"));
                 String staff = Store.staffPhone(this);
-                boolean sent = !staff.isEmpty() && Bubble.sendToStaff(staff, sum, java.util.Collections.singletonList(out), null);
-                if (!sent) viewPdf(out);
-                ResultActivity.show(this, RV_NAMES[mode], sum + (sent ? "\n\n📤 الملف راح لرقم الأوراق في الواتساب" : "\n\n📄 فتحت لك الملف" + (staff.isEmpty() ? " (حط رقم الشباب في «إعدادات متجري» ← رقم الأوراق، ويروح لهم بنفسه)" : "")));
+                boolean sent = !staff.isEmpty() && Bubble.sendToStaff(staff, sum, outs, null);
+                if (!sent) viewPdf(outs.get(0));
+                String files = outs.size() == 2 ? "ملفين: الفواتير لحال، والبوليصات لحال" : !is.isEmpty() ? "ملف الفواتير" : "ملف البوليصات";
+                ResultActivity.show(this, RV_NAMES[mode], sum + (sent ? "\n\n📤 راح لرقم الأوراق في الواتساب — " + files
+                        : "\n\n📄 فتحت لك " + (outs.size() == 2 ? "ملف الفواتير (والبوليصات في ملف ثاني: " + outL.getName() + ")" : files) + (staff.isEmpty() ? "\n(حط رقم الشباب في «إعدادات متجري» ← رقم الأوراق، ويروح لهم بنفسه)" : "")));
             });
         }).start();
     }
