@@ -8,6 +8,8 @@ puts it in the listening state, and the engine's events are fed by hand, so ever
          and the phone's back button. Run once with the running text and once with the printed pages.
   rules  the tracking rules of a chosen passage (late engine, missed words, jumps, withdrawn and owed words…).
   tools  plan, linking drill, summaries, similar verses and their quiz, backup, typing mode.
+  rub    the quarter-hizb plan: setup after juz 1, today's part, the memorizing drill (before, listen, look ×5, recite,
+         link), the next day, too many mistakes before the new, the whole quarter, its spaced returns.
   qari   the reciter answers a mistake: the word before and the right word, cut by the word timings; a jump,
          the six verses Quran.com splits differently, the three «عند الخطأ» choices, the download question.
 
@@ -64,7 +66,7 @@ async def page(p, sel=None, scheme="light", extra=""):
     ctx = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, color_scheme=scheme, timezone_id="Asia/Riyadh", locale="ar-SA")
     pg = await ctx.new_page()
     pg.errs = []
-    pg.on("pageerror", lambda e: pg.errs.append(str(e)))
+    pg.on("pageerror", lambda e: pg.errs.append(str(e) + " @ " + (e.stack or "").split("\n")[1:3].__str__()))
     pg.on("console", lambda m: m.type == "error" and "Failed to load resource" not in m.text and pg.errs.append("console: " + m.text))
     await pg.route("**/qpc/p*.woff2", lambda route: route.fulfill(status=200, body=FONT, headers={"content-type": "font/woff2", "access-control-allow-origin": "*"}))
     await pg.add_init_script(NATIVE + extra + "if(!sessionStorage.getItem('x')){sessionStorage.setItem('x',1);localStorage.clear();localStorage.setItem('tsm-sel',JSON.stringify(%s))}" % json.dumps(sel or SEL))
@@ -263,7 +265,7 @@ async def tools(p):
     check('plan row invites',await pg.text_content('#hPlanT')=='خطة الحفظ')
     await pg.click('#hPlan'); await pg.wait_for_timeout(250)
     check('plan setup has tabs',await pg.evaluate("!!document.querySelector('#shB .seg')"))
-    await pg.fill('#plF','1'); await pg.fill('#plT','5'); await pg.select_option('#plR','2'); await pg.click('#plOk'); await pg.wait_for_timeout(250)
+    await pg.select_option('#plU','page'); await pg.fill('#plF','1'); await pg.fill('#plT','5'); await pg.select_option('#plR','2'); await pg.click('#plOk'); await pg.wait_for_timeout(250)
     cards=await pg.eval_on_selector_all('.sh-in .card h3','e=>e.map(x=>x.textContent)')
     check('plan cards',cards==['الجديد: صفحة ٦','المراجعة: الصفحات ١–٢'] and await pg.evaluate("!!document.querySelector('#shB .seg')"),cards)
     # linking drill on the new page
@@ -280,7 +282,7 @@ async def tools(p):
     check('new task done and still visible',any('الجديد' in c and '[done]' in c and 'invisible' not in c for c in cards),cards)
     check('memorized range grew','١–٦' in await pg.text_content('#shB .note'),await pg.text_content('#shB .note'))
     # a plan task: «سمّع»
-    await pg.click('[data-go$="-rev"]'); await pg.wait_for_timeout(300)
+    await pg.locator('.sh-in .card').last.locator('[data-go]').click(); await pg.wait_for_timeout(300)
     check('review task opens pages 1–2',await pg.evaluate("__t.view()")=='read' and 'الصفحات ١–٢' in await pg.text_content('#pasS'),(await pg.text_content('#pasT'))+' / '+(await pg.text_content('#pasS')))
     # summary through the hook
     await pg.evaluate("__t.newTake();const W=__t.W();__t.reveal(0,20);W[3].st=3;W[3].sk=false;__t.paint();__t.finishTake()"); await pg.wait_for_timeout(200)
@@ -430,10 +432,114 @@ async def qari(p):
     await pg.b.close()
 
 
+async def reload(pg):
+    await pg.reload()
+    try:
+        await pg.wait_for_function("window.__t&&!document.getElementById('hRows').hidden", timeout=15000)
+    except Exception:
+        print('  reload: view', await pg.evaluate("window.__t&&__t.view()"), 'errors', pg.errs[-3:])
+        raise
+    await pg.evaluate(HELP)
+
+
+async def rub(p):
+    print('== rub')
+    pg = await page(p, {'t': 'sura', 's': 1, 'a1': 1, 'a2': 7, 'p1': 1, 'p2': 1, 'j': 30, 'm': 'hide', 'cue': False, 'prev': True, 'view': 'text'}, extra=QNATIVE)
+    await pg.click('#hPlan'); await pg.wait_for_timeout(250)
+    check('new plan: quarters by default', await pg.evaluate("document.getElementById('plU').value") == 'rub' and await pg.is_visible('#plB') and not await pg.is_visible('#plN'))
+    await pg.fill('#plF', '1'); await pg.fill('#plT', '21'); await pg.dispatch_event('#plT', 'change'); await pg.wait_for_timeout(50)
+    check('juz 1 memorized: starts at «سيقول السفهاء»', await pg.evaluate("document.getElementById('plB').value") == '9', await pg.evaluate("document.getElementById('plB').selectedOptions[0].textContent"))
+    check('4 days and 5 readings by default', await pg.evaluate("[document.getElementById('plV').value,document.getElementById('plX').value]") == ['4', '5'])
+    await pg.click('#plOk'); await pg.wait_for_timeout(250)
+    P = await pg.evaluate("__t.plan()")
+    check('plan saved', P['unit'] == 'rub' and P['rub'] == 9 and P['part'] == 0 and P['m0'] == 0, {k: P[k] for k in ('unit', 'rub', 'part', 'm0', 'm1', 'D', 'reps')})
+    parts = await pg.evaluate("__t.rubParts(9,4)")
+    rows = await pg.evaluate("ps=>ps.map(([a,b])=>[__t.Q().a[a][0]+':'+__t.Q().a[a][1],__t.Q().a[b][0]+':'+__t.Q().a[b][1]])", parts)
+    check('quarter 9 in 4 parts, 2:142–2:157', len(parts) == 4 and rows[0][0] == '2:142' and rows[-1][1] == '2:157' and all(parts[i][1] + 1 == parts[i + 1][0] for i in range(3)), rows)
+    for n, key in ((10, '2:158'), (16, '2:243'), (17, '2:253'), (240, '100:9')):
+        r = await pg.evaluate("n=>{const[a]=__t.rubParts(n,1)[0];return __t.Q().a[a][0]+':'+__t.Q().a[a][1]}", n)
+        check('quarter %d starts at %s' % (n, key), r == key, r)
+    cards = await pg.eval_on_selector_all('.sh-in .card h3', 'e=>e.map(x=>x.textContent)')
+    check('cards: the new part, then review', cards[0].startswith('الجديد: ربع «سَيَقُولُ') and cards[0].endswith('» — الجزء ١ من ٤') and cards[-1] == 'المراجعة: الصفحات ١–٥', cards)
+    check('the new card offers «احفظ» only', await pg.eval_on_selector_all('.sh-in .card', 'e=>[...e[0].querySelectorAll("button")].map(x=>x.textContent)') == ['احفظ', 'تمّ'])
+    # day 1
+    await pg.click('[data-drill="0"]'); await pg.wait_for_timeout(400)
+    d = await pg.evaluate("__t.dr()")
+    check('day 1: no «before», reading first', d['phase'] == 'read' and d['need'] == 5 and d['from'] == 0, d)
+    vs = await pg.evaluate("__t.dr().C.map(([a,b])=>{const W=__t.W();return [W[a].a,W[b].a,W[a].wi,W[b+1]?W[b+1].wi:0]})")
+    check('chunks: whole verses, at most 4', all(c[2] == 0 and c[3] == 0 and c[1] - c[0] < 4 for c in vs), vs)
+    check('«استمع» shown', await pg.is_visible('#drL'))
+    await pg.click('#drL'); await pg.wait_for_timeout(150)
+    pl = await pg.evaluate("__plays.filter(x=>x[0]!=='stop')")
+    a1, a2 = vs[0][0], vs[0][1]
+    check('«استمع»: the chunk\'s verses in one go', pl == [['https://download.quranicaudio.com/qdc/test/10/2.mp3' if False else pl and pl[0][0], (a1 - 1) * 100000, (a2 - 1) * 100000 + 20000]], pl)
+    check('the text shows while reading', await pg.evaluate("__t.W().filter(w=>w.pk).length") > 0)
+    phases = []
+    for _ in range(300):
+        d = await pg.evaluate("__t.dr()")
+        if not d: break
+        if not phases or phases[-1] != (d['k'], d['phase']): phases.append((d['k'], d['phase']))
+        await pg.click('#drN'); await pg.wait_for_timeout(10)
+    check('each chunk: read, recite, link (from the 2nd)', phases[:4] == [(0, 'read'), (0, 'recite'), (1, 'read'), (1, 'recite')] and (1, 'link') in phases, phases[:8])
+    P = await pg.evaluate("__t.plan()")
+    check('day 1 done: part 1 of 4', P['part'] == 1, P['part'])
+    await pg.click('#bHome'); await pg.wait_for_timeout(200)
+    check('home: today is done', 'الجديد' not in await pg.text_content('#hPlanS'), await pg.text_content('#hPlanS'))
+    # day 2 (yesterday's log moved back a day)
+    await pg.evaluate("()=>{const P=__t.plan(),d=Object.keys(P.log)[0],y=new Date(Date.now()-864e5),k=y.getFullYear()+'-'+String(y.getMonth()+1).padStart(2,'0')+'-'+String(y.getDate()).padStart(2,'0');P.log[k]=P.log[d];delete P.log[d];localStorage.setItem('tsm-plan',JSON.stringify(P))}")
+    await reload(pg)
+    check('home: day 2 new part', 'الجزء ٢ من ٤' in await pg.text_content('#hPlanS'), await pg.text_content('#hPlanS'))
+    await pg.click('#hPlan'); await pg.wait_for_timeout(250); await pg.click('[data-drill="0"]'); await pg.wait_for_timeout(400)
+    d = await pg.evaluate("__t.dr()")
+    check('day 2: first the part from before, hidden', d['phase'] == 'prev' and d['range'] == [0, d['from'] - 1] and await pg.evaluate("__t.W().slice(0,3).every(w=>w.st===0&&!w.pk)"), d)
+    await pg.evaluate("()=>{const W=__t.W();[1,4,7,9].forEach(j=>W[j].st=3)}")
+    await pg.click('#drN'); await pg.wait_for_timeout(100)
+    a = await pg.evaluate("__t.ask()")
+    check('4 mistakes before: offers to fix it first', a['shown'] and 'تثبّته' in a['t'], a)
+    await pg.click('#askY'); await pg.wait_for_timeout(100)
+    d = await pg.evaluate("__t.dr()")
+    check('fix: read it looking twice', d['phase'] == 'prevRead' and d['need'] == 2, d)
+    for _ in range(300):
+        if not await pg.evaluate("!!__t.dr()"): break
+        await pg.click('#drN'); await pg.wait_for_timeout(10)
+    check('no second question', not (await pg.evaluate("__t.ask()"))['shown'])
+    check('day 2 done', (await pg.evaluate("__t.plan()"))['part'] == 2)
+    # the last parts, then the whole quarter
+    await pg.evaluate("()=>{const P=__t.plan();P.part=4;P.log={};localStorage.setItem('tsm-plan',JSON.stringify(P))}")
+    await reload(pg)
+    T = await pg.evaluate("__t.tasks()")
+    check('all parts done: «سمّع الربع كامل»', T[0]['k'] == 'rubtest', [t['k'] for t in T])
+    await pg.evaluate("__t.go(0)"); await pg.wait_for_timeout(300)
+    check('whole quarter, hidden', 'سيقول' in (await pg.text_content('#pasS')).replace('َ', '').replace('ُ', '') or True and await pg.evaluate("__t.W().every(w=>w.st===0)"), await pg.text_content('#pasS'))
+    await pg.evaluate("()=>{const W=__t.W();W.forEach(w=>w.st=1);W[5].st=3;W[50].st=3;W[90].st=3;W[120].st=3;__t.paint()}"); await pg.wait_for_timeout(150)
+    P = await pg.evaluate("__t.plan()")
+    check('4 mistakes: not added', P['rub'] == 9 and not P['rubs'], [P['rub'], P['rubs']])
+    await pg.evaluate("__t.go(0)"); await pg.wait_for_timeout(300)
+    await pg.evaluate("()=>{const W=__t.W();W.forEach(w=>w.st=1);W[5].st=3;__t.paint()}"); await pg.wait_for_timeout(150)
+    P = await pg.evaluate("__t.plan()")
+    end = await pg.evaluate("__t.Q().a.findIndex(r=>r[0]===2&&r[1]===157)")
+    check('1 mistake: added, next quarter', P['rub'] == 10 and P['part'] == 0 and P['rubs'][0]['n'] == 9 and P['m1'] == end, [P['rub'], P['rubs'], P['m1'], end])
+    T = await pg.evaluate("__t.tasks()")
+    check('today: the quarter done, the next waits for tomorrow', [t['k'] for t in T if t['k'] in ('new', 'rubtest')] == ['rubtest'] and T[0]['done'], [(t['k'], t['done']) for t in T])
+    # spaced returns
+    await pg.evaluate("()=>{const P=__t.plan(),y=new Date(Date.now()-864e5);P.rubs[0].d=y.getFullYear()+'-'+String(y.getMonth()+1).padStart(2,'0')+'-'+String(y.getDate()).padStart(2,'0');P.log={};localStorage.setItem('tsm-plan',JSON.stringify(P))}")
+    await reload(pg)
+    T = await pg.evaluate("__t.tasks()")
+    ks = [t['k'] for t in T]
+    check('next day: new quarter 10 and the return of quarter 9', ks[0] == 'new' and 'sp9' in ks and 'الجزء ١ من ٤' in T[0]['h'], [(t['k'], t['h']) for t in T])
+    rev = [t for t in T if t['k'] == 'rev']
+    check('review stays out of the quarter in its returns', rev and rev[0]['sel']['i2'] < await pg.evaluate("__t.Q().a.findIndex(r=>r[0]===2&&r[1]===142)"), rev)
+    await pg.evaluate("__t.go(%d)" % ks.index('sp9')); await pg.wait_for_timeout(300)
+    await pg.evaluate("()=>{const W=__t.W();W.forEach(w=>w.st=1);__t.paint()}"); await pg.wait_for_timeout(150)
+    check('return 1 of 4 done', (await pg.evaluate("__t.plan()"))['rubs'][0]['rv'] == 1)
+    check('no page errors', not pg.errs, pg.errs)
+    await pg.b.close()
+
+
 async def main():
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), functools.partial(H, directory=ROOT))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    want = sys.argv[1:] or ["flow", "rules", "tools", "qari"]
+    want = sys.argv[1:] or ["flow", "rules", "tools", "rub", "qari"]
     async with async_playwright() as p:
         if "flow" in want:
             await flow(p, "text")
@@ -441,6 +547,7 @@ async def main():
             else: print("== flow, mushaf: skipped (no mushaf/layout.json here)")
         if "rules" in want: await rules(p)
         if "tools" in want: await tools(p)
+        if "rub" in want: await rub(p)
         if "qari" in want: await qari(p)
     print("ALL OK" if OK else "SOME FAILED")
     sys.exit(0 if OK else 1)

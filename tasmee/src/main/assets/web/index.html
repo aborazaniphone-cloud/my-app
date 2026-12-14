@@ -269,7 +269,7 @@ body[data-seek=found] .h-title{font-family:Hafs,serif;font-size:30px;font-weight
 </main>
 <nav class="dock">
   <div class="in" id="btns">
-    <div class="drill" id="drill" hidden><div class="dtx"><b id="drT"></b><span id="drS"></span></div><button class="main" id="drN">التالي</button><button id="drX">إنهاء</button></div>
+    <div class="drill" id="drill" hidden><div class="dtx"><b id="drT"></b><span id="drS"></span></div><button id="drL" hidden>استمع</button><button class="main" id="drN">التالي</button><button id="drX">إنهاء</button></div>
     <div class="ask" id="ask" hidden><span id="askT"></span><button class="main" id="askY">نعم</button><button id="askN">لا</button><button id="askC" hidden>إغلاق</button></div>
     <div class="live" id="live" aria-live="polite"></div>
     <button class="mic" id="bMic">سمّع بصوتك</button>
@@ -385,6 +385,7 @@ function ayatFor(){
   const A=Q.a;
   if(sel.t==='sura'){const n=A.filter(r=>r[0]==sel.s).length;sel.a1=Math.max(1,Math.min(sel.a1,n));sel.a2=Math.max(sel.a1,Math.min(sel.a2,n));return A.filter(r=>r[0]==sel.s&&r[1]>=sel.a1&&r[1]<=sel.a2)}
   if(sel.t==='page'){sel.p1=Math.max(1,Math.min(sel.p1,604));sel.p2=Math.max(sel.p1,Math.min(sel.p2,604));return A.filter(r=>r[2]>=sel.p1&&r[2]<=sel.p2)}
+  if(sel.t==='rng'){const n=A.length;sel.i1=Math.max(0,Math.min(sel.i1|0,n-1));sel.i2=Math.max(sel.i1,Math.min(sel.i2|0,n-1));return A.slice(sel.i1,sel.i2+1)}
   return A.filter(r=>r[3]==sel.j);
 }
 
@@ -397,6 +398,8 @@ function drawPick(){
     h=`<label>السورة<select id="pS">${names.map((x,i)=>`<option value="${i+1}"${i+1==sel.s?' selected':''}>${AR(i+1)}. ${esc(x)}</option>`).join('')}</select></label>
     <label>من آية<input id="pA1" type="number" inputmode="numeric" min="1" max="${n}" value="${sel.a1}"></label>
     <label>إلى آية<input id="pA2" type="number" inputmode="numeric" min="1" max="${n}" value="${sel.a2}"></label>`;
+  }else if(sel.t==='rng'){
+    h=`<p class="note">${esc(sel.lab||'')}: ${esc(ayRange(sel.i1,sel.i2))}</p>`;
   }else if(sel.t==='page'){
     h=`<label>من صفحة<input id="pP1" type="number" inputmode="numeric" min="1" max="604" value="${sel.p1}"></label>
     <label>إلى صفحة<input id="pP2" type="number" inputmode="numeric" min="1" max="604" value="${sel.p2}"></label>`;
@@ -467,7 +470,7 @@ function start(opt){
 }
 
 function cur(){return W.findIndex(w=>w.st===0)}
-const progKey=(x=sel)=>'tsm-prog-'+(x.t==='sura'?'s'+x.s+'-'+x.a1+'-'+x.a2:x.t==='page'?'p'+x.p1+'-'+x.p2:'j'+x.j);
+const progKey=(x=sel)=>'tsm-prog-'+(x.t==='rng'?'r'+x.i1+'-'+x.i2:x.t==='sura'?'s'+x.s+'-'+x.a1+'-'+x.a2:x.t==='page'?'p'+x.p1+'-'+x.p2:'j'+x.j);
 let saveT=0;
 function saveProg(){if(sel.m==='type'||!W.length)return;clearTimeout(saveT);saveT=setTimeout(()=>LS.set(progKey(),{n:W.length,s:W.map(w=>w.sk&&!w.st?'5':String(w.st)).join('')}),300)}
 let lastCur=-2;
@@ -1148,9 +1151,11 @@ function hideAsk(mode){if(!mode||askMode===mode){$('ask').hidden=true;askMode=''
 const ayaName=t=>'آية '+AR(t[1])+(sel.t!=='sura'?' ('+names[t[0]-1]+')':'');
 function askGo(ai){askAi=ai;showAsk('go','تبدأ من '+ayaName(ayat[ai])+'؟','نعم','لا')}
 function askStart(ai){askAi=ai;showAsk('go','بدأت من '+ayaName(ayat[ai])+' — أبدأ التسميع منها؟','نعم','لا')}
-$('askN').onclick=()=>{const m=askMode,ai=askAi;hideAsk();askAi=-1;if(m==='out')OUT=null;else if(m==='aya'&&NAT&&NAT.playAudio&&ai>=0)goToAi(ai);else if(m==='dl'&&dlAskS){const no=LS.get('tsm-nodl',{});no[recId()+'-'+dlAskS]=1;LS.set('tsm-nodl',no)}};
+$('askN').onclick=()=>{const m=askMode,ai=askAi;hideAsk();askAi=-1;if(m==='drp')drpAnswer(false);else if(m==='out')OUT=null;else if(m==='aya'&&NAT&&NAT.playAudio&&ai>=0)goToAi(ai);else if(m==='dl'&&dlAskS){const no=LS.get('tsm-nodl',{});no[recId()+'-'+dlAskS]=1;LS.set('tsm-nodl',no)}};
 $('askC').onclick=()=>{hideAsk();askAi=-1};
-$('askY').onclick=()=>{const m=askMode,ai=askAi;hideAsk();askAi=-1;if(m==='out')openOut();else if(m==='here')goHere();else if(m==='dl')dlSurah(dlAskS);else if(m==='aya'&&NAT&&NAT.playAudio)listenAya(ai);else if(ai>=0)goToAi(ai)};
+// قبل الجديد كثرت الأخطاء فيما حُفظ قبل: ثبّته (اقرأه وأنت تنظر ثم سمّعه)، أو كمّل
+function drpAnswer(fix){if(!DR)return;DR.rep=0;if(fix){DR.phase='prevRead';drillSet()}else drillNext();if(!tMic)tStart()}
+$('askY').onclick=()=>{const m=askMode,ai=askAi;hideAsk();askAi=-1;if(m==='drp')drpAnswer(true);else if(m==='out')openOut();else if(m==='here')goHere();else if(m==='dl')dlSurah(dlAskS);else if(m==='aya'&&NAT&&NAT.playAudio)listenAya(ai);else if(ai>=0)goToAi(ai)};
 async function goToAi(ai){
   if(tMic&&TK)finishTake({silent:true}); // ما سُمِّع قبل الانتقال يُحفظ في السجل
   const ch=[];
@@ -1212,15 +1217,15 @@ const ayaOf=w=>names[w.s-1]+' '+AR(w.a);
 function surasOf(x=sel){
   if(!Q)return '';
   if(x.t==='sura')return names[x.s-1];
-  const rs=x.t==='page'?Q.a.filter(r=>r[2]>=x.p1&&r[2]<=x.p2):Q.a.filter(r=>r[3]==x.j);
+  const rs=x.t==='page'?Q.a.filter(r=>r[2]>=x.p1&&r[2]<=x.p2):x.t==='rng'?Q.a.slice(x.i1,x.i2+1):Q.a.filter(r=>r[3]==x.j);
   if(!rs.length)return '';
   const a=names[rs[0][0]-1],b=names[rs[rs.length-1][0]-1];return a===b?a:a+' – '+b;
 }
-function passageLabel(x=sel){return x.t==='sura'?'سورة '+names[x.s-1]+' '+(x.a1===x.a2?AR(x.a1):AR(x.a1)+'–'+AR(x.a2)):x.t==='page'?(x.p1===x.p2?'صفحة '+AR(x.p1):'الصفحات '+AR(x.p1)+'–'+AR(x.p2))+' ('+surasOf(x)+')':'الجزء '+AR(x.j)}
+function passageLabel(x=sel){return x.t==='rng'?(x.lab?x.lab+' ('+ayRange(x.i1,x.i2)+')':ayRange(x.i1,x.i2)):x.t==='sura'?'سورة '+names[x.s-1]+' '+(x.a1===x.a2?AR(x.a1):AR(x.a1)+'–'+AR(x.a2)):x.t==='page'?(x.p1===x.p2?'صفحة '+AR(x.p1):'الصفحات '+AR(x.p1)+'–'+AR(x.p2))+' ('+surasOf(x)+')':'الجزء '+AR(x.j)}
 function pasUi(){
   if(!Q)return;
   $('pasT').textContent=sel.t==='juz'?'الجزء '+AR(sel.j):surasOf();
-  $('pasS').textContent=sel.any&&sel.t==='page'?'قراءة حرة من صفحة '+AR(sel.p1):sel.t==='sura'?(sel.a1===sel.a2?'الآية '+AR(sel.a1):'الآيات '+AR(sel.a1)+'–'+AR(sel.a2)):sel.t==='page'?(sel.p1===sel.p2?'صفحة '+AR(sel.p1):'الصفحات '+AR(sel.p1)+'–'+AR(sel.p2)):surasOf();
+  $('pasS').textContent=sel.t==='rng'?(sel.lab?sel.lab+' · ':'')+ayRange(sel.i1,sel.i2):sel.any&&sel.t==='page'?'قراءة حرة من صفحة '+AR(sel.p1):sel.t==='sura'?(sel.a1===sel.a2?'الآية '+AR(sel.a1):'الآيات '+AR(sel.a1)+'–'+AR(sel.a2)):sel.t==='page'?(sel.p1===sel.p2?'صفحة '+AR(sel.p1):'الصفحات '+AR(sel.p1)+'–'+AR(sel.p2)):surasOf();
 }
 
 /* ---------- نافذة سفلية واحدة لكل الأدوات ---------- */
@@ -1370,33 +1375,98 @@ function showBak(){
 $('fBak').onclick=showBak;
 if(NAT&&NAT.backupSave)$('fBak').hidden=false;
 
-/* ---------- خطة الحفظ: الجديد (السبق)، والقريب (السبقي)، والمراجعة (المنزل) ----------
-   المحفوظ نطاق صفحات متصل. الجديد بعده (أو قبله لمن يحفظ من الناس إلى الفاتحة).
-   القريب: صفحات حُفظت في آخر ٧ أيام. المراجعة: تدور على بقية المحفوظ بعدد صفحات كل يوم. */
+/* ---------- خطة الحفظ ----------
+   بالصفحات (كما كانت): الجديد صفحات، والقريب آخر أسبوع، والمراجعة بالدور.
+   بأرباع الأحزاب (٤٫٢): الربع ينقسم على أيامه (ربع كل ٤ أيام أو يومين أو يوم) بحدود الآيات.
+   كل يوم: «احفظ» يسمّعك ما حفظته من الربع قبل، ثم مقاطع اليوم (اسمع، اقرأ وأنت تنظر، سمّع، اربط من أول الربع).
+   إذا خلص الربع تسمّعه كامل: ٣ أخطاء أو أقل ينضاف لمحفوظك، ثم يرجع لك بعد يوم و٣ أيام وأسبوع وأسبوعين، ثم يدخل المراجعة بالدور. */
+// بداية كل ربع من أرباع الأحزاب الـ٢٤٠ (مصحف المدينة)
+const RUB=[[1,1],[2,26],[2,44],[2,60],[2,75],[2,92],[2,106],[2,124],[2,142],[2,158],[2,177],[2,189],[2,203],[2,219],[2,233],[2,243],[2,253],[2,263],[2,272],[2,283],[3,15],[3,33],[3,52],[3,75],[3,93],[3,113],[3,133],[3,153],[3,171],[3,186],[4,1],[4,12],[4,24],[4,36],[4,58],[4,74],[4,88],[4,100],[4,114],[4,135],[4,148],[4,163],[5,1],[5,12],[5,27],[5,41],[5,51],[5,67],[5,82],[5,97],[5,109],[6,13],[6,36],[6,59],[6,74],[6,95],[6,111],[6,127],[6,141],[6,151],[7,1],[7,31],[7,47],[7,65],[7,88],[7,117],[7,142],[7,156],[7,171],[7,189],[8,1],[8,22],[8,41],[8,61],[9,1],[9,19],[9,34],[9,46],[9,60],[9,75],[9,93],[9,111],[9,122],[10,11],[10,26],[10,53],[10,71],[10,90],[11,6],[11,24],[11,41],[11,61],[11,84],[11,108],[12,7],[12,30],[12,53],[12,77],[12,101],[13,5],[13,19],[13,35],[14,10],[14,28],[15,1],[15,49],[16,1],[16,30],[16,51],[16,75],[16,90],[16,111],[17,1],[17,23],[17,50],[17,70],[17,99],[18,17],[18,32],[18,51],[18,75],[18,99],[19,22],[19,59],[20,1],[20,55],[20,83],[20,111],[21,1],[21,29],[21,51],[21,83],[22,1],[22,19],[22,38],[22,60],[23,1],[23,36],[23,75],[24,1],[24,21],[24,35],[24,53],[25,1],[25,21],[25,53],[26,1],[26,52],[26,111],[26,181],[27,1],[27,27],[27,56],[27,82],[28,12],[28,29],[28,51],[28,76],[29,1],[29,26],[29,46],[30,1],[30,31],[30,54],[31,22],[32,11],[33,1],[33,18],[33,31],[33,51],[33,60],[34,10],[34,24],[34,46],[35,15],[35,41],[36,28],[36,60],[37,22],[37,83],[37,145],[38,21],[38,52],[39,8],[39,32],[39,53],[40,1],[40,21],[40,41],[40,66],[41,9],[41,25],[41,47],[42,13],[42,27],[42,51],[43,24],[43,57],[44,17],[45,12],[46,1],[46,21],[47,10],[47,33],[48,18],[49,1],[49,14],[50,27],[51,31],[52,24],[53,26],[54,9],[55,1],[56,1],[56,75],[57,16],[58,1],[58,14],[59,11],[60,7],[62,1],[63,4],[65,1],[66,1],[67,1],[68,1],[69,1],[70,19],[72,1],[73,20],[75,1],[76,19],[78,1],[80,1],[82,1],[84,1],[87,1],[90,1],[94,1],[100,9]];
+let QIX=null;
+const qi=(s,a)=>{if(!QIX){QIX=new Map();Q.a.forEach((r,i)=>QIX.set(r[0]+':'+r[1],i))}return QIX.get(s+':'+a)};
+const rubRange=n=>[qi(...RUB[n-1]),n<240?qi(...RUB[n])-1:Q.a.length-1];
+const rubOpen=n=>{const r=Q.a[qi(...RUB[n-1])],ws=r[4].replace(/[\u06DE\u00A0]/g,' ').split(' ').filter(Boolean);return ws.slice(0,ws.length>3?3:ws.length).join(' ')};
+const rubName=n=>'ربع «'+rubOpen(n)+'»';
+const rubWhere=n=>{const[s,a]=RUB[n-1];return 'الحزب '+AR(Math.ceil(n/4))+'، '+names[s-1]+' '+AR(a)};
+const wc=i=>Q.a[i][4].split(' ').filter(Boolean).length;
+// أجزاء الربع على D أيام، بحدود الآيات وبعدد كلمات متقارب
+function rubParts(n,D){
+  const[a,b]=rubRange(n);let tot=0;for(let i=a;i<=b;i++)tot+=wc(i);
+  const P=[];let s=a,acc=0,done=0;
+  for(let i=a;i<=b;i++){acc+=wc(i);
+    const left=D-P.length;
+    if(left>1&&(acc-done)>=(tot-done)/left*0.92){P.push([s,i]);s=i+1;done=acc}
+  }
+  if(s<=b)P.push([s,b]);
+  return P;
+}
+const ayRange=(i1,i2)=>{if(!Q||!Q.a[i1]||!Q.a[i2])return '';const a=Q.a[i1],b=Q.a[i2];return a[0]===b[0]?names[a[0]-1]+' '+(a[1]===b[1]?AR(a[1]):AR(a[1])+'–'+AR(b[1])):names[a[0]-1]+' '+AR(a[1])+' – '+names[b[0]-1]+' '+AR(b[1])};
+const pageIdx=p=>{let a=-1,b=-1;Q.a.forEach((r,i)=>{if(r[2]===p){if(a<0)a=i;b=i}});return[a,b]};
+const addDays=(d,n)=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
+const SPACE=[1,3,7,14];
+const rubMode=()=>PLAN&&PLAN.unit==='rub';
+const nextRub=n=>PLAN.dir==='back'?n-1:n+1;
+
 let PLAN=LS.get('tsm-plan',null);
 const savePlan=()=>LS.set('tsm-plan',PLAN);
-const memCount=()=>PLAN&&PLAN.from?PLAN.to-PLAN.from+1:0;
-function planTasks(){
+const memCount=()=>{if(!PLAN)return 0;if(rubMode())return PLAN.m0>=0?Q.a[PLAN.m1][2]-Q.a[PLAN.m0][2]+1:0;return PLAN.from?PLAN.to-PLAN.from+1:0};
+function planTasks(){return rubMode()?rubTasks():pageTasks()}
+function pageTasks(){
   const d=today(),log=PLAN.log[d]||(PLAN.log[d]={}),T=[];
   // الجديد
   let n1,n2;
   if(log.newPages){[n1,n2]=log.newPages}
   else if(PLAN.dir==='fwd'){n1=(PLAN.to||PLAN.start-1)+1;n2=Math.min(604,n1+PLAN.newN-1)}
   else{n2=(PLAN.from||PLAN.start+1)-1;n1=Math.max(1,n2-PLAN.newN+1)}
-  if(n1>=1&&n2<=604&&n1<=n2){log.newPages=[n1,n2];T.push({k:'new',t:'الجديد',p1:n1,p2:n2,done:!!log.newDone,sub:'احفظه بالربط ثم سمّعه'})}
+  if(n1>=1&&n2<=604&&n1<=n2){log.newPages=[n1,n2];T.push({k:'new',t:'الجديد',h:pagesTxt(n1,n2),sel:{t:'page',p1:n1,p2:n2},drill:0,done:!!log.newDone,sub:esc(pageSura(n1))+' · احفظه بالربط ثم سمّعه'})}
   // القريب: ما حُفظ في آخر ٧ أيام (غير اليوم)
   const since=new Date(Date.now()-7*864e5),rec=PLAN.hist.filter(h=>h.d!==d&&new Date(h.d)>=since);
-  if(rec.length){const p1=Math.min(...rec.map(h=>h.p1)),p2=Math.max(...rec.map(h=>h.p2));T.push({k:'recent',t:'القريب',p1,p2,done:!!log.recentDone,sub:'ما حفظته في آخر أسبوع'})}
+  if(rec.length){const p1=Math.min(...rec.map(h=>h.p1)),p2=Math.max(...rec.map(h=>h.p2));T.push({k:'recent',t:'القريب',h:pagesTxt(p1,p2),sel:{t:'page',p1,p2},done:!!log.recentDone,sub:esc(pageSura(p1))+' · ما حفظته في آخر أسبوع'})}
   // المراجعة: بقية المحفوظ بالدور
   if(memCount()>0){
     const recent=new Set();rec.forEach(h=>{for(let p=h.p1;p<=h.p2;p++)recent.add(p)});
     const pool=[];for(let p=PLAN.from;p<=PLAN.to;p++)if(!recent.has(p))pool.push(p);
     if(pool.length){
-      if(!log.revPages){let c=pool.findIndex(p=>p>=(PLAN.cursor||PLAN.from));if(c<0)c=0;
-        // بالدور حتى آخر المحفوظ، ثم من أوله (بلا قفز فوق ما بينهما)
-        let take=pool.slice(c,c+PLAN.rev);if(!take.length)take=pool.slice(0,PLAN.rev);
-        log.revPages=[take[0],take[take.length-1]]}
-      T.push({k:'rev',t:'المراجعة',p1:log.revPages[0],p2:log.revPages[1],done:!!log.revDone,sub:'من محفوظك القديم بالدور'});
+      if(!log.revPages)log.revPages=takeRev(pool);
+      const[p1,p2]=log.revPages;
+      T.push({k:'rev',t:'المراجعة',h:pagesTxt(p1,p2),sel:{t:'page',p1,p2},done:!!log.revDone,sub:esc(pageSura(p1))+' · من محفوظك القديم بالدور'});
+    }
+  }
+  savePlan();return T;
+}
+// بالدور حتى آخر المحفوظ، ثم من أوله (بلا قفز فوق ما بينهما)
+function takeRev(pool){let c=pool.findIndex(p=>p>=(PLAN.cursor||pool[0]));if(c<0)c=0;let take=pool.slice(c,c+PLAN.rev);if(!take.length)take=pool.slice(0,PLAN.rev);return[take[0],take[take.length-1]]}
+function rubTasks(){
+  const d=today(),log=PLAN.log[d]||(PLAN.log[d]={}),T=[];
+  // الجديد: جزء اليوم من الربع، أو تسميع الربع كامل إذا خلصت أجزاؤه
+  const n=log.passed||PLAN.rub;
+  if(n>=1&&n<=240){
+    const[r1,r2]=rubRange(n),P=rubParts(n,PLAN.D),k=log.newDone?log.newPart:PLAN.part;
+    if(k<P.length&&!log.passed){
+      const[j1,j2]=P[k];
+      T.push({k:'new',t:'الجديد',h:rubName(n)+(P.length>1?' — الجزء '+AR(k+1)+' من '+AR(P.length):''),sel:{t:'rng',i1:r1,i2:j2,lab:rubName(n)},drill:j1,done:!!log.newDone,
+        sub:ayRange(j1,j2)+' · '+(k?'تسمّع ما حفظته منه، ثم ':'')+'اسمع واقرأ وسمّع واربط'});
+    }
+    if(PLAN.part>=P.length||log.passed)T.push({k:'rubtest',t:'سمّع الربع كامل',h:rubName(n),sel:{t:'rng',i1:r1,i2:r2,lab:rubName(n)},done:!!log.passed,
+      sub:ayRange(r1,r2)+' · ٣ أخطاء أو أقل وينضاف لمحفوظك'});
+  }else if(!log.passed)T.push({k:'end',t:'ما شاء الله',h:'أتممت الأرباع في هذا الاتجاه',done:true,sub:'عدّل الخطة لتبدأ من ربع آخر'});
+  // التثبيت: الربع يرجع لك بعد يوم و٣ أيام وأسبوع وأسبوعين من حفظه
+  for(const r of PLAN.rubs){
+    const k='sp'+r.n,did=log[k+'Done'];
+    if(r.rv>=SPACE.length&&!did)continue;
+    if(!did&&addDays(r.d,SPACE[r.rv])>d)continue;
+    const[i1,i2]=rubRange(r.n);
+    T.push({k,t:'التثبيت',h:rubName(r.n),sel:{t:'rng',i1,i2,lab:rubName(r.n)},done:!!did,sub:ayRange(i1,i2)+' · المراجعة '+AR(Math.min(SPACE.length,r.rv+(did&&log[k+'Up']?0:1)))+' من '+AR(SPACE.length)});
+  }
+  // المراجعة بالدور: صفحات من المحفوظ، غير الأرباع التي ما زالت في التثبيت
+  if(PLAN.m0>=0){
+    const skip=new Set();PLAN.rubs.filter(r=>r.rv<SPACE.length).forEach(r=>{const[a,b]=rubRange(r.n);for(let i=a;i<=b;i++)skip.add(i)});
+    const pool=[];
+    for(let p=Q.a[PLAN.m0][2];p<=Q.a[PLAN.m1][2];p++){const[a,b]=pageIdx(p);let ok=false;for(let i=Math.max(a,PLAN.m0);i<=Math.min(b,PLAN.m1);i++)if(!skip.has(i)){ok=true;break}if(ok)pool.push(p)}
+    if(pool.length){
+      if(!log.revPages)log.revPages=takeRev(pool);
+      const[p1,p2]=log.revPages,i1=Math.max(PLAN.m0,pageIdx(p1)[0]),i2=Math.min(PLAN.m1,pageIdx(p2)[1]);
+      if(i1<=i2)T.push({k:'rev',t:'المراجعة',h:pagesTxt(p1,p2),sel:{t:'rng',i1,i2,lab:pagesTxt(p1,p2)},done:!!log.revDone,sub:ayRange(i1,i2)+' · من محفوظك بالدور'});
     }
   }
   savePlan();return T;
@@ -1406,45 +1476,85 @@ function pageSura(p){const r=Q.a.find(x=>x[2]===p);return r?names[r[0]-1]:''}
 function showPlan(){
   if(!PLAN){planSetup();return}
   const T=planTasks(),m=memCount();
-  const html=`<p class="note">محفوظك: ${m?pagesTxt(PLAN.from,PLAN.to)+' ('+AR(m)+' صفحة، تقريبًا '+AR(Math.round(m/20*10)/10)+' جزء)':'لم تبدأ بعد'}</p>`+
-    T.map(t=>`<div class="card${t.done?' done':''}"><h3>${t.t}: ${pagesTxt(t.p1,t.p2)}</h3><p>${esc(pageSura(t.p1))} · ${t.sub}</p><div class="row">${t.k==='new'?`<button class="main" data-drill="${t.p1}">احفظ بالربط</button>`:''}<button class="${t.k==='new'?'':'main'}" data-go="${t.p1}-${t.p2}-${t.k}">سمّع</button><button data-done="${t.k}">${t.done?'إلغاء التمام':'تمّ'}</button></div></div>`).join('')+
-    `<div class="row"><button id="plEdit">تعديل الخطة</button></div><p class="note">تنعلّم المهمة «تمّت» لحالها إذا سمّعتها كاملة، والجديد ينضاف لمحفوظك إذا ما زادت أخطاؤه عن ٣.</p>`;
+  const what=rubMode()?(PLAN.m0>=0?ayRange(PLAN.m0,PLAN.m1)+' (قرابة '+AR(m)+' صفحة)':'لم تبدأ بعد'):(m?pagesTxt(PLAN.from,PLAN.to)+' ('+AR(m)+' صفحة، تقريبًا '+AR(Math.round(m/20*10)/10)+' جزء)':'لم تبدأ بعد');
+  const html=`<p class="note">محفوظك: ${what}${rubMode()?' · ربع كل '+(PLAN.D===1?'يوم':PLAN.D===2?'يومين':AR(PLAN.D)+' أيام'):''}</p>`+
+    T.map((t,i)=>`<div class="card${t.done?' done':''}"><h3>${t.t}: ${esc(t.h)}</h3><p>${t.sub}</p>${t.sel?`<div class="row">${t.drill!=null?`<button class="main" data-drill="${i}">${rubMode()?'احفظ':'احفظ بالربط'}</button>`:''}${t.drill!=null&&rubMode()?'':`<button class="${t.drill!=null?'':'main'}" data-go="${i}">سمّع</button>`}<button data-done="${i}">${t.done?'إلغاء التمام':'تمّ'}</button></div>`:''}</div>`).join('')+
+    `<div class="row"><button id="plEdit">تعديل الخطة</button></div><p class="note">${rubMode()?'الجديد ينحسب إذا خلّصت مقاطعه، والربع ينضاف لمحفوظك إذا سمّعته كامل بـ٣ أخطاء أو أقل.':'تنعلّم المهمة «تمّت» لحالها إذا سمّعتها كاملة، والجديد ينضاف لمحفوظك إذا ما زادت أخطاؤه عن ٣.'}</p>`;
   sheet('خطة اليوم',html);
-  $('shB').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const[p1,p2,k]=b.dataset.go.split('-');planGo(+p1,+p2,k)});
-  $('shB').querySelectorAll('[data-drill]').forEach(b=>b.onclick=()=>{const t=T.find(x=>x.k==='new');planGo(t.p1,t.p2,'new',true)});
-  $('shB').querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>{const k=b.dataset.done,l=PLAN.log[today()];const key=k+'Done';if(l[key]){l[key]=false;if(k==='new')planUnlearn()}else markTask(k,0);savePlan();showMine('plan')});
+  $('shB').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>planGo(T[+b.dataset.go]));
+  $('shB').querySelectorAll('[data-drill]').forEach(b=>b.onclick=()=>planGo(T[+b.dataset.drill],true));
+  $('shB').querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>{const t=T[+b.dataset.done],l=PLAN.log[today()];if(t.done)planUndo(t.k,l);else markTask(t.k,0);savePlan();showMine('plan')});
   $('plEdit').onclick=planSetup;
 }
 function planSetup(){
-  const P=PLAN||{dir:'fwd',newN:1,rev:5};
-  sheet('خطة الحفظ',`<p class="note">حدّد محفوظك الحالي بالصفحات (اتركه فارغًا إذا تبدأ من جديد).</p>
-  <div class="two"><label class="f">محفوظ من صفحة<input id="plF" type="number" inputmode="numeric" min="1" max="604" value="${P.from||''}"></label><label class="f">إلى صفحة<input id="plT" type="number" inputmode="numeric" min="1" max="604" value="${P.to||''}"></label></div>
+  const P=PLAN||{dir:'fwd',newN:1,rev:5,unit:'rub',D:4,reps:5};
+  const unit=P.unit||'page',mem=rubMode()&&P.m0>=0?[Q.a[P.m0][2],Q.a[P.m1][2]]:[P.from||'',P.to||''];
+  const rubOpts=n=>RUB.map((_,i)=>`<option value="${i+1}"${i+1===n?' selected':''}>${AR(i+1)}. ${esc(rubOpen(i+1))} — ${esc(rubWhere(i+1))}</option>`).join('');
+  sheet('خطة الحفظ',`<label class="f">وحدة الحفظ<select id="plU"><option value="rub"${unit==='rub'?' selected':''}>ربع حزب</option><option value="page"${unit!=='rub'?' selected':''}>صفحات</option></select></label>
+  <p class="note">حدّد محفوظك الحالي بالصفحات (اتركه فارغًا إذا تبدأ من جديد). الجزء الأول: من ١ إلى ٢١.</p>
+  <div class="two"><label class="f">محفوظ من صفحة<input id="plF" type="number" inputmode="numeric" min="1" max="604" value="${mem[0]}"></label><label class="f">إلى صفحة<input id="plT" type="number" inputmode="numeric" min="1" max="604" value="${mem[1]}"></label></div>
   <label class="f">اتجاه الحفظ<select id="plD"><option value="fwd"${P.dir==='fwd'?' selected':''}>من الفاتحة إلى الناس</option><option value="back"${P.dir==='back'?' selected':''}>من الناس إلى الفاتحة (جزء عمّ أولًا)</option></select></label>
-  <label class="f">أبدأ الجديد من صفحة (إذا ما عندك محفوظ)<input id="plS" type="number" inputmode="numeric" min="1" max="604" value="${P.start||''}" placeholder="مثلًا ١ أو ٦٠٤"></label>
-  <div class="two"><label class="f">الجديد كل يوم<select id="plN">${[1,2,3].map(n=>`<option value="${n}"${P.newN===n?' selected':''}>${AR(n)} صفحة</option>`).join('')}</select></label>
+  <div id="plRub"><label class="f">أبدأ من الربع<select id="plB">${rubOpts(P.rub||0)}</select></label>
+  <div class="two"><label class="f">السرعة<select id="plV">${[[4,'ربع كل ٤ أيام'],[2,'ربع كل يومين'],[1,'ربع كل يوم']].map(([v,t])=>`<option value="${v}"${(P.D||4)===v?' selected':''}>${t}</option>`).join('')}</select></label></div></div>
+  <div id="plPg"><label class="f">أبدأ الجديد من صفحة (إذا ما عندك محفوظ)<input id="plS" type="number" inputmode="numeric" min="1" max="604" value="${P.start||''}" placeholder="مثلًا ١ أو ٦٠٤"></label>
+  <label class="f">الجديد كل يوم<select id="plN">${[1,2,3].map(n=>`<option value="${n}"${P.newN===n?' selected':''}>${AR(n)} صفحة</option>`).join('')}</select></label></div>
+  <div class="two"><label class="f">تقرأ المقطع وأنت تنظر<select id="plX">${[3,5,10].map(n=>`<option value="${n}"${(P.reps||5)===n?' selected':''}>${AR(n)} مرات</option>`).join('')}</select></label>
   <label class="f">المراجعة كل يوم<select id="plR">${[2,5,10,20].map(n=>`<option value="${n}"${P.rev===n?' selected':''}>${n===20?'جزء (٢٠ صفحة)':AR(n)+' صفحات'}</option>`).join('')}</select></label></div>
   <div class="row"><button class="main" id="plOk">احفظ الخطة</button></div>`);
+  // الربع المقترح: أول ربع بعد محفوظك (أو قبله لمن يحفظ من الناس)
+  const guess=()=>{const f=+$('plF').value||0,t=+$('plT').value||0,dir=$('plD').value;if(!t)return;
+    if(dir==='fwd'){const e=pageIdx(t)[1];const n=RUB.findIndex(x=>qi(...x)>e);if(n>=0)$('plB').value=n+1}
+    else{const s=pageIdx(f)[0];let n=-1;RUB.forEach((x,i)=>{if(rubRange(i+1)[1]<s)n=i});if(n>=0)$('plB').value=n+1}};
+  const uni=()=>{const r=$('plU').value==='rub';$('plRub').hidden=!r;$('plPg').hidden=r};
+  $('plU').onchange=uni;uni();
+  $('plF').onchange=$('plT').onchange=$('plD').onchange=guess;
+  if(!P.rub)guess();
   $('plOk').onclick=()=>{
-    const f=+$('plF').value||0,t=+$('plT').value||0,dir=$('plD').value,st=+$('plS').value||0;
+    const f=+$('plF').value||0,t=+$('plT').value||0,dir=$('plD').value,st=+$('plS').value||0,u=$('plU').value;
     if((f||t)&&!(f>=1&&t<=604&&f<=t)){say('تأكد من نطاق الصفحات');return}
-    if(!f&&!st){say('حدّد محفوظك أو صفحة البداية');return}
-    PLAN=Object.assign({log:{},hist:[],cursor:0},PLAN||{},{from:f||0,to:t||0,dir,newN:+$('plN').value,rev:+$('plR').value,start:st||(dir==='fwd'?1:604)});
-    if(!f){PLAN.from=0;PLAN.to=0}
+    if(u!=='rub'&&!f&&!st){say('حدّد محفوظك أو صفحة البداية');return}
+    const base={log:{},hist:[],cursor:0,rubs:[],part:0};
+    if(u==='rub'){
+      const n=+$('plB').value,same=PLAN&&PLAN.unit==='rub'&&PLAN.rub===n;
+      PLAN=Object.assign(base,PLAN||{},{unit:'rub',dir,rub:n,D:+$('plV').value,reps:+$('plX').value,rev:+$('plR').value,newN:+$('plN').value,
+        m0:f?pageIdx(f)[0]:-1,m1:t?pageIdx(t)[1]:-1,from:f,to:t});
+      if(!same)PLAN.part=0;
+      // ما حُفظ من الأرباع في الخطة يبقى في المحفوظ
+      PLAN.rubs.forEach(r=>{const[a,b]=rubRange(r.n);if(PLAN.m0<0){PLAN.m0=a;PLAN.m1=b}else{PLAN.m0=Math.min(PLAN.m0,a);PLAN.m1=Math.max(PLAN.m1,b)}});
+    }else{
+      PLAN=Object.assign(base,PLAN||{},{unit:'page',from:f||0,to:t||0,dir,newN:+$('plN').value,rev:+$('plR').value,reps:+$('plX').value,start:st||(dir==='fwd'?1:604)});
+      if(!f){PLAN.from=0;PLAN.to=0}
+    }
     const l=PLAN.log[today()];if(l){delete l.newPages;delete l.revPages}
     savePlan();showMine('plan');
   };
 }
 let planTask=null;
-function planGo(p1,p2,k,drill){
-  sel.t='page';sel.p1=p1;sel.p2=p2;if(sel.m==='type')sel.m='hide';
-  planTask={k,p1,p2};closeSheet();
+function planGo(t,drill){
+  Object.assign(sel,t.sel);if(sel.m==='type')sel.m='hide';
+  delete sel.any;delete sel.back;closeSheet();
   LS.set(progKey(),null); // مهمة الخطة تبدأ من أولها
-  delete sel.any;delete sel.back;drawPick();start();enterRead();
-  if(drill)drillStart();
+  planTask={k:t.k,key:progKey()};
+  drawPick();start();enterRead();
+  if(drill){const j=t.drill?W.findIndex(w=>w.ai===t.drill-sel.i1):0;drillStart({from:Math.max(0,j)})}
 }
-/* اكتمال مقطع: هل هو مهمة من خطة اليوم؟ */
+/* اكتمال مهمة من خطة اليوم */
 function markTask(k,errCount){
-  const l=PLAN.log[today()]||(PLAN.log[today()]={});
+  const d=today(),l=PLAN.log[d]||(PLAN.log[d]={});
+  if(rubMode()){
+    if(k==='new'){if(l.newDone)return;l.newDone=true;l.newPart=PLAN.part;PLAN.part++}
+    else if(k==='rubtest'){
+      if(l.passed||errCount>3)return;
+      const n=PLAN.rub,[a,b]=rubRange(n);
+      l.passed=n;l.mem=[PLAN.m0,PLAN.m1];
+      if(PLAN.m0<0){PLAN.m0=a;PLAN.m1=b}else{PLAN.m0=Math.min(PLAN.m0,a);PLAN.m1=Math.max(PLAN.m1,b)}
+      PLAN.rubs=PLAN.rubs.filter(r=>r.n!==n);PLAN.rubs.push({n,d,rv:0});
+      PLAN.rub=nextRub(n);PLAN.part=0;
+    }
+    else if(k.startsWith('sp')){if(l[k+'Done'])return;l[k+'Done']=true;const r=PLAN.rubs.find(r=>'sp'+r.n===k);if(r&&errCount<=3){r.rv++;l[k+'Up']=1}}
+    else if(k==='rev'){if(l.revDone)return;l.revDone=true;if(l.revPages)PLAN.cursor=l.revPages[1]+1>Q.a[PLAN.m1][2]?Q.a[PLAN.m0][2]:l.revPages[1]+1}
+    savePlan();return;
+  }
   if(l[k+'Done'])return;
   l[k+'Done']=true;
   if(k==='new'&&errCount<=3&&l.newPages){
@@ -1455,60 +1565,96 @@ function markTask(k,errCount){
   if(k==='rev'&&l.revPages)PLAN.cursor=l.revPages[1]+1>PLAN.to?PLAN.from:l.revPages[1]+1;
   savePlan();
 }
+// «إلغاء التمام»
+function planUndo(k,l){
+  if(rubMode()){
+    if(k==='new'&&l.newDone){if(PLAN.part===l.newPart+1)PLAN.part=l.newPart;delete l.newDone;delete l.newPart}
+    else if(k==='rubtest'&&l.passed){const n=l.passed;PLAN.rubs=PLAN.rubs.filter(r=>r.n!==n);[PLAN.m0,PLAN.m1]=l.mem;PLAN.rub=n;PLAN.part=rubParts(n,PLAN.D).length;delete l.passed;delete l.mem}
+    else if(k.startsWith('sp')){const r=PLAN.rubs.find(r=>'sp'+r.n===k);if(r&&l[k+'Up'])r.rv--;delete l[k+'Done'];delete l[k+'Up']}
+    else l[k+'Done']=false;
+    return;
+  }
+  l[k+'Done']=false;if(k==='new')planUnlearn();
+}
 function planUnlearn(){const d=today();PLAN.hist=PLAN.hist.filter(h=>h.d!==d);const l=PLAN.log[d];if(l&&l.newPages){const[a,b]=l.newPages;if(PLAN.dir==='fwd'&&PLAN.to===b)PLAN.to=a-1;if(PLAN.dir==='back'&&PLAN.from===a)PLAN.from=b+1;if(PLAN.to<PLAN.from){PLAN.from=0;PLAN.to=0}}}
 function planDone(){
-  if(!PLAN||!planTask||sel.t!=='page'||sel.p1!==planTask.p1||sel.p2!==planTask.p2)return;
+  if(!PLAN||!planTask||progKey()!==planTask.key)return;
+  if(rubMode()&&planTask.k==='new')return; // الجديد ينحسب من «احفظ» إذا خلصت مقاطعه
   const e=W.filter(w=>w.st===3||(w.st===0&&w.sk)).length;
   const k=planTask.k;planTask=null;
   markTask(k,e);
+  if(k==='rubtest'){
+    if(e<=3){say('ما شاء الله، أتممت '+sel.lab+' ✓ وانضاف لمحفوظك');voice(['أحسنت'])}
+    else say('أخطاؤك '+AR(e)+'. ثبّته وسمّعه مرة ثانية من «خطة اليوم»');
+    return;
+  }
+  if(k.startsWith('sp')){say(e<=3?'تمّ التثبيت ✓':'أخطاؤك '+AR(e)+'، يرجع لك هذا الربع بكرة');return}
   say((k==='new'?'تمّ الجديد':k==='recent'?'تمّ القريب':'تمّت المراجعة')+' ✓ — خطة اليوم');
 }
 
-/* ---------- الحفظ بالربط: الصفحة الجديدة مقاطع بطول سطرين تقريبًا ----------
-   لكل مقطع: اقرأه ٣ مرات وأنت تنظر، ثم سمّعه من حفظك، ثم اربطه بما قبله (سمّع من أول الصفحة). */
+/* ---------- الحفظ: مقاطع من آيتين إلى أربع (لا تنقطع آية) ----------
+   إذا قبل جزء اليوم شيء من الربع: تسمّعه أولًا (وإذا كثرت أخطاؤه يقترح تثبيته).
+   لكل مقطع: «استمع» بصوت القارئ إذا تبغى، ثم اقرأه وأنت تنظر (٥ مرات أو ما تختاره)، ثم سمّعه من حفظك،
+   ثم اربطه: سمّع من أول الربع (أو الصفحة) إلى آخره. */
 let DR=null;
-function drillChunks(){
-  const C=[];let a=0;
-  for(let i=0;i<W.length;i++){
-    const endAya=i===W.length-1||W[i+1].ai!==W[i].ai,len=i-a+1;
-    if((endAya&&len>=12)||len>=18||i===W.length-1){C.push([a,i]);a=i+1}
+function drillChunks(a0){
+  const C=[];let a=a0,ay=0;
+  for(let i=a0;i<W.length;i++){
+    const endAya=i===W.length-1||W[i+1].ai!==W[i].ai;if(!endAya)continue;
+    ay++;const len=i-a+1;
+    if(len>=20||ay>=4||i===W.length-1){C.push([a,i]);a=i+1;ay=0}
   }
   // مقطع أخير قصير جدًا يُضم لما قبله
-  if(C.length>1&&C[C.length-1][1]-C[C.length-1][0]<5){const l=C.pop();C[C.length-1][1]=l[1]}
+  if(C.length>1&&C[C.length-1][1]-C[C.length-1][0]<6){const l=C.pop();C[C.length-1][1]=l[1]}
   return C;
 }
-function drillStart(){
+const repsN=()=>PLAN&&PLAN.reps||5;
+function drillStart(o){
   if(!W.length)return;
-  DR={C:drillChunks(),k:0,phase:'read',rep:0};
+  const from=o&&o.from||0;
+  DR={C:drillChunks(from),from,k:0,phase:from>0?'prev':'read',rep:0,asked:false,err:0};
   drillSet();
 }
-function drillRange(){const[a,b]=DR.C[DR.k];return DR.phase==='link'?[DR.C[0][0],b]:[a,b]}
+function drillRange(){
+  if(DR.phase==='prev'||DR.phase==='prevRead')return[0,DR.from-1];
+  const[a,b]=DR.C[DR.k];return DR.phase==='link'?[0,b]:[a,b];
+}
+const DRN={prev:'سمّع ما حفظته من قبل',prevRead:'ثبّته: اقرأه وأنت تنظر',read:'اقرأه وأنت تنظر',recite:'سمّعه من حفظك',link:'اربطه: سمّع من البداية'};
 function drillSet(){
-  const[a,b]=drillRange(),need=DR.phase==='read'?3:1;DR.need=need;
+  const[a,b]=drillRange(),look=DR.phase==='read'||DR.phase==='prevRead',need=DR.phase==='read'?repsN():DR.phase==='prevRead'?2:1;DR.need=need;
   W.forEach((w,j)=>{w.out=j>b;w.pk=false;
     if(j<a){if(w.st===0){w.st=1}w.sk=false}
-    else{w.st=0;w.sk=false;w.pk=DR.phase==='read'&&j<=b}
+    else{w.st=0;w.sk=false;w.pk=look&&j<=b}
   });
   hist=[];clearTimeout(stuckT);stuckI=-1;skipAt=-1;
-  const names3={read:'اقرأه وأنت تنظر',recite:'سمّعه من حفظك',link:'اربطه: سمّع من أول الصفحة'};
-  $('drT').textContent='الربط · المقطع '+AR(DR.k+1)+' من '+AR(DR.C.length);
-  $('drS').textContent=names3[DR.phase]+(need>1?' — المرة '+AR(DR.rep+1)+' من '+AR(need):'');
+  const pre=DR.phase==='prev'||DR.phase==='prevRead';
+  $('drT').textContent=pre?'قبل الجديد':'المقطع '+AR(DR.k+1)+' من '+AR(DR.C.length)+' · '+ayRange(sel.t==='rng'?sel.i1+W[a].ai:qi(W[a].s,W[a].a),sel.t==='rng'?sel.i1+W[b].ai:qi(W[b].s,W[b].a));
+  $('drS').textContent=DRN[DR.phase]+(need>1?' — المرة '+AR(DR.rep+1)+' من '+AR(need):'');
   $('drill').hidden=false;paint();
   if(tMic){tStop().then(()=>tStart())}
 }
+const drErrs=(a,b)=>W.slice(a,b+1).filter(w=>w.st===3||w.sk).length;
 /* كلما انكشفت آخر كلمة في المطلوب: تكرار جديد أو المرحلة التالية */
 function drillCheck(){
-  if(!DR)return;
+  if(!DR||askMode==='drp')return;
   const[a,b]=drillRange();
   if(W[b].st===0)return;
   DR.rep++;
-  if(DR.rep<DR.need){voice(['أحسنت']);W.forEach((w,j)=>{if(j>=a&&j<=b){w.st=0;w.pk=DR.phase==='read'}});$('drS').textContent='اقرأه وأنت تنظر — المرة '+AR(DR.rep+1)+' من '+AR(DR.need);setTimeout(paint,0);return}
+  if(DR.rep<DR.need){voice(['أحسنت']);W.forEach((w,j)=>{if(j>=a&&j<=b){w.st=0;w.sk=false;w.pk=true}});$('drS').textContent=DRN[DR.phase]+' — المرة '+AR(DR.rep+1)+' من '+AR(DR.need);setTimeout(paint,0);return}
+  if(DR.phase!=='read'&&DR.phase!=='prevRead')DR.err+=drErrs(a,b);
+  if(DR.phase==='prev'&&!DR.asked){
+    const e=drErrs(a,b);
+    if(e>3){DR.asked=true;if(tMic)tStop();showAsk('drp','أخطاؤك فيما حفظته قبل: '+AR(e)+'. تثبّته قبل الجديد؟','ثبّته','كمّل الجديد');return}
+  }
   drillNext();
 }
 function drillNext(){
   DR.rep=0;
-  if(DR.phase==='read')DR.phase='recite';
-  else if(DR.phase==='recite')DR.phase=DR.k>0?'link':'next';
+  const P=DR.phase;
+  if(P==='prevRead')DR.phase='prev';
+  else if(P==='prev')DR.phase='read';
+  else if(P==='read')DR.phase='recite';
+  else if(P==='recite')DR.phase=DR.k>0||DR.from>0?'link':'next';
   else DR.phase='next';
   if(DR.phase==='next'){
     DR.k++;
@@ -1519,17 +1665,49 @@ function drillNext(){
   setTimeout(drillSet,0);
 }
 function drillEnd(done){
-  DR=null;$('drill').hidden=true;W.forEach(w=>{w.out=false;w.pk=false});
-  if(done){W.forEach(w=>{if(w.st===0)w.st=1});say('ما شاء الله، ربطت الصفحة كلها ✓ — سمّعها الآن كاملة من «خطة اليوم»');voice(['أحسنت']);if(tMic)tStop()}
+  const was=DR;DR=null;$('drill').hidden=true;W.forEach(w=>{w.out=false;w.pk=false});
+  if(done){
+    W.forEach(w=>{if(w.st===0)w.st=1});
+    if(rubMode()&&planTask&&planTask.k==='new'&&progKey()===planTask.key){
+      planTask=null;markTask('new',was.err);
+      const last=PLAN.part>=rubParts(PLAN.rub,PLAN.D).length;
+      say('ما شاء الله، حفظت جزء اليوم وربطته ✓'+(last?' — باقي تسمّع الربع كامل من «خطة اليوم»':''));
+    }else say('ما شاء الله، ربطت المقطع كله ✓ — سمّعه الآن كاملًا من «خطة اليوم»');
+    voice(['أحسنت']);if(tMic)tStop();
+  }
   paint();
+}
+// «استمع»: القارئ يقرأ مقطع الآن (من ملف السورة إن كان في الجوال، وإلا ملف كل آية)
+async function drillListen(){
+  if(!DR||!NAT||!NAT.playAudio||tqBusy)return;
+  const[a,b]=drillRange(),vs=[];
+  for(let j=a;j<=b;j++){const k=W[j].s+':'+W[j].a;if(!vs.length||vs[vs.length-1].k!==k)vs.push({k,s:W[j].s,a:W[j].a})}
+  tqBusy=true;const bt=$('drL');bt.disabled=true;
+  try{
+    await pauseVoice();
+    say('بصوت '+recName()+'…');
+    for(let i=0;i<vs.length;){
+      const s=vs[i].s;let e=i;while(e+1<vs.length&&vs[e+1].s===s)e++;
+      let t=null;try{t=await timings(s)}catch(x){}
+      if(t&&t.a[vs[i].a]&&t.a[vs[e].a]&&(NAT.audioSaved(t.u)||!VBR.has(recId())))await playRange(t.u,t.a[vs[i].a][0],t.a[vs[e].a][1]);
+      else for(let k=i;k<=e;k++)await playRange(await ayaUrl(s,vs[k].a),0,3600000);
+      i=e+1;
+    }
+  }catch(x){say('تعذّر تشغيل صوت القارئ، تأكد من الإنترنت.');logE('drill listen error '+(x&&x.message))}
+  tqBusy=false;bt.disabled=false;
+  resumeVoice();
 }
 $('drN').onclick=()=>{if(!DR)return;const[a,b]=drillRange();W.forEach((w,j)=>{if(j>=a&&j<=b&&w.st===0){w.st=1;w.pk=false}});paint();drillCheck()};
 $('drX').onclick=()=>drillEnd(false);
+$('drL').onclick=drillListen;
+if(NAT&&NAT.playAudio)$('drL').hidden=false;
 /* للاختبار فقط (عنوان فيه ?test): لا يظهر في الاستخدام */
 if(/[?&]test\b/.test(location.search))window.__t={newTake:()=>newTake(),finishTake:o=>finishTake(o),W:()=>W,paint:()=>paint(),simNote:(a,b)=>simNote(a,b),hintFirst:(i)=>hintFirst(i,''),reveal:(a,b)=>reveal(a,b),sel:()=>sel,start:()=>start(),log:()=>LOG.slice(),ask:()=>({shown:!$('ask').hidden,t:$('askT').textContent}),live:()=>$('live').textContent,
   view:()=>view,layers:()=>LAYERS.slice(),any:()=>ANY&&ANY.phase,take:()=>TK&&{any:!!TK.any,clips:TK.clips?[...TK.clips.keys()]:[]},enterRead:()=>enterRead(),home:d=>home(d),
   // محرك وهمي: يضع التطبيق في حالة الاستماع، ثم تُغذّى أحداث المحرك يدويًا
   fake:(any,free)=>{const follow=!any&&!!sel.any&&sel.t==='page';tMic={stop:async()=>{}};listening=true;freeSes=!!(any||free||follow);if(any){ANY={phase:'seek',buf:[],amb:0,hint:false};seekUi('seek');if(view==='home')layerOpen('seek')}else{ANY=follow?{phase:'follow',buf:[],amb:0,hint:false}:null;newTake();if(follow)TK.any=true;qariPrep()}micUi()},
+  Q:()=>Q,plan:()=>PLAN,tasks:()=>planTasks().map(t=>({k:t.k,t:t.t,h:t.h,done:t.done,sel:t.sel,drill:t.drill})),go:(i,d)=>planGo(planTasks()[i],d),rubParts:(n,D)=>rubParts(n,D),
+  dr:()=>DR&&{phase:DR.phase,k:DR.k,n:DR.C.length,rep:DR.rep,need:DR.need,from:DR.from,C:DR.C,range:drillRange()},
   qari:()=>({on:qariOn,live:qariLive,muted,quiet:quietUntil>Date.now(),mode:errMode()}),ranges:(s,a,w)=>{const t=TIM['tsm-tim-'+recId()+'-'+s],x=W.find(x=>x.s===s&&x.a===a&&x.wi===w-1)||{s,a,wi:w-1};return t&&answerRanges(t,x)},
   ev:e=>{if(ANY&&ANY.phase==='seek')seekEv(e);else onT(e)},stop:()=>tStop().then(()=>finishTake()),pcm:n=>recPush(new Float32Array(n).map((_,i)=>Math.sin(i/9)*.3)),all:()=>{W.forEach(w=>{if(!w.st)w.st=1});paint()}};
 
@@ -1781,7 +1959,7 @@ function homeRows(){
   $('hResumeT').textContent=pct>0&&pct<1?'تابع من حيث وقفت':'سمّع مقطعًا تختاره';
   $('hResumeS').textContent=pct>=1?lab+'، أتممته':pct>0?lab+'، وصلت '+AR(Math.round(pct*100))+'٪':lab;
   if(PLAN){
-    let left=[];try{left=planTasks().filter(t=>!t.done).map(t=>t.t)}catch(e){}
+    let left=[];try{left=planTasks().filter(t=>!t.done&&t.sel).map(t=>t.k==='new'&&rubMode()?'الجديد ('+t.h+')':t.t)}catch(e){}
     $('hPlanT').textContent='خطة اليوم';$('hPlanS').textContent=left.length?'باقي: '+left.join('، '):'أتممت خطة اليوم، بارك الله فيك';
   }else{$('hPlanT').textContent='خطة الحفظ';$('hPlanS').textContent='رتّب جديدك ومراجعتك كل يوم'}
 }
@@ -1850,7 +2028,7 @@ function anchor(o,evs){
   if(!r){logE('anchor: unknown verse '+sp.surah+':'+sp.ayah);return}
   if(DR)drillEnd(false);
   planTask=null;
-  if(!sel.any)sel.back={t:sel.t,s:sel.s,a1:sel.a1,a2:sel.a2,p1:sel.p1,p2:sel.p2,j:sel.j}; // مقطعه المختار يبقى له
+  if(!sel.any)sel.back={t:sel.t,s:sel.s,a1:sel.a1,a2:sel.a2,p1:sel.p1,p2:sel.p2,j:sel.j,i1:sel.i1,i2:sel.i2,lab:sel.lab}; // مقطعه المختار يبقى له
   sel.t='page';sel.any=true;sel.p1=Math.min(r[2],rc[2]);sel.p2=Math.max(r[2],rc[2]);if(sel.m==='type')sel.m='hide';
   LS.set(progKey(),null); // تسميع جديد لهذه الصفحات: يبدأ من حيث بدأ القارئ
   start({keep:true});drawPick();

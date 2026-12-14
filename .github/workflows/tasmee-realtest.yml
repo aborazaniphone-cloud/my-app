@@ -48,6 +48,8 @@ jobs:
           python -m playwright install --with-deps chromium >/dev/null
 
       # every tracking rule and screen, with a simulated engine: seconds, no audio
+      - name: Quarter-hizb starts against Quran.com
+        run: python3 tasmee/tools/check_rub.py
       - name: Interface tests
         run: python3 tasmee/tools/uitest/run.py
 
