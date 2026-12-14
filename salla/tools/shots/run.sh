@@ -86,6 +86,34 @@ tap "🗑 احذف"; shot 16-coupons-confirm 0.8
 tap "class:android.widget.EditText"; adb shell input text 36; shot 17-coupons-count-typed 0.8
 adb shell input keyevent 4; adb shell input keyevent 4; sleep 1
 adb logcat -d -b crash > "$OUT/crash-coupons.txt" 2>/dev/null
+
+# ---- 2c. 🎁 the whole way, on a stand-in for Salla's page (tools/shots/pages: made-up coupons, nothing asked from Salla):
+#          read the page → pick the disabled ones → the count typed → deleted one by one → read again → the report
+waitfor() { # waitfor «a text» [seconds]: until it is on the screen
+  for i in $(seq 1 $(( ${2:-60} / 3 ))); do
+    rm -f /tmp/t.xml; adb shell uiautomator dump /sdcard/t.xml > /dev/null 2>&1; adb pull /sdcard/t.xml /tmp/t.xml > /dev/null 2>&1
+    grep -q "$1" /tmp/t.xml 2>/dev/null && return 0
+    sleep 2
+  done
+  echo "⚠️ never came: $1"; return 1
+}
+stop
+adb shell "run-as $PKG sh -c 'rm -f files/coupons*.json; mkdir -p files/test-pages'"
+for f in "$HERE"/pages/*.html; do adb shell "run-as $PKG sh -c 'cat > files/test-pages/$(basename "$f")'" < "$f"; done
+adb logcat -c
+adb shell am start -W -n $PKG/.CouponsActivity > /dev/null; sleep 2
+tap "اقرأ الكوبونات من سلة"; shot 18-flow-reading 7
+waitfor "قريت كل الكوبونات" 240; shot 19-flow-read 1
+tap "كوبونات أحددها"; tap "☑️ معطل"
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do swipe $CX $((HT * 8 / 10)) $CX $((HT * 1 / 10)) 120; done
+tap "🗑 احذف"; tap "class:android.widget.EditText"; adb shell input text 9; shot 20-flow-count 0.8
+tap "=احذف"; shot 21-flow-deleting 12
+waitfor "انحذف: " 420; shot 22-flow-report 1
+adb shell input keyevent 4; shot 23-flow-after 2
+adb logcat -d -b crash >> "$OUT/crash-coupons.txt" 2>/dev/null
+adb logcat -d | grep -E "AndroidRuntime|chromium|Console|com.aborazan.salla" | tail -200 > "$OUT/log-flow.txt" 2>/dev/null
+adb shell "run-as $PKG sh -c 'cat files/coupons*.json'" > "$OUT/flow-coupons.json" 2>/dev/null
+adb shell "run-as $PKG sh -c 'rm -rf files/test-pages files/coupons*.json'"
 stop; start; sleep 2
 
 # ---- 3. other screens: narrower, narrow, big letters, a tablet, Arabic phone

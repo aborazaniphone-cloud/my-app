@@ -1,0 +1,100 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>سلة | breadcrumb./marketing | breadcrumb./marketing/coupons</title>
+<style>
+body{font-family:sans-serif;margin:0}
+header{height:75px;border-bottom:1px solid #ccc}
+.tabs{display:flex;gap:4px;height:38px;white-space:nowrap;overflow:hidden}
+button.filter-entry{border:1px solid #999;background:#fff}button.filter-entry.active{background:#cde}
+li.st-card{list-style:none;height:245px;border:1px solid #ccc;margin:6px;padding:8px;box-sizing:border-box;overflow:hidden}
+ul{margin:0;padding:0}
+s-button{display:inline-block;border:1px solid #999;padding:4px;margin:2px}
+s-input,s-panel,s-panel-body,s-panel-head{display:block}
+s-tag{display:inline-block;border:1px solid #9c9;padding:2px 6px}
+s-toggle{display:inline-block;width:41px;height:26px;background:#9c9}
+s-overlay{position:fixed;inset:0;background:rgba(0,0,0,.3);display:block}
+s-modal,s-confirm,.plain{position:fixed;left:20px;right:20px;top:120px;background:#fff;border:2px solid #900;padding:16px;display:block}
+s-list-item{display:block;padding:12px;border-top:1px solid #ddd}
+.st-footer{height:43px;text-align:center}
+.persist{position:fixed;top:0;left:0;width:60px;height:20px;background:#eee}
+.row{display:flex;justify-content:space-between;height:35px}
+</style></head><body>
+<div id="main"><header id="header-container"><h2>التسويق</h2><s-button id="sub-nav-dropdown-0">كوبون جديد</s-button></header>
+<div id="app" class="coupons">
+<div class="tabs" id="tabs"></div>
+<s-input id="resource-search"></s-input>
+<s-panel><s-panel-head><h2>كوبونات الخصم</h2></s-panel-head><s-panel-body><ul id="list"></ul><div class="st-footer" role="status" aria-live="polite" id="foot"></div></s-panel-body></s-panel>
+</div></div>
+<div role="dialog" class="persist">شات</div>
+<script>
+// A stand-in for Salla's coupons page, for tests only: made-up coupons, the same shape as the real page (a list that keeps only the cards near the screen,
+// more rows as you go down, a menu per card, Salla's question before a delete). Nothing here is a real store's.
+// ---- tiny stand-ins for Salla's web components
+class SInput extends HTMLElement { connectedCallback(){ if(this.shadowRoot) return; var sh=this.attachShadow({mode:'open'}); sh.innerHTML='<div class="input-wrapper"><input id="'+(this.id||'')+'" class="input text-start" type="search" placeholder="ابحث"></div>'; } }
+class SButton extends HTMLElement { connectedCallback(){ if(this.shadowRoot) return; var sh=this.attachShadow({mode:'open'}); sh.innerHTML='<button class="s-btn__wrapper" role="button" type="button"><span class="s-btn__label"><slot></slot></span></button>'; } }
+class SIcon extends HTMLElement { connectedCallback(){ if(this.shadowRoot) return; var sh=this.attachShadow({mode:'open'}); sh.innerHTML='<i class="leading-none hgi-stroke '+(this.getAttribute('name')||'')+'"></i>'; } }
+class SOverlay extends HTMLElement { connectedCallback(){ if(this.shadowRoot) return; var sh=this.attachShadow({mode:'open'}); sh.innerHTML='<div></div><div role="dialog" aria-modal="true" style="position:fixed;left:0;right:0;bottom:0;height:260px;background:#fff"><div><div></div><s-button class="x"><s-icon name="hgi-cancel-01"></s-icon></s-button></div><div><slot></slot></div></div>'; var me=this; sh.querySelector('.x').addEventListener('click',function(){ me.remove(); }); } }
+class SConfirm extends HTMLElement { connectedCallback(){ if(this.shadowRoot) return; var sh=this.attachShadow({mode:'open'}); sh.innerHTML='<div role="alertdialog"><p>'+(this.getAttribute('q')||'')+'</p><slot></slot></div>'; } }
+class Plain extends HTMLElement {}
+['s-input',SInput,'s-button',SButton,'s-icon',SIcon,'s-overlay',SOverlay,'s-confirm',SConfirm,'s-modal',class extends HTMLElement{},'s-list-item',class extends HTMLElement{},'s-tag',class extends HTMLElement{},'s-toggle',class extends HTMLElement{},'s-checkbox',class extends HTMLElement{},'s-panel',class extends HTMLElement{},'s-panel-body',class extends HTMLElement{},'s-panel-head',class extends HTMLElement{}].forEach(function(x,i,a){ if(i%2==0) customElements.define(x,a[i+1]); });
+
+var Q=new URLSearchParams(location.search);
+var N=+(Q.get('n')||63), MODE=Q.get('mode')||'normal', PER=+(Q.get('per')||15), OVER=+(Q.get('over')||2), TAB=Q.get('tab')||'الكل';
+// normal | shadowdlg | plain | typing | noconfirm | error | stays | reload | fail | nodone | dupcode
+var ST=['مفعل','مفعل','معطل','منتهي الصلاحية','مفعل','مكتمل الاستخدام','مجدول'];
+var DB=[]; for(var i=0;i<N;i++) DB.push({id:String(1900000000+i*7919), code:(MODE=='dupcode'&&i==5?'CODE4':'CODE'+i)+(i%9==0?'X':''), desc:i%4==0?'بدون وصف':'وصف الخصم رقم '+i, amount:i%3==0?String(50+i):(5+i%20)+'%', fixed:i%3==0, start:i%5==0?'2026-12-01':'-', end:i%6==0?'2026-12-31':'بدون تاريخ انتهاء', st:ST[i%ST.length]});
+// inside the app (the emulator): no server behind it — the list's requests are answered here, and what was deleted stays deleted when the page opens again
+var FAKE=location.host!='mock.test', GONE=[];
+if(FAKE){ try{ GONE=JSON.parse(localStorage.getItem('mock-gone')||'[]'); }catch(e){}
+  DB=DB.filter(function(c){ return GONE.indexOf(c.code)<0; });
+  window.fetch=function(u){ var m=/[?&]total=(\d+)/.exec(String(u)); return new Promise(function(ok){ setTimeout(function(){ ok(new Response(JSON.stringify({status:200,data:[{id:1}],pagination:{count:15,total:+(m?m[1]:0),perPage:15}}),{status:200,headers:{'content-type':'application/json'}})); },350); }); }; }
+window.__DB=DB; window.__deleted=[]; window.__reqs=0; window.__maxDom=0;
+var shown=0, loading=false, PITCH=257;
+document.getElementById('tabs').innerHTML=['الكل','مفعل','معطل','منتهي الصلاحية','مجدول','مكتمل الاستخدام'].map(function(t){return '<button class="filter-entry'+(t==TAB?' active':'')+'">'+t+'</button>';}).join('');
+document.querySelectorAll('button.filter-entry').forEach(function(b){ b.addEventListener('click',function(){ document.querySelectorAll('button.filter-entry').forEach(function(x){x.classList.remove('active');}); b.classList.add('active'); TAB=b.textContent; shown=0; window.scrollTo(0,0); loadMore(true); }); });
+function rows(){ return TAB=='الكل'?DB:DB.filter(function(c){return c.st==TAB;}); }
+function cardHtml(c,k){ var x=cardHtml0(c,k); if(MODE=='nolabel') x=x.replace(/<label class="text-sm[^>]*>/g,'<b>').replace(/<\/label>/g,'</b>').replace(/<s-tag [^>]*>/,'<i>').replace('</s-tag>','</i>'); return x; }
+function cardHtml0(c,k){ return '<li class="st-card" data-k="'+k+'"><div class="st-card-body"><div class="w-full flex">'
+ +'<s-checkbox aria-label="تحديد الصف"></s-checkbox>'
+ +'<h2 class="flex items-center gap-1 text-base" role="button" aria-label="Click to copy coupon code">'+c.code+'<i class="hgi hgi-stroke hgi-copy-01"></i></h2>'
+ +'<span class="text-xs truncate">'+c.desc+'</span>'
+ +'<div id="action-details-anchor-r'+k+'" class="flex flex-col gap-4"><s-button class="stats"><span class="flex items-center gap-2"><i class="hgi hgi-stroke hgi-chart-evaluation"></i></span></s-button></div>'
+ +'<s-button id="dropdown-'+k+'" class="more w-full text-start"><i class="hgi hgi-solid hgi-more-vertical-circle-01"></i></s-button>'
+ +'<div class="row"><label class="text-sm font-medium text-dark-100">الخصم</label><div><span class="break-words inline-flex">'+c.amount+'</span>'+(c.fixed?'<s-icon class="inline-block" name="sicon-sar"></s-icon>':'')+'</div></div>'
+ +'<div class="row"><label class="text-sm font-medium text-dark-100">تاريخ البداية</label><span>'+c.start+'</span></div>'
+ +'<div class="row"><label class="text-sm font-medium text-dark-100">تاريخ الانتهاء</label><span>'+c.end+'</span></div>'
+ +'<div class="row"><label class="text-sm font-medium text-dark-100">حالة الكوبون</label><div class="flex gap-3"><s-tag id="'+c.id+'" class="s-tag s-tag--success s-tag--status whitespace-nowrap">'+c.st+'</s-tag><s-toggle id="status"></s-toggle></div></div>'
+ +'</div></div></li>'; }
+var raf=0;
+function draw(){ raf=0; var ul=document.getElementById('list'), r=rows(), n=Math.min(shown,r.length);
+  var top=ul.getBoundingClientRect().top+window.scrollY;
+  var first=Math.max(0,Math.floor((window.scrollY-top)/PITCH)-OVER), last=Math.min(n-1,Math.ceil((window.scrollY+window.innerHeight-top)/PITCH)+OVER);
+  ul.style.paddingTop=(first*PITCH)+'px'; ul.style.paddingBottom=(Math.max(0,n-1-last)*PITCH)+'px';
+  var h=''; for(var k=first;k<=last;k++) h+=cardHtml(r[k],k);
+  ul.innerHTML=h; window.__maxDom=Math.max(window.__maxDom,ul.children.length);
+  ul.querySelectorAll('s-button.more').forEach(function(b){ b.addEventListener('click',function(){ openSheet(r[+b.id.replace('dropdown-','')]); }); });
+  document.getElementById('foot').innerHTML=(n>=r.length&&!loading&&MODE!='nodone')?'<span class="st-footer-done">عُرضت جميع الصفوف</span>':'<span class="st-footer-loading">…</span>'; }
+function sched(){ if(!raf) raf=requestAnimationFrame(draw); }
+function loadMore(force){ var r=rows(); if(loading||(!force&&shown>=r.length)) return; loading=true; window.__reqs++;
+  fetch('/api/admin/v2/coupons?page='+(Math.floor(shown/PER)+1)+'&total='+r.length).then(function(x){return x.json();}).then(function(){ shown=Math.min(rows().length,shown+PER); loading=false; sched(); }); }
+window.addEventListener('scroll',function(){ sched(); if(window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-80) loadMore(); });
+shown=Math.min(PER,rows().length); draw();
+function closeAll(){ document.querySelectorAll('s-overlay,s-modal,s-confirm,.plain').forEach(function(e){e.remove();}); }
+document.addEventListener('keydown',function(e){ if(e.key=='Escape') closeAll(); });
+function openSheet(c){ closeAll(); var o=document.createElement('s-overlay'); o.className='whitespace-normal break-words sheet hydrated';
+  o.innerHTML='<div><s-list-item data-value="edit_coupon" class="clickable hydrated" role="listitem"><i slot="start" class="hgi hgi-stroke hgi-edit-02"></i><span>تعديل الكوبون</span></s-list-item></div>'
+   +'<div><s-list-item data-value="delete_coupon" class="clickable hydrated" role="listitem"><i slot="start" class="hgi-stroke hgi-delete-03 text-danger"></i><span>حذف الكوبون</span></s-list-item></div>';
+  document.body.appendChild(o);
+  o.querySelector('[data-value=edit_coupon]').addEventListener('click',function(){ window.__edit=(window.__edit||0)+1; });
+  o.querySelector('[data-value=delete_coupon]').addEventListener('click',function(){ setTimeout(function(){ closeAll(); if(MODE=='noconfirm'){ doDelete(c); return; } confirmBox(c); }, 250); }); }
+function confirmBox(c){ var q='هل أنت متأكد من حذف الكوبون؟ لن تتمكن من استعادته بعد الحذف.', m;
+  var btns=(MODE=='typing'?'<input type="text" placeholder="اكتب حذف">':'')+'<s-button class="yes">نعم</s-button><s-button class="no">تراجع</s-button>';
+  if(MODE=='shadowdlg'){ m=document.createElement('s-confirm'); m.setAttribute('q',q); m.innerHTML=btns; }
+  else if(MODE=='plain'){ m=document.createElement('div'); m.className='plain'; m.setAttribute('role','dialog'); m.innerHTML='<p>'+q+'</p>'+btns; }
+  else { m=document.createElement('s-modal'); m.innerHTML='<p>'+q+'</p>'+btns; }
+  document.body.appendChild(m);
+  m.querySelector('.no').addEventListener('click',closeAll);
+  m.querySelector('.yes').addEventListener('click',function(){ window.__yes=(window.__yes||0)+1; setTimeout(function(){ closeAll(); if(MODE=='error'){ var t=document.createElement('div'); t.className='toast toast-error'; t.textContent='تعذر حذف الكوبون، حاول لاحقًا'; document.body.appendChild(t); setTimeout(function(){t.remove();},4000); return; } if(MODE=='fail') return; doDelete(c); }, 600); }); }
+function doDelete(c){ window.__deleted.push(c.code); var k=DB.indexOf(c); if(k>=0) DB.splice(k,1);
+  if(FAKE){ GONE.push(c.code); try{ localStorage.setItem('mock-gone',JSON.stringify(GONE)); }catch(e){} }
+  fetch('/api/admin/v2/coupons/'+c.id+'?total=0').then(function(){ if(MODE=='stays'){ DB.splice(k,0,c); c.__ghost=1; window.__ghosts=(window.__ghosts||[]).concat(c.code); return; }
+    if(MODE=='reload'){ shown=0; window.scrollTo(0,0); loadMore(true); return; } shown=Math.min(shown,rows().length); sched(); }); }
+</script></body></html>

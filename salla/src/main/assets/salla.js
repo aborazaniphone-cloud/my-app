@@ -3936,9 +3936,9 @@
     del.click();
     // 4) Salla's own question (not the sheet, which has «تعديل الكوبون»): its yes button — never one that wants something typed
     var findAsk = function () {
-      var ds = cpDlgs(base).filter(function (x) { var tx = cpText(x); return /حذف|متأكد|متاكد|التراجع/.test(tx) && tx.indexOf('تعديل الكوبون') < 0; });
+      var ds = cpDlgs(base).filter(function (x) { var tx = cpText(x); return /حذف|متأكد|متاكد|التراجع/.test(tx) && tx.indexOf('تعديل الكوبون') < 0 && cpDeep(x).indexOf(del) < 0; });   // (never the menu itself, whatever it holds)
       for (var k = ds.length - 1; k >= 0; k--) {
-        var yes = cpDeep(ds[k]).filter(function (b) { return clickable(b) && vis(b) && CP_YES.test(label(b) || ''); }).pop();   // (the innermost: as with products)
+        var yes = cpDeep(ds[k]).filter(function (b) { return b !== del && clickable(b) && vis(b) && CP_YES.test(label(b) || ''); }).pop();   // (the innermost: as with products)
         if (yes) return { d: ds[k], yes: yes };
       }
       return null;

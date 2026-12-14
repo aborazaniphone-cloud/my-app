@@ -79,6 +79,8 @@ public class SallaWebActivity extends Activity {
         log.setPadding(dp(this, 12), 0, dp(this, 12), dp(this, 4));
         root.addView(log);
 
+        java.io.File tp = new java.io.File(getFilesDir(), "test-pages");
+        testPages = tp.isDirectory() ? tp : null;
         web = new WebView(this);
         Stores.attach(this, web); // 🏪 the active store's login
         WebSettings s = web.getSettings();
@@ -122,6 +124,7 @@ public class SallaWebActivity extends Activity {
             else fileUrl(url);
         });
         web.setWebViewClient(new WebViewClient() {
+            @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView v, android.webkit.WebResourceRequest r) { return testPages == null ? null : testPage(r.getUrl()); }
             @Override public void onPageStarted(WebView v, String url, Bitmap f) { showStatus(url, false); }
             @Override public void onPageFinished(WebView v, String url) {
                 showStatus(url, true); Stores.cookies(SallaWebActivity.this).flush();
@@ -571,11 +574,24 @@ public class SallaWebActivity extends Activity {
         return b;
     }
 
+    // 🧪 Tests only (the emulator's pictures): a folder that only adb can make in the app's own files holds stand-in pages for Salla's.
+    // No phone has it; with it, nothing of Salla's is asked from the internet at all.
+    private java.io.File testPages;
+    private android.webkit.WebResourceResponse testPage(android.net.Uri u) {
+        String host = u.getHost();
+        if (host == null || !(host.endsWith("salla.sa") || host.endsWith("salla.dev"))) return null;
+        String name = String.valueOf(u.getPath()).replaceAll("^/+|/+$", "").replace('/', '_');
+        java.io.File f = new java.io.File(testPages, (name.isEmpty() ? "index" : name) + ".html");
+        try { if (f.isFile()) return new android.webkit.WebResourceResponse("text/html", "utf-8", new java.io.FileInputStream(f)); } catch (Exception e) {}
+        return new android.webkit.WebResourceResponse("text/plain", "utf-8", 404, "Not Found", new java.util.HashMap<String, String>(), new java.io.ByteArrayInputStream(new byte[0]));
+    }
+
     /** Logged in or not, from where Salla sent the page. */
     private void showStatus(String url, boolean done) {
         if (url == null) return;
         boolean login = url.contains("accounts.salla.sa") || url.contains("/login") || url.contains("/auth");
         if (login) status.setText("🔴 سجّل دخولك في سلة هنا (مرة وحدة، وتنحفظ)");
+        else if (testPages != null) status.setText("🧪 صفحات تجربة — مو سلة");
         else if (url.contains("salla.sa")) status.setText(done ? "🟢 مسجّل في سلة" : "⏳ يفتح…");
         else status.setText(done ? "🌐 " + url : "⏳ يفتح…");
     }
