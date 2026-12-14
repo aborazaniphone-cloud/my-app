@@ -64,6 +64,7 @@ public class CouponsActivity extends Activity {
         String err = getIntent().getStringExtra("err");
         rows = Coupons.all(this);
         long at = Coupons.at(this), age = System.currentTimeMillis() - at;
+        shownAt = at; shownOld = Coupons.isOld(this);
         boolean mine = Coupons.complete(this);          // whole, and of the store open now
         int n = rows.length(), total = Coupons.total(this);
         boolean never = at == 0;
@@ -177,6 +178,13 @@ public class CouponsActivity extends Activity {
         col.addView(button(this, "🧰 رجوع للأدوات", PALE, INK, v -> back()), full(this, 46, 12));
         setContentView(sv);
         setMode(-1);
+    }
+
+    // back on this screen after a job read the coupons again (a delete, a new coupon): what it shows is the list as it is now
+    private long shownAt; private boolean shownOld;
+    @Override protected void onRestart() {
+        super.onRestart();
+        if (Coupons.at(this) != shownAt || Coupons.isOld(this) != shownOld) { getIntent().removeExtra("err"); recreate(); }
     }
 
     private static String ago(long ms) {
