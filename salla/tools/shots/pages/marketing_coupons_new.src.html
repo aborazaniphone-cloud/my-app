@@ -25,7 +25,7 @@ s-toggle{display:block;height:40px}
    <div class="field-wrapper"><label class="field-wrapper__label">اسم الكوبون *</label><s-input id="name" class="rounded w-full required"></s-input></div>
    <div class="field-wrapper"><label class="field-wrapper__label">رمز الكوبون *</label><s-input id="code" class="rounded w-full required"><s-button id="generate_coupon" slot="end">إنشاء رمز تلقائي</s-button></s-input></div>
    <div class="field-wrapper"><s-radio id="type" class="s-radio s-radio--text group w-full" data-opts="percentage:نسبة من إجمالي المشتريات,fixed:مبلغ ثابت من إجمالي المشتريات" data-on="percentage"></s-radio></div>
-   <div class="field-wrapper"><s-input id="amount" class="rounded w-full required"></s-input></div>
+   <div class="field-wrapper" id="amountBox"><s-input id="amount" class="rounded w-full required"></s-input></div>
   </s-panel-body>
  </s-panel>
  <s-panel class="s-panel rtl hydrated" data-collapsed="true">
@@ -72,7 +72,10 @@ def('s-input',class extends HTMLElement{connectedCallback(){ if(this.shadowRoot)
 def('s-button',class extends HTMLElement{connectedCallback(){ if(this.shadowRoot) return; var sh=this.attachShadow({mode:'open'}); sh.innerHTML='<button id="'+this.id+'" class="s-btn__wrapper" role="button" type="'+(this.id=='generate_coupon'?'submit':'button')+'"><span class="s-btn__label"><slot></slot></span></button>'; }});
 def('s-radio',class extends HTMLElement{connectedCallback(){ if(this.shadowRoot) return; var sh=this.attachShadow({mode:'open'}), me=this, on=this.getAttribute('data-on');
   sh.innerHTML=this.getAttribute('data-opts').split(',').map(function(o){ var p=o.split(':'); return '<input id="option_'+p[0]+'" class="input" type="radio" name="'+me.id+'" value="'+p[0]+'"'+(p[0]==on?' checked':'')+' style="position:absolute;opacity:0;width:0;height:0"><label for="option_'+p[0]+'" style="display:block;padding:8px"><h4>'+p[1]+'</h4></label>'; }).join('');
-  sh.addEventListener('change',function(){ me.value=sh.querySelector('input:checked').value; }); this.value=on; }});
+  sh.addEventListener('change',function(){ me.value=sh.querySelector('input:checked').value; if(me.id=='type') kind(me.value); }); this.value=on; }});
+// as Salla does: the discount's field is «amount» for a percentage and another one, «fixed», for a fixed sum; the most-discount box only with a percentage
+function kind(t){ setTimeout(function(){ document.getElementById('amountBox').innerHTML='<s-input id="'+(t=='fixed'?'fixed':'amount')+'" class="rounded w-full required"></s-input>';
+  var m=document.getElementById('coupon_maximum_amount'); if(m){ m.style.display=t=='fixed'?'none':''; if(t=='fixed'){ var d=document.querySelector('[data-for="coupon_maximum_amount"]'); d.hidden=true; m.shadowRoot.querySelector('input').checked=false; } } }, 250); }
 def('s-checkbox',class extends HTMLElement{connectedCallback(){ if(this.shadowRoot) return; var sh=this.attachShadow({mode:'open'}), me=this;
   sh.innerHTML='<input id="option_'+this.id+'" class="input" type="checkbox" style="position:absolute;opacity:0;width:0;height:0"><label for="option_'+this.id+'" style="display:block;padding:10px"><h4 class="flex items-center gap-2">'+this.getAttribute('data-label')+'</h4></label>';
   var i=sh.querySelector('input'); if(MODE=='prechecked'&&this.id=='coupon_start_date') i.checked=true;
@@ -82,13 +85,15 @@ def('s-checkbox',class extends HTMLElement{connectedCallback(){ if(this.shadowRo
   i.addEventListener('change',show); show(); }});
 def('s-calendar',class extends HTMLElement{connectedCallback(){ if(this.shadowRoot) return; var sh=this.attachShadow({mode:'open'}), me=this;
   sh.innerHTML='<style>'+CSS+'</style><div class="input-wrapper"><slot name="start"></slot><input type="text" class="input" id="'+this.id+'" placeholder="'+(this.getAttribute('placeholder')||'')+'"></div>';
-  var fp=flatpickr(sh.querySelector('input'),{altInput:true,altFormat:'Y-m-d h:i K',dateFormat:'Y-m-d H:i',enableTime:true,time_24hr:!H12,static:true,locale:(flatpickr.l10ns&&flatpickr.l10ns.ar)||'default',onChange:function(d,s){ me.value=s; }});
+  var loc=Object.assign({},(flatpickr.l10ns&&flatpickr.l10ns.ar)||{}); if(Q.get('blankap')=='1') loc.amPM=['',''];
+  var fp=flatpickr(sh.querySelector('input'),{altInput:true,altFormat:'Y-m-d h:i K',dateFormat:Q.get('fmt')||'Y-m-d H:i',enableTime:true,time_24hr:!H12,static:true,disableMobile:true,locale:loc,onChange:function(d,s){ me.value=s; }});
   if(MODE=='nofp'){ try{ delete sh.querySelector('input.flatpickr-input')._flatpickr; }catch(e){} } }});
 function v(id){ var h=document.getElementById(id); if(!h) return ''; var i=h.shadowRoot&&h.shadowRoot.querySelector('input#'+id); return i?i.value:''; }
 function on(id){ var h=document.getElementById(id); return !!(h&&h.shadowRoot.querySelector('input').checked); }
 function toast(t,ok){ var d=document.createElement('div'); d.className='toast '+(ok?'toast-success':'toast-error'); d.textContent=t; document.body.appendChild(d); setTimeout(function(){ d.remove(); },5000); }
 function save(){ window.__saves++;
-  var c={ name:v('name'), code:v('code'), type:document.getElementById('type').shadowRoot.querySelector('input:checked').value, amount:v('amount'),
+  var ty=document.getElementById('type').shadowRoot.querySelector('input:checked').value;
+  var c={ name:v('name'), code:v('code'), type:ty, amount:v(ty=='fixed'?'fixed':'amount'),
     start:on('coupon_start_date')?v('start_date'):null, end:on('coupon_expiry_date')?v('expiry_date'):null, max:on('coupon_maximum_amount')?v('maximum_amount'):null,
     min:on('coupon_minimum_amount')?v('minimum_amount'):null, lim:on('coupon_usage_limit')?v('usage_limit'):null, per:on('coupon_usage_limit_per_user')?v('usage_limit_per_user'):null };
   window.__last=c;

@@ -32,6 +32,11 @@ public class CouponNewActivity extends Activity {
         c.startActivity(new Intent(c, CouponNewActivity.class).putExtra("customer", customer));
     }
 
+    /** For a customer already known (his name and number written for him). */
+    static void open(Context c, String name, String phone) {
+        c.startActivity(new Intent(c, CouponNewActivity.class).putExtra("customer", true).putExtra("name", name).putExtra("phone", phone));
+    }
+
     private boolean customer, fixed;
     private String lastAuto = "";
     private EditText name, phone, code, amount, days, limit, per, min, max, msg;
@@ -117,6 +122,12 @@ public class CouponNewActivity extends Activity {
         setContentView(sv);
         setFixed(false);
         setCustomer(getIntent().getBooleanExtra("customer", false));
+        // what the screen that opened this one already knows
+        String n0 = getIntent().getStringExtra("name"), p0 = getIntent().getStringExtra("phone"), a0 = getIntent().getStringExtra("amount");
+        if (n0 != null) name.setText(n0);
+        if (p0 != null) phone.setText(p0);
+        if (a0 != null) amount.setText(a0);
+        suggest();
     }
 
     private TextView label(String s) {

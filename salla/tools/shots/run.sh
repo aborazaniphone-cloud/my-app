@@ -125,20 +125,19 @@ adb shell "run-as $PKG sh -c 'cat files/coupons*.json'" > "$OUT/flow-coupons-2.j
 # ---- 2d. ➕ a new coupon. First the trial the chat can ask for (the form filled and read back, never saved), then one for everyone,
 #          then one for a customer: the app's form, the summary, the stand-in for Salla's form filled and saved, the list read again, the report
 adb shell "am start -W -n $PKG/.SallaWebActivity --es couponNew '{\"c\":\"TST123\",\"n\":\"x\",\"t\":\"percentage\",\"a\":\"10\",\"exp\":[2027,2,3,23,59],\"lim\":1,\"per\":1,\"min\":100,\"max\":50}' --ez dry true --es remoteId t1" > /dev/null
-waitfor "النموذج" 120; shot 26-new-trial 2
+waitfor "النموذج انعبّى" 120; shot 26-new-trial 1
 has() { adb shell "run-as $PKG sh -c 'cat files/coupons*.json'" 2>/dev/null | grep -q "$1"; }
 up() { for i in 1 2 3 4 5 6; do swipe $CX $((HT * 45 / 100)) $CX $((HT * 12 / 100)) 150; done; }
 field() { tap "class:android.widget.EditText" "$1"; adb shell input text "$2"; sleep 0.5; }
 adb shell am start -W -f 0x18000000 -n $PKG/.CouponsActivity > /dev/null; sleep 2
 tap "كوبون للكل"; sleep 1.5
-field 0 EID25; field 1 25; field 2 10; shot 27-new-form 0.5
+tap "مبلغ ثابت"; field 0 EID25; field 1 25; field 2 10; shot 27-new-form 0.5
 up; tap "راجع وأنشئ"; shot 28-new-summary 1
 tap "=أنشئ"; shot 29-new-creating 9
 waitfor "الحالة: " 240; shot 30-new-report 1; tasks "a new coupon"
-adb shell am start -W -f 0x18000000 -n $PKG/.CouponsActivity > /dev/null; sleep 2
-tap "كوبون لعميل"; sleep 1.5
-field 0 Sara; field 1 0500000000; field 3 15; shot 31-cust-form 0.5
-up; up; tap "راجع وأنشئ"; shot 32-cust-summary 1
+adb shell am start -W -f 0x18000000 -n $PKG/.CouponsActivity > /dev/null; shot 31-coupons-new-card 2
+adb shell am start -W -n $PKG/.CouponNewActivity --ez customer true --es name Sara --es phone 0500000000 --es amount 15 > /dev/null; shot 31-cust-form 2
+for i in 1 2 3 4 5 6; do swipe $CX $((HT * 8 / 10)) $CX $((HT * 1 / 10)) 150; done; tap "راجع وأنشئ"; shot 32-cust-summary 1
 tap "=أنشئ"
 for i in $(seq 1 60); do has '"c":"SARA' && break; sleep 4; done
 shot 33-cust-after 5; tasks "a customer's coupon"

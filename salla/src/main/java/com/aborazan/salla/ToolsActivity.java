@@ -165,10 +165,10 @@ public class ToolsActivity extends Activity {
         c8.addView(button(this, "🗑 حذف المنتجات…", PALE, RED, v -> go(run().putExtra("products", true).putExtra("prodPurpose", "delete"), "📦 يقرأ المنتجات أول")), full(this, 46, 8));
         col.addView(c8);
 
-        // 🎁 the store's coupons: read whole from Salla, shown, deleted from (all / some / all but some)
+        // 🎁 the store's coupons: read whole from Salla, shown, deleted from (all / some / all but some); a new one made
         LinearLayout c9 = card(this);
         c9.addView(tv(this, "🎁 الكوبونات", 16, INK, true));
-        c9.addView(tv(this, "يقرأ كل كوبونات المتجر من سلة، وتشوفها بحالتها (مفعل، منتهي…). وتحذف منها: الكل، أو كوبونات تحددها، أو الكل إلا اللي تحدده — مثل «الكل إلا المفعّلة».", 13, MUTED, false));
+        c9.addView(tv(this, "يقرأ كل كوبونات المتجر من سلة، وتشوفها بحالتها (مفعل، منتهي…). وتحذف منها: الكل، أو كوبونات تحددها، أو الكل إلا اللي تحدده — مثل «الكل إلا المفعّلة». وتضيف كوبون جديد: للكل، أو لعميل واحد وتنفتح محادثته في الواتساب.", 13, MUTED, false));
         c9.addView(button(this, "🎁 الكوبونات…", TEAL, WHITE, v -> startActivity(new Intent(this, CouponsActivity.class))), full(this, 46, 8));
         col.addView(c9);
 

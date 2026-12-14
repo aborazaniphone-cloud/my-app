@@ -4013,6 +4013,12 @@
   // a field's own <input> (it sits inside Salla's s-input; a calendar has a hidden one too: not that)
   function cpIn(id) { return all().filter(function (e) { return e.tagName == 'INPUT' && e.id == id && !/^(hidden|checkbox|radio)$/.test(e.type || ''); })[0] || null; }
   function cpBox(id) { return all().filter(function (e) { return e.tagName == 'INPUT' && e.id == 'option_' + id && /^(checkbox|radio)$/.test(e.type || ''); })[0] || null; }
+  // the discount's own field: Salla shows «amount» for a percentage and puts «fixed» in its place for a fixed sum
+  function cpAmountId(t) {
+    var ids = t == 'fixed' ? ['fixed', 'amount'] : ['amount', 'fixed'];
+    for (var k = 0; k < ids.length; k++) { var e = cpIn(ids[k]); if (e && vis(e)) return ids[k]; }
+    return ids[0];
+  }
   function cpHostOf(e, t) { for (var n = e; n; n = n.parentNode || n.host || null) { if (n.nodeType == 1 && cpTag(n, t)) return n; } return null; }
   // a box or a choice set as wanted: pressed on its words as a finger does, then on the box itself if that was not heard
   async function cpTick(id, want, what) {
@@ -4065,8 +4071,11 @@
   function cpCalAt(id) {
     var c = cpCal(id), d = c.fp && c.fp.selectedDates && c.fp.selectedDates[0];
     if (d) return [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()];
-    var m = c.hid && String(c.hid.value || '').match(/(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/);
-    return m ? [+m[1], +m[2], +m[3], m[4] == null ? -1 : +m[4], m[5] == null ? -1 : +m[5]] : null;
+    var m = c.hid && String(c.hid.value || '').match(/(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM|ص|م)?)?/i);
+    if (!m) return null;
+    var h = m[4] == null ? -1 : +m[4];
+    if (h >= 0 && m[6]) { var pm = /PM|م/i.test(m[6]); h = h % 12 + (pm ? 12 : 0); }
+    return [+m[1], +m[2], +m[3], h, m[5] == null ? -1 : +m[5]];
   }
   function cpSameDate(x, a) { return !!x && x[0] == a[0] && x[1] == a[1] && x[2] == a[2] && (x[3] < 0 || (x[3] == a[3] && x[4] == a[4])); }
   // a = [y, m, d, h, mi], set in Salla's calendar: by the calendar's own handle; without one, by its buttons as a finger would
@@ -4094,14 +4103,17 @@
     await sleep(400);
     var hr = q('input.flatpickr-hour'), mi = q('input.flatpickr-minute'), ap = q('.flatpickr-am-pm');
     if (hr && mi) {
-      var h = a[3];
+      var h = a[3], apText = ap ? clean(ap.textContent) : '';
       if (ap) {
-        var pm = h >= 12, nowPm = /PM|م/i.test(clean(ap.textContent)) && !/AM|ص/i.test(clean(ap.textContent));
-        if (pm != nowPm) { tapEvents(ap); await sleep(250); }
+        var pm = h >= 12, nowPm = /PM|م/i.test(apText) && !/AM|ص/i.test(apText);
+        if (apText && pm != nowPm) { tapEvents(ap); await sleep(250); }
         h = h % 12; if (h == 0) h = 12;
       }
       var setT = function (el, n) { el.focus(); el.value = cpPad(n); el.dispatchEvent(new Event('input', { bubbles: true, composed: true })); el.dispatchEvent(new FocusEvent('blur', { bubbles: false, composed: true })); };
       setT(hr, h); await sleep(200); setT(mi, a[4]); await sleep(350);
+      // morning or evening not told by its words (or told wrong): the same day twelve hours off — its switch pressed once
+      var at = cpCalAt(id);
+      if (ap && at && at[0] == a[0] && at[1] == a[1] && at[2] == a[2] && at[4] == a[4] && Math.abs(at[3] - a[3]) == 12) { tapEvents(ap); await sleep(350); }
     }
     try { document.body.click(); } catch (e1) {}
     await sleep(300);
@@ -4119,7 +4131,8 @@
   function cpNum(v) { var s = String(v == null ? '' : v).replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/,/g, '').trim(); return /^\d+(\.\d+)?$/.test(s) ? +s : NaN; }
   function cpSeen() {
     var g = function (id) { var e = cpIn(id); return e && vis(e) ? String(e.value) : null; }, on = function (id) { var b = cpBox(id); return b ? !!b.checked : null; };
-    return { n: g('name'), c: g('code'), t: on('fixed') ? 'fixed' : on('percentage') ? 'percentage' : '', a: g('amount'),
+    var kind = on('fixed') ? 'fixed' : on('percentage') ? 'percentage' : '';
+    return { n: g('name'), c: g('code'), t: kind, a: g(cpAmountId(kind)), aId: cpAmountId(kind),
       expOn: on('coupon_expiry_date'), exp: cpCalAt('expiry_date'), expText: (cpCal('expiry_date').hid || {}).value || '',
       limOn: on('coupon_usage_limit'), lim: g('usage_limit'), perOn: on('coupon_usage_limit_per_user'), per: g('usage_limit_per_user'),
       minOn: on('coupon_minimum_amount'), min: g('minimum_amount'), maxOn: on('coupon_maximum_amount'), max: g('maximum_amount'),
@@ -4164,7 +4177,11 @@
       if (spec.n) why = await cpType('name', spec.n, 'اسم الكوبون');
       if (!why) why = await cpType('code', spec.c, 'رمز الكوبون');
       if (!why) why = await cpTick(spec.t, true, spec.t == 'fixed' ? 'مبلغ ثابت' : 'نسبة');
-      if (!why) { await sleep(400); why = await cpType('amount', spec.a, 'قيمة الخصم'); }
+      if (!why) {
+        // the field for this kind of discount takes a moment to come in place of the other
+        await until(function () { var e = cpIn(spec.t == 'fixed' ? 'fixed' : 'amount'); return e && vis(e) ? 1 : null; }, 3000, null);
+        why = await cpType(cpAmountId(spec.t), spec.a, 'قيمة الخصم');
+      }
       // 2) the conditions asked for (their panel is shut at first)
       var conds = [['coupon_expiry_date', !!spec.exp, 'تاريخ انتهاء الكوبون'], ['coupon_usage_limit', !!spec.lim, 'عدد مرات الاستخدام لكل العملاء'],
         ['coupon_usage_limit_per_user', !!spec.per, 'عدد مرات الاستخدام للعميل الواحد'], ['coupon_minimum_amount', !!spec.min, 'الحد الأدنى للمشتريات'], ['coupon_maximum_amount', !!spec.max, 'الحد الأقصى لمبلغ الخصم']];
