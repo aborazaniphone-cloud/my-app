@@ -57,6 +57,8 @@ public class MainActivity extends Activity {
             "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"};
     private static final String TRANSFERS = "count_transfers";
     private static int tab = MONEY;
+    /** The sender picked in the strip under the tab's header, or null for all of them. */
+    private static String source = null;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService bg = Executors.newSingleThreadExecutor();
@@ -113,6 +115,7 @@ public class MainActivity extends Activity {
             final int k = i;
             Button t = button(this, TABS[i], NAVY2, HEAD_TEXT, v -> {
                 tab = k;
+                source = null;
                 if (search.length() > 0) search.setText(""); else render();
             });
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, dp(this, 38));
@@ -225,7 +228,12 @@ public class MainActivity extends Activity {
         } else if (tab == MONEY) {
             money();
         } else {
-            list(cats.get(tab), tab == Sms.OTP ? otpHeader() : null, false);
+            List<Sms> shown = filtered(cats.get(tab));
+            LinearLayout head = new LinearLayout(this);
+            head.setOrientation(LinearLayout.VERTICAL);
+            if (tab == Sms.OTP) head.addView(otpHeader());
+            head.addView(sourceStrip(cats.get(tab)));
+            list(shown, head, false);
         }
     }
 
@@ -247,6 +255,65 @@ public class MainActivity extends Activity {
         startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)));
     }
 
+    // ───────────────────────── senders strip ─────────────────────────
+
+    private static String sourceOf(Sms s) { return s.bank != null ? s.bank : s.address; }
+
+    private static List<Sms> filtered(List<Sms> list) {
+        if (source == null) return list;
+        List<Sms> out = new ArrayList<>();
+        for (Sms s : list) if (source.equals(sourceOf(s))) out.add(s);
+        return out;
+    }
+
+    /** The codes the red button deletes: all of them, or only the picked sender's. */
+    private List<Sms> otpTargets() { return new ArrayList<>(filtered(cats.get(Sms.OTP))); }
+
+    /** One thin row of senders with their counts, scrolling sideways; tap one to see only its messages. */
+    private View sourceStrip(List<Sms> list) {
+        Map<String, Integer> counts = new HashMap<>();
+        for (Sms s : list) counts.merge(sourceOf(s), 1, Integer::sum);
+        if (source != null && !counts.containsKey(source)) source = null;
+        List<Map.Entry<String, Integer>> es = new ArrayList<>(counts.entrySet());
+        Collections.sort(es, (a, b) -> b.getValue() - a.getValue());
+
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout row = new LinearLayout(this);
+        row.setPadding(dp(this, 2), dp(this, 6), dp(this, 2), dp(this, 4));
+        View[] picked = new View[1];
+        row.addView(chip("الكل " + list.size(), source == null, v -> { source = null; render(); }));
+        if (source == null) picked[0] = row.getChildAt(0);
+        for (int i = 0; i < Math.min(80, es.size()); i++) {
+            String k = es.get(i).getKey();
+            boolean on = k.equals(source);
+            Button b = chip(k + " " + es.get(i).getValue(), on, v -> { source = k.equals(source) ? null : k; render(); });
+            row.addView(b);
+            if (on) picked[0] = b;
+        }
+        hs.addView(row);
+        hs.post(() -> {
+            if (picked[0] != null) hs.scrollTo(Math.max(0, picked[0].getLeft() - (hs.getWidth() - picked[0].getWidth()) / 2), 0);
+        });
+        return hs;
+    }
+
+    private Button chip(String text, boolean on, View.OnClickListener l) {
+        Button b = button(this, text, on ? GOLD : WHITE, on ? INK : NAVY, l);
+        b.setTextSize(13);
+        b.setMinHeight(0);
+        b.setMinimumHeight(0);
+        b.setMinWidth(0);
+        b.setMinimumWidth(0);
+        b.setSingleLine(true);
+        b.setFocusable(false);
+        b.setPadding(dp(this, 12), 0, dp(this, 12), 0);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, dp(this, 32));
+        p.setMargins(dp(this, 3), 0, dp(this, 3), 0);
+        b.setLayoutParams(p);
+        return b;
+    }
+
     private View otpHeader() {
         LinearLayout c = card(this);
         Switch sw = new Switch(this);
@@ -262,9 +329,9 @@ public class MainActivity extends Activity {
             note += "\n⚠️ الإشعارات مقفلة، فما راح يطلع لك الإشعار.";
         }
         c.addView(tv(this, note, 13, MUTED, false));
-        int n = cats.get(Sms.OTP).size();
+        int n = otpTargets().size();
         if (n > 0) {
-            c.addView(button(this, "🗑️ احذف كل الرموز (" + n + ")", RED, WHITE, v -> askDeleteOtp()), full(this, 46, 12));
+            c.addView(button(this, (source == null ? "🗑️ احذف كل الرموز (" : "🗑️ احذف رموز " + source + " (") + n + ")", RED, WHITE, v -> askDeleteOtp()), full(this, 46, 12));
         }
         return c;
     }
@@ -272,7 +339,7 @@ public class MainActivity extends Activity {
     // ───────────────────────── deleting codes ─────────────────────────
 
     private void askDeleteOtp() {
-        List<Sms> list = cats.get(Sms.OTP);
+        List<Sms> list = otpTargets();
         int n = list.size();
         if (n == 0) return;
         LinearLayout col = new LinearLayout(this);
@@ -294,7 +361,7 @@ public class MainActivity extends Activity {
         ScrollView sv = new ScrollView(this);
         sv.addView(col);
         new AlertDialog.Builder(this)
-                .setTitle("🗑️ تحذف " + n + " رسالة رمز تحقق؟")
+                .setTitle("🗑️ تحذف " + n + " رسالة رمز تحقق" + (source == null ? "" : " من " + source) + "؟")
                 .setView(sv)
                 .setPositiveButton("احذف", (d, w) -> becomeDefaultThenDelete())
                 .setNegativeButton("إلغاء", null)
@@ -343,7 +410,7 @@ public class MainActivity extends Activity {
     }
 
     private void deleteOtp() {
-        List<Sms> targets = new ArrayList<>(cats.get(Sms.OTP));
+        List<Sms> targets = otpTargets();
         if (targets.isEmpty()) return;
         AlertDialog wait = new AlertDialog.Builder(this).setMessage("⏳ أحفظ النسخة وأحذف " + targets.size() + " رسالة…")
                 .setCancelable(false).show();
