@@ -1,0 +1,432 @@
+🔭 استكشاف «marketing/coupons/new?template_id=custom_coupon» — أمر 20261214-160204 — نسخة 17.77 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/marketing/coupons/new?template_id=custom_coupon
+العنوان: سلة | breadcrumb./marketing | breadcrumb./marketing/coupons | كوبون جديد — عناصر: 700 — نص: 329 حرف — ارتفاع: 1650 — شاشة: 369x632
+أول الصفحة: التسويق كيف تُنشئ كوبونًا جديدًا؟ عرض الإرشادات المعلومات الأساسية اسم الكوبون * اختر اسمًا للكوبون يسهل عليك تمييزه ولا يظهر للعميل. رمز الكوبون * يُسمح بالحروف العربية أو الإنجليزية والأرقام دون مسافات. إنشاء رمز تلقائي نوع الخصم * نسبة الخصم * % الشروط الإعدادات إتاحة استخدام الكوبون في حفظ الرئيسية الطلبات المنتجات التقارير
+
+===== 1) wait: 5 =====
+انتظرت
+
+===== 2) click: button.s-panel-head__collapse|1 =====
+ضغطت: 👁 button.s-panel-head__collapse[submit]{button} @17,302 28x28 «» ico=leading-none.hgi-stroke.hgi-unfold-more ⊂
+بعدها — URL نفسه
+ظهر 89 عنصر جديد في 6 صندوق
+--- صندوق جديد 1: 👁 s-icon.s-panel-head__icon.s-panel-head__icon--open.hydrated @22,307 19x19 «» ⊂
+<s-icon class="s-panel-head__icon s-panel-head__icon--open hydrated">
+ #shadow
+  <i class="leading-none hgi-stroke hgi-unfold-less">
+--- صندوق جديد 2: 👁 s-panel-body.flex.flex-col.gap-5.hydrated @2,345 365x618 «حدِّد شروط الكوبون خصِّص الكوبون حسب تخصيص ما يشمله الكوبون إضافة تخصي» ico=leading-none.hgi.hgi-stroke
+<s-panel-body class="flex flex-col gap-5 hydrated" data-collapsed="false">
+ #shadow
+  <slot ∅>
+ <div class="form--static-title text-start text-primary-600 text-md">
+  <h3>
+   "حدِّد شروط الكوبون"
+ <div class="field-wrapper text-start form--boolean-checkbox flex flex-col gap-2">
+  <div class="flex flex-col">
+   <s-checkbox id="coupon_start_date" class="s-checkbox s-checkbox--default rtl hydrated">
+    #shadow
+     <input class="input" type="checkbox" data-id="coupon_start_date" hidden id="option_coupon_start_date" name="تاريخ بداية الكوبون" value="undefined" ∅>
+     <label for="option_coupon_start_date" class>
+      <slot name="start" ∅>
+      <div>
+       <h4 class="flex items-center gap-2">
+        "تاريخ بداية الكوبون"
+ <div class="field-wrapper text-start form--boolean-checkbox flex flex-col gap-2">
+  <div class="flex flex-col">
+   <s-checkbox id="coupon_expiry_date" class="s-checkbox s-checkbox--default rtl hydrated">
+    #shadow
+     <input class="input" type="checkbox" data-id="coupon_expiry_date" hidden id="option_coupon_expiry_date" name="تاريخ انتهاء الكوبون" value="undefined" ∅>
+     <label for="option_coupon_expiry_date" class>
+      <slot name="start" ∅>
+      <div>
+       <h4 class="flex items-center gap-2">
+        "تاريخ انتهاء الكوبون"
+ <div class="field-wrapper text-start form--boolean-checkbox flex flex-col gap-2">
+  <div class="flex flex-col">
+   <s-checkbox id="coupon_maximum_amount" class="s-checkbox s-checkbox--default rtl hydrated">
+    #shadow
+     <input class="input" type="checkbox" data-id="coupon_maximum_amount" hidden id="option_coupon_maximum_amount" name="الحد الأقصى لمبلغ الخصم" value="coupon_maximum_amount" ∅>
+     <label for="option_coupon_maximum_amount" class>
+      <slot name="start" ∅>
+      <div>
+       <h4 class="flex items-center gap-2">
+        "الحد الأقصى لمبلغ الخصم"
+        <s-tooltip id="coupon_maximum_amount" class="s-tooltip s-tooltip--default rtl hydrated" data-toggle="hover" ∅>
+         #shadow
+          <div>
+           <slot name="toggle" ∅>
+          <s-overlay class="hydrated" ∅>
+           #shadow
+            <s-click-outside class="contents hydrated" ∅>
+             <slot ∅>
+             <slot name="arrow" ∅>
+           <div class="s-tooltip__wrapper normal" ∅>
+            <slot name="title" ∅>
+            <slot ∅>
+           <div slot="arrow" class="arrow" ∅>
+         <s-icon slot="toggle" class="hydrated">
+          #shadow
+           <i class="leading-none hgi hgi-stroke hgi-alert-circle">
+         <article ∅>
+          <p ∅>
+           "حدِّد أقصى قيمة للخصم، حتى لا يتجاوزها العميل في الطلبات الكبيرة. مثال: لو وضعت خصم 20٪ على طلب بقيم"
+ <div class="field-wrapper text-start form--boolean-checkbox flex flex-col gap-2">
+  <div class="flex flex-col">
+   <s-checkbox id="coupon_minimum_amount" class="s-checkbox s-checkbox--default rtl hydrated">
+    #shadow
+     <input class="input" type="checkbox" data-id="coupon_minimum_amount" hidden id="option_coupon_minimum_amount" name="الحد الأدنى للمشتريات" value="undefined" ∅>
+…✂ (ارفع الحد)
+--- صندوق جديد 3: 👁 div @145,491 16x16 «» ⊂
+<div>
+ <slot name="toggle" ∅>
+--- صندوق جديد 4: 👁 s-icon.hydrated @145,491 16x16 «» ⊂
+<s-icon slot="toggle" class="hydrated">
+ #shadow
+  <i class="leading-none hgi hgi-stroke hgi-alert-circle">
+
+===== 3) wait: 2 =====
+انتظرت
+
+===== 4) click: text:تاريخ انتهاء الكوبون =====
+ضغطت: 👁 h4.flex.items-center.gap-2 @210,445 111x23 «تاريخ انتهاء الكوبون» ⊂
+بعدها — URL نفسه
+ظهر 89 عنصر جديد في 1 صندوق
+--- صندوق جديد 1: 👁 div.field-wrapper.text-start.form--string-datetime.flex @17,488 335x38 «» ico=svg
+<div class="field-wrapper text-start form--string-datetime flex flex-col gap-2">
+ <div class>
+  <s-calendar id="expiry_date" placeholder="حدِّد متى تنتهي صلاحية الكوبون" class="rounded w-full placeholder-gray-400 s-calendar required dateTime rtl start hydrated">
+   #shadow
+    <div class="input-wrapper">
+     <slot name="start" ∅>
+     <div class="flatpickr-wrapper">
+      <input type="hidden" class="input flatpickr-input" id="expiry_date" name placeholder="حدِّد متى تنتهي صلاحية الكوبون" value*="" ∅>
+      <input class="input form-control input" placeholder="حدِّد متى تنتهي صلاحية الكوبون" tabindex="0" type="text" readonly="readonly" value*="">
+      <div class="flatpickr-calendar hasTime animate static s-calendar" tabindex="-1">
+       <div class="flatpickr-months">
+        <span class="flatpickr-prev-month">
+         <svg/>
+        <div class="flatpickr-month">
+         <div class="flatpickr-current-month">
+          <select class="flatpickr-monthDropdown-months" aria-label="شهر" tabindex="-1" value*="11">
+           <option class="flatpickr-monthDropdown-month" value="0" tabindex="-1" ∅>
+            "يناير"
+           <option class="flatpickr-monthDropdown-month" value="1" tabindex="-1" ∅>
+            "فبراير"
+           <option class="flatpickr-monthDropdown-month" value="2" tabindex="-1" ∅>
+            "مارس"
+           <option class="flatpickr-monthDropdown-month" value="3" tabindex="-1" ∅>
+            "أبريل"
+           <option class="flatpickr-monthDropdown-month" value="4" tabindex="-1" ∅>
+            "مايو"
+           <option class="flatpickr-monthDropdown-month" value="5" tabindex="-1" ∅>
+            "يونيو"
+           <option class="flatpickr-monthDropdown-month" value="6" tabindex="-1" ∅>
+            "يوليو"
+           <option class="flatpickr-monthDropdown-month" value="7" tabindex="-1" ∅>
+            "أغسطس"
+           <option class="flatpickr-monthDropdown-month" value="8" tabindex="-1" ∅>
+            "سبتمبر"
+           <option class="flatpickr-monthDropdown-month" value="9" tabindex="-1" ∅>
+            "أكتوبر"
+           <option class="flatpickr-monthDropdown-month" value="10" tabindex="-1" ∅>
+            "نوفمبر"
+           <option class="flatpickr-monthDropdown-month" value="11" tabindex="-1" ∅>
+            "ديسمبر"
+          <div class="numInputWrapper">
+           <input class="numInput cur-year" type="number" tabindex="-1" aria-label="سنة" value*="2026">
+           <span class="arrowUp">
+           <span class="arrowDown">
+        <span class="flatpickr-next-month">
+         <svg/>
+       <div class="flatpickr-innerContainer">
+        <div class="flatpickr-rContainer">
+         <div class="flatpickr-weekdays">
+          <div class="flatpickr-weekdaycontainer">
+           <span class="flatpickr-weekday">
+            "سبت"
+           <span class="flatpickr-weekday">
+            "أحد"
+           <span class="flatpickr-weekday">
+            "اثنين"
+           <span class="flatpickr-weekday">
+            "ثلاثاء"
+           <span class="flatpickr-weekday">
+…✂ (ارفع الحد)
+
+===== 5) wait: 2 =====
+انتظرت
+
+===== 6) click: text:عدد مرات الاستخدام لكل العملاء =====
+ضغطت: 👁 h4.flex.items-center.gap-2 @123,305 198x23 «عدد مرات الاستخدام لكل العملاء» ⊂
+بعدها — URL نفسه
+ظهر 48 عنصر جديد في 2 صندوق
+--- صندوق جديد 1: 👁 div.dayContainer @16,290 285x169 «» ⊂
+<div class="dayContainer">
+ <span class="flatpickr-day prevMonthDay" aria-label="نوفمبر 28, 2026" tabindex="-1">
+  "28"
+ <span class="flatpickr-day prevMonthDay" aria-label="نوفمبر 29, 2026" tabindex="-1">
+  "29"
+ <span class="flatpickr-day prevMonthDay" aria-label="نوفمبر 30, 2026" tabindex="-1">
+  "30"
+ <span class="flatpickr-day" aria-label="ديسمبر 1, 2026" tabindex="-1">
+  "1"
+ <span class="flatpickr-day" aria-label="ديسمبر 2, 2026" tabindex="-1">
+  "2"
+ <span class="flatpickr-day" aria-label="ديسمبر 3, 2026" tabindex="-1">
+  "3"
+ <span class="flatpickr-day" aria-label="ديسمبر 4, 2026" tabindex="-1">
+  "4"
+ <span class="flatpickr-day" aria-label="ديسمبر 5, 2026" tabindex="-1">
+  "5"
+ <span class="flatpickr-day" aria-label="ديسمبر 6, 2026" tabindex="-1">
+  "6"
+ <span class="flatpickr-day" aria-label="ديسمبر 7, 2026" tabindex="-1">
+  "7"
+ <span class="flatpickr-day" aria-label="ديسمبر 8, 2026" tabindex="-1">
+  "8"
+ <span class="flatpickr-day" aria-label="ديسمبر 9, 2026" tabindex="-1">
+  "9"
+ <span class="flatpickr-day" aria-label="ديسمبر 10, 2026" tabindex="-1">
+  "10"
+ <span class="flatpickr-day" aria-label="ديسمبر 11, 2026" tabindex="-1">
+  "11"
+ <span class="flatpickr-day" aria-label="ديسمبر 12, 2026" tabindex="-1">
+  "12"
+ <span class="flatpickr-day" aria-label="ديسمبر 13, 2026" tabindex="-1">
+  "13"
+ <span class="flatpickr-day today" aria-label="ديسمبر 14, 2026" aria-current="date" tabindex="-1">
+  "14"
+ <span class="flatpickr-day" aria-label="ديسمبر 15, 2026" tabindex="-1">
+  "15"
+ <span class="flatpickr-day" aria-label="ديسمبر 16, 2026" tabindex="-1">
+  "16"
+ <span class="flatpickr-day" aria-label="ديسمبر 17, 2026" tabindex="-1">
+  "17"
+ <span class="flatpickr-day" aria-label="ديسمبر 18, 2026" tabindex="-1">
+  "18"
+ <span class="flatpickr-day" aria-label="ديسمبر 19, 2026" tabindex="-1">
+  "19"
+ <span class="flatpickr-day" aria-label="ديسمبر 20, 2026" tabindex="-1">
+  "20"
+ <span class="flatpickr-day" aria-label="ديسمبر 21, 2026" tabindex="-1">
+  "21"
+ <span class="flatpickr-day" aria-label="ديسمبر 22, 2026" tabindex="-1">
+  "22"
+ <span class="flatpickr-day" aria-label="ديسمبر 23, 2026" tabindex="-1">
+  "23"
+ <span class="flatpickr-day" aria-label="ديسمبر 24, 2026" tabindex="-1">
+  "24"
+ <span class="flatpickr-day" aria-label="ديسمبر 25, 2026" tabindex="-1">
+  "25"
+ <span class="flatpickr-day" aria-label="ديسمبر 26, 2026" tabindex="-1">
+  "26"
+ <span class="flatpickr-day" aria-label="ديسمبر 27, 2026" tabindex="-1">
+  "27"
+ <span class="flatpickr-day" aria-label="ديسمبر 28, 2026" tabindex="-1">
+  "28"
+ <span class="flatpickr-day" aria-label="ديسمبر 29, 2026" tabindex="-1">
+  "29"
+ <span class="flatpickr-day" aria-label="ديسمبر 30, 2026" tabindex="-1">
+  "30"
+ <span class="flatpickr-day" aria-label="ديسمبر 31, 2026" tabindex="-1">
+  "31"
+ <span class="flatpickr-day nextMonthDay" aria-label="يناير 1, 2027" tabindex="-1">
+  "1"
+ <span class="flatpickr-day nextMonthDay" aria-label="يناير 2, 2027" tabindex="-1">
+  "2"
+ <span class="flatpickr-day nextMonthDay" aria-label="يناير 3, 2027" tabindex="-1">
+…✂ (ارفع الحد)
+--- صندوق جديد 2: 👁 div.field-wrapper.text-start.form--number-number.flex @17,348 335x38 «»
+<div class="field-wrapper text-start form--number-number flex flex-col gap-2">
+ <div class>
+  <s-input id="usage_limit" type="number" placeholder="مثال: 100" value class="rounded w-full placeholder-gray-400 required md rtl hydrated">
+   #shadow
+    <div class="input-wrapper">
+     <slot name="start" ∅>
+     <input id="usage_limit" placeholder="مثال: 100" type="text" class="input text-start" value*="">
+     <slot name="end" ∅>
+
+===== 7) wait: 1 =====
+انتظرت
+
+===== 8) click: text:عدد مرات الاستخدام للعميل الواحد =====
+ضغطت: 👁 h4.flex.items-center.gap-2 @107,404 214x23 «عدد مرات الاستخدام للعميل الواحد» ⊂
+بعدها — URL نفسه
+ظهر 5 عنصر جديد في 1 صندوق
+--- صندوق جديد 1: 👁 div.field-wrapper.text-start.form--number-number.flex @17,447 335x38 «»
+<div class="field-wrapper text-start form--number-number flex flex-col gap-2">
+ <div class>
+  <s-input id="usage_limit_per_user" type="number" placeholder="مثال: 3" value class="rounded w-full placeholder-gray-400 required md rtl hydrated">
+   #shadow
+    <div class="input-wrapper">
+     <slot name="start" ∅>
+     <input id="usage_limit_per_user" placeholder="مثال: 3" type="text" class="input text-start" value*="">
+     <slot name="end" ∅>
+
+===== 9) wait: 1 =====
+انتظرت
+
+===== 10) click: text:الحد الأدنى للمشتريات =====
+ضغطت: 👁 h4.flex.items-center.gap-2 @190,262 130x23 «الحد الأدنى للمشتريات» ⊂
+بعدها — URL نفسه
+ظهر 9 عنصر جديد في 1 صندوق
+--- صندوق جديد 1: 👁 div.field-wrapper.text-start.form--number-number.flex @17,305 335x38 «» ico=leading-none.sicon-light.sicon-light-sar
+<div class="field-wrapper text-start form--number-number flex flex-col gap-2">
+ <div class>
+  <s-input id="minimum_amount" type="number" placeholder="مثال: 100" value class="rounded w-full placeholder-gray-400 required md rtl hydrated">
+   #shadow
+    <div class="input-wrapper">
+     <slot name="start" ∅>
+     <input id="minimum_amount" placeholder="مثال: 100" type="text" class="input text-start" value*="">
+     <slot name="end" ∅>
+   <span value slot="end" placeholder>
+    <span>
+     <s-icon class="inline-block hydrated">
+      #shadow
+       <i class="leading-none sicon-light sicon-light-sar">
+
+===== 11) wait: 1 =====
+انتظرت
+
+===== 12) cap: 700 =====
+الحد 700
+
+===== 13) outline: s-panel|1 =====
+👁 s-panel-head.hydrated @2,-38 365x58 «الشروط»
+👁 div.w-full.flex.items-center.justify-between @17,-23 335x28 «» ico=leading-none.hgi-stroke.hgi-unfold-more ⊂
+👁 button.s-panel-head__collapse[submit]{button} @17,-23 28x28 «» ico=leading-none.hgi-stroke.hgi-unfold-more ⊂
+∅ s-icon.s-panel-head__icon.s-panel-head__icon--closed.hydrated @0,0 0x0 «» ⊂
+∅ i.leading-none.hgi-stroke.hgi-unfold-more @0,0 0x0 «» ⊂
+👁 s-icon.s-panel-head__icon.s-panel-head__icon--open.hydrated @22,-18 19x19 «» ⊂
+👁 i.leading-none.hgi-stroke.hgi-unfold-less @22,-18 19x19 «» ⊂
+👁 h1 @60,-21 292x25 «الشروط»
+👁 s-panel-body.flex.flex-col.gap-5.hydrated @2,20 365x843 «حدِّد شروط الكوبون خصِّص الكوبون حسب تخصيص ما يشمله الكوبون إضافة تخصي» ico=svg
+👁 h3 @17,35 335x24 «حدِّد شروط الكوبون»
+👁 s-checkbox#coupon_start_date.s-checkbox.s-checkbox--default.rtl.hydrated @212,78 140x24 «»
+∅ input#option_coupon_start_date.input[checkbox] @0,0 0x0 «undefined» ⊂
+👁 label @202,68 160x44 «تاريخ بداية الكوبون» ⊂
+👁 h4.flex.items-center.gap-2 @212,78 109x23 «تاريخ بداية الكوبون» ⊂
+👁 s-checkbox#coupon_expiry_date.s-checkbox.s-checkbox--default.rtl.hydrated ✔ @210,121 143x24 «»
+∅ input#option_coupon_expiry_date.input[checkbox] ✔ @0,0 0x0 «undefined» ⊂
+👁 label @200,111 163x44 «تاريخ انتهاء الكوبون» ⊂
+👁 h4.flex.items-center.gap-2 @210,121 111x23 «تاريخ انتهاء الكوبون» ⊂
+👁 s-calendar#expiry_date.rounded.w-full.placeholder-gray-400.s-calendar @17,163 335x38 «» ico=leading-none.hgi.hgi-stroke
+∅ input#expiry_date.input.flatpickr-input[hidden] @0,0 0x0 «» ph=«حدِّد متى تنتهي صلاحية الكوبون» ⊂
+👁 input.input.form-control.input[text] @33,164 280x38 «» ph=«حدِّد متى تنتهي صلاحية الكوبون» ⊂
+👁 span.flatpickr-prev-month @16,214 33x33 «» ico=svg ⊂
+👁 select.flatpickr-monthDropdown-months @142,211 98x37 «11» aria=«شهر» ⊂
+👁 input.numInput.cur-year[number] @90,219 34x23 «2026» aria=«سنة» ⊂
+👁 span.arrowUp @121,215 14x15 «» ⊂
+👁 span.arrowDown @121,230 14x15 «» ⊂
+👁 span.flatpickr-next-month @269,214 33x33 «» ico=svg ⊂
+👁 span.flatpickr-day.prevMonthDay @261,290 41x28 «» aria=«نوفمبر 28, 2026» ⊂
+👁 span.flatpickr-day.prevMonthDay @220,290 41x28 «» aria=«نوفمبر 29, 2026» ⊂
+👁 span.flatpickr-day.prevMonthDay @179,290 41x28 «» aria=«نوفمبر 30, 2026» ⊂
+👁 span.flatpickr-day @139,290 41x28 «» aria=«ديسمبر 1, 2026» ⊂
+👁 span.flatpickr-day @98,290 41x28 «» aria=«ديسمبر 2, 2026» ⊂
+👁 span.flatpickr-day @57,290 41x28 «» aria=«ديسمبر 3, 2026» ⊂
+👁 span.flatpickr-day @16,290 41x28 «» aria=«ديسمبر 4, 2026» ⊂
+👁 span.flatpickr-day @261,318 41x28 «» aria=«ديسمبر 5, 2026» ⊂
+👁 span.flatpickr-day @220,318 41x28 «» aria=«ديسمبر 6, 2026» ⊂
+👁 span.flatpickr-day @179,318 41x28 «» aria=«ديسمبر 7, 2026» ⊂
+👁 span.flatpickr-day @139,318 41x28 «» aria=«ديسمبر 8, 2026» ⊂
+👁 span.flatpickr-day @98,318 41x28 «» aria=«ديسمبر 9, 2026» ⊂
+👁 span.flatpickr-day @57,318 41x28 «» aria=«ديسمبر 10, 2026» ⊂
+👁 span.flatpickr-day @16,318 41x28 «» aria=«ديسمبر 11, 2026» ⊂
+👁 span.flatpickr-day @261,346 41x28 «» aria=«ديسمبر 12, 2026» ⊂
+👁 span.flatpickr-day @220,346 41x28 «» aria=«ديسمبر 13, 2026» ⊂
+👁 span.flatpickr-day.today @179,346 41x28 «» aria=«ديسمبر 14, 2026» ⊂
+👁 span.flatpickr-day @139,346 41x28 «» aria=«ديسمبر 15, 2026» ⊂
+👁 span.flatpickr-day @98,346 41x28 «» aria=«ديسمبر 16, 2026» ⊂
+👁 span.flatpickr-day @57,346 41x28 «» aria=«ديسمبر 17, 2026» ⊂
+👁 span.flatpickr-day @16,346 41x28 «» aria=«ديسمبر 18, 2026» ⊂
+👁 span.flatpickr-day @261,374 41x28 «» aria=«ديسمبر 19, 2026» ⊂
+👁 span.flatpickr-day @220,374 41x28 «» aria=«ديسمبر 20, 2026» ⊂
+👁 span.flatpickr-day @179,374 41x28 «» aria=«ديسمبر 21, 2026» ⊂
+👁 span.flatpickr-day @139,374 41x28 «» aria=«ديسمبر 22, 2026» ⊂
+👁 span.flatpickr-day @98,374 41x28 «» aria=«ديسمبر 23, 2026» ⊂
+👁 span.flatpickr-day @57,374 41x28 «» aria=«ديسمبر 24, 2026» ⊂
+👁 span.flatpickr-day @16,374 41x28 «» aria=«ديسمبر 25, 2026» ⊂
+👁 span.flatpickr-day @261,403 41x28 «» aria=«ديسمبر 26, 2026» ⊂
+👁 span.flatpickr-day @220,403 41x28 «» aria=«ديسمبر 27, 2026» ⊂
+👁 span.flatpickr-day @179,403 41x28 «» aria=«ديسمبر 28, 2026» ⊂
+👁 span.flatpickr-day @139,403 41x28 «» aria=«ديسمبر 29, 2026» ⊂
+👁 span.flatpickr-day @98,403 41x28 «» aria=«ديسمبر 30, 2026» ⊂
+👁 span.flatpickr-day @57,403 41x28 «» aria=«ديسمبر 31, 2026» ⊂
+👁 span.flatpickr-day.nextMonthDay @16,403 41x28 «» aria=«يناير 1, 2027» ⊂
+👁 span.flatpickr-day.nextMonthDay @261,431 41x28 «» aria=«يناير 2, 2027» ⊂
+👁 span.flatpickr-day.nextMonthDay @220,431 41x28 «» aria=«يناير 3, 2027» ⊂
+👁 span.flatpickr-day.nextMonthDay @179,431 41x28 «» aria=«يناير 4, 2027» ⊂
+👁 span.flatpickr-day.nextMonthDay @139,431 41x28 «» aria=«يناير 5, 2027» ⊂
+👁 span.flatpickr-day.nextMonthDay @98,431 41x28 «» aria=«يناير 6, 2027» ⊂
+👁 span.flatpickr-day.nextMonthDay @57,431 41x28 «» aria=«يناير 7, 2027» ⊂
+👁 span.flatpickr-day.nextMonthDay @16,431 41x28 «» aria=«يناير 8, 2027» ⊂
+👁 input.numInput.flatpickr-hour[number] @17,475 113x40 «12» aria=«ساعة» ⊂
+👁 span.arrowUp @117,475 14x20 «» ⊂
+👁 span.arrowDown @117,495 14x20 «» ⊂
+👁 input.numInput.flatpickr-minute[number] @136,475 113x40 «00» aria=«دقيقة» ⊂
+👁 span.arrowUp @236,475 14x20 «» ⊂
+👁 span.arrowDown @236,495 14x20 «» ⊂
+👁 span.flatpickr-am-pm @250,474 51x40 «» aria=«اضغط للتبديل» ⊂
+👁 s-icon.hydrated @320,164 16x36 «»
+👁 s-checkbox#coupon_maximum_amount.s-checkbox.s-checkbox--default.rtl.hydrated @145,220 207x24 «»
+∅ input#option_coupon_maximum_amount.input[checkbox] @0,0 0x0 «coupon_maximum_amount» ⊂
+👁 label @135,210 227x44 «الحد الأقصى لمبلغ الخصم» ico=leading-none.hgi.hgi-stroke ⊂
+👁 h4.flex.items-center.gap-2 @145,220 176x23 «الحد الأقصى لمبلغ الخصم» ico=leading-none.hgi.hgi-stroke ⊂
+∅ s-tooltip#coupon_maximum_amount.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «» ico=leading-none.hgi.hgi-stroke ⊂
+👁 div @145,223 16x16 «» ⊂
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+👁 s-icon.hydrated @145,223 16x16 «» ⊂
+👁 i.leading-none.hgi.hgi-stroke.hgi-alert-circle @145,223 16x16 «» ⊂
+👁 s-checkbox#coupon_minimum_amount.s-checkbox.s-checkbox--default.rtl.hydrated ✔ @190,262 162x24 «»
+∅ input#option_coupon_minimum_amount.input[checkbox] ✔ @0,0 0x0 «undefined» ⊂
+👁 label @180,252 182x44 «الحد الأدنى للمشتريات» ⊂
+👁 h4.flex.items-center.gap-2 @190,262 130x23 «الحد الأدنى للمشتريات» ⊂
+👁 s-input#minimum_amount.rounded.w-full.placeholder-gray-400.required @17,305 335x38 «» ico=leading-none.sicon-light.sicon-light-sar
+👁 input#minimum_amount.input.text-start[text] @54,306 283x36 «» ph=«مثال: 100» ⊂
+👁 s-icon.inline-block.hydrated @33,313 13x23 «»
+👁 s-checkbox#coupon_usage_limit.s-checkbox.s-checkbox--default.rtl.hydrated ✔ @123,361 229x24 «»
+∅ input#option_coupon_usage_limit.input[checkbox] ✔ @0,0 0x0 «undefined» ⊂
+👁 label @113,351 249x44 «عدد مرات الاستخدام لكل العملاء» ⊂
+👁 h4.flex.items-center.gap-2 @123,361 198x23 «عدد مرات الاستخدام لكل العملاء» ⊂
+👁 s-input#usage_limit.rounded.w-full.placeholder-gray-400.required @17,404 335x38 «»
+👁 input#usage_limit.input.text-start[text] @33,405 304x36 «» ph=«مثال: 100» ⊂
+👁 s-checkbox#coupon_usage_limit_per_user.s-checkbox.s-checkbox--default.rtl.hydrated ✔ @107,460 245x24 «»
+∅ input#option_coupon_usage_limit_per_user.input[checkbox] ✔ @0,0 0x0 «undefined» ⊂
+👁 label @97,450 265x44 «عدد مرات الاستخدام للعميل الواحد» ⊂
+👁 h4.flex.items-center.gap-2 @107,460 214x23 «عدد مرات الاستخدام للعميل الواحد» ⊂
+👁 s-input#usage_limit_per_user.rounded.w-full.placeholder-gray-400.required @17,503 335x38 «»
+👁 input#usage_limit_per_user.input.text-start[text] @33,504 304x36 «» ph=«مثال: 3» ⊂
+👁 h3 @17,559 335x24 «خصِّص الكوبون حسب»
+👁 s-checkbox#coupon_countries.s-checkbox.s-checkbox--default.rtl.hydrated @229,602 123x24 «»
+∅ input#option_coupon_countries.input[checkbox] @0,0 0x0 «undefined» ⊂
+👁 label @219,592 143x44 «تخصيص الدول» ⊂
+👁 h4.flex.items-center.gap-2 @229,602 92x23 «تخصيص الدول» ⊂
+↕ s-checkbox#coupon_beneficiary_domain.s-checkbox.s-checkbox--default.rtl.hydrated @160,644 192x24 «»
+∅ input#option_coupon_beneficiary_domain.input[checkbox] @0,0 0x0 «coupon_beneficiary_domain» ⊂
+↕ label @150,634 212x44 «تخصيص دومين العميل» ico=leading-none.hgi.hgi-stroke ⊂
+↕ h4.flex.items-center.gap-2 @160,644 161x23 «تخصيص دومين العميل» ico=leading-none.hgi.hgi-stroke ⊂
+∅ s-tooltip#coupon_beneficiary_domain.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «» ico=leading-none.hgi.hgi-stroke ⊂
+↕ div @160,648 16x16 «» ⊂
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+↕ s-icon.hydrated @160,648 16x16 «» ⊂
+↕ i.leading-none.hgi.hgi-stroke.hgi-alert-circle @160,648 16x16 «» ⊂
+↕ div#include_collection.field-wrapper.text-start.border.p-3 @17,706 335x62 «تخصيص ما يشمله الكوبون إضافة» ico=leading-none.hgi.hgi-stroke
+↕ label.field-wrapper__label @156,726 185x23 «تخصيص ما يشمله الكوبون» ico=leading-none.hgi.hgi-stroke
+↕ s-icon.hydrated @325,729 15x15 «»
+↕ s-dropdown.sheet.end.rtl.hydrated @29,718 91x38 «إضافة» ico=leading-none.hgi-stroke.hgi-add-01
+↕ s-button.flex.form--collection-add.top-2.pb-2 @29,726 91x38 «إضافة» ico=leading-none.hgi-stroke.hgi-add-01
+↕ button.s-btn__wrapper[button]{button} @29,726 91x30 «» ⊂
+↕ s-icon.hydrated @89,733 15x15 «»
+↕ i.leading-none.hgi-stroke.hgi-add-01 @89,733 15x15 «» ⊂
+↕ div#exclude_collection.field-wrapper.text-start.border.p-3 @17,786 335x62 «تخصيص ما يُستثنى من الكوبون استثناء» ico=leading-none.hgi.hgi-stroke
+↕ label.field-wrapper__label @132,806 208x23 «تخصيص ما يُستثنى من الكوبون» ico=leading-none.hgi.hgi-stroke
+↕ s-icon.hydrated @325,810 15x15 «»
+↕ s-dropdown.sheet.end.rtl.hydrated @29,799 95x38 «استثناء» ico=leading-none.hgi-stroke.hgi-add-01
+↕ s-button.flex.form--collection-add.top-2.pb-2 @29,806 95x38 «استثناء» ico=leading-none.hgi-stroke.hgi-add-01
+↕ button.s-btn__wrapper[button]{button} @29,806 95x30 «» ⊂
+↕ s-icon.hydrated @93,814 15x15 «»
+↕ i.leading-none.hgi-stroke.hgi-add-01 @93,814 15x15 «» ⊂
