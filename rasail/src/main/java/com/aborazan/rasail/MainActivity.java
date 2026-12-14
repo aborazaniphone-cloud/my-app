@@ -3,6 +3,8 @@ package com.aborazan.rasail;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.role.RoleManager;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -10,6 +12,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.MediaStore;
 import android.provider.Settings;
 import android.text.Editable;
 import android.text.TextUtils;
@@ -30,6 +33,8 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -57,6 +62,8 @@ public class MainActivity extends Activity {
     private final ExecutorService bg = Executors.newSingleThreadExecutor();
     private final Button[] chips = new Button[TABS.length];
     private FrameLayout body;
+    private TextView banner;
+    private static final int ROLE_REQ = 2;
     private TextView subtitle;
     private EditText search;
     private String query = "";
@@ -117,6 +124,11 @@ public class MainActivity extends Activity {
         root.addView(hs);
 
         body = new FrameLayout(this);
+        banner = tv(this, "", 13, INK, true);
+        banner.setBackgroundColor(GOLD);
+        banner.setPadding(dp(this, 16), dp(this, 10), dp(this, 16), dp(this, 10));
+        banner.setOnClickListener(v -> DefaultApp.openDefaultApps(this));
+        root.addView(banner, new LinearLayout.LayoutParams(-1, -2));
         root.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
         render();
@@ -131,7 +143,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (canRead()) load();
+        if (canRead()) { load(); render(); }
         else if (!asked) { asked = true; askPermissions(); }
         else render();
     }
@@ -195,6 +207,9 @@ public class MainActivity extends Activity {
             chips[i].setTextColor(on ? INK : HEAD_TEXT);
         }
         subtitle.setText(loaded ? all.size() + " رسالة في جوالك · ما يطلع شي منه" : "يرتّب رسائلك ويحسب مصاريفك");
+        boolean isDef = DefaultApp.isDefault(this);
+        banner.setVisibility(isDef ? View.VISIBLE : View.GONE);
+        if (isDef) banner.setText("⚠️ رسائلي هو تطبيق الرسائل الافتراضي الحين، وما يرسل. اضغط هنا ورجّع تطبيقك:\n" + DefaultApp.backHint(this));
         body.removeAllViews();
         if (!canRead()) { noPermission(); return; }
         if (!loaded) {
@@ -246,7 +261,101 @@ public class MainActivity extends Activity {
             note += "\n⚠️ الإشعارات مقفلة، فما راح يطلع لك الإشعار.";
         }
         c.addView(tv(this, note, 13, MUTED, false));
+        int n = cats.get(Sms.OTP).size();
+        if (n > 0) {
+            c.addView(button(this, "🗑️ احذف كل الرموز (" + n + ")", RED, WHITE, v -> askDeleteOtp()), full(this, 46, 12));
+        }
         return c;
+    }
+
+    // ───────────────────────── deleting codes ─────────────────────────
+
+    private void askDeleteOtp() {
+        int n = cats.get(Sms.OTP).size();
+        if (n == 0) return;
+        new AlertDialog.Builder(this)
+                .setTitle("🗑️ تحذف " + n + " رسالة رمز تحقق؟")
+                .setMessage("بس الرسائل اللي في تبويب الرموز، والباقي ما ينلمس. قبل الحذف تنحفظ نسخة في التنزيلات ← Rasail.\n\n"
+                        + "أندرويد ما يسمح بالحذف إلا لتطبيق الرسائل الافتراضي، فبيسألك الجوال تخلي «رسائلي» الافتراضي. بعد الحذف رجّع تطبيقك الأصلي من الشاشة اللي بتنفتح لك.")
+                .setPositiveButton("احذف", (d, w) -> becomeDefaultThenDelete())
+                .setNegativeButton("إلغاء", null)
+                .show();
+    }
+
+    private void becomeDefaultThenDelete() {
+        if (DefaultApp.isDefault(this)) { deleteOtp(); return; }
+        DefaultApp.rememberPrevious(this);
+        RoleManager rm = getSystemService(RoleManager.class);
+        if (rm == null || !rm.isRoleAvailable(RoleManager.ROLE_SMS)) {
+            Toast.makeText(this, "جوالك ما يسمح بتغيير تطبيق الرسائل", Toast.LENGTH_LONG).show();
+            return;
+        }
+        try { startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_SMS), ROLE_REQ); }
+        catch (RuntimeException e) { Toast.makeText(this, "ما قدرت أطلب الإذن: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != ROLE_REQ) return;
+        if (DefaultApp.isDefault(this)) deleteOtp();
+        else Toast.makeText(this, "ما انحذف شي: لازم توافق إن رسائلي يصير الافتراضي", Toast.LENGTH_LONG).show();
+    }
+
+    private void deleteOtp() {
+        List<Sms> targets = new ArrayList<>(cats.get(Sms.OTP));
+        if (targets.isEmpty()) return;
+        AlertDialog wait = new AlertDialog.Builder(this).setMessage("⏳ أحفظ النسخة وأحذف " + targets.size() + " رسالة…")
+                .setCancelable(false).show();
+        bg.execute(() -> {
+            String file = backup(targets);
+            int done = 0;
+            if (file != null) {
+                for (Sms s : targets) {
+                    try { done += getContentResolver().delete(Uri.parse("content://sms/" + s.id), null, null); }
+                    catch (RuntimeException ignored) { }
+                }
+            }
+            final int n = done;
+            ui.post(() -> {
+                wait.dismiss();
+                loaded = false;
+                load();
+                String msg = file == null
+                        ? "ما قدرت أحفظ النسخة الاحتياطية، فما حذفت شي."
+                        : "✅ انحذف " + n + " من " + targets.size() + " رسالة.\nالنسخة: التنزيلات ← Rasail ← " + file;
+                new AlertDialog.Builder(this)
+                        .setTitle(file == null ? "ما انحذف شي" : "تم الحذف")
+                        .setMessage(msg + "\n\nالحين رجّع تطبيق رسائلك الأصلي:\n" + DefaultApp.backHint(this))
+                        .setPositiveButton("⚙️ رجّع تطبيقي", (d, w) -> DefaultApp.openDefaultApps(this))
+                        .setCancelable(false)
+                        .show();
+            });
+        });
+    }
+
+    /** Every message to delete, as text in Download/Rasail; the file name, or null when it could not be written. */
+    private String backup(List<Sms> items) {
+        String name = "رموز-" + new SimpleDateFormat("yyyy-MM-dd-HHmm", Locale.US).format(new Date()) + ".txt";
+        StringBuilder sb = new StringBuilder();
+        for (Sms s : items) {
+            sb.append(s.address).append("  |  ").append(longDate(s.date)).append('\n').append(s.body).append("\n──────────\n");
+        }
+        try {
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+            v.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain");
+            v.put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/Rasail");
+            Uri u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            if (u == null) return null;
+            try (OutputStream o = getContentResolver().openOutputStream(u)) {
+                if (o == null) return null;
+                o.write(sb.toString().getBytes(StandardCharsets.UTF_8));
+            }
+            return name;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     // ───────────────────────── message lists ─────────────────────────
