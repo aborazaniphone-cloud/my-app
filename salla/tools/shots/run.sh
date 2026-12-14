@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Pictures of مساعد الطلبات's screens, taken in an Android emulator with made-up data (seed.py) — to see a design
+# before it reaches any phone. Run by .github/workflows/salla-shots.yml; the pictures land in shots/.
+set -u
+PKG=com.aborazan.salla
+APK=salla/build/outputs/apk/debug/salla-debug.apk
+HERE=$(cd "$(dirname "$0")" && pwd)
+OUT=shots
+mkdir -p "$OUT"
+
+shot() { sleep "${2:-1.2}"; adb exec-out screencap -p > "$OUT/$1.png"; echo "📸 $1"; }
+start() { adb shell am start -W -n $PKG/.MainActivity > /dev/null; }
+stop() { adb shell am force-stop $PKG; }
+swipe() { adb shell input swipe "$1" "$2" "$3" "$4" "${5:-500}"; }
+size() { adb shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+'; }
+prefs() { # the app's settings files, written as the app itself (it is a debug build)
+  for f in "$1"/*.xml; do
+    n=$(basename "$f")
+    adb shell "run-as $PKG sh -c 'mkdir -p shared_prefs && cat > shared_prefs/$n'" < "$f"
+  done
+  adb shell "run-as $PKG ls -la shared_prefs" < /dev/null
+}
+
+adb root > /dev/null 2>&1; sleep 2; adb wait-for-device
+# the clock at about two in the afternoon, wherever this runs (Etc/GMT-3 is three hours ahead of UTC)
+H=$(date -u +%-H); OFF=$((14 - H))
+if [ "$OFF" -gt 0 ]; then TZN="Etc/GMT-$OFF"; elif [ "$OFF" -lt 0 ]; then TZN="Etc/GMT+$((-OFF))"; else TZN="Etc/GMT"; fi
+adb shell setprop persist.sys.timezone "$TZN"
+adb shell settings put global auto_time_zone 0
+echo "clock: $TZN — $(adb shell date)"
+
+adb install -r "$APK" || exit 1
+W=$(size | cut -dx -f1); HT=$(size | cut -dx -f2); CX=$((W / 2))
+echo "screen ${W}x${HT}, density $(adb shell wm density | tail -1)"
+
+# ---- 1. a new phone: only the licence
+python3 "$HERE/seed.py" /tmp/seed-a "$OFF" license
+prefs /tmp/seed-a
+start; shot 01-new-phone 2.5
+swipe $CX $((HT * 3 / 4)) $CX $((HT / 4)); shot 02-new-phone-down
+
+# ---- 2. a working day: orders, labels, a stop, the lists; the bubble on; WhatsApp "installed" (an empty package)
+stop
+python3 "$HERE/seed.py" /tmp/seed-b "$OFF" full
+prefs /tmp/seed-b
+BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1); PF=$(ls -d "$ANDROID_HOME"/platforms/android-* | sort -V | tail -1)
+mkdir -p /tmp/wa && cat > /tmp/wa/AndroidManifest.xml <<XML
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.whatsapp" android:versionCode="1" android:versionName="1">
+  <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34" />
+  <application android:label="WhatsApp (empty)" android:hasCode="false" />
+</manifest>
+XML
+"$BT/aapt2" link -o /tmp/wa/u.apk --manifest /tmp/wa/AndroidManifest.xml -I "$PF/android.jar" \
+  && "$BT/zipalign" -f 4 /tmp/wa/u.apk /tmp/wa/wa.apk \
+  && "$BT/apksigner" sign --ks app/laqta.keystore --ks-pass pass:laqta123 --key-pass pass:laqta123 /tmp/wa/wa.apk \
+  && adb install /tmp/wa/wa.apk || echo "⚠️ no empty WhatsApp: the first-run card stays"
+adb shell settings put secure enabled_accessibility_services $PKG/$PKG.Bubble
+adb shell settings put secure accessibility_enabled 1
+sleep 3
+
+# the opening, filmed (its frames are cut out later)
+adb shell "screenrecord --time-limit 5 --bit-rate 12000000 /sdcard/intro.mp4" < /dev/null &
+REC=$!
+sleep 1.2; adb shell am start -n $PKG/.MainActivity > /dev/null
+wait $REC; adb pull /sdcard/intro.mp4 "$OUT/intro.mp4" > /dev/null 2>&1 || echo "⚠️ no film"
+shot 03-home 0.5
+for i in 1 2 3 4; do swipe $CX $((HT * 7 / 10)) $CX $((HT * 3 / 10)) 600; shot 04-home-down-$i 1; done
+adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && adb pull /sdcard/ui.xml "$OUT/ui-bottom.xml" > /dev/null 2>&1
+
+# ---- 3. other screens: narrower, narrow, big letters, a tablet, Arabic phone
+view() { stop; start; shot "$1" 2.5; swipe $CX $((HT * 7 / 10)) $CX $((HT * 3 / 10)) 600; shot "$1-down" 1; }
+D=$(adb shell wm density | tail -1 | grep -oE '[0-9]+')
+adb shell wm density $((W * 160 / 360)); view 05-360dp
+adb shell wm density $((W * 160 / 320)); view 06-320dp
+adb shell wm density reset
+adb shell settings put system font_scale 1.3; view 07-big-letters; adb shell settings put system font_scale 1.0
+adb shell wm size 1600x2560; adb shell wm density 320; W=1600; HT=2560; CX=800; view 08-tablet
+adb shell wm size reset; adb shell wm density reset
+W=$(size | cut -dx -f1); HT=$(size | cut -dx -f2); CX=$((W / 2))
+adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote" ; sleep 25; adb wait-for-device
+for i in $(seq 1 40); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ] && break; sleep 2; done
+sleep 8; adb shell wm dismiss-keyguard; adb shell input keyevent 82; view 09-arabic-phone
+ls -la "$OUT"
