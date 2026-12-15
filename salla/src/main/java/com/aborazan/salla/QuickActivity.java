@@ -296,9 +296,10 @@ public class QuickActivity extends Activity {
             if (pr) { if (startIntl(this, nos, true, "", null)) finish(); return; }
             org.json.JSONObject per = couriersPerNo(intlText, nos);
             String all = Order.courierName(Order.courierIn(linesWithout(intlText, nos)));
-            String def = all.isEmpty() ? Store.intlCarrier(this) : all;
-            boolean missing = per.length() < nos.size();
-            if (missing && Store.ASK.equals(def)) {
+            // international: the message's company; none written = whichever Salla offers for that address (never the store's default)
+            String def = all;
+            boolean missing = false;
+            if (missing) {
                 String[] names = {"سمسا", "أرامكس", "DHL"};
                 new android.app.AlertDialog.Builder(this)
                         .setTitle("🚚 الشحن الدولي — " + (nos.size() - per.length()) + " طلب ما تحددت شركته")

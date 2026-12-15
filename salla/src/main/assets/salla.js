@@ -67,6 +67,19 @@
       .replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
   }
   function sameName(a, b) { return norm(a) == norm(b); }
+  // a name's consonants in Latin letters, Arabic or English alike («الأنصب» = «Al Ansab» = «nsb»)
+  function skel(s) {
+    var A = { 'ب': 'b', 'ت': 't', 'ث': 't', 'ج': 'j', 'ح': 'h', 'خ': 'k', 'د': 'd', 'ذ': 'd', 'ر': 'r', 'ز': 'z', 'س': 's', 'ش': 's', 'ص': 's', 'ض': 'd', 'ط': 't', 'ظ': 'z', 'ع': '', 'غ': 'g', 'ف': 'f', 'ق': 'q', 'ك': 'k', 'ل': 'l', 'م': 'm', 'ن': 'n', 'ه': 'h', 'ة': '', 'و': '', 'ي': '', 'ى': '', 'ا': '', 'أ': '', 'إ': '', 'آ': '', 'ء': '', 'ئ': '', 'ؤ': '' };
+    var t = String(s || '').trim().toLowerCase().replace(/^(ال|al[\s-]+|el[\s-]+)/, '').replace(/\s+(ال|al[\s-]+|el[\s-]+)/g, ' ');
+    var o = '';
+    for (var i = 0; i < t.length; i++) { var c = t[i]; if (A[c] != null) o += A[c]; else if (/[bcdfghjklmnpqrstvxz]/.test(c)) o += c == 'c' ? 'k' : c == 'x' ? 'ks' : c == 'v' ? 'f' : c == 'p' ? 'b' : c; }
+    return o.replace(/sh/g, 's').replace(/kh/g, 'k').replace(/th/g, 't').replace(/dh/g, 'd').replace(/gh/g, 'g').replace(/(.)\1+/g, '$1');
+  }
+  function lev(a, b) {
+    var m = a.length, n = b.length, d = []; for (var i = 0; i <= m; i++) { d[i] = [i]; } for (var j = 1; j <= n; j++) d[0][j] = j;
+    for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
+    return d[m][n];
+  }
 
   // every element, shadow roots included
   function all(root, out) {
@@ -2049,8 +2062,8 @@
     // the courier: the message's, else the order's own (an order from the site keeps its company), else DHL — never «the first in the list»
     // the courier he chose (the message's, else his default) — nothing guessed
     var wantC = clean(opts.courier || '');
-    if (!wantC) { L('⛔ ما تحددت شركة الشحن'); window.__why = 'ما تحددت شركة الشحن'; return false; }
-    L('شركة الشحن: ' + wantC);
+    L('شركة الشحن: ' + (wantC || 'المتاحة في سلة (الرسالة ما فيها شركة)'));
+    window.__areaNote = ''; window.__areaPick = '';
     // the city as the order shows it («Muscat، MUSCAT Muscat, OM» → Muscat)
     var apS = [].slice.call((orderView(no) || document).querySelectorAll('s-panel')).filter(function (x) { var h = x.querySelector('s-panel-head'); return h && clean(h.innerText).indexOf('عنوان التوصيل') == 0; })[0];
     var savedCity = apS ? clean(clean(apS.innerText).replace('عنوان التوصيل', '').split(/[،,]/)[0]) : '';
@@ -2088,9 +2101,10 @@
           var v = clean(e.textContent); if (/^اختر/.test(v)) v = '';
           if (/الدولة/.test(lab) && got.country == null) got.country = v;
           else if (/المدينة/.test(lab) && got.city == null) got.city = v;
+          else if (/المنطقة/.test(lab) && got.area == null) got.area = v;
         }
       });
-      return { country: got.country || '', city: got.city || '', short: !!shortBox() };
+      return { country: got.country || '', city: got.city != null ? got.city : (got.area || ''), short: !!shortBox() };
     }
     var w0 = where();
     async function moved() {
@@ -2104,7 +2118,7 @@
       }
       var ksa = /السعودية|saudi/i.test(w.country) && !/السعودية|saudi/i.test(w0.country);
       var lost = !!w0.country && !w.country; // the country emptied by the map's pick (a place in another country)
-      var cityBad = refCity ? (!!w.city && !cityIn(w.city, refCity) && !same(w.city, refCity)) : !same(w.city, w0.city);
+      var cityBad = (window.__areaPick && w.city && norm(w.city) == norm(window.__areaPick)) ? false : refCity ? (!!w.city && !cityIn(w.city, refCity) && !same(w.city, refCity)) : !same(w.city, w0.city);
       // the Saudi short-address box showing up = the pin fell in the wrong place
       var bad = ksa || lost || (w.short && !w0.short) || !same(w.country, w0.country) || cityBad;
       L('الخريطة: قبل «' + w0.country + ' / ' + w0.city + '» ← بعد «' + w.country + ' / ' + w.city + '»' + (w.short && !w0.short ? ' (ظهرت خانة العنوان المختصر)' : ''));
@@ -2286,8 +2300,24 @@
         if (os2.length) os = os2;
       }
       if (!os.length) { L('⛔ «' + empty.label + '»: ما طلعت خيارات'); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); break; }
-      var best = os.filter(function (o) { var t = clean(o.textContent).toLowerCase(); return (cityAr && t.indexOf(cityAr) >= 0) || (cityKey && t.indexOf(cityKey) >= 0); })[0] || os[0];
-      L('«' + empty.label + '»: اخترت «' + clean(best.textContent) + '»');
+      var best = os.filter(function (o) { var t = clean(o.textContent).toLowerCase(); return (cityAr && t.indexOf(cityAr) >= 0) || (cityKey && t.indexOf(cityKey) >= 0); })[0];
+      var how = '';
+      if (!best && (cityKey || cityAr)) {
+        // the same sounds: «Al Ansab» = «الأنصب» (letters only, no vowels, no «al»)
+        var sk = skel(cityAr || cityKey), sc = os.map(function (o) { return { o: o, d: lev(skel(clean(o.textContent)), sk) }; }).sort(function (a, b) { return a.d - b.d; });
+        if (sc.length && sc[0].d <= Math.max(1, Math.floor(sk.length / 3))) { best = sc[0].o; how = sc[0].d ? 'أقرب اسم' : 'نفس الاسم'; }
+      }
+      if (!best) {
+        // the map's place: any word of it among the choices
+        var mw = clean(pickedText || '').split(/[\s,،\-]+/).filter(function (x) { return x.length > 2; });
+        best = os.filter(function (o) { var t = norm(clean(o.textContent)); return mw.some(function (x) { return norm(x) && (t == norm(x) || skel(o.textContent) == skel(x)); }); })[0];
+        if (best) how = 'من الخريطة';
+      }
+      if (!best) { best = os[0]; how = 'أول خيار — ما فيه اسم قريب'; }
+      var bt = clean(best.textContent);
+      if (how && how != 'نفس الاسم') { window.__areaPick = bt; window.__areaNote = '⚠️ ' + empty.label.replace(/\*$/, '').replace(/^(اختر|ابحث عن) /, '') + ': اخترت «' + bt + '» بدل «' + (city || savedCity) + '» (' + how + ') — راجعها لو تبي'; }
+      else if (how == 'نفس الاسم') window.__areaPick = bt;
+      L('«' + empty.label + '»: اخترت «' + bt + '»' + (how ? ' — ' + how : ''));
       var tgt = best.closest('[role=option],li,button,label') || best;
       tapEvents(tgt); await sleep(300); if (vis(tgt)) { try { tgt.click(); } catch (e) {} }
       await sleep(1800); // the next list loads after this one
@@ -2348,9 +2378,9 @@
       var lv3 = buttons('مغادرة')[0]; if (lv3 && vis(lv3)) lv3.click();
       return false;
     }
-    var wantRe = courierRe(wantC), wantName = wantC;
+    var wantRe = wantC ? courierRe(wantC) : null, wantName = wantC;
     L('شركات الشحن: ' + cs.map(function (r) { return (r.getAttribute('aria-label') || '').replace('Select ', ''); }).join(' | '));
-    var dhl = cs.filter(function (r) { return wantRe.test(r.getAttribute('aria-label') || ''); })[0] || null;
+    var dhl = wantRe ? cs.filter(function (r) { return wantRe.test(r.getAttribute('aria-label') || ''); })[0] || null : cs[0];
     if (!dhl) {
       window.__why = wantName + ' ما تشحن لهالعنوان في سلة (الموجود: ' + cs.map(function (r) { return (r.getAttribute('aria-label') || '').replace('Select ', ''); }).join('، ') + ')';
       L('⛔ ' + window.__why);
@@ -2371,7 +2401,7 @@
     if (await moved()) return false;
     if (refCity) {
       var wc = where().city;
-      if (!cityIn(wc, refCity) && !(wc && norm(wc) == norm(refCity))) {
+      if (!cityIn(wc, refCity) && !(wc && norm(wc) == norm(refCity)) && !(window.__areaPick && wc && norm(wc) == norm(window.__areaPick))) {
         L('⛔ المدينة في سلة «' + (wc || 'فاضية') + '» — في ' + (opts.city ? 'الرسالة' : 'الطلب') + ' «' + refCity + '» — ما حفظت');
         window.__why = 'المدينة طلعت «' + (wc || '؟') + '» بدل «' + refCity + '» — ما حفظت شي في العنوان، اختره بيدك';
         var cx3 = buttons('إلغاء تعديلات العنوان')[0]; if (cx3) cx3.click();
@@ -2523,7 +2553,7 @@
         if (r === true) {
           // the label file, the invoice and WhatsApp: the app says when it's through
           var d = await until(function () { return window.__intlDone || null; }, 180000, null);
-          if (d == 1) done.push('#' + no); else { bad.push('#' + no + ': ' + (window.__intlWhy || 'الإرسال ما كمل')); await warn(no, window.__intlWhy || 'الإرسال ما كمل'); }
+          if (d == 1) done.push('#' + no + (window.__areaNote ? ' ' + window.__areaNote : '')); else { bad.push('#' + no + ': ' + (window.__intlWhy || 'الإرسال ما كمل')); await warn(no, window.__intlWhy || 'الإرسال ما كمل'); }
         } else {
           bad.push('#' + no + ': ' + (window.__why || 'ما ضبط'));
           if (r !== 'failed-told') { try { Pilot.intlSkip(no, window.__why || 'ما ضبط'); } catch (e) {} }
