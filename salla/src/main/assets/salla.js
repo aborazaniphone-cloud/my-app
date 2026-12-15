@@ -2098,7 +2098,7 @@
       els.forEach(function (e) {
         if (e.id == 'af-dropdown-label') lab = clean(e.textContent);
         else if (e.id == 'af-dropdown-value') {
-          var v = clean(e.textContent); if (/^اختر/.test(v)) v = '';
+          var v = clean(e.textContent); if (/^(اختر|ابحث)/.test(v)) v = '';   // a placeholder («اختر …» / «ابحث عن …») is empty
           if (/الدولة/.test(lab) && got.country == null) got.country = v;
           else if (/المدينة/.test(lab) && got.city == null) got.city = v;
           else if (/المنطقة/.test(lab) && got.area == null) got.area = v;
