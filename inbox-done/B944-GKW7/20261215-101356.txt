@@ -1,1 +1,43 @@
-⏳ استلمه الجهاز B944-GKW7
+===== حالة الجهاز =====
+الجهاز: B944-GKW7 — نسخة 17.88
+المتجر المفتوح: النوار للطيب
+  • كسرة عودة
+  • النوار للطيب
+فيه شغل الحين: لا
+
+===== إعدادات المتجر المفتوح (store.) =====
+bankName = 
+bx = 620
+by = 870
+carrier = سمسا
+cx = 118
+cy = 305
+floatOn = true
+intlCarrier = 
+intlMaxFee = 100
+intlPostal = 00000
+intlTypes = Sample test oud
+noDup = false
+pCost = 0
+pIntl = 
+pName = Sample test oud
+pPrice = 0
+pWeight = 1
+payMethods = البطاقة الائتمانية,مدى,أبل باي,تحويل بنكي
+sendConfirm = false
+sendInvoice = false
+sendLabel = false
+staffPhone = 0599776340
+storeAddrEn = Jeddah, Saudi Arabia
+storeDone = true
+storeEn = 
+storeV1 = true
+waPkg = com.whatsapp.w4b
+
+===== المتابعة (follow.) =====
+
+===== التقارير (report.) =====
+ev = [{"k":"stop","name":"دولي #306463518","why":"سمسا ما تشحن لهالعنوان في سلة (الموجود: ارامكس - شحن دولي)","t":1797317715954},{"k":"stop","name":"دولي #306463518"…
+
+===== الدعم (support.) =====
+claude = https://claude.ai/code/session_0158fEKbhUzy9YhvGA2ysZqD
