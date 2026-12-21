@@ -640,7 +640,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, dp(44), 1);
         sp.setMarginStart(dp(8));
         row.addView(skip, sp);
-        c.addView(row);
+        c.addView(row, 1); // under the title: a group can hold hundreds of names
 
         del.setTextSize(14);
         del.setOnClickListener(v -> {
@@ -659,7 +659,7 @@ public class MainActivity extends Activity {
                         return n + " اسم انحذف";
                     }));
         });
-        c.addView(del, full(46, 8));
+        c.addView(del, 2, full(46, 8));
         count.run();
         return c;
     }
