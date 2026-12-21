@@ -2496,14 +2496,23 @@ public class ShopBubble extends AccessibilityService {
     private int mStage, mTries, mStill, mScrolls, mSame, mLimit = Integer.MAX_VALUE;
     private String mSig = "";
 
-    /** A real finger drag up the list: about half its height, a little different each time in place, length and speed. */
-    private boolean fingerSwipe(AccessibilityNodeInfo list) {
+    /** A real finger drag up the list: about half its height (or {@code reach} of it), a little different each time,
+     *  and never over the bubble. */
+    private boolean fingerSwipe(AccessibilityNodeInfo list) { return fingerSwipe(list, 0.40f); }
+
+    private boolean fingerSwipe(AccessibilityNodeInfo list, float reach) {
         android.graphics.Rect b = new android.graphics.Rect();
         list.getBoundsInScreen(b);
         if (b.height() < 200 || b.width() < 100) return false;
         float x = b.exactCenterX() + (rnd.nextFloat() - 0.5f) * b.width() * 0.3f;
-        float y0 = b.bottom - b.height() * (0.15f + rnd.nextFloat() * 0.08f);
-        float len = b.height() * (0.40f + rnd.nextFloat() * 0.12f);
+        if (bubble != null && bubble.isShown()) { // keep the finger off the bubble
+            int[] at = new int[2];
+            bubble.getLocationOnScreen(at);
+            float bl = at[0] - px(20), br = at[0] + bubble.getWidth() + px(20);
+            if (x >= bl && x <= br) x = (at[0] + bubble.getWidth() / 2f) > b.exactCenterX() ? b.left + b.width() * 0.3f : b.right - b.width() * 0.3f;
+        }
+        float y0 = b.bottom - b.height() * (0.12f + rnd.nextFloat() * 0.08f);
+        float len = Math.min(b.height() * (reach + rnd.nextFloat() * 0.12f), y0 - b.top - 10);
         android.graphics.Path p = new android.graphics.Path();
         p.moveTo(x, y0);
         p.quadTo(x + (rnd.nextFloat() - 0.5f) * 30, y0 - len / 2, x + (rnd.nextFloat() - 0.5f) * 40, y0 - len);
@@ -2512,6 +2521,40 @@ public class ShopBubble extends AccessibilityService {
             return dispatchGesture(new android.accessibilityservice.GestureDescription.Builder()
                     .addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(p, 0, dur)).build(), null, null);
         } catch (Exception e) { return false; }
+    }
+
+    /** «View all», «Read more», «عرض المزيد»… — the buttons that show more of the members. */
+    private static final String[] MORE_WORDS = {"View all", "See all", "Read more", "See more", "Show more", "Load more", "more",
+            "عرض الكل", "عرض جميع", "مشاهدة الكل", "اقرأ المزيد", "قراءة المزيد", "عرض المزيد", "إظهار المزيد", "المزيد", "اقرأ زيادة"};
+    private static final java.util.regex.Pattern MORE_TEXT = java.util.regex.Pattern.compile(
+            "(?i)^\\s*(view all|see all|read more|see more|show more|load more|عرض الكل|عرض جميع|مشاهدة الكل|اقرأ المزيد|قراءة المزيد|عرض المزيد|إظهار المزيد|المزيد|اقرأ زيادة)(?!\\p{L}).{0,20}$"
+            + "|(?i)^\\s*\\(?[0-9٠-٩]+\\)?\\s*(more|آخرين|أخرى|المزيد)\\s*$");
+    private final java.util.HashMap<String, Integer> mMoreTaps = new java.util.HashMap<>();
+
+    /** Taps one «more» button on screen (each one at most twice), true if it did. */
+    private boolean tapMore() {
+        if (mMoreTaps.size() > 30) return false;
+        for (AccessibilityNodeInfo w : waRoots()) for (String word : MORE_WORDS) {
+            List<AccessibilityNodeInfo> l = w.findAccessibilityNodeInfosByText(word);
+            if (l == null) continue;
+            for (AccessibilityNodeInfo n : l) {
+                if (!n.isVisibleToUser() || n.isEditable()) continue;
+                CharSequence ct = n.getText() != null ? n.getText() : n.getContentDescription();
+                if (ct == null) continue;
+                String t = ct.toString().replaceAll("[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]", "").trim();
+                if (t.length() > 40 || !MORE_TEXT.matcher(t).find()) continue;
+                android.graphics.Rect r = new android.graphics.Rect();
+                n.getBoundsInScreen(r);
+                String key = t + "@" + (r.top / 40);
+                int k = mMoreTaps.getOrDefault(key, 0);
+                if (k >= 2) continue;
+                mMoreTaps.put(key, k + 1);
+                Journal.w(this, "📋 ضغطت «" + t + "»");
+                tap(n);
+                return true;
+            }
+        }
+        return false;
     }
 
     /** What the members list shows right now (all its texts): unchanged after a scroll = the end. */
@@ -2529,7 +2572,6 @@ public class ShopBubble extends AccessibilityService {
         }
         return sb.toString();
     }
-    private boolean mViewAll;
     private String mGroup = "";
     /** number -> the name they wrote for themselves in WhatsApp («~ …»), or "" */
     private final java.util.LinkedHashMap<String, String> mNums = new java.util.LinkedHashMap<>();
@@ -2586,7 +2628,7 @@ public class ShopBubble extends AccessibilityService {
         if (!License.usable(this)) { trialPanel(License.TRIAL_OVER); return; }
         mLimit = License.numsLeft(this, mGroup);
         if (mLimit <= 0) { trialPanel(License.trialStop("تحفظ " + License.TRIAL_NUMS + " أرقام بس من كل جروب، وخلصتها في هذا الجروب")); return; }
-        mNums.clear(); mStage = 1; mTries = 0; mStill = 0; mScrolls = 0; mSame = 0; mSig = ""; mViewAll = false;
+        mNums.clear(); mStage = 1; mTries = 0; mStill = 0; mScrolls = 0; mSame = 0; mSig = ""; mMoreTaps.clear();
         Journal.w(this, "━━ 📇 أجمع أرقام «" + group + "»");
         toast("📇 أفتح معلومات الجروب… لا تلمس الشاشة");
         h.removeCallbacks(members);
@@ -2646,19 +2688,7 @@ public class ShopBubble extends AccessibilityService {
             if (chatRoot() != null) { if (++mTries > 8) { membersStop("ما انفتحت معلومات الجروب"); return; } h.postDelayed(this, 900); return; }
             int got = grabNumbers();
             if (mNums.size() >= mLimit) { Journal.w(ShopBubble.this, "🎁 جمعت " + mNums.size() + " — حد التجربة"); membersDone(); return; }
-            if (!mViewAll) {
-                for (AccessibilityNodeInfo w : waRoots()) for (String word : new String[]{"View all", "See all", "عرض الكل", "عرض جميع", "مشاهدة الكل"}) {
-                    List<AccessibilityNodeInfo> l = w.findAccessibilityNodeInfosByText(word);
-                    if (l == null) continue;
-                    for (AccessibilityNodeInfo n : l) if (n.isVisibleToUser()) {
-                        mViewAll = true;
-                        Journal.w(ShopBubble.this, "📋 ضغطت «" + n.getText() + "»");
-                        tap(n);
-                        h.postDelayed(this, 1800);
-                        return;
-                    }
-                }
-            }
+            if (tapMore()) { mSame = 0; mSig = ""; h.postDelayed(this, 1800); return; }
             AccessibilityNodeInfo list = null;
             for (AccessibilityNodeInfo w : waRoots()) { list = biggestScrollable(w); if (list != null) break; }
             // the end is when the list itself stops changing — not when a page has no new numbers (saved members show names)
@@ -2666,9 +2696,16 @@ public class ShopBubble extends AccessibilityService {
             mSame = sig.equals(mSig) ? mSame + 1 : 0;
             mSig = sig;
             Journal.w(ShopBubble.this, "📇 نزلة " + mScrolls + ": +" + got + " رقم (المجموع " + mNums.size() + ")" + (mSame > 0 ? " — الشاشة ما تغيّرت" : ""));
-            if (mSame >= 2 || list == null && ++mStill >= 3 || ++mScrolls > 400) { membersDone(); return; }
-            if (list != null && !fingerSwipe(list)) list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
-            h.postDelayed(this, 1200 + rnd.nextInt(900)); // about a hand's pace, never the same twice
+            // unchanged: don't stop yet — a longer drag, then the list's own scroll, then a long drag with more wait
+            if (mSame >= 4 || list == null && ++mStill >= 3 || ++mScrolls > 600) { membersDone(); return; }
+            if (list != null) {
+                boolean ok;
+                if (mSame == 2) ok = list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) || fingerSwipe(list, 0.60f);
+                else ok = fingerSwipe(list, mSame == 0 ? 0.40f : 0.62f);
+                if (!ok) list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+                if (mSame > 0) Journal.w(ShopBubble.this, "↕ أجرب " + (mSame == 2 ? "تمرير القائمة نفسها" : "سحبة أطول"));
+            }
+            h.postDelayed(this, (mSame >= 3 ? 2600 : 1200) + rnd.nextInt(900)); // about a hand's pace, never the same twice
         }
     };
 
