@@ -281,6 +281,47 @@ final class ContactStore {
         return out;
     }
 
+    /**
+     * Names alike at the start or the end: the same first two words ("محمد العتيبي", "محمد العتيبي شغل") or the same
+     * last two ("أبو فهد العنزي", "فهد العنزي"). Not proof of one person, so nothing is suggested: the person picks.
+     * Groups where every name is the same are left to byName.
+     */
+    static ArrayList<Group> byAffix(List<Person> all, HashSet<String> ignored) {
+        LinkedHashMap<String, Group> m = new LinkedHashMap<>();
+        for (Person p : all) {
+            if (p.norm.isEmpty() || p.noName() || p.appOnly()) continue;
+            String[] w = p.norm.split(" ");
+            if (w.length < 2) continue;
+            String[] keys = {"p:" + w[0] + " " + w[1], "q:" + w[w.length - 2] + " " + w[w.length - 1]};
+            for (String k : keys) {
+                Group g = m.get(k);
+                if (g == null) { g = new Group(); g.key = k; m.put(k, g); }
+                g.people.add(p);
+            }
+        }
+        ArrayList<Group> out = new ArrayList<>();
+        HashSet<String> seen = new HashSet<>();
+        for (Group g : m.values()) {
+            if (g.people.size() < 2 || ignored.contains(g.key)) continue;
+            HashSet<String> norms = new HashSet<>();
+            ArrayList<Long> ids = new ArrayList<>();
+            for (Person p : g.people) { norms.add(p.norm); ids.add(p.id); }
+            if (norms.size() < 2) continue; // all the same name: that is "نفس الاسم"
+            Collections.sort(ids);
+            if (!seen.add(ids.toString())) continue; // the same people under another key
+            boolean start = g.key.startsWith("p:");
+            ArrayList<String> words = Text.words(g.people.get(0).name);
+            String shown = words.size() >= 2
+                    ? (start ? words.get(0) + " " + words.get(1) : words.get(words.size() - 2) + " " + words.get(words.size() - 1))
+                    : g.key.substring(2);
+            g.title = (start ? "🔤 يبدأ بـ «" : "🔤 ينتهي بـ «") + shown + "»\n" + g.people.size() + " أسماء";
+            g.chosen = -1;
+            out.add(g);
+        }
+        Collections.sort(out, (a, b) -> b.people.size() - a.people.size());
+        return out;
+    }
+
     /** Suggested original: most numbers, then the longest (most complete) name. */
     static int bestIndex(List<Person> ps) {
         int best = 0;

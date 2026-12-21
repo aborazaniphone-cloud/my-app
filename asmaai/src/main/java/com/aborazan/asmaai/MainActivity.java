@@ -67,6 +67,8 @@ public class MainActivity extends Activity {
     private boolean loaded, backedUp, byNumber = true, reloadOnResume;
     private String query = "", filter = "all";
     private int dupLimit = 40;
+    /** Third view of the duplicates tab: names alike at the start or the end. */
+    private boolean byAffix;
     private SharedPreferences prefs;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService bg = Executors.newSingleThreadExecutor();
@@ -443,15 +445,26 @@ public class MainActivity extends Activity {
 
         LinearLayout seg = new LinearLayout(this);
         seg.setPadding(0, dp(4), 0, dp(4));
-        Button a = button("📞 نفس الرقم (" + numG.size() + ")", byNumber ? GOLD : PALE, INK,
-                v -> { byNumber = true; dupLimit = 40; render(); });
-        Button b = button("👤 نفس الاسم (" + nameG.size() + ")", byNumber ? PALE : GOLD, INK,
-                v -> { byNumber = false; dupLimit = 40; render(); });
+        ArrayList<Group> affG = ContactStore.byAffix(all, ign);
+        Button a = button("📞 نفس الرقم (" + numG.size() + ")", byNumber && !byAffix ? GOLD : PALE, INK,
+                v -> { byNumber = true; byAffix = false; dupLimit = 40; render(); });
+        Button b = button("👤 نفس الاسم (" + nameG.size() + ")", !byNumber && !byAffix ? GOLD : PALE, INK,
+                v -> { byNumber = false; byAffix = false; dupLimit = 40; render(); });
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, dp(46), 1);
         sp.setMargins(dp(3), 0, dp(3), 0);
         seg.addView(a, sp);
         seg.addView(b, new LinearLayout.LayoutParams(sp));
         col.addView(seg);
+        Button af = button("🔤 بداية أو نهاية متشابهة (" + affG.size() + ")", byAffix ? GOLD : PALE, INK,
+                v -> { byAffix = true; dupLimit = 40; render(); });
+        LinearLayout.LayoutParams afp = new LinearLayout.LayoutParams(-1, dp(46));
+        afp.setMargins(dp(3), 0, dp(3), dp(4));
+        col.addView(af, afp);
+        if (byAffix) {
+            renderAffix(col, affG);
+            body.addView(sv, new FrameLayout.LayoutParams(-1, -1));
+            return;
+        }
 
         if (inner > 0) {
             LinearLayout c = card();
@@ -558,6 +571,96 @@ public class MainActivity extends Activity {
         sp.setMarginStart(dp(8));
         row.addView(skip, sp);
         c.addView(row);
+        return c;
+    }
+
+    // ---------------------------------------------------------------- names alike at the start or end
+
+    private void renderAffix(LinearLayout col, ArrayList<Group> groups) {
+        TextView explain = tv("أسماء تتشابه في أول كلمتين أو آخر كلمتين، مثل «محمد العتيبي» و«محمد العتيبي شغل». "
+                + "ممكن يكونون ناس مختلفين، فحدد اللي تبي تحذفه، أو «حدد الكل» إذا المجموعة كلها ما تبيها.", 14, MUTED, false);
+        explain.setPadding(dp(6), dp(6), dp(6), dp(6));
+        col.addView(explain);
+        if (groups.isEmpty()) {
+            TextView ok = tv("ما فيه أسماء متشابهة 👌", 18, GREEN, true);
+            ok.setGravity(Gravity.CENTER);
+            ok.setPadding(0, dp(40), 0, dp(40));
+            col.addView(ok);
+            return;
+        }
+        for (int i = 0; i < groups.size() && i < dupLimit; i++) col.addView(affixCard(groups.get(i)));
+        if (groups.size() > dupLimit) {
+            col.addView(button("عرض المزيد (" + (groups.size() - dupLimit) + " باقي)", PALE, INK,
+                    v -> { dupLimit += 60; render(); }), full(46, 8));
+        }
+    }
+
+    private View affixCard(Group g) {
+        LinearLayout c = card();
+        c.addView(tv(g.title, 16, INK, true));
+        ArrayList<CheckBox> boxes = new ArrayList<>();
+        Button del = button("", RED, WHITE, null);
+        Runnable count = () -> {
+            int n = 0;
+            for (CheckBox x : boxes) if (x.isChecked()) n++;
+            del.setText(n == 0 ? "🗑️ حدد اللي تبي تحذفه" : "🗑️ احذف المحدد (" + n + ")");
+            del.setEnabled(n > 0);
+            del.setAlpha(n > 0 ? 1f : 0.5f);
+        };
+        for (Person p : g.people) {
+            CheckBox cb = new CheckBox(this);
+            cb.setText(p.shownName() + "\n" + p.numbersText() + "\n" + p.accountsText());
+            cb.setTextSize(15);
+            cb.setTextColor(INK);
+            cb.setPadding(dp(4), dp(6), dp(4), dp(6));
+            cb.setOnCheckedChangeListener((v, on) -> count.run());
+            cb.setOnLongClickListener(v -> { openContact(p); return true; });
+            boxes.add(cb);
+            c.addView(cb);
+        }
+
+        LinearLayout row = new LinearLayout(this);
+        row.setPadding(0, dp(8), 0, 0);
+        Button all = button("☑️ حدد الكل", PALE, INK, v -> {
+            boolean any = false;
+            for (CheckBox x : boxes) if (!x.isChecked()) { any = true; break; }
+            for (CheckBox x : boxes) x.setChecked(any);
+        });
+        all.setTextSize(14);
+        Button skip = button("مو مكرر", PALE, INK, v -> {
+            HashSet<String> s = ignored();
+            s.add(g.key);
+            prefs.edit().putStringSet("ignored", s).apply();
+            toast("ما راح أعرضها مرة ثانية");
+            render();
+        });
+        skip.setTextSize(14);
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(0, dp(44), 1);
+        row.addView(all, hp);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, dp(44), 1);
+        sp.setMarginStart(dp(8));
+        row.addView(skip, sp);
+        c.addView(row);
+
+        del.setTextSize(14);
+        del.setOnClickListener(v -> {
+            ArrayList<Person> pick = new ArrayList<>();
+            for (int i = 0; i < boxes.size(); i++) if (boxes.get(i).isChecked()) pick.add(g.people.get(i));
+            if (pick.isEmpty()) return;
+            StringBuilder names = new StringBuilder();
+            for (Person p : pick) names.append("• ").append(p.shownName()).append('\n');
+            confirm("تحذف " + pick.size() + " اسم؟", "ينحذف:\n" + names + "\nتنحفظ نسخة احتياطية قبل الحذف.",
+                    () -> runChange(() -> {
+                        HashSet<String> gone = new HashSet<>(prefs.getStringSet("gone", new HashSet<>()));
+                        for (Person p : pick) gone.add(p.sig());
+                        prefs.edit().putStringSet("gone", gone).apply();
+                        int n = 0;
+                        for (Person p : pick) { ContactStore.delete(getContentResolver(), p); n++; }
+                        return n + " اسم انحذف";
+                    }));
+        });
+        c.addView(del, full(46, 8));
+        count.run();
         return c;
     }
 
