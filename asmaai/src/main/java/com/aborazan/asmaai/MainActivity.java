@@ -577,7 +577,7 @@ public class MainActivity extends Activity {
     // ---------------------------------------------------------------- names alike at the start or end
 
     private void renderAffix(LinearLayout col, ArrayList<Group> groups) {
-        TextView explain = tv("أسماء تتشابه في أول كلمتين أو آخر كلمتين، مثل «محمد العتيبي» و«محمد العتيبي شغل». "
+        TextView explain = tv("أسماء تتشابه في أول كلمتين أو آخر كلمتين، مثل «محمد العتيبي» و«محمد العتيبي شغل»، أو اسم جروب ورقم مثل «تاجر 1» و«تاجر 2». "
                 + "ممكن يكونون ناس مختلفين، فحدد اللي تبي تحذفه، أو «حدد الكل» إذا المجموعة كلها ما تبيها.", 14, MUTED, false);
         explain.setPadding(dp(6), dp(6), dp(6), dp(6));
         col.addView(explain);

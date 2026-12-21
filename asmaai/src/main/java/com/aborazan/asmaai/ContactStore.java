@@ -283,16 +283,21 @@ final class ContactStore {
 
     /**
      * Names alike at the start or the end: the same first two words ("محمد العتيبي", "محمد العتيبي شغل") or the same
-     * last two ("أبو فهد العنزي", "فهد العنزي"). Not proof of one person, so nothing is suggested: the person picks.
+     * last two ("أبو فهد العنزي", "فهد العنزي"). Numbers don't count, so names built from a group's name and a counter
+     * ("تاجر 1", "تاجر 2") come together even when that name is a single word. Not proof of one person, so nothing is suggested: the person picks.
      * Groups where every name is the same are left to byName.
      */
     static ArrayList<Group> byAffix(List<Person> all, HashSet<String> ignored) {
         LinkedHashMap<String, Group> m = new LinkedHashMap<>();
         for (Person p : all) {
             if (p.norm.isEmpty() || p.noName() || p.appOnly()) continue;
-            String[] w = p.norm.split(" ");
-            if (w.length < 2) continue;
-            String[] keys = {"p:" + w[0] + " " + w[1], "q:" + w[w.length - 2] + " " + w[w.length - 1]};
+            String bare = noDigits(p.norm);
+            if (bare.isEmpty()) continue;
+            String[] w = bare.split(" ");
+            String[] keys;
+            if (w.length >= 2) keys = new String[]{"p:" + w[0] + " " + w[1], "q:" + w[w.length - 2] + " " + w[w.length - 1]};
+            else if (!bare.equals(p.norm)) keys = new String[]{"p:" + w[0]}; // one word and a counter
+            else continue;
             for (String k : keys) {
                 Group g = m.get(k);
                 if (g == null) { g = new Group(); g.key = k; m.put(k, g); }
@@ -310,7 +315,7 @@ final class ContactStore {
             Collections.sort(ids);
             if (!seen.add(ids.toString())) continue; // the same people under another key
             boolean start = g.key.startsWith("p:");
-            ArrayList<String> words = Text.words(g.people.get(0).name);
+            ArrayList<String> words = Text.words(noDigits(g.people.get(0).name));
             String shown = words.size() >= 2
                     ? (start ? words.get(0) + " " + words.get(1) : words.get(words.size() - 2) + " " + words.get(words.size() - 1))
                     : g.key.substring(2);
@@ -321,6 +326,8 @@ final class ContactStore {
         Collections.sort(out, (a, b) -> b.people.size() - a.people.size());
         return out;
     }
+
+    private static String noDigits(String s) { return s.replaceAll("\\p{N}+", " ").replaceAll("\\s+", " ").trim(); }
 
     /** Suggested original: most numbers, then the longest (most complete) name. */
     static int bestIndex(List<Person> ps) {
