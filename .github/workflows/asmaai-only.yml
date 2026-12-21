@@ -5,7 +5,7 @@ on:
     branches: [ asmaai-2.5 ]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -21,8 +21,9 @@ jobs:
           gradle-version: '8.9'
       - run: gradle :asmaai:assembleDebug --no-daemon
       - run: cp asmaai/build/outputs/apk/debug/asmaai-debug.apk Asmaai.apk
-      - uses: actions/upload-artifact@v4
-        with:
-          name: asmaai
-          path: Asmaai.apk
-          retention-days: 3
+      # The APK goes to its own branch, one commit, always the newest.
+      - run: |
+          mkdir /tmp/o && cp Asmaai.apk /tmp/o/ && cd /tmp/o
+          git init -q -b asmaai-out && git add Asmaai.apk
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "Asmaai.apk from $GITHUB_SHA"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" asmaai-out
