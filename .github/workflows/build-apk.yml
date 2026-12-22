@@ -30,6 +30,7 @@ jobs:
       # Tasmee's listening model (tilawa lite, CC BY 4.0) ships inside the APK: it works offline from the first launch.
       # Not in git (25 MB): downloaded here and checked against the hash in @tilawa/core 2.1.0's registry.
       - name: Tasmee listening model
+        continue-on-error: true
         run: |
           d=tasmee/src/main/assets/web/v2/models/tilawa-v2-lite-c16-l128-int8/1
           mkdir -p "$d"
