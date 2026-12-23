@@ -327,7 +327,7 @@ final class ContactStore {
         return out;
     }
 
-    private static String noDigits(String s) { return s.replaceAll("\\p{N}+", " ").replaceAll("\\s+", " ").trim(); }
+    static String noDigits(String s) { return s.replaceAll("\\p{N}+", " ").replaceAll("\\s+", " ").trim(); }
 
     /** Suggested original: most numbers, then the longest (most complete) name. */
     static int bestIndex(List<Person> ps) {
@@ -375,6 +375,9 @@ final class ContactStore {
 
     /** When set, changes touch only this account's copy; other accounts' copies are left untouched. */
     static String only = "";
+
+    /** Deletes the contact with every copy joined to it, whatever account is being viewed. */
+    static void deleteEverywhere(ContentResolver cr, Person p) { cr.delete(uriOf(p), null, null); }
 
     static void delete(ContentResolver cr, Person p) {
         if (only.isEmpty()) { cr.delete(uriOf(p), null, null); return; }

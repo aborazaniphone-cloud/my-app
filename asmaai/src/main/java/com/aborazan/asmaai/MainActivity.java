@@ -649,15 +649,18 @@ public class MainActivity extends Activity {
             if (pick.isEmpty()) return;
             StringBuilder names = new StringBuilder();
             for (Person p : pick) names.append("• ").append(p.shownName()).append('\n');
-            confirm("تحذف " + pick.size() + " اسم؟", "ينحذف:\n" + names + "\nتنحفظ نسخة احتياطية قبل الحذف.",
-                    () -> runChange(() -> {
-                        HashSet<String> gone = new HashSet<>(prefs.getStringSet("gone", new HashSet<>()));
-                        for (Person p : pick) gone.add(p.sig());
-                        prefs.edit().putStringSet("gone", gone).apply();
-                        int n = 0;
-                        for (Person p : pick) { ContactStore.delete(getContentResolver(), p); n++; }
-                        return n + " اسم انحذف";
-                    }));
+            ArrayList<Person> copies = copiesOf(pick);
+            String only = ContactStore.only;
+            AlertDialog.Builder q = new AlertDialog.Builder(this).setTitle("تحذف " + pick.size() + " اسم؟")
+                    .setMessage("موجودة في:\n" + sources(copies) + "\nينحذف:\n" + names + "\nتنحفظ نسخة احتياطية قبل الحذف.")
+                    .setPositiveButton(only.isEmpty() ? "احذف" : "من كل الحسابات", (x, w) -> removeEverywhere(copies))
+                    .setNegativeButton("إلغاء", null);
+            if (!only.isEmpty()) q.setNeutralButton("من " + only + " بس", (x, w) -> runChange(() -> {
+                rememberGone(pick);
+                for (Person p : pick) ContactStore.delete(getContentResolver(), p);
+                return pick.size() + " اسم انحذف من " + only;
+            }));
+            q.show();
         });
         c.addView(del, 2, full(46, 8));
         count.run();
@@ -680,7 +683,7 @@ public class MainActivity extends Activity {
         ArrayList<Person> out = new ArrayList<>();
         if (gone.isEmpty()) return out;
         HashMap<String, ArrayList<Person>> bySig = new HashMap<>();
-        for (Person p : all) {
+        for (Person p : full) {
             String sg = p.sig();
             if (gone.contains(sg)) bySig.computeIfAbsent(sg, k -> new ArrayList<>()).add(p);
         }
@@ -696,7 +699,7 @@ public class MainActivity extends Activity {
     private View returnedCard(ArrayList<Person> back) {
         LinearLayout c = card();
         c.setBackground(round(0xFFFBE9E4, 16));
-        c.addView(tv("🔁 " + back.size() + " اسم حذفته ورجع!", 17, RED, true));
+        c.addView(tv("🔁 " + back.size() + " نسخة باقية من أسماء حذفتها", 17, RED, true));
         HashMap<String, Integer> src = new HashMap<>();
         int appOnly = 0;
         for (Person p : back) {
@@ -705,7 +708,7 @@ public class MainActivity extends Activity {
         }
         ArrayList<Map.Entry<String, Integer>> l = new ArrayList<>(src.entrySet());
         l.sort((x, y) -> y.getValue() - x.getValue());
-        StringBuilder sb = new StringBuilder("رجع من:\n");
+        StringBuilder sb = new StringBuilder("موجودة في:\n");
         for (Map.Entry<String, Integer> e : l) sb.append("• ").append(e.getKey()).append(": ").append(e.getValue()).append('\n');
         if (appOnly > 0)
             sb.append("\n").append(appOnly).append(" منها موجودة بس داخل تطبيق (واتساب/تيليقرام…). "
@@ -715,11 +718,77 @@ public class MainActivity extends Activity {
         for (int i = 0; i < back.size() && i < 8; i++)
             names.append("• ").append(back.get(i).shownName()).append("  ").append(back.get(i).accountsText()).append('\n');
         c.addView(tv(names.toString(), 13, MUTED, false));
-        c.addView(button("صوّر هذي البطاقة وأرسلها لي، وبعدها امسح السجل", PALE, INK, v -> {
+        c.addView(button("🗑️ راجعها واحذفها", RED, WHITE, v -> pickReturned(back)), full(46, 6));
+        c.addView(button("خلّها، وامسح السجل", PALE, INK, v -> {
             prefs.edit().remove("gone").remove("kept").apply();
             render();
         }), full(46, 6));
         return c;
+    }
+
+    /** What is left of deleted names, gathered by name without its number («سحر الشرق» × 202). Nothing is ticked for you. */
+    private void pickReturned(ArrayList<Person> back) {
+        LinkedHashMap<String, ArrayList<Person>> m = new LinkedHashMap<>();
+        for (Person p : back) {
+            String k = ContactStore.noDigits(p.norm);
+            m.computeIfAbsent(k.isEmpty() ? p.norm : k, x -> new ArrayList<>()).add(p);
+        }
+        ArrayList<ArrayList<Person>> gs = new ArrayList<>(m.values());
+        gs.sort((x, y) -> y.size() - x.size());
+        CharSequence[] items = new CharSequence[gs.size()];
+        boolean[] on = new boolean[gs.size()];
+        for (int i = 0; i < items.length; i++) {
+            ArrayList<Person> g = gs.get(i);
+            items[i] = g.get(0).shownName() + (g.size() > 1 ? "\n" + g.size() + " نسخة" : "");
+        }
+        AlertDialog d = new AlertDialog.Builder(this).setTitle("حدد اللي تبي تحذفه")
+                .setMultiChoiceItems(items, on, (x, w, c) -> on[w] = c)
+                .setPositiveButton("التالي", (x, w) -> {
+                    ArrayList<Person> pick = new ArrayList<>();
+                    for (int i = 0; i < on.length; i++) if (on[i]) pick.addAll(gs.get(i));
+                    if (pick.isEmpty()) { toast("ما حددت شي"); return; }
+                    confirm("تحذف " + pick.size() + " نسخة؟", "ينحذف من كل الحسابات:\n" + sources(pick)
+                            + "\nتنحفظ نسخة احتياطية قبل الحذف.", () -> removeEverywhere(pick));
+                })
+                .setNeutralButton("حدد الكل", null)
+                .setNegativeButton("إلغاء", null).create();
+        d.show();
+        d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+            boolean any = false;
+            for (boolean x : on) if (!x) { any = true; break; }
+            for (int i = 0; i < on.length; i++) { on[i] = any; d.getListView().setItemChecked(i, any); }
+        });
+    }
+
+    private String sources(List<Person> ps) {
+        LinkedHashMap<String, Integer> src = new LinkedHashMap<>();
+        for (Person p : ps) for (String a : p.accounts) src.merge(a, 1, Integer::sum);
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, Integer> e : src.entrySet()) sb.append("• ").append(e.getKey()).append(": ").append(e.getValue()).append('\n');
+        return sb.toString();
+    }
+
+    private void removeEverywhere(List<Person> pick) {
+        runChange(() -> {
+            rememberGone(pick);
+            for (Person p : pick) ContactStore.deleteEverywhere(getContentResolver(), p);
+            return pick.size() + " نسخة انحذفت";
+        });
+    }
+
+    private void rememberGone(List<Person> pick) {
+        HashSet<String> gone = new HashSet<>(prefs.getStringSet("gone", new HashSet<>()));
+        for (Person p : pick) gone.add(p.sig());
+        prefs.edit().putStringSet("gone", gone).apply();
+    }
+
+    /** Every contact with the same name and numbers as the picked ones, in any account or app. */
+    private ArrayList<Person> copiesOf(List<Person> pick) {
+        HashSet<String> sigs = new HashSet<>();
+        for (Person p : pick) sigs.add(p.sig());
+        ArrayList<Person> out = new ArrayList<>();
+        for (Person p : full) if (sigs.contains(p.sig())) out.add(p);
+        return out;
     }
 
     private interface Change { String run() throws Exception; }
