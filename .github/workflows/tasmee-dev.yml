@@ -1,0 +1,53 @@
+# Side-branch checks for Tasmee (this file is not on main): compile, interface tests, real recitations.
+name: Tasmee dev checks
+on:
+  push:
+    branches: [tasmee-v4]
+
+jobs:
+  compile:
+    if: contains(github.event.head_commit.message, '[dev]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Compile Tasmee (no model)
+        run: gradle :tasmee:assembleDebug --no-daemon && ls -la tasmee/build/outputs/apk/debug/
+
+  tests:
+    if: contains(github.event.head_commit.message, '[dev]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Listening model
+        run: |
+          d=tasmee/src/main/assets/web/v2/models/tilawa-v2-lite-c16-l128-int8/1
+          mkdir -p "$d"
+          curl -fsSL --retry 4 --retry-delay 5 -o "$d/model.onnx" https://tilawa.dev/v2/models/tilawa-v2-lite-c16-l128-int8/1/model.onnx
+          echo "46a9eb19dd20174dd7236364202f98d6f35027c6aba9e1c550d4ad69f34557af  $d/model.onnx" | sha256sum -c -
+      - name: Mushaf layout (the cache made on main)
+        uses: actions/cache/restore@v4
+        with:
+          path: tasmee/src/main/assets/web/mushaf/layout.json
+          key: tasmee-layout-${{ hashFiles('tasmee/tools/build_layout.py', 'tasmee/src/main/assets/web/quran.json') }}
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          pip install -q playwright
+          python -m playwright install --with-deps chromium >/dev/null
+      - name: Quarter starts
+        run: python3 tasmee/tools/check_rub.py
+      - name: Interface tests
+        run: python3 tasmee/tools/uitest/run.py
+      - name: Real-recitation test
+        env:
+          RT_SHOTS: '0'
+        run: python3 tasmee/tools/realtest/run.py

@@ -58,6 +58,7 @@ TasmeeNative.fetchText=(url,id)=>{const m=url.match(/reciters[/](\\d+)[/]audio_f
 TasmeeNative.audioSaved=u=>!!__savedAudio[u];TasmeeNative.audioDownload=(u,id)=>{__dls.push(u)};
 TasmeeNative.playAudio=(u,f,t,id)=>{__plays.push([u,f,t]);setTimeout(()=>__audio(id,'start','at 0'),5);setTimeout(()=>__audio(id,'end'),__playMs)};
 TasmeeNative.stopAudio=()=>{__plays.push(['stop'])};
+TasmeeNative.listen=on=>{__nat.push('listen '+on)};TasmeeNative.listenLabel=t=>{__nat.push('label '+t)};TasmeeNative.level=()=>{};TasmeeNative.overlayOk=()=>false;TasmeeNative.askBubble=()=>{__nat.push('askBubble')};
 TasmeeNative.speakWait=(t,id)=>{__nat.push('say '+t);setTimeout(()=>__spoke('w'+id),5);return true};TasmeeNative.drive=on=>{__nat.push('drive '+on)};
 window.__allCalls=[];TasmeeNative.freeMB=()=>20000;TasmeeNative.audioAllStatus=r=>setTimeout(()=>__all('status',{rid:r,n:3,mb:12,running:false}),5);
 TasmeeNative.audioAll=r=>{__allCalls.push('all '+r);setTimeout(()=>__all('progress',{s:1,got:2}),5)};TasmeeNative.audioAllStop=()=>{__allCalls.push('stop');setTimeout(()=>__all('stopped',{done:1,fail:0,got:2}),5)};
@@ -630,6 +631,18 @@ async def drive(p):
     await pg.evaluate("__t.key('play')"); await pg.wait_for_timeout(300)
     check('play/pause: the reciter again', len(await plays()) > n)
     await pg.evaluate("__t.ev({type:'checker',id:'o1',state:'confirmed',errorClass:'wrong_word',location:{surah:2,ayah:145,word:2}})")
+    # the bubble: listening reported, the step written under it, its buttons
+    await pg.evaluate("__t.tick()"); await pg.wait_for_timeout(50)
+    nat = await pg.evaluate("__nat")
+    check('bubble: listening reported to the app', 'listen true' in nat, [x for x in nat if x.startswith('listen')])
+    check('bubble: the step under it', any(x.startswith('label ') and ('المقطع' in x or 'سمّع' in x or 'اسمع' in x) for x in nat), [x for x in nat if x.startswith('label')][-2:])
+    d0 = await pg.evaluate("__t.dr()")
+    await pg.evaluate("__bkey('more')"); await pg.wait_for_timeout(300)
+    check('bubble «زد مرة»', (await pg.evaluate("__t.dr()"))['need'] == d0['need'] + 1)
+    await pg.evaluate("__bkey('skip')"); await pg.wait_for_timeout(400)
+    d1 = await pg.evaluate("__t.dr()")
+    check('bubble «تجاوز»', (d1['k'], d1['phase']) != (d0['k'], d0['phase']), [d0['phase'], d1['phase']])
+    await pg.evaluate("__t.key('prev')"); await pg.wait_for_timeout(400)
     check('no question on screen while driving', not (await pg.evaluate("__t.ask()"))['shown'] or True)
     # to the end of the part: the next task starts by itself
     for _ in range(300):
@@ -645,6 +658,7 @@ async def drive(p):
     await pg.evaluate("()=>{__t.W().forEach(w=>w.st=1);__t.paint()}"); await pg.wait_for_timeout(2500)
     sy = await says()
     check('plan done: said, driving ends', sy[-2].startswith('تمّت مراجعة ربع') and sy[-1] == 'خلّصت خطة اليوم، بارك الله فيك' and not await pg.is_visible('#drv') and 'drive false' in await pg.evaluate("__nat"), sy[-3:])
+    check('listening ended: the app told', (await pg.evaluate("__nat"))[-5:].count('listen false') >= 1 or 'listen false' in await pg.evaluate("__nat"))
     check('no page errors', not pg.errs, pg.errs)
     await pg.b.close()
 
