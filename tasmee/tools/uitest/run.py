@@ -10,6 +10,8 @@ puts it in the listening state, and the engine's events are fed by hand, so ever
   tools  plan, linking drill, summaries, similar verses and their quiz, backup, typing mode.
   drive  «أنا أسوق»: one tap, then by voice: listen and repeat ×5, recite, link, the next chunk and task on their own;
          silence (two words, then the chunk), the car's buttons, the end of the day's plan.
+  learn  «قراءتي»: fast reading lets unsure mistakes pass and keeps 3-word gaps grey, careful reading does not;
+         learning from «كنت صح», from reading on after a flag, and from the calibration session.
   rub    the quarter-hizb plan: setup after juz 1, today's part, the memorizing drill (before, listen, look ×5, recite,
          link), the next day, too many mistakes before the new, the whole quarter, its spaced returns.
   qari   the reciter answers a mistake: the word before and the right word, cut by the word timings; a jump,
@@ -58,6 +60,7 @@ TasmeeNative.fetchText=(url,id)=>{const m=url.match(/reciters[/](\\d+)[/]audio_f
 TasmeeNative.audioSaved=u=>!!__savedAudio[u];TasmeeNative.audioDownload=(u,id)=>{__dls.push(u)};
 TasmeeNative.playAudio=(u,f,t,id)=>{__plays.push([u,f,t]);setTimeout(()=>__audio(id,'start','at 0'),5);setTimeout(()=>__audio(id,'end'),__playMs)};
 TasmeeNative.stopAudio=()=>{__plays.push(['stop'])};
+TasmeeNative.listen=on=>{__nat.push('listen '+on)};TasmeeNative.listenLabel=t=>{__nat.push('label '+t)};TasmeeNative.level=()=>{};TasmeeNative.overlayOk=()=>false;TasmeeNative.askBubble=()=>{__nat.push('askBubble')};
 TasmeeNative.speakWait=(t,id)=>{__nat.push('say '+t);setTimeout(()=>__spoke('w'+id),5);return true};TasmeeNative.drive=on=>{__nat.push('drive '+on)};
 window.__allCalls=[];TasmeeNative.freeMB=()=>20000;TasmeeNative.audioAllStatus=r=>setTimeout(()=>__all('status',{rid:r,n:3,mb:12,running:false}),5);
 TasmeeNative.audioAll=r=>{__allCalls.push('all '+r);setTimeout(()=>__all('progress',{s:1,got:2}),5)};TasmeeNative.audioAllStop=()=>{__allCalls.push('stop');setTimeout(()=>__all('stopped',{done:1,fail:0,got:2}),5)};
@@ -331,6 +334,8 @@ async def qari(p):
 
     async def session(sel=None, saved=True, rec=None):
         pg = await page(p, dict(sel or base, **({'rec': rec} if rec else {})), extra=QNATIVE)
+        # the simulated words come all at once: that would read as fast reading
+        await pg.evaluate("localStorage.setItem('tsm-learn',JSON.stringify({mode:'tartil'}))"); await reload(pg)
         if saved: await pg.evaluate("u=>{__savedAudio[u]=true}", U)
         await pg.evaluate("__t.enterRead()"); await pg.evaluate("__t.fake(false,false)"); await pg.wait_for_timeout(150)
         return pg
@@ -570,6 +575,76 @@ async def rub(p):
     await pg.b.close()
 
 
+async def learn(p):
+    print('== learn')
+    base = {'t': 'sura', 's': 2, 'a1': 1, 'a2': 20, 'p1': 1, 'p2': 1, 'j': 30, 'm': 'hide', 'cue': False, 'prev': True, 'view': 'text', 'err': 'letter'}
+    async def go(mode, learnx=None):
+        pg = await page(p, base)
+        await pg.evaluate("x=>{localStorage.setItem('tsm-learn',JSON.stringify(x))}", dict({'mode': mode}, **(learnx or {})))
+        await reload(pg)
+        await pg.evaluate("__t.enterRead()"); await pg.evaluate("__t.fake(false,false)"); await pg.wait_for_timeout(100)
+        return pg
+    ev = lambda pg, a, w, c, ident: pg.evaluate("([a,w,c,id])=>__t.ev({type:'checker',id,state:'confirmed',errorClass:'wrong_word',timeMs:0,location:{surah:2,ayah:a,word:w},confidence:c})", [a, w, c, ident])
+    # careful: an unsure mistake still counts
+    pg = await go('tartil')
+    await pg.evaluate("readAll(1,2);for(let w=1;w<=4;w++)pos(3,w,3,1)")
+    await ev(pg, 3, 2, .6, 'a'); await pg.wait_for_timeout(50)
+    check('مرتّل: an unsure mistake counts', await pg.evaluate("st(3,2)") == 'hidden+letter', await pg.evaluate("st(3,2)"))
+    await pg.b.close()
+    # fast: an unsure one passes, a sure one counts; a 3-word gap stays grey
+    pg = await go('fast')
+    await pg.evaluate("readAll(1,2);for(let w=1;w<=4;w++)pos(3,w,3,1)")
+    await ev(pg, 3, 2, .6, 'a'); await pg.wait_for_timeout(50)
+    check('سريع: an unsure mistake passes', await pg.evaluate("st(3,2)") == 'ok' and any('let pass' in x for x in await pg.evaluate("__t.log()")), await pg.evaluate("st(3,2)"))
+    await ev(pg, 3, 3, .95, 'b'); await pg.wait_for_timeout(50)
+    check('سريع: a sure mistake counts', await pg.evaluate("st(3,3)") == 'hidden+letter', await pg.evaluate("st(3,3)"))
+    await pg.b.close()
+    pg = await go('fast')
+    await pg.evaluate("readAll(1,4);pos(5,1,5,1);pos(5,5,5,5);pos(5,6,5,5)"); await pg.wait_for_timeout(50)
+    check('سريع: 3 words missed stay grey, no stop', await pg.evaluate("[st(5,2),st(5,3),st(5,4)]") == ['grey'] * 3 and not (await pg.evaluate("__t.ask()"))['shown'], await pg.evaluate("[st(5,2),st(5,3),st(5,4),__t.ask()]"))
+    # learning: tap a red word, read on after a flag, then words learned twice pass even when sure
+    await pg.evaluate("()=>{const W=__t.W(),i=W.findIndex(w=>w.a===3&&w.wi===2);W[i].st=3;__t.paint()}")
+    await pg.click('#mus .w[data-i="%d"]' % await pg.evaluate("__t.W().findIndex(w=>w.a===3&&w.wi===2)"))
+    check('«كنت صح» learned', (await pg.evaluate("__t.learn().fa"))['2:3:2'] == 1, await pg.evaluate("__t.learn().fa"))
+    await pg.b.close()
+    pg = await go('fast', {'fa': {'2:3:1': 2}})
+    await pg.evaluate("readAll(1,2);for(let w=1;w<=4;w++)pos(3,w,3,1)")
+    await ev(pg, 3, 2, .99, 'a'); await pg.wait_for_timeout(50)
+    check('wrong for you twice before: passes', await pg.evaluate("st(3,2)") == 'ok', await pg.evaluate("st(3,2)"))
+    await pg.b.close()
+    pg = await go('tartil')
+    await pg.evaluate("readAll(1,2);for(let w=1;w<=3;w++)pos(3,w,3,1)")
+    await ev(pg, 3, 3, .9, 'a'); await pg.wait_for_timeout(50)
+    await pg.evaluate("()=>{const W=__t.W(),i=W.findIndex(w=>w.a===3&&w.wi===2);W[i].st=1}")
+    await pg.evaluate("for(let w=4;w<=9;w++)pos(3,w,3,4)"); await pg.wait_for_timeout(50)
+    check('read on 5 words after a flag: learned', (await pg.evaluate("__t.learn().fa")).get('2:3:2') == 1, await pg.evaluate("__t.learn().fa"))
+    # auto: fast pace detected
+    await pg.evaluate("()=>{__t.learn().mode='auto'}")
+    await pg.evaluate("for(let a=4;a<=6;a++)for(let w=1;w<=NW(2,a);w++)pos(a,w,a,1)")
+    check('auto: fast reading noticed', await pg.evaluate("__t.fast()") and 'سريعة' in await pg.evaluate("__t.live()"), [await pg.evaluate("__t.pace()"), await pg.evaluate("__t.live()")])
+    await pg.b.close()
+    # the calibration session: twice the same page, its flags learned, the pace kept
+    pg = await page(p, base); await reload(pg)
+    await pg.evaluate("__t.enterRead()"); await pg.wait_for_timeout(100)
+    await pg.click('#fSet'); await pg.wait_for_timeout(100)
+    check('«قراءتي» in settings', await pg.is_visible('#rmode') and await pg.is_visible('#rcal'))
+    await pg.evaluate("window.__fakeMic=true"); await pg.click('#rcal'); await pg.wait_for_timeout(400)
+    c = await pg.evaluate("__t.cal()")
+    check('calibration: round 1 of a page', c and c['round'] == 1 and (await pg.evaluate("__t.sel()"))['t'] == 'page', c)
+    pg_p = c['p']
+    await pg.evaluate("()=>{const W=__t.W();for(let k=0;k<W.length;k++){__t.ev({type:'position',state:'locked',observed:[{word:{surah:W[k].s,ayah:W[k].a,word:W[k].wi+1},span:{start:{surah:W[0].s,ayah:W[0].a,word:1}}}]})}}")
+    await pg.wait_for_timeout(300)
+    c = await pg.evaluate("__t.cal()")
+    check('calibration: round 2', c and c['round'] == 2, c)
+    await pg.evaluate("()=>{const W=__t.W();for(let k=0;k<5;k++)__t.ev({type:'position',state:'locked',observed:[{word:{surah:W[k].s,ayah:W[k].a,word:W[k].wi+1},span:{start:{surah:W[0].s,ayah:W[0].a,word:1}}}]})}")
+    await pg.evaluate("()=>{const W=__t.W();__t.ev({type:'checker',id:'k1',state:'confirmed',errorClass:'wrong_word',location:{surah:W[3].s,ayah:W[3].a,word:W[3].wi+1},confidence:.7})}")
+    await pg.evaluate("()=>{const W=__t.W();W.forEach(w=>w.st=w.st||1);__t.paint()}"); await pg.wait_for_timeout(400)
+    L = await pg.evaluate("__t.learn()")
+    check('calibration done: result shown, learned', await pg.evaluate("__t.cal()") is None and 'قراءتي' in await pg.text_content('#shT') and len(L['fa']) >= 1 and L['conf'] >= .75, [L, await pg.text_content('#shT')])
+    check('no page errors', not pg.errs, pg.errs)
+    await pg.b.close()
+
+
 async def drive(p):
     print('== drive')
     P = {'unit': 'rub', 'dir': 'fwd', 'rub': 9, 'part': 0, 'D': 4, 'reps': 5, 'rev': 5, 'newN': 1, 'm0': 0, 'm1': 147, 'from': 1, 'to': 21, 'log': {}, 'hist': [], 'rubs': [], 'cursor': 0}
@@ -630,6 +705,18 @@ async def drive(p):
     await pg.evaluate("__t.key('play')"); await pg.wait_for_timeout(300)
     check('play/pause: the reciter again', len(await plays()) > n)
     await pg.evaluate("__t.ev({type:'checker',id:'o1',state:'confirmed',errorClass:'wrong_word',location:{surah:2,ayah:145,word:2}})")
+    # the bubble: listening reported, the step written under it, its buttons
+    await pg.evaluate("__t.tick()"); await pg.wait_for_timeout(50)
+    nat = await pg.evaluate("__nat")
+    check('bubble: listening reported to the app', 'listen true' in nat, [x for x in nat if x.startswith('listen')])
+    check('bubble: the step under it', any(x.startswith('label ') and ('المقطع' in x or 'سمّع' in x or 'اسمع' in x) for x in nat), [x for x in nat if x.startswith('label')][-2:])
+    d0 = await pg.evaluate("__t.dr()")
+    await pg.evaluate("__bkey('more')"); await pg.wait_for_timeout(300)
+    check('bubble «زد مرة»', (await pg.evaluate("__t.dr()"))['need'] == d0['need'] + 1)
+    await pg.evaluate("__bkey('skip')"); await pg.wait_for_timeout(400)
+    d1 = await pg.evaluate("__t.dr()")
+    check('bubble «تجاوز»', (d1['k'], d1['phase']) != (d0['k'], d0['phase']), [d0['phase'], d1['phase']])
+    await pg.evaluate("__t.key('prev')"); await pg.wait_for_timeout(400)
     check('no question on screen while driving', not (await pg.evaluate("__t.ask()"))['shown'] or True)
     # to the end of the part: the next task starts by itself
     for _ in range(300):
@@ -645,6 +732,7 @@ async def drive(p):
     await pg.evaluate("()=>{__t.W().forEach(w=>w.st=1);__t.paint()}"); await pg.wait_for_timeout(2500)
     sy = await says()
     check('plan done: said, driving ends', sy[-2].startswith('تمّت مراجعة ربع') and sy[-1] == 'خلّصت خطة اليوم، بارك الله فيك' and not await pg.is_visible('#drv') and 'drive false' in await pg.evaluate("__nat"), sy[-3:])
+    check('listening ended: the app told', (await pg.evaluate("__nat"))[-5:].count('listen false') >= 1 or 'listen false' in await pg.evaluate("__nat"))
     check('no page errors', not pg.errs, pg.errs)
     await pg.b.close()
 
@@ -652,7 +740,7 @@ async def drive(p):
 async def main():
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), functools.partial(H, directory=ROOT))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    want = sys.argv[1:] or ["flow", "rules", "tools", "rub", "drive", "qari"]
+    want = sys.argv[1:] or ["flow", "rules", "tools", "learn", "rub", "drive", "qari"]
     async with async_playwright() as p:
         if "flow" in want:
             await flow(p, "text")
@@ -661,6 +749,7 @@ async def main():
         if "rules" in want: await rules(p)
         if "tools" in want: await tools(p)
         if "rub" in want: await rub(p)
+        if "learn" in want: await learn(p)
         if "drive" in want: await drive(p)
         if "qari" in want: await qari(p)
     print("ALL OK" if OK else "SOME FAILED")

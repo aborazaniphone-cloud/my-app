@@ -347,6 +347,9 @@ body[data-seek=found] .h-title{font-family:Hafs,serif;font-size:30px;font-weight
       </div>
       <div class="opts col" id="appopts" hidden>
         <label>عند الخطأ <select id="onerr" class="rsel"><option value="qari">القارئ يرد عليك</option><option value="letter">اسم أول حرف بصوت الجوال</option><option value="off">بدون صوت</option></select></label>
+        <label>قراءتي <select id="rmode" class="rsel"><option value="auto">يعرف سرعتي لحاله</option><option value="tartil">مرتّل (دقيق)</option><option value="fast">سريع (مراجعة)</option></select></label>
+        <p class="note" id="rstat"></p>
+        <div class="row"><button id="rcal">جلسة تعرّف (٣ دقائق)</button><button id="rreset">ابدأ التعلّم من جديد</button></div>
         <label>إذا سكتّ <select id="onsil" class="rsel"><option value="qari">القارئ يكمّل لي</option><option value="off">لا شي</option></select></label>
       </div>
     </div>
@@ -361,6 +364,8 @@ body[data-seek=found] .h-title{font-family:Hafs,serif;font-size:30px;font-weight
     </div>
     <div class="sp" data-sp="data" hidden>
       <div class="opts col">
+        <label id="bubRow" hidden>إذا طلعت من التطبيق <select id="bub" class="rsel"><option value="on">يكمل يسمعك بفقاعة</option><option value="off">يوقف</option></select></label>
+        <p class="note" id="bubNote" hidden></p><button id="bubAsk" hidden>فعّل الفقاعة</button>
         <label>المظهر <select id="theme" class="rsel"><option value="">حسب الجوال</option><option value="light">فاتح</option><option value="dark">داكن</option></select></label>
         <button id="upd" hidden>تحديث التطبيق</button>
         <button id="fBak" hidden>نسخة احتياطية</button>
@@ -515,7 +520,7 @@ function paint(){
   const fin=tot&&shown===tot;
   $('done').className='fin'+(fin?' on':'');
   if(fin&&tMic&&!DR&&!finishing){finishing=true;tStop().then(()=>{finishing=false;finishTake()})}
-  if(fin){planDone();const p=Math.round((tot-e-hn-un)/tot*100);$('done').innerHTML=`<strong>أتممت التسميع — ${AR(p)}٪ دون خطأ أو تلقين</strong>${e||hn||un?'الحمراء أخطاء، والذهبية تلقين، والرمادية لم يلتقطها الميكروفون (المسها إن كانت خطأً منك).':'بارك الله في حفظك.'}`}
+  if(fin){planDone();if(CAL)setTimeout(calDone,0);const p=Math.round((tot-e-hn-un)/tot*100);$('done').innerHTML=`<strong>أتممت التسميع — ${AR(p)}٪ دون خطأ أو تلقين</strong>${e||hn||un?'الحمراء أخطاء، والذهبية تلقين، والرمادية لم يلتقطها الميكروفون (المسها إن كانت خطأً منك).':'بارك الله في حفظك.'}`}
   saveProg();
   if(c>=0&&c!==lastCur&&view==='read'){lastCur=c;W[c].el.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
 }
@@ -537,7 +542,7 @@ $('mus').addEventListener('click',e=>{
   const el=e.target.closest('.w');if(!el||sel.m==='type')return;const i=+el.dataset.i,w=W[i];
   if(w.st===0)mark(i,2);
   else if(w.st===4)mark(i,3);
-  else if(w.st===3){hist.push([[i,3]]);w.st=1;unlogErr(w);paint()}
+  else if(w.st===3){hist.push([[i,3]]);w.st=1;unlogErr(w);falseAlarm(w,'tapped «كنت صح»');paint()}
 });
 document.addEventListener('keydown',e=>{
   if(sel.m==='type'||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
@@ -660,7 +665,7 @@ function engineLoad(quiet){
 }
 /* any: «اقرأ من أي موضع» — جلسة حرة يبحث فيها المحرك في المصحف كله، وأول موضع يثبت عليه يُفتح */
 async function tStart(opt){
-  if(window.__fakeMic&&location.search.includes('test')){if(!tMic){tMic={stop:async()=>{}};listening=true;freeSes=false;newTake();micUi()}return} // للاختبار فقط
+  if(window.__fakeMic&&location.search.includes('test')){if(!tMic){tMic={stop:async()=>{}};listening=true;freeSes=false;newTake();micUi();bubble(true)}return} // للاختبار فقط
   // follow: المقطع فُتح بـ«اقرأ من أي موضع»، فزر «سمّع بصوتك» يكمل قراءة حرة مفتوحة (تتبع القارئ وتضيف الصفحات)
   let any=!!(opt&&opt.any);const follow=!any&&!!sel.any&&sel.t==='page';
   if(tBusy||tMic||(!any&&!W.length))return;
@@ -709,7 +714,7 @@ async function tStart(opt){
     fail(e&&e.reason==='denied'?'لم يُسمح باستخدام الميكروفون. اسمح له من إعدادات التطبيق.':'تعذّر فتح الميكروفون ('+String(e&&(e.reason||e.name||''))+': '+String(e&&e.message||e).slice(0,100)+')');return;
   }
   if(gen!==tGen){mic.stop().catch(()=>{});EWL.delete(off);if(EW)EW.postMessage({t:'abort',sid});return}
-  tMic=mic;tBusy=false;listening=true;LS.set('tsm-voice',1);LS.set('tsm-warm',0);micUi();keepAwake(true);
+  tMic=mic;tBusy=false;listening=true;LS.set('tsm-voice',1);LS.set('tsm-warm',0);micUi();keepAwake(true);bubble(true);
   if(any){
     ANY.phase='seek';seekUi('seek');
     if(view==='home')layerOpen('seek');else say('أسمعك… اقرأ وأنا أحدد موضعك');
@@ -726,7 +731,7 @@ function engineDied(){
 }
 async function tStop(){
   qariHush();
-  const m=tMic,sid=tSid;tGen++;tMic=null;listening=false;tBusy=false;muted=false;ANY=null;OUT=null;clearTimeout(seekT);clearTimeout(seekT2);seekUi(false);hideAsk('out');micUi();keepAwake(false);
+  const m=tMic,sid=tSid;tGen++;tMic=null;listening=false;tBusy=false;muted=false;ANY=null;OUT=null;clearTimeout(seekT);clearTimeout(seekT2);seekUi(false);hideAsk('out');micUi();keepAwake(false);bubble(false);
   if(m){try{await m.stop()}catch(e){}}
   if(EW&&sid){const done=ewWait(['ended','crash'],sid,3500).catch(()=>{if(EW)EW.postMessage({t:'abort',sid})});EW.postMessage({t:'end',sid});await done}
   if(tOff){EWL.delete(tOff);tOff=null}
@@ -885,6 +890,34 @@ function rollback(i){
    - كلمات يتراجع عنها المحرك (withdrawn) تُخفى ثانية.
    - كلمة يرى المحرك أنها نقصت وتجاوزها القارئ (due) تظهر رمادية فورًا، وترجع إن تبيّن أنه قرأها. */
 const SKIP_OK=2,SETTLED=6;
+/* ===== «قراءتي» (٤٫٥): يتعلّم سرعتك والكلمات اللي يخطّئك فيها وأنت صح =====
+   سريعة (حدر): ما يحسب الكلمة غلط إلا إذا المحرك متأكد (ثقته فوق حدّك) وما سبق خطّأك فيها وأنت صح مرتين،
+   ونقص ٣ كلمات يبقى رمادي. الحفظ الجديد يبقى دقيق دايمًا. يتعلّم من: جلسة التعرّف، ولمسك الكلمة الحمرا (كنت صح)،
+   وكلمة خطّأك فيها ثم كمّلت بعدها ٥ كلمات بلا ما تعيدها. */
+let LRN=Object.assign({mode:'auto',fa:{},fastAt:2.6,conf:.85,pace:0,wk:{}},LS.get('tsm-learn',{}));
+const saveL=()=>LS.set('tsm-learn',LRN);
+let PACE=[],fastSaid=false,suspect=null,CAL=null;
+const wkey=w=>w.s+':'+w.a+':'+w.wi;
+const weekKey=()=>{const d=new Date();d.setDate(d.getDate()-d.getDay());return d.toISOString().slice(0,10)};
+function paceNow(){const n=Date.now();PACE=PACE.filter(x=>n-x[0]<20000);if(PACE.length<8)return 0;const a=PACE[0],b=PACE[PACE.length-1];return b[0]>a[0]?(b[1]-a[1])*1000/(b[0]-a[0]):0}
+function fastNow(){
+  if(CAL)return false;
+  if(DR&&DR.phase!=='prev')return false; // الحفظ الجديد: دقيق
+  if(LRN.mode==='fast')return true;if(LRN.mode==='tartil')return false;
+  const f=paceNow()>=LRN.fastAt;
+  if(f&&!fastSaid){fastSaid=true;logE('reading fast: '+paceNow().toFixed(1)+' words/s');if(DRIVE)announce('قراءتك سريعة، صرت أتسامح معك');else say('قراءتك سريعة: صار يتسامح معك في الشك')}
+  return f;
+}
+const gapOK=()=>fastNow()?3:SKIP_OK;
+// خطّأك وأنت صح
+function falseAlarm(w,why){const k=wkey(w);LRN.fa[k]=(LRN.fa[k]||0)+1;const wk=weekKey();LRN.wk={[wk]:(LRN.wk[wk]||0)+1};saveL();logE('learned: '+why+' at '+wref(w))}
+function letPass(e,i){
+  if(!fastNow())return false;
+  const w=W[i],k=wkey(w);
+  if((LRN.fa[k]||0)>=2){logE('fast: let pass (wrong for you before) '+wref(w));return true}
+  if(e.confidence!=null&&e.confidence<LRN.conf){logE('fast: let pass (engine unsure '+(+e.confidence).toFixed(2)+') '+wref(w));return true}
+  return false;
+}
 let run=0,cand=null,lastOrigin='',TAKE=new Set(),owed=new Map(),askedStart=false,heldHi=-1,lastPos='',freeSes=false,lastRevealAt=0,tGen=0;
 function newTake(){TK={t0:Date.now(),snap:W.map(w=>w.st+(w.sk?'s':'')),label:passageLabel()};tErr.clear();owed.clear();TAKE=new Set();skipAt=-1;heldHi=-1;run=0;cand=null;lastOrigin='';askedStart=false;lagWarned=false;quietUntil=0;muted=false;OUT=null;lastRevealAt=Date.now();hideAsk('here');hideAsk('out')}
 const wref=w=>w.s+':'+w.a+':'+(w.wi+1);
@@ -912,13 +945,15 @@ function onPos(e){
   const c=cur();if(c<0)return;
   if(skipAt>=0){
     // موقوف: يكمل حين يرجع القارئ إلى موضع التوقف (أو يبدأ دليل جديد منه)
-    const back=(i>=c-1&&i<=c+SKIP_OK)||(fresh&&oi!=null&&oi<=c&&i>=c&&i-c<=40);
-    if(!back){if(i>c+SKIP_OK)heldHi=i;return}
+    const back=(i>=c-1&&i<=c+gapOK())||(fresh&&oi!=null&&oi<=c&&i>=c&&i-c<=40);
+    if(!back){if(i>c+gapOK())heldHi=i;return}
     skipAt=-1;heldHi=-1;cand=null;hideAsk('here');say('تابع');
   }
+  if(suspect){if(i<=suspect.i){suspect.re=true}else if(i>=suspect.i+5){if(!suspect.re&&Date.now()-suspect.t<20000)falseAlarm(W[suspect.i],'went on after it');suspect=null}}
   if(i<c){if(okey)lastOrigin=okey;return} // يعيد ما قرأه: لا شيء
   const d=i-c,caught=d>0&&fresh&&oi!=null&&oi<=c&&d<=40;
-  if(d<=SKIP_OK||caught){
+  if(d<=gapOK()||caught){
+    PACE.push([Date.now(),i]);if(PACE.length>40)PACE.shift();
     cand=null;
     let g=d===0||caught?null:(oi!=null&&oi>c&&oi<=i?oi:i);
     // أول كلمة في السورة بعد البسملة: المحرك يضمّها للبسملة ولا يذكرها؛ ليست كلمة ناقصة
@@ -967,7 +1002,10 @@ function onChk(e){
       if(Date.now()<qariAt+8000&&Math.abs(i-qariI)<=2){logE('ignored (repeating after the reciter) added_word');return}
       say('زدت كلمة عند «'+W[i].t+'»');buzz();return;
     }
+    if((e.errorClass==='wrong_word'||e.errorClass==='omitted_word')&&letPass(e,i))return;
     tErr.set(e.id,[i,'w']);
+    if(CAL)CAL.flags.push({i,c:e.confidence});
+    suspect={i,t:Date.now(),re:false};
     if(qariReady(W[i])){qariFix(i,e.errorClass==='omitted_word'?'نقصت كلمة':'خطأ في كلمة');return}
     W[i].tries=(W[i].tries||0)+1;
     if(W[i].tries>=2){
@@ -1118,6 +1156,18 @@ $('bTq').onclick=()=>{
 };
 if(NAT&&NAT.fetchText&&NAT.playAudio){
   $('appopts').hidden=false;$('appopts2').hidden=false;$('bTq').hidden=false;if(NAT.listenOnce)$('goV').hidden=false;
+  if(NAT.listen){
+    $('bubRow').hidden=false;$('bubNote').hidden=false;
+    $('bub').value=sel.bub==='off'?'off':'on';
+    $('bub').onchange=()=>{sel.bub=$('bub').value;LS.set('tsm-sel',sel);if(sel.bub==='off'){try{NAT.listen(false)}catch(e){}}else if(tMic)NAT.listen(true)};
+    $('bubAsk').onclick=()=>NAT.askBubble();
+    setTimeout(()=>window.__bubbleOk&&__bubbleOk(NAT.overlayOk&&NAT.overlayOk()),0);
+  }
+  $('rmode').value=LRN.mode;
+  $('rmode').onchange=()=>{LRN.mode=$('rmode').value;saveL();rStat()};
+  $('rcal').onclick=calStart;
+  $('rreset').onclick=()=>{const b=$('rreset');if(!b.dataset.ok){b.dataset.ok=1;b.textContent='اضغط مرة ثانية للتأكيد';return}delete b.dataset.ok;b.textContent='ابدأ التعلّم من جديد';LRN=Object.assign(LRN,{fa:{},fastAt:2.6,conf:.85,pace:0,wk:{}});saveL();rStat()};
+  rStat();
   $('onsil').value=sel.sil==='off'?'off':'qari';
   $('onsil').onchange=()=>{sel.sil=$('onsil').value;LS.set('tsm-sel',sel)};
   $('onerr').value=errMode();
@@ -1842,6 +1892,7 @@ async function silTick(){
   if(tqBusy){if(!busyAt)busyAt=now;else if(now-busyAt>20000){logE('watchdog: reciter stuck, listening again');busyAt=0;tqBusy=false;stopAudio();if(paused)resumeVoice()}}else busyAt=0;
   if(qariLive||qariOn){if(!qAt)qAt=now;else if(now-qAt>20000){logE('watchdog: answer stuck, listening again');qAt=0;qariHush();resumeVoice()}}else qAt=0;
   if(paused&&!tqBusy&&!qariLive&&!annBusy){if(!pAt)pAt=now;else if(now-pAt>20000){logE('watchdog: microphone left paused');pAt=0;resumeVoice()}}else pAt=0;
+  if(tMic)bubbleLabel();
   if(!tMic||paused||qariLive||qariOn||tqBusy||annBusy||!W.length)return;
   if(!DRIVE&&sel.sil==='off')return;
   const look=!!DR&&(DR.phase==='read'||DR.phase==='prevRead');
@@ -1860,6 +1911,65 @@ async function silTick(){
   else{logE('silence again: the verse');await hintPlay(c,true)}
   drvSil.last=Date.now();
 }
+function rStat(){
+  const wk=LRN.wk[weekKey()]||0,nw=Object.keys(LRN.fa).length;
+  $('rstat').textContent=(LRN.pace?'سرعتك في المراجعة قرابة '+AR(Math.round(LRN.pace*10)/10)+' كلمة في الثانية، ويتسامح معك من '+AR(Math.round(LRN.fastAt*10)/10)+'. ':'ما سويت جلسة التعرّف بعد. ')+
+    'خطّأك وأنت صح هالأسبوع '+AR(wk)+' مرة'+(nw?'، وتعلّم '+AR(nw)+' كلمة':'')+'.';
+}
+// جلسة التعرّف: صفحة تحفظها زين، مرتين بسرعتك. كل ما خطّأك فيه هنا ينحسب «كنت صح»
+function calStart(){
+  let p=2;
+  try{if(PLAN&&PLAN.q){const L=qList();if(L.length)p=Q.a[rubRange(L[0])[0]][2]}}catch(e){}
+  if(!PLAN||!PLAN.q||!qList().length){const c=cur();if(W.length&&c>=0)p=ayat[W[c].ai][2]}
+  if(!$('panel').hidden)closePanel();
+  Object.assign(sel,{t:'page',p1:p,p2:p});delete sel.any;delete sel.back;LS.set(progKey(),null);
+  CAL={round:1,p,flags:[],paces:[]};
+  start();drawPick();enterRead();
+  say('جلسة التعرّف ١ من ٢: اقرأ الصفحة '+AR(p)+' بسرعتك في المراجعة');
+  tStart();
+}
+async function calDone(){
+  if(!CAL||CAL.busy)return;CAL.busy=true;
+  const pc=PACE.length>1?(PACE[PACE.length-1][1]-PACE[0][1])*1000/Math.max(1,PACE[PACE.length-1][0]-PACE[0][0]):0;
+  if(pc)CAL.paces.push(pc);
+  if(tMic)await tStop();
+  if(CAL.round===1){
+    CAL.round=2;CAL.busy=false;PACE=[];
+    LS.set(progKey(),null);start();
+    say('جلسة التعرّف ٢ من ٢: نفس الصفحة مرة ثانية');
+    tStart();return;
+  }
+  const C=CAL;CAL=null;
+  const fl=C.flags.filter(f=>W[f.i]);
+  for(const f of fl)falseAlarm(W[f.i],'calibration');
+  const confs=fl.map(f=>f.c).filter(x=>x!=null);
+  if(confs.length)LRN.conf=Math.max(.75,Math.min(.97,Math.max(...confs)+.03));
+  const pace=C.paces.length?C.paces.reduce((a,b)=>a+b,0)/C.paces.length:0;
+  if(pace){LRN.pace=Math.min(pace,8);LRN.fastAt=Math.max(1.8,Math.min(4.5,LRN.pace*.8))}
+  saveL();
+  sheet('قراءتي',`<p class="note">سرعتك: ${pace?'قرابة '+AR(Math.round(pace*10)/10)+' كلمة في الثانية':'ما قدرت أقيسها'}.</p><p class="note">خطّأك المحرك ${AR(fl.length)} مرة وأنت صح، وتعلّمها. من الحين إذا قرأت بهالسرعة يتسامح معك فيها.</p><div class="row"><button class="main" id="calOk">تمام</button></div>`);
+  $('calOk').onclick=closeSheet;
+}
+
+/* ===== الفقاعة (٤٫٥): يكمل الاستماع إذا طلعت من التطبيق. الصفحة تقول للتطبيق متى تسمع، وما يكتب تحت الفقاعة ===== */
+let bubLab='';
+function bubble(on){try{if(NAT&&NAT.listen&&sel.bub!=='off')NAT.listen(on)}catch(e){}if(!on)bubLab=''}
+function bubbleLabel(){
+  let t;
+  if(DRIVE)t=$('drvS').textContent||$('drvT').textContent;
+  else if(DR)t=$('drT').textContent.split(' · ')[0]+' · '+$('drS').textContent;
+  else{const c=cur();t=c>=0?names[W[c].s-1]+' '+AR(W[c].a):'يسمعك…'}
+  t=(t||'يسمعك…').slice(0,60);
+  if(t!==bubLab){bubLab=t;try{NAT&&NAT.listenLabel&&NAT.listenLabel(t)}catch(e){}}
+}
+// أزرار الفقاعة والإشعار: زد مرة، تجاوز، إيقاف
+window.__bkey=k=>{
+  logE('bubble key '+k);
+  if(k==='more'){if(DR){drillMore();qariHush();stopAudio();drillListen()}else{const c=cur();if(c>=0)hintPlay(c,true)}}
+  else if(k==='skip'){qariHush();stopAudio();if(DR)drillNext();else if(DRIVE)driveNext()}
+  else if(k==='stop'){if(DRIVE)$('drvX').click();else if(tMic||listening){if(DR)drillEnd(false);tStop().then(()=>finishTake())}}
+};
+window.__bubbleOk=ok=>{const b=$('bubAsk');if(b)b.hidden=!!ok;const n=$('bubNote');if(n)n.textContent=ok?'الفقاعة مفعّلة: إذا طلعت من التطبيق يكمل يسمعك.':'الفقاعة تحتاج إذن «الظهور فوق التطبيقات».'};
 const silReset=()=>{const n=Date.now();Object.assign(drvSil,{last:n,stage:0,t0:n,heard:false,warned:false})};
 setInterval(silTick,1000);
 // القارئ يقرأ الكلمتين من موضعك؛ verse=true الآية كلها من أولها، verse='rest' من موضعك لآخر الآية
@@ -1922,7 +2032,7 @@ if(/[?&]test\b/.test(location.search))window.__t={newTake:()=>newTake(),finishTa
   view:()=>view,layers:()=>LAYERS.slice(),any:()=>ANY&&ANY.phase,take:()=>TK&&{any:!!TK.any,clips:TK.clips?[...TK.clips.keys()]:[]},enterRead:()=>enterRead(),home:d=>home(d),
   // محرك وهمي: يضع التطبيق في حالة الاستماع، ثم تُغذّى أحداث المحرك يدويًا
   fake:(any,free)=>{const follow=!any&&!!sel.any&&sel.t==='page';tMic={stop:async()=>{}};listening=true;freeSes=!!(any||free||follow);if(any){ANY={phase:'seek',buf:[],amb:0,hint:false};seekUi('seek');if(view==='home')layerOpen('seek')}else{ANY=follow?{phase:'follow',buf:[],amb:0,hint:false}:null;newTake();if(follow)TK.any=true;qariPrep()}micUi()},
-  Q:()=>Q,plan:()=>PLAN,drive:()=>({on:DRIVE,tried:[...drvTried],sil:drvSil&&drvSil.stage}),key:k=>__key(k),tick:()=>silTick(),quietFor:ms=>{if(drvSil){drvSil.last=Date.now()-ms;voiceAt=Math.min(voiceAt,Date.now()-ms)}},tasks:()=>planTasks().map(t=>({k:t.k,t:t.t,h:t.h,done:t.done,sel:t.sel,drill:t.drill})),go:(i,d)=>planGo(planTasks()[i],d),rubParts:(n,D)=>rubParts(n,D),
+  Q:()=>Q,learn:()=>LRN,cal:()=>CAL,pace:()=>paceNow(),fast:()=>fastNow(),calDone:()=>calDone(),plan:()=>PLAN,drive:()=>({on:DRIVE,tried:[...drvTried],sil:drvSil&&drvSil.stage}),key:k=>__key(k),tick:()=>silTick(),quietFor:ms=>{if(drvSil){drvSil.last=Date.now()-ms;voiceAt=Math.min(voiceAt,Date.now()-ms)}},tasks:()=>planTasks().map(t=>({k:t.k,t:t.t,h:t.h,done:t.done,sel:t.sel,drill:t.drill})),go:(i,d)=>planGo(planTasks()[i],d),rubParts:(n,D)=>rubParts(n,D),
   dr:()=>DR&&{phase:DR.phase,k:DR.k,n:DR.C.length,rep:DR.rep,need:DR.need,from:DR.from,C:DR.C,range:drillRange()},
   qari:()=>({on:qariOn,live:qariLive,muted,quiet:quietUntil>Date.now(),mode:errMode()}),ranges:(s,a,w)=>{const t=TIM['tsm-tim-'+recId()+'-'+s],x=W.find(x=>x.s===s&&x.a===a&&x.wi===w-1)||{s,a,wi:w-1};return t&&answerRanges(t,x)},
   ev:e=>{if(ANY&&ANY.phase==='seek')seekEv(e);else onT(e)},stop:()=>tStop().then(()=>finishTake()),pcm:n=>recPush(new Float32Array(n).map((_,i)=>Math.sin(i/9)*.3)),all:()=>{W.forEach(w=>{if(!w.st)w.st=1});paint()}};
@@ -2209,9 +2319,9 @@ function seekUi(st){ // false | 'load' | 'seek' | 'found'
 }
 function seekSay(t){if(view==='home')$('hSub').textContent=t;else say(t)}
 // صوتك الآن؟ فوق مستوى ضجيج المكان (السيارة، المكيف) بوضوح. ردّ السكوت ما يشتغل إلا إذا كنت ساكت فعلًا
-let voiceAt=0,noise=.2;
+let voiceAt=0,noise=.2,lvlNat=0;
 function micLevel(db){
-  {const v=Math.max(0,Math.min(1,(db+50)/34));if(v<noise)noise=v;else noise+=(v-noise)*.004;if(v>noise+.18&&!paused)voiceAt=Date.now()}
+  {const v=Math.max(0,Math.min(1,(db+50)/34)),n=Date.now();if(n-lvlNat>=100){lvlNat=n;try{NAT&&NAT.level&&NAT.level(paused?0:v)}catch(e){}}if(v<noise)noise=v;else noise+=(v-noise)*.004;if(v>noise+.18&&!paused)voiceAt=Date.now()}
   if(DRIVE){const v=Math.max(0,Math.min(1,(db+50)/34));if(!paused&&v>.35)drvSil.heard=true;const n=Date.now();if(n-lvlAt>=70){lvlAt=n;$('drvLv').style.transform='scaleX('+Math.max(.04,v).toFixed(2)+')'}return}
   if(!document.body.dataset.seek)return;
   const n=Date.now();if(n-lvlAt<70)return;lvlAt=n;

@@ -104,6 +104,14 @@ public class MainActivity extends Activity {
     private String mpId;
     private boolean ttsOk = false, ttsWarned = false;
     private boolean rendererGone = false;
+    /* ---------- الاستماع وأنت خارج التطبيق (٤٫٥) ---------- */
+    private static java.lang.ref.WeakReference<MainActivity> live = new java.lang.ref.WeakReference<>(null);
+    private boolean listening = false;
+    /** a button on the bubble or the notification: «more», «skip», «stop» → the page */
+    static void key(String k) {
+        MainActivity a = live.get();
+        if (a != null && k != null) a.js("window.__bkey&&__bkey(" + JSONObject.quote(k) + ")");
+    }
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -114,8 +122,11 @@ public class MainActivity extends Activity {
         int bg = getColor(R.color.app_bg);
         applyBars(bg, bg, !night, !night);
 
+        live = new java.lang.ref.WeakReference<>(this);
         web = new WebView(this);
         web.setBackgroundColor(bg);
+        // out of sight (the bubble), the page keeps its full priority: the engine keeps up with you
+        web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -242,6 +253,14 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void stop() { h.post(MainActivity.this::end); }
         @JavascriptInterface public String version() { return Updater.myName(MainActivity.this); }
+
+        /** listening started (true) or ended: keeps listening when you leave the app, with the bubble */
+        @JavascriptInterface public void listen(boolean on) { h.post(() -> listenState(on)); }
+        @JavascriptInterface public void listenLabel(String t) { if (t != null) ListenService.label = t; }
+        @JavascriptInterface public void level(float v) { ListenService.level = v; }
+        @JavascriptInterface public boolean overlayOk() { return android.provider.Settings.canDrawOverlays(MainActivity.this); }
+        /** settings: ask for the bubble's permission (and the battery exemption) now */
+        @JavascriptInterface public void askBubble() { h.post(() -> askBubbleNow(true)); }
 
         /** An announcement that the page waits for: window.__spoke(id) when it ends ("w…" ids). */
         @JavascriptInterface public boolean speakWait(String text, String id) {
@@ -871,6 +890,62 @@ public class MainActivity extends Activity {
 
     private void js(String code) { web.post(() -> web.evaluateJavascript(code, null)); }
 
+    // the page restarts the microphone between steps: the service stays through those gaps (Android forbids
+    // starting it again while the app is out of sight), and ends only when listening has stopped for 5 s
+    private final Runnable listenEnd = () -> { if (!listening) ListenService.stop(this); };
+
+    private void listenState(boolean on) {
+        listening = on;
+        h.removeCallbacks(listenEnd);
+        if (!on) { h.postDelayed(listenEnd, 5000); return; }
+        if (ListenService.on != null) return;
+        {
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    && !getPreferences(MODE_PRIVATE).getBoolean("askedNote", false)) {
+                getPreferences(MODE_PRIVATE).edit().putBoolean("askedNote", true).apply();
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 21);
+            }
+            ListenService.start(this);
+            if (!getPreferences(MODE_PRIVATE).getBoolean("askedBubble", false)) askBubbleNow(false);
+        }
+    }
+
+    /** once (or from settings): the bubble needs «الظهور فوق التطبيقات», and some phones stop apps in the background */
+    private void askBubbleNow(boolean fromSettings) {
+        getPreferences(MODE_PRIVATE).edit().putBoolean("askedBubble", true).apply();
+        boolean overlay = android.provider.Settings.canDrawOverlays(this);
+        android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
+        boolean battery = pm == null || pm.isIgnoringBatteryOptimizations(getPackageName());
+        if (overlay && battery) {
+            if (fromSettings) js("window.__bubbleOk&&__bubbleOk(true)");
+            return;
+        }
+        if (!overlay) {
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("الفقاعة")
+                    .setMessage("إذا طلعت من التطبيق وهو يسمعك (مثلًا للخرائط)، يكمل يسمعك وتطلع فقاعة صغيرة فوق التطبيقات. يحتاج إذن «الظهور فوق التطبيقات»: فعّله لـ«تسميع» وارجع.")
+                    .setPositiveButton("فعّلها", (d, w) -> {
+                        try { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); } catch (Exception ignored) { }
+                    })
+                    .setNegativeButton("لاحقًا", null)
+                    .setOnDismissListener(d -> { if (!battery) h.postDelayed(this::askBattery, 400); })
+                    .show();
+        } else askBattery();
+    }
+
+    @android.annotation.SuppressLint("BatteryLife")
+    private void askBattery() {
+        android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
+        if (pm == null || pm.isIgnoringBatteryOptimizations(getPackageName())) return;
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
+        } catch (Exception ignored) { }
+    }
+
+    @Override protected void onStart() { super.onStart(); ListenService.away(this, false); }
+    @Override protected void onStop() { super.onStop(); ListenService.away(this, true); }
+    @Override protected void onResume() { super.onResume(); js("window.__bubbleOk&&__bubbleOk(" + android.provider.Settings.canDrawOverlays(this) + ")"); }
+
     /* ---------- «أنا أسوق»: the steering-wheel buttons ---------- */
     private android.media.session.MediaSession keys;
 
@@ -940,6 +1015,7 @@ public class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); if (!rendererGone) web.saveState(out); }
 
     @Override protected void onDestroy() {
+        if (isFinishing()) ListenService.stop(this);
         driveKeys(false);
         mute(false);
         stopPlayer(null);

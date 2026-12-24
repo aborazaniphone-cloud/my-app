@@ -28,7 +28,7 @@ Screenshots (printed pages with their real fonts, and the screens during a take)
 JPEG lines «IMG name i/n data», because that is the only output this project's development setup can read back.
 Writes realtest.md (also to the job summary) and realtest.json. Exits non-zero when a case fails.
 """
-import array, base64, functools, http.server, json, os, subprocess, sys, threading, time, urllib.request, wave
+import array, tempfile, wave, base64, functools, http.server, json, os, subprocess, sys, threading, time, urllib.request, wave
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 WEB = os.path.join(ROOT, "src", "main", "assets", "web")
@@ -75,6 +75,17 @@ def ms(x): return int(x * RATE / 1000)
 def sil(m): return array.array("h", [0]) * ms(m)
 
 
+def faster(pcm, f):
+    """the same recitation f times faster, its pitch kept (ffmpeg atempo): as a reader reviewing quickly"""
+    d = tempfile.mkdtemp()
+    a, b = os.path.join(d, "a.wav"), os.path.join(d, "b.raw")
+    with wave.open(a, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(RATE); w.writeframes(pcm.tobytes())
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", a, "-filter:a", "atempo=%.2f" % f, "-f", "s16le", "-ac", "1", "-ar", str(RATE), b], check=True)
+    out = array.array("h"); out.frombytes(open(b, "rb").read())
+    return out
+
+
 CH = {}
 def ch(s):
     if s not in CH: CH[s] = Chapter(s)
@@ -96,6 +107,9 @@ def build_cases():
         return k.cut(k.t[3]["from"], w2[1]) + k.cut(r2[1], r2[2]) + k.cut(w2[2], k.t[3]["to"])
     want = lambda n: not ONLY or n in ONLY
     if any(want(n) for n in ("clean", "gap2", "skip", "wrong")): passage_cases()
+    # fast review: 67:1–5 at 1.4× and 1.7×, the app learning the pace by itself; and 1.7× forced careful, to compare
+    for n, f in (("fast-14", 1.4), ("fast-17", 1.7), ("fast-17-strict", 1.7)):
+        if want(n): c[n] = S + faster(ch(67).verses(1, 5), f) + TAIL
     if want("any-mid"): c["any-mid"] = S + ch(67).verses(3, 5) + TAIL
     if want("any-wrong"): c["any-wrong"] = S + ch(67).verses(1, 2) + wrong_v3(ch(67)) + ch(67).verses(4, 5) + TAIL
     if want("any-next"): c["any-next"] = S + ch(67).verses(28, 30) + sil(700) + ch(68).cut(0, ch(68).t[4]["to"]) + TAIL
@@ -178,6 +192,8 @@ def run_case(pw, name, wav, secs):
     warm = name == "any-turn"  # as on a phone that has used the voice before: the engine is made ready in the background
     if warm: sel["warm"] = 1
     after = ""
+    if name.startswith("fast"):
+        after += "localStorage.setItem('tsm-learn',JSON.stringify({mode:'%s'}));" % ("tartil" if name.endswith("strict") else "auto")
     if name.startswith("qari"):
         sel["rec"] = RECITER; sel["err"] = "qari"
         after = "window.__TIM={67:%s};" % json.dumps(ch(67).raw) + QARI
@@ -245,6 +261,10 @@ def verdict(name, r):
         if not cond: ok = False; why.append(text)
     if name == "clean":
         need(not hidden and not errs, "not all revealed cleanly")
+    elif name.startswith("fast"):
+        notes += ", " + ", ".join(x for x in r["log"] if "reading fast" in x or "let pass" in x)[:300]
+        if not name.endswith("strict"):
+            need(len(errs) <= 1 and len(hidden) <= 3, f"fast review: {len(errs)} mistakes, {len(hidden)} hidden")
     elif name == "gap2":
         need(all(st[idx[k]] == 4 for k in ("67:2:3", "67:2:4")) and not errs and not hidden, "the two cut words are not the only grey ones")
     elif name == "skip":
