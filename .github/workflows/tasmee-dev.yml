@@ -31,7 +31,9 @@ jobs:
         run: |
           d=tasmee/src/main/assets/web/v2/models/tilawa-v2-lite-c16-l128-int8/1
           mkdir -p "$d"
-          curl -fsSL --retry 4 --retry-delay 5 -o "$d/model.onnx" https://tilawa.dev/v2/models/tilawa-v2-lite-c16-l128-int8/1/model.onnx
+          # tilawa.dev stopped serving it (404, December 2026): the copy kept on the branch tasmee-model
+          curl -fsSL --retry 2 --retry-delay 5 -o "$d/model.onnx" https://tilawa.dev/v2/models/tilawa-v2-lite-c16-l128-int8/1/model.onnx \
+            || { git fetch -q --depth 1 origin tasmee-model && git show FETCH_HEAD:model.onnx > "$d/model.onnx"; }
           echo "46a9eb19dd20174dd7236364202f98d6f35027c6aba9e1c550d4ad69f34557af  $d/model.onnx" | sha256sum -c -
       - name: Mushaf layout (the cache made on main)
         uses: actions/cache/restore@v4
