@@ -349,11 +349,6 @@ public class MainActivity extends Activity {
             if (i % 2 == 1) cp.setMarginStart(dp(this, 10));
             row.addView(adCard(shown.get(i), cw), cp);
         }
-        ArrayList<Data.Entry> notIn = new ArrayList<>();
-        for (Data.Entry e : shown) if (e.inCatalog == 0 && (!e.images.isEmpty() || !e.videos.isEmpty())) notIn.add(e);
-        if (!arc && !notIn.isEmpty() && Data.installed(this, Data.WAB)) {
-            grid.addView(button(this, "🛒 أضف للكتالوج اللي ما انضاف (" + notIn.size() + ")", PALE, INK, v -> toCatalog(notIn)), full(this, 44, 2));
-        }
         TextView tip = tv(this, arc ? "الإعلان المؤرشف ما يطلع في القائمة ولا في الفقاعة. افتحه ورجّعه متى ما بغيت."
                 : "اضغط مطوّل على أي إعلان عشان تثبّته فوق ⭐", 12, MUTED, false);
         tip.setGravity(Gravity.CENTER);
@@ -409,14 +404,6 @@ public class MainActivity extends Activity {
             FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(dp(this, 32), dp(this, 32), Gravity.TOP | Gravity.START);
             sp.setMargins(dp(this, 6), dp(this, 6), dp(this, 6), 0);
             pic.addView(st, sp);
-        }
-        if (e.inCatalog > 0) {
-            TextView cb = tv(this, "🛒", 14, INK, false);
-            cb.setGravity(Gravity.CENTER);
-            cb.setBackground(round(this, 0xE6FFFFFF, 16));
-            FrameLayout.LayoutParams cbp = new FrameLayout.LayoutParams(dp(this, 32), dp(this, 32), Gravity.TOP | Gravity.END);
-            cbp.setMargins(dp(this, 6), dp(this, 6), dp(this, 6), 0);
-            pic.addView(cb, cbp);
         }
         if (!e.price.trim().isEmpty()) {
             TextView pr = tv(this, e.price.trim(), 13, INK, true);
@@ -534,11 +521,6 @@ public class MainActivity extends Activity {
             d.setPadding(0, dp(this, 6), 0, 0);
             c.addView(d);
         }
-        if (e.inCatalog > 0) {
-            TextView ct = tv(this, "🛒 في كتالوج واتساب الأعمال (أضفته " + new java.text.SimpleDateFormat("d/M", java.util.Locale.US).format(new java.util.Date(e.inCatalog)) + ")", 13, OK, true);
-            ct.setPadding(0, dp(this, 6), 0, 0);
-            c.addView(ct);
-        }
         if (e.published > 0) {
             int allG = Data.groups(this).size(), allP = Data.people(this).size(), dg = 0, dpp = 0;
             for (String k : e.doneGroups) if (k.startsWith("p:")) dpp++; else dg++;
@@ -567,8 +549,6 @@ public class MainActivity extends Activity {
             r2.addView(button(this, e.pinned ? "شيل التثبيت" : "⭐ ثبّته فوق", PALE, INK, closing(dlg, () -> togglePin(e))), p2);
         }
         c.addView(r2);
-        c.addView(button(this, e.inCatalog > 0 ? "🛒 أضفه للكتالوج مرة ثانية" : "🛒 أضفه لكتالوج واتساب", PALE, INK,
-                closing(dlg, () -> toCatalog(Collections.singletonList(e)))), full(this, 42, 6));
 
         ArrayList<String> got = ShopBubble.deletable(this, e), ppl = ShopBubble.deletablePeople(this, e);
         if (!got.isEmpty() || !ppl.isEmpty()) {
@@ -594,33 +574,6 @@ public class MainActivity extends Activity {
         ScrollView sv = new ScrollView(this);
         sv.addView(c);
         dlg[0] = new AlertDialog.Builder(this).setView(sv).setNegativeButton("إغلاق", null).show();
-    }
-
-    /** «🛒»: the bubble adds these ads to WhatsApp Business's catalog, one after the other. */
-    private void toCatalog(java.util.List<Data.Entry> list) {
-        if (!Data.installed(this, Data.WAB)) { Toast.makeText(this, "الكتالوج موجود في واتساب الأعمال بس، وما لقيته في جوالك", Toast.LENGTH_LONG).show(); return; }
-        if (!bubbleOn()) { Toast.makeText(this, "فعّل فقاعة متجري من الإعداد أول", Toast.LENGTH_LONG).show(); return; }
-        if (Publish.active(this) || ShopBubble.catBusy()) { Toast.makeText(this, "الفقاعة مشغولة — خلّها تخلص أو وقّفها أول", Toast.LENGTH_LONG).show(); return; }
-        if (License.catalogLeft(this) <= 0) {
-            trialDialog(License.trialStop("تضيف " + License.TRIAL_CATALOG + " إعلانات بس للكتالوج"));
-            return;
-        }
-        ArrayList<String> ids = new ArrayList<>();
-        int noPic = 0;
-        for (Data.Entry e : list) if (e.images.isEmpty() && e.videos.isEmpty()) noPic++; else ids.add(e.id);
-        if (ids.isEmpty()) { Toast.makeText(this, "الكتالوج يحتاج صورة لكل منتج — أضف صورة للإعلان أول", Toast.LENGTH_LONG).show(); return; }
-        boolean again = list.size() == 1 && list.get(0).inCatalog > 0;
-        int left = License.catalogLeft(this);
-        String msg = (again ? "انضاف للكتالوج قبل. إذا أضفته مرة ثانية يصير منتجين بنفس الاسم.\n\n" : "")
-                + "الفقاعة بتفتح واتساب الأعمال ← الكتالوج ← إضافة منتج، وتحط الصور والاسم والسعر والوصف وتحفظ"
-                + (ids.size() > 1 ? "، إعلان ورا الثاني (" + ids.size() + ")" : "") + ".\n\n"
-                + "صور الإعلان (والفيديو مع صورة غلاف منه) تنحفظ في معرضك كأحدث ملفات، والفقاعة تختارها. إذا ما عرفت شاشة الصور، تطلب منك تختارها أنت وتكمل. وتنمسح النسخ بعد 10 دقايق.\n\n"
-                + "لا تلمس الشاشة لين تخلص، وتوقفها بضغطة على الفقاعة 🛒. واتساب يراجع المنتج قبل ما يطلع لعملائك."
-                + (noPic > 0 ? "\n\n⚠️ " + noPic + " إعلان بدون صور ما بينضاف." : "")
-                + (left < Integer.MAX_VALUE ? "\n\n🎁 في التجربة باقي لك " + left + " من " + License.TRIAL_CATALOG + " للكتالوج." : "");
-        new AlertDialog.Builder(this).setTitle("🛒 كتالوج واتساب الأعمال").setMessage(msg)
-                .setPositiveButton("ابدأ", (d, w) -> ShopBubble.catStart(this, ids))
-                .setNegativeButton("إلغاء", null).show();
     }
 
     /** The ad being published now: what's left, the next ones, and the buttons. */

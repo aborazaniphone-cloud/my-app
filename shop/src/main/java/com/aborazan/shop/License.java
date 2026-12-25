@@ -40,7 +40,7 @@ final class License {
     /** days before the end of a year when the app starts reminding to renew */
     static final int WARN_DAYS = 7;
     static final long DAY = 24L * 3600 * 1000;
-    static final int TRIAL_DAYS = 7, TRIAL_NUMS = 10, TRIAL_GROUPS = 3, TRIAL_PEOPLE = 5, TRIAL_CATALOG = 3;
+    static final int TRIAL_DAYS = 7, TRIAL_NUMS = 10, TRIAL_GROUPS = 3, TRIAL_PEOPLE = 5;
     /** a licensed phone that has been offline this long checks again before it trusts the last answer */
     static final long OFFLINE_OK = 3 * DAY;
 
@@ -328,17 +328,6 @@ final class License {
         if (licensed(c) || n <= 0) return;
         String k = (people ? "tP:" : "tG:") + postId;
         p(c).edit().putInt(k, p(c).getInt(k, 0) + n).apply();
-    }
-
-    /** Ads the trial may still add to WhatsApp Business's catalog; MAX_VALUE when licensed. */
-    static int catalogLeft(Context c) {
-        if (licensed(c)) return Integer.MAX_VALUE;
-        return Math.max(0, TRIAL_CATALOG - p(c).getInt("tC", 0));
-    }
-
-    static void addCatalog(Context c) {
-        if (licensed(c)) return;
-        p(c).edit().putInt("tC", p(c).getInt("tC", 0) + 1).apply();
     }
 
     static String trialStop(String what) {

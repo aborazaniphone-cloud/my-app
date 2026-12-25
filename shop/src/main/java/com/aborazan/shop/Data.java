@@ -35,7 +35,6 @@ final class Data {
         String id = UUID.randomUUID().toString(), title = "", desc = "", price = "", section = "";
         boolean pinned, archived;
         long created = System.currentTimeMillis();
-        long inCatalog; // when the bubble added it to WhatsApp Business's catalog; 0 = not added
         final ArrayList<String> images = new ArrayList<>();
         final ArrayList<String> videos = new ArrayList<>(); // content:// links to the gallery (not copied)
         final HashSet<String> doneGroups = new HashSet<>();
@@ -51,7 +50,7 @@ final class Data {
             for (String s : videos) vd.put(s);
             return new JSONObject().put("id", id).put("title", title).put("desc", desc).put("price", price)
                     .put("images", im).put("videos", vd).put("done", dg).put("published", published).put("last", lastPublished)
-                    .put("sec", section).put("pin", pinned).put("arc", archived).put("at", created).put("cat", inCatalog);
+                    .put("sec", section).put("pin", pinned).put("arc", archived).put("at", created);
         }
 
         static Entry of(JSONObject o) {
@@ -60,7 +59,6 @@ final class Data {
             e.price = o.optString("price"); e.published = o.optInt("published"); e.lastPublished = o.optLong("last");
             e.section = o.optString("sec"); e.pinned = o.optBoolean("pin"); e.archived = o.optBoolean("arc");
             e.created = o.optLong("at", 0); // 0 = from before 5.0: Ads.stamp gives it a date that keeps the order
-            e.inCatalog = o.optLong("cat", 0);
             JSONArray im = o.optJSONArray("images");
             if (im != null) for (int i = 0; i < im.length(); i++) e.images.add(im.optString(i));
             JSONArray vd = o.optJSONArray("videos");

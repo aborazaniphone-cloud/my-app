@@ -151,15 +151,6 @@ final class Ads {
         return frac.isEmpty() || frac.matches("0+") ? whole : whole + "." + frac;
     }
 
-    /** The item's description: the ad's text, without a first line that only repeats its name (old items start with «▪️ name»). */
-    static String catalogDescription(Data.Entry e) {
-        String d = e.desc == null ? "" : e.desc.trim(), t = fold(e.title);
-        int nl = d.indexOf('\n');
-        String first = nl < 0 ? d : d.substring(0, nl);
-        if (!t.isEmpty() && fold(first.replace("▪️", "").replace("▪", "")).equals(t)) d = nl < 0 ? "" : d.substring(nl + 1).trim();
-        return d.length() > 5000 ? d.substring(0, 5000) : d;
-    }
-
     // ------------------------------------------------------------------ the one-time merge of the old catalog items
 
     /**
