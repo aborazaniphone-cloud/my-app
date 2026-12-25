@@ -44,10 +44,18 @@ public class LicenseActivity extends Activity {
 
         LinearLayout price = card(this);
         price.setBackground(round(this, GREEN, 16));
-        TextView pr = tv(this, License.PRICE + " ريال", 34, GOLD, true);
+        boolean launch = License.launchPrice(this);
+        if (launch) {
+            TextView was = tv(this, License.FULL_PRICE + " ريال", 18, 0xFFCFC5AE, false);
+            was.setPaintFlags(was.getPaintFlags() | android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
+            was.setGravity(Gravity.CENTER);
+            price.addView(was, new LinearLayout.LayoutParams(-1, -2));
+        }
+        TextView pr = tv(this, License.price(this) + " ريال", 34, GOLD, true);
         pr.setGravity(Gravity.CENTER);
         price.addView(pr, new LinearLayout.LayoutParams(-1, -2));
-        TextView once = tv(this, "اشتراك سنوي · يتجدد كل سنة", 15, 0xFFF3E9D2, true);
+        TextView once = tv(this, launch ? "🎉 عرض الإطلاق لأول " + License.LAUNCH_SLOTS + " عميل · سنوياً، والتجديد بنفس السعر"
+                : "اشتراك سنوي · يتجدد كل سنة", 15, 0xFFF3E9D2, true);
         once.setGravity(Gravity.CENTER);
         price.addView(once, new LinearLayout.LayoutParams(-1, -2));
         TextView all = tv(this, "كل المميزات بدون حدود: النشر لكل جروباتك وعملائك، وحفظ كل أرقام أعضاء الجروبات.", 13, 0xFFCFC5AE, false);
@@ -64,7 +72,7 @@ public class LicenseActivity extends Activity {
         code.setTextIsSelectable(true);
         code.setLetterSpacing(0.08f);
         card.addView(code, new LinearLayout.LayoutParams(-1, -2));
-        card.addView(tv(this, "١. اضغط «" + askLabel() + "» وأرسل الرسالة\n٢. حوّل " + License.PRICE + " ريال\n٣. إذا تفعّل جهازك اضغط «تحقق»", 14, INK, false));
+        card.addView(tv(this, "١. اضغط «" + askLabel() + "» وأرسل الرسالة\n٢. حوّل " + License.price(this) + " ريال\n٣. إذا تفعّل جهازك اضغط «تحقق»", 14, INK, false));
         card.addView(button(this, "💬 " + askLabel(), OK, WHITE, v -> ask()), full(this, 50, 10));
         card.addView(button(this, "📋 انسخ الكود", PALE, INK, v -> copy()), full(this, 44, 8));
         TextView note = tv(this, "المبلغ ما يسترجع بسبب حظر الرقم أو إيقافه من واتساب.", 12, MUTED, false);
@@ -241,9 +249,10 @@ public class LicenseActivity extends Activity {
         if (e.forever()) return "♾️ " + who + "  (مدى الحياة)";
         if (e.yearly()) {
             long left = e.endMs() - System.currentTimeMillis();
-            if (left <= 0) return "⛔ " + who + "  (انتهى " + License.show(e.until) + ")";
+            if (left <= 0) return "⛔ " + who + "  (انتهى " + License.show(e.until) + " · يجدد بـ" + (e.launch ? License.LAUNCH_PRICE : License.FULL_PRICE) + ")";
             int d = (int) Math.max(1, (left + License.DAY - 1) / License.DAY);
-            return (d <= License.WARN_DAYS ? "⏳ " : "✅ ") + who + "  (لين " + License.show(e.until) + " · باقي " + d + " يوم)";
+            return (d <= License.WARN_DAYS ? "⏳ " : "✅ ") + who + "  (لين " + License.show(e.until) + " · باقي " + d + " يوم"
+                    + " · " + (e.launch ? License.LAUNCH_PRICE : License.FULL_PRICE) + " ريال)";
         }
         return "❔ " + who + "  (" + e.status + ")";
     }
@@ -290,9 +299,14 @@ public class LicenseActivity extends Activity {
         box.addView(code, full(a, 50, 6));
         box.addView(name, full(a, 50, 8));
         android.widget.RadioGroup kind = new android.widget.RadioGroup(a);
+        int left = License.launchLeft(a);
         android.widget.RadioButton year = new android.widget.RadioButton(a);
-        year.setText("📅 سنة (" + License.PRICE + " ريال) — لين " + License.show(License.plusYear("")));
+        year.setText("📅 سنة — لين " + License.show(License.plusYear("")));
         year.setId(View.generateViewId());
+        android.widget.CheckBox launch = new android.widget.CheckBox(a);
+        launch.setText("🎉 عرض الإطلاق " + License.LAUNCH_PRICE + " ريال (باقي " + left + " من " + License.LAUNCH_SLOTS + ")"
+                + "\nبدونه: " + License.FULL_PRICE + " ريال");
+        launch.setChecked(left > 0);
         android.widget.RadioButton life = new android.widget.RadioButton(a);
         life.setText("♾️ مدى الحياة (مجاني، هدية)");
         life.setId(View.generateViewId());
@@ -302,6 +316,8 @@ public class LicenseActivity extends Activity {
         LinearLayout.LayoutParams kp = new LinearLayout.LayoutParams(-1, -2);
         kp.topMargin = dp(a, 6);
         box.addView(kind, kp);
+        box.addView(launch, kp);
+        kind.setOnCheckedChangeListener((g, id) -> launch.setEnabled(id == year.getId()));
         new AlertDialog.Builder(a)
                 .setTitle("➕ فعّل جهاز")
                 .setView(box)
@@ -318,7 +334,10 @@ public class LicenseActivity extends Activity {
                         else if (!nm.isEmpty()) e.name = nm;
                         if (e.owner()) return;
                         if (forLife) { e.status = License.FOREVER; e.until = ""; }
-                        else { e.until = License.plusYear(e.yearly() ? e.until : ""); e.status = License.YEARLY; }
+                        else {
+                            e.until = License.plusYear(e.yearly() ? e.until : ""); e.status = License.YEARLY;
+                            if (launch.isChecked()) e.launch = true;
+                        }
                     }, "✅ تفعّل " + c + (forLife ? " مدى الحياة" : " لين " + License.show(to)) + " — يوصله خلال دقائق");
                 })
                 .setNegativeButton("إلغاء", null)

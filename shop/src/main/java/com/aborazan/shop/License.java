@@ -34,7 +34,9 @@ final class License {
     static final String READ = "https://aborazaniphone-cloud.github.io/salla-releases/shop-devices.txt";
     static final String API = "https://api.github.com/repos/aborazaniphone-cloud/my-app/contents/shop/devices.txt";
     static final String OWNER = "مالك", FOREVER = "دائم", YEARLY = "سنوي", UNTIL = "حتى:";
-    static final String SELLER = "966599776340", PRICE = "99";
+    static final String SELLER = "966599776340", FULL_PRICE = "199", LAUNCH_PRICE = "99", LAUNCH = "إطلاق";
+    /** the first 50 paying phones get the launch price, and keep it on every renewal */
+    static final int LAUNCH_SLOTS = 50;
     /** days before the end of a year when the app starts reminding to renew */
     static final int WARN_DAYS = 7;
     static final long DAY = 24L * 3600 * 1000;
@@ -74,6 +76,8 @@ final class License {
         String code, status, name;
         /** the last day of a yearly subscription (yyyy-MM-dd), "" for none */
         String until = "";
+        /** one of the first {@link #LAUNCH_SLOTS}: pays the launch price, renewals too */
+        boolean launch;
         Entry(String code, String status, String name) { this.code = code; this.status = status; this.name = name; }
         boolean owner() { return OWNER.equals(status); }
         boolean forever() { return FOREVER.equals(status) || owner(); }
@@ -81,7 +85,7 @@ final class License {
         /** the moment it ends: the end of its last day, Saudi time; 0 when it has no date */
         long endMs() { return dayEnd(until); }
         boolean activeNow() { return forever() || yearly() && System.currentTimeMillis() < endMs(); }
-        String line() { return code + "  " + status + (until.isEmpty() ? "" : "  " + UNTIL + until) + (name.isEmpty() ? "" : "  " + name); }
+        String line() { return code + "  " + status + (until.isEmpty() ? "" : "  " + UNTIL + until) + (launch ? "  " + LAUNCH : "") + (name.isEmpty() ? "" : "  " + name); }
     }
 
     private static final java.util.TimeZone KSA = java.util.TimeZone.getTimeZone("Asia/Riyadh");
@@ -126,16 +130,19 @@ final class License {
             String[] t = l.split("\\s+");
             if (t.length < 2 || norm(t[0]).length() != 8) continue;
             String status = t[1], until = "";
+            boolean launch = false;
             StringBuilder name = new StringBuilder();
             for (int i = 2; i < t.length; i++) {
                 if (OWNER.equals(t[i])) { status = OWNER; continue; }
                 if (t[i].startsWith(UNTIL)) { until = t[i].substring(UNTIL.length()); continue; }
+                if (LAUNCH.equals(t[i])) { launch = true; continue; }
                 if (name.length() > 0) name.append(' ');
                 name.append(t[i]);
             }
             String n = norm(t[0]);
             Entry e = new Entry(n.substring(0, 4) + "-" + n.substring(4), status, name.toString());
             e.until = until;
+            e.launch = launch;
             out.add(e);
         }
         return out;
@@ -145,6 +152,13 @@ final class License {
         StringBuilder s = new StringBuilder("# متجري — الأجهزة المفعّلة\n# الكود  الحالة (سنوي حتى:السنة-الشهر-اليوم / دائم / مالك)  الاسم\n");
         for (Entry e : list) s.append(e.line()).append('\n');
         return s.toString();
+    }
+
+    /** How many launch places are taken (paying phones marked «إطلاق»). */
+    static int launchTaken(List<Entry> list) {
+        int n = 0;
+        for (Entry e : list) if (e.launch) n++;
+        return n;
     }
 
     static Entry find(List<Entry> list, String code) {
@@ -276,6 +290,7 @@ final class License {
         if (System.currentTimeMillis() - p(c).getLong("savedAt", 0) < 10 * 60_000L) return licensed(c);
         List<Entry> list = fetch();
         if (list == null) return null;
+        p(c).edit().putInt("launchTaken", launchTaken(list)).apply();
         save(c, find(list, code(c)));
         return licensed(c);
     }
@@ -284,6 +299,7 @@ final class License {
         boolean ok = e != null && (e.forever() || e.yearly());   // a run-out year stays «licensed» with its end, so it reads «انتهى اشتراكك»
         long end = ok && !e.forever() ? e.endMs() : 0;
         p(c).edit().putLong("checkedAt", System.currentTimeMillis()).putBoolean("licensed", ok).putLong("endMs", end)
+                .putBoolean("launch", e != null && e.launch)
                 .putBoolean("owner", ok && e.owner()).putString("name", e == null ? "" : e.name).apply();
     }
 
@@ -337,13 +353,22 @@ final class License {
     static final String TRIAL_OVER = "انتهت التجربة المجانية (" + TRIAL_DAYS + " أيام).\nاشترك عشان تكمل.";
     static final String YEAR_OVER = "انتهى اشتراكك السنوي.\nجدّد الاشتراك عشان تكمل.";
 
+    /** Launch places still open (as of the last check). */
+    static int launchLeft(Context c) { return Math.max(0, LAUNCH_SLOTS - p(c).getInt("launchTaken", 0)); }
+
+    /** This phone pays the launch price: it is a launch customer already, or places are still open. */
+    static boolean launchPrice(Context c) { return p(c).getBoolean("launch", false) || launchLeft(c) > 0; }
+
+    /** What this phone pays a year now. */
+    static String price(Context c) { return launchPrice(c) ? LAUNCH_PRICE : FULL_PRICE; }
+
     /** Why the app is locked now. */
     static String over(Context c) { return expired(c) ? YEAR_OVER : TRIAL_OVER; }
 
     /** The message to the seller on WhatsApp, with this phone's code. */
     static Intent askIntent(Context c) {
         String msg = (expired(c) || renewSoon(c) ? "السلام عليكم، أبغى أجدّد اشتراك متجري" : "السلام عليكم، أبغى أشترك في تطبيق متجري")
-                + " (" + PRICE + " ريال سنوياً)\nكود جهازي: " + code(c);
+                + " (" + price(c) + " ريال سنوياً" + (launchPrice(c) ? " — عرض الإطلاق" : "") + ")\nكود جهازي: " + code(c);
         return new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + SELLER + "?text=" + Uri.encode(msg)))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
     }
@@ -384,6 +409,7 @@ final class License {
             if (d.sha != null) b.put("sha", d.sha);
             Resp r = http("PUT", API, token(c), b.toString());
             if (r.code == 200 || r.code == 201) {
+                p(c).edit().putInt("launchTaken", launchTaken(d.list)).apply();
                 save(c, find(d.list, code(c)));
                 p(c).edit().putLong("savedAt", System.currentTimeMillis()).apply();
                 return d;

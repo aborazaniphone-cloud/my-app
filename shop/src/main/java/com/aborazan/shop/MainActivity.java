@@ -170,7 +170,7 @@ public class MainActivity extends Activity {
             return;
         }
         trialBar.setVisibility(View.VISIBLE);
-        trialBar.setText("🎁 تجربة مجانية — باقي " + License.daysLeft(this) + " يوم  •  اشترك بـ" + License.PRICE + " ريال سنوياً");
+        trialBar.setText("🎁 تجربة مجانية — باقي " + License.daysLeft(this) + " يوم  •  اشترك بـ" + License.price(this) + " ريال سنوياً");
     }
 
     @Override
