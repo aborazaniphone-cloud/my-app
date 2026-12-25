@@ -1969,6 +1969,36 @@ public class ShopBubble extends AccessibilityService {
         } catch (Exception e) { return false; }
     }
 
+    /** Every scrolling list WhatsApp shows on top, one page down; true if any moved. */
+    private boolean scrollAll() {
+        ArrayList<AccessibilityNodeInfo> roots = waRoots();
+        if (roots.isEmpty()) return false;
+        boolean any = false;
+        ArrayList<AccessibilityNodeInfo> st = new ArrayList<>();
+        st.add(roots.get(0));
+        int guard = 0;
+        while (!st.isEmpty() && guard++ < 3000) {
+            AccessibilityNodeInfo n = st.remove(st.size() - 1);
+            if (n == null) continue;
+            for (int i = 0; i < n.getChildCount(); i++) st.add(n.getChild(i));
+            if (n.isScrollable() && n.isVisibleToUser() && n.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) any = true;
+        }
+        return any;
+    }
+
+    /** A long drag up the middle of the screen, whatever list is there. */
+    private boolean screenSwipe() {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        float x = dm.widthPixels * (0.30f + rnd.nextFloat() * 0.1f), y0 = dm.heightPixels * 0.78f, y1 = dm.heightPixels * 0.28f;
+        android.graphics.Path p = new android.graphics.Path();
+        p.moveTo(x, y0);
+        p.lineTo(x + (rnd.nextFloat() - 0.5f) * 30, y1);
+        try {
+            return dispatchGesture(new android.accessibilityservice.GestureDescription.Builder()
+                    .addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(p, 0, 700 + rnd.nextInt(300))).build(), null, null);
+        } catch (Exception e) { return false; }
+    }
+
     /** «View all», «Read more», «عرض المزيد»… — the buttons that show more of the members. */
     private static final String[] MORE_WORDS = {"View all", "See all", "Read more", "See more", "Show more", "Load more", "more",
             "عرض الكل", "عرض جميع", "مشاهدة الكل", "اقرأ المزيد", "قراءة المزيد", "عرض المزيد", "إظهار المزيد", "المزيد", "اقرأ زيادة"};
@@ -2170,19 +2200,26 @@ public class ShopBubble extends AccessibilityService {
             AccessibilityNodeInfo list = null;
             for (AccessibilityNodeInfo w : waRoots()) { list = biggestScrollable(w); if (list != null) break; }
             // the end is when the list itself stops changing — not when a page has no new numbers (saved members show names)
-            String sig = screenSig(list);
+            // the end is judged on everything WhatsApp shows on top, not on one list: a list picked from a screen behind never changes
+            ArrayList<AccessibilityNodeInfo> roots = waRoots();
+            String sig = roots.isEmpty() ? "" : screenSig(roots.get(0));
+            if (mScrolls == 1 && list != null) {
+                android.graphics.Rect lb = new android.graphics.Rect(); list.getBoundsInScreen(lb);
+                Journal.w(ShopBubble.this, "📐 القائمة: " + list.getClassName() + " " + lb.toShortString() + " فيها " + list.getChildCount() + " صف، النوافذ " + roots.size());
+            }
             mSame = sig.equals(mSig) ? mSame + 1 : 0;
             mSig = sig;
             Journal.w(ShopBubble.this, "📇 نزلة " + mScrolls + ": +" + got + " رقم (المجموع " + mNums.size() + ")" + (mSame > 0 ? " — الشاشة ما تغيّرت" : ""));
             // unchanged: don't stop yet — a longer drag, then the list's own scroll, then a long drag with more wait
-            if (mSame >= 4 || list == null && ++mStill >= 3 || ++mScrolls > 600) { membersDone(); return; }
+            if (mSame >= 4 || list == null && ++mStill >= 5 || ++mScrolls > 600) { membersDone(); return; }
             if (list != null) {
                 boolean ok;
-                if (mSame == 2) ok = list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) || fingerSwipe(list, 0.60f);
+                if (mSame == 2) ok = scrollAll() || fingerSwipe(list, 0.60f);
+                else if (mSame == 3) ok = screenSwipe();
                 else ok = fingerSwipe(list, mSame == 0 ? 0.40f : 0.62f);
                 if (!ok) list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
-                if (mSame > 0) Journal.w(ShopBubble.this, "↕ أجرب " + (mSame == 2 ? "تمرير القائمة نفسها" : "سحبة أطول"));
-            }
+                if (mSame > 0) Journal.w(ShopBubble.this, "↕ أجرب " + (mSame == 2 ? "تمرير كل القوائم اللي على الشاشة" : mSame == 3 ? "سحبة على الشاشة كلها" : "سحبة أطول"));
+            } else { screenSwipe(); Journal.w(ShopBubble.this, "↕ ما لقيت القائمة — أسحب على الشاشة"); }
             h.postDelayed(this, (mSame >= 3 ? 2600 : 1200) + rnd.nextInt(900)); // about a hand's pace, never the same twice
         }
     };
