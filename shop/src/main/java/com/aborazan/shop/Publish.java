@@ -203,7 +203,7 @@ final class Publish {
         // Ignore a second call while a round is still running (the app and the bubble can both ask).
         if (selecting || sending || System.currentTimeMillis() - lastNext < gap(c)) return new ArrayList<>();
         if (ShopBubble.fwdBusy()) return new ArrayList<>();
-        if (!License.usable(c)) { stop(c); throw new License.Limit(License.TRIAL_OVER); }
+        if (!License.usable(c)) { stop(c); throw new License.Limit(License.over(c)); }
         int trialLeft = License.sendsLeft(c, e.id, people(c));
         if (trialLeft <= 0) {
             stop(c);

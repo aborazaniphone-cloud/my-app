@@ -163,9 +163,14 @@ public class MainActivity extends Activity {
 
     private void paintTrial() {
         if (trialBar == null) return;
-        if (License.licensed(this)) { trialBar.setVisibility(View.GONE); return; }
+        if (License.licensed(this)) {
+            if (!License.renewSoon(this)) { trialBar.setVisibility(View.GONE); return; }
+            trialBar.setVisibility(View.VISIBLE);
+            trialBar.setText("⏳ اشتراكك ينتهي بعد " + License.yearDaysLeft(this) + " يوم  •  جدّد");
+            return;
+        }
         trialBar.setVisibility(View.VISIBLE);
-        trialBar.setText("🎁 تجربة مجانية — باقي " + License.daysLeft(this) + " يوم  •  فعّل التطبيق");
+        trialBar.setText("🎁 تجربة مجانية — باقي " + License.daysLeft(this) + " يوم  •  اشترك بـ" + License.PRICE + " ريال سنوياً");
     }
 
     @Override
@@ -818,7 +823,7 @@ public class MainActivity extends Activity {
     /** A trial limit: the message and «اطلب التفعيل». */
     private void trialDialog(String msg) {
         new AlertDialog.Builder(this).setTitle("🎁 التجربة المجانية").setMessage(msg)
-                .setPositiveButton("💬 اطلب التفعيل", (d, w) -> startActivity(new Intent(this, LicenseActivity.class)))
+                .setPositiveButton("💬 اشترك", (d, w) -> startActivity(new Intent(this, LicenseActivity.class)))
                 .setNegativeButton("حسناً", null).show();
     }
 
@@ -889,14 +894,14 @@ public class MainActivity extends Activity {
 
         LinearLayout lic = card(this);
         boolean act = License.licensed(this);
-        lic.addView(tv(this, act ? "✅ 🔐 متجري مفعّل مدى الحياة" : "🔐 التفعيل", 17, INK, true));
+        lic.addView(tv(this, act ? (License.renewSoon(this) ? "⏳ 🔐 متجري " : "✅ 🔐 متجري ") + License.state(this) : "🔐 الاشتراك", 17, INK, true));
         lic.addView(tv(this, act ? "كود جهازك: " + License.code(this)
                 : "🎁 أنت في التجربة المجانية — باقي " + License.daysLeft(this) + " يوم.\n"
                 + "في التجربة: " + License.TRIAL_NUMS + " أرقام لكل جروب، و" + License.TRIAL_GROUPS + " جروبات و" + License.TRIAL_PEOPLE
                 + " أشخاص لكل إعلان.", 14, MUTED, false));
         LinearLayout lr = new LinearLayout(this);
         lr.setPadding(0, dp(this, 10), 0, 0);
-        lr.addView(button(this, act ? "🔐 التفعيل" : "🔓 فعّل التطبيق", act ? PALE : GOLD, INK,
+        lr.addView(button(this, act ? (License.renewSoon(this) ? "🔁 جدّد" : "🔐 الاشتراك") : "🔓 اشترك", act && !License.renewSoon(this) ? PALE : GOLD, INK,
                 v -> startActivity(new Intent(this, LicenseActivity.class))), new LinearLayout.LayoutParams(0, dp(this, 44), 1));
         LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, dp(this, 44), 1);
         lp2.setMarginStart(dp(this, 6));

@@ -23,7 +23,8 @@ import org.json.JSONObject;
  * Trial: 7 days from accepting the welcome screen, with limits (10 numbers saved per group,
  * 3 groups and 5 people per offer). After 7 days the app shows only the activation screen.
  * Activation: each phone has a fixed code; when the code is in shop/devices.txt (my-app, copied to the
- * fixed link by the «Shop devices» workflow) with «دائم» or «مالك», the app is full, for life.
+ * fixed link by the «Shop devices» workflow) the app is full: «سنوي حتى:YYYY-MM-DD» until that day (99 riyals a
+ * year), «دائم» for life (only the owner gives it, free), «مالك» for the owner's own phones.
  * Owners add and remove codes from «إدارة الأجهزة» with their own GitHub key, kept on their phone only.
  * The counters live on this phone (not in the backup), so a restore doesn't reset them.
  */
@@ -32,8 +33,10 @@ final class License {
 
     static final String READ = "https://aborazaniphone-cloud.github.io/salla-releases/shop-devices.txt";
     static final String API = "https://api.github.com/repos/aborazaniphone-cloud/my-app/contents/shop/devices.txt";
-    static final String OWNER = "مالك", FOREVER = "دائم";
-    static final String SELLER = "966599776340", PRICE = "199";
+    static final String OWNER = "مالك", FOREVER = "دائم", YEARLY = "سنوي", UNTIL = "حتى:";
+    static final String SELLER = "966599776340", PRICE = "99";
+    /** days before the end of a year when the app starts reminding to renew */
+    static final int WARN_DAYS = 7;
     static final long DAY = 24L * 3600 * 1000;
     static final int TRIAL_DAYS = 7, TRIAL_NUMS = 10, TRIAL_GROUPS = 3, TRIAL_PEOPLE = 5, TRIAL_CATALOG = 3;
     /** a licensed phone that has been offline this long checks again before it trusts the last answer */
@@ -69,10 +72,49 @@ final class License {
     // ---------- one line of devices.txt
     static final class Entry {
         String code, status, name;
+        /** the last day of a yearly subscription (yyyy-MM-dd), "" for none */
+        String until = "";
         Entry(String code, String status, String name) { this.code = code; this.status = status; this.name = name; }
         boolean owner() { return OWNER.equals(status); }
         boolean forever() { return FOREVER.equals(status) || owner(); }
-        String line() { return code + "  " + status + (name.isEmpty() ? "" : "  " + name); }
+        boolean yearly() { return YEARLY.equals(status) && endMs() > 0; }
+        /** the moment it ends: the end of its last day, Saudi time; 0 when it has no date */
+        long endMs() { return dayEnd(until); }
+        boolean activeNow() { return forever() || yearly() && System.currentTimeMillis() < endMs(); }
+        String line() { return code + "  " + status + (until.isEmpty() ? "" : "  " + UNTIL + until) + (name.isEmpty() ? "" : "  " + name); }
+    }
+
+    private static final java.util.TimeZone KSA = java.util.TimeZone.getTimeZone("Asia/Riyadh");
+
+    static long dayEnd(String ymd) {
+        if (ymd == null || !ymd.matches("\\d{4}-\\d{2}-\\d{2}")) return 0;
+        try {
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.ROOT);
+            f.setTimeZone(KSA);
+            f.setLenient(false);
+            return f.parse(ymd).getTime() + DAY;
+        } catch (Exception e) { return 0; }
+    }
+
+    static String ymd(long ms) {
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.ROOT);
+        f.setTimeZone(KSA);
+        return f.format(new java.util.Date(ms));
+    }
+
+    /** One year on: from the old end when it is still running (renewed early keeps its days), else from today. */
+    static String plusYear(String until) {
+        long base = Math.max(dayEnd(until) - DAY, System.currentTimeMillis());
+        java.util.Calendar c = java.util.Calendar.getInstance(KSA, Locale.ROOT);
+        c.setTimeInMillis(base);
+        c.add(java.util.Calendar.YEAR, 1);
+        return ymd(c.getTimeInMillis());
+    }
+
+    /** «2027-12-26» → «26/12/2027» for showing. */
+    static String show(String ymd) {
+        String[] t = ymd == null ? new String[0] : ymd.split("-");
+        return t.length == 3 ? t[2] + "/" + t[1] + "/" + t[0] : "";
     }
 
     static List<Entry> parse(String text) {
@@ -83,21 +125,24 @@ final class License {
             if (l.isEmpty() || l.startsWith("#")) continue;
             String[] t = l.split("\\s+");
             if (t.length < 2 || norm(t[0]).length() != 8) continue;
-            String status = t[1];
+            String status = t[1], until = "";
             StringBuilder name = new StringBuilder();
             for (int i = 2; i < t.length; i++) {
                 if (OWNER.equals(t[i])) { status = OWNER; continue; }
+                if (t[i].startsWith(UNTIL)) { until = t[i].substring(UNTIL.length()); continue; }
                 if (name.length() > 0) name.append(' ');
                 name.append(t[i]);
             }
             String n = norm(t[0]);
-            out.add(new Entry(n.substring(0, 4) + "-" + n.substring(4), status, name.toString()));
+            Entry e = new Entry(n.substring(0, 4) + "-" + n.substring(4), status, name.toString());
+            e.until = until;
+            out.add(e);
         }
         return out;
     }
 
     static String write(List<Entry> list) {
-        StringBuilder s = new StringBuilder("# متجري — الأجهزة المفعّلة\n# الكود  الحالة (دائم / مالك)  الاسم\n");
+        StringBuilder s = new StringBuilder("# متجري — الأجهزة المفعّلة\n# الكود  الحالة (سنوي حتى:السنة-الشهر-اليوم / دائم / مالك)  الاسم\n");
         for (Entry e : list) s.append(e.line()).append('\n');
         return s.toString();
     }
@@ -155,16 +200,43 @@ final class License {
     // ---------- the state on this phone
     static String token(Context c) { return p(c).getString("token", ""); }
 
-    /** In the list (دائم / مالك), checked online in the last 3 days. */
+    /** In the list (a running year / دائم / مالك), checked online in the last 3 days. */
     static boolean licensed(Context c) {
         SharedPreferences s = p(c);
         if (!s.getBoolean("licensed", false)) return false;
-        long now = System.currentTimeMillis(), at = s.getLong("checkedAt", 0);
+        long now = System.currentTimeMillis(), at = s.getLong("checkedAt", 0), end = s.getLong("endMs", 0);
+        if (end > 0 && now >= end) return false;
         return now - at <= OFFLINE_OK && at - now <= 3600_000L;
     }
 
+    /** The yearly subscription's end (0 = for life or none). */
+    static long endMs(Context c) { return p(c).getLong("endMs", 0); }
+
+    /** A year that has run out. */
+    static boolean expired(Context c) {
+        long end = endMs(c);
+        return p(c).getBoolean("licensed", false) && end > 0 && System.currentTimeMillis() >= end;
+    }
+
+    /** Whole days left in the year (at least 1 while it runs), −1 when for life or none. */
+    static int yearDaysLeft(Context c) {
+        long end = endMs(c);
+        if (end <= 0 || !licensed(c)) return -1;
+        long left = end - System.currentTimeMillis();
+        return (int) Math.max(1, (left + DAY - 1) / DAY);
+    }
+
+    /** Time to remind about renewing. */
+    static boolean renewSoon(Context c) { int d = yearDaysLeft(c); return d > 0 && d <= WARN_DAYS; }
+
+    /** What the active licence is, for showing: «مفعّل لين 26/12/2027» or «مفعّل مدى الحياة». */
+    static String state(Context c) {
+        long end = endMs(c);
+        return end > 0 ? "مفعّل لين " + show(ymd(end - DAY)) + " (باقي " + yearDaysLeft(c) + " يوم)" : "مفعّل مدى الحياة";
+    }
+
     /** Licensed once, but too long without the net to be sure. */
-    static boolean needsNet(Context c) { return p(c).getBoolean("licensed", false) && !licensed(c); }
+    static boolean needsNet(Context c) { return p(c).getBoolean("licensed", false) && !licensed(c) && !expired(c); }
 
     static boolean owner(Context c) { return licensed(c) && p(c).getBoolean("owner", false); }
 
@@ -209,8 +281,9 @@ final class License {
     }
 
     static void save(Context c, Entry e) {
-        boolean ok = e != null && e.forever();
-        p(c).edit().putLong("checkedAt", System.currentTimeMillis()).putBoolean("licensed", ok)
+        boolean ok = e != null && (e.forever() || e.yearly());   // a run-out year stays «licensed» with its end, so it reads «انتهى اشتراكك»
+        long end = ok && !e.forever() ? e.endMs() : 0;
+        p(c).edit().putLong("checkedAt", System.currentTimeMillis()).putBoolean("licensed", ok).putLong("endMs", end)
                 .putBoolean("owner", ok && e.owner()).putString("name", e == null ? "" : e.name).apply();
     }
 
@@ -253,7 +326,7 @@ final class License {
     }
 
     static String trialStop(String what) {
-        return "أنت في التجربة المجانية، " + what + ".\nفعّل التطبيق عشان تكمل بدون حدود.";
+        return "أنت في التجربة المجانية، " + what + ".\nاشترك عشان تكمل بدون حدود.";
     }
 
     /** A trial limit was reached: the message is for the user, with «اطلب التفعيل» beside it. */
@@ -261,11 +334,16 @@ final class License {
         Limit(String msg) { super(msg); }
     }
 
-    static final String TRIAL_OVER = "انتهت التجربة المجانية (" + TRIAL_DAYS + " أيام).\nفعّل التطبيق عشان تكمل.";
+    static final String TRIAL_OVER = "انتهت التجربة المجانية (" + TRIAL_DAYS + " أيام).\nاشترك عشان تكمل.";
+    static final String YEAR_OVER = "انتهى اشتراكك السنوي.\nجدّد الاشتراك عشان تكمل.";
+
+    /** Why the app is locked now. */
+    static String over(Context c) { return expired(c) ? YEAR_OVER : TRIAL_OVER; }
 
     /** The message to the seller on WhatsApp, with this phone's code. */
     static Intent askIntent(Context c) {
-        String msg = "السلام عليكم، أبغى أفعّل تطبيق متجري\nكود جهازي: " + code(c);
+        String msg = (expired(c) || renewSoon(c) ? "السلام عليكم، أبغى أجدّد اشتراك متجري" : "السلام عليكم، أبغى أشترك في تطبيق متجري")
+                + " (" + PRICE + " ريال سنوياً)\nكود جهازي: " + code(c);
         return new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + SELLER + "?text=" + Uri.encode(msg)))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
     }

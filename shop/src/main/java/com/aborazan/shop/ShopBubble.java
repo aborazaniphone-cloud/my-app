@@ -1756,7 +1756,7 @@ public class ShopBubble extends AccessibilityService {
             }
         });
         bubble.setOnClickListener(v -> {
-            if (!License.usable(this)) { if (panel == null) trialPanel(License.TRIAL_OVER); else hidePanel(); return; }
+            if (!License.usable(this)) { if (panel == null) trialPanel(License.over(this)); else hidePanel(); return; }
             if (Publish.active(this) && Publish.auto(this)) {
                 Publish.stop(this);
                 h.removeCallbacks(send);
@@ -2670,7 +2670,7 @@ public class ShopBubble extends AccessibilityService {
         }
         mGroup = group.replaceAll("[\\p{So}\\p{Cn}\\u200d\\ufe0f]", "").replaceAll("\\s+", " ").trim();
         if (mGroup.isEmpty()) mGroup = "جروب";
-        if (!License.usable(this)) { trialPanel(License.TRIAL_OVER); return; }
+        if (!License.usable(this)) { trialPanel(License.over(this)); return; }
         mLimit = License.numsLeft(this, mGroup);
         if (mLimit <= 0) { trialPanel(License.trialStop("تحفظ " + License.TRIAL_NUMS + " أرقام بس من كل جروب، وخلصتها في هذا الجروب")); return; }
         mNums.clear(); mStage = 1; mTries = 0; mStill = 0; mScrolls = 0; mSame = 0; mSig = ""; mMoreTaps.clear();
@@ -2864,7 +2864,7 @@ public class ShopBubble extends AccessibilityService {
         box.addView(m);
         LinearLayout r = new LinearLayout(this);
         r.setPadding(0, px(12), 0, 0);
-        r.addView(button(this, "💬 اطلب التفعيل", OK, WHITE, v -> {
+        r.addView(button(this, "💬 اشترك", OK, WHITE, v -> {
             hidePanel();
             try { startActivity(new Intent(this, LicenseActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) {}
         }), new LinearLayout.LayoutParams(0, px(46), 1.4f));

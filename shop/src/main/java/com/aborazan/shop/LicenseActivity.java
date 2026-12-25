@@ -37,7 +37,7 @@ public class LicenseActivity extends Activity {
         col.setPadding(dp(this, 18), dp(this, 28), dp(this, 18), dp(this, 30));
         sv.addView(col);
 
-        col.addView(tv(this, "🛍️ تفعيل متجري", 24, GREEN, true));
+        col.addView(tv(this, "🛍️ اشتراك متجري", 24, GREEN, true));
         status = tv(this, "", 15, INK, true);
         status.setPadding(0, dp(this, 6), 0, dp(this, 4));
         col.addView(status);
@@ -47,7 +47,7 @@ public class LicenseActivity extends Activity {
         TextView pr = tv(this, License.PRICE + " ريال", 34, GOLD, true);
         pr.setGravity(Gravity.CENTER);
         price.addView(pr, new LinearLayout.LayoutParams(-1, -2));
-        TextView once = tv(this, "شراء مرة واحدة · مدى الحياة · بدون اشتراك", 15, 0xFFF3E9D2, true);
+        TextView once = tv(this, "اشتراك سنوي · يتجدد كل سنة", 15, 0xFFF3E9D2, true);
         once.setGravity(Gravity.CENTER);
         price.addView(once, new LinearLayout.LayoutParams(-1, -2));
         TextView all = tv(this, "كل المميزات بدون حدود: النشر لكل جروباتك وعملائك، وحفظ كل أرقام أعضاء الجروبات.", 13, 0xFFCFC5AE, false);
@@ -64,8 +64,8 @@ public class LicenseActivity extends Activity {
         code.setTextIsSelectable(true);
         code.setLetterSpacing(0.08f);
         card.addView(code, new LinearLayout.LayoutParams(-1, -2));
-        card.addView(tv(this, "١. اضغط «اطلب التفعيل» وأرسل الرسالة\n٢. حوّل المبلغ\n٣. إذا تفعّل جهازك اضغط «تحقق»", 14, INK, false));
-        card.addView(button(this, "💬 اطلب التفعيل", OK, WHITE, v -> ask()), full(this, 50, 10));
+        card.addView(tv(this, "١. اضغط «" + askLabel() + "» وأرسل الرسالة\n٢. حوّل " + License.PRICE + " ريال\n٣. إذا تفعّل جهازك اضغط «تحقق»", 14, INK, false));
+        card.addView(button(this, "💬 " + askLabel(), OK, WHITE, v -> ask()), full(this, 50, 10));
         card.addView(button(this, "📋 انسخ الكود", PALE, INK, v -> copy()), full(this, 44, 8));
         TextView note = tv(this, "المبلغ ما يسترجع بسبب حظر الرقم أو إيقافه من واتساب.", 12, MUTED, false);
         note.setPadding(0, dp(this, 8), 0, 0);
@@ -85,10 +85,15 @@ public class LicenseActivity extends Activity {
 
     private void show() {
         status.setTextColor(INK);
-        if (License.licensed(this)) { status.setText("✅ جهازك مفعّل مدى الحياة"); status.setTextColor(OK); }
+        if (License.licensed(this)) {
+            status.setText((License.renewSoon(this) ? "⏳ " : "✅ ") + "جهازك " + License.state(this)
+                    + (License.renewSoon(this) ? " — جدّد قبل ما ينتهي" : ""));
+            status.setTextColor(License.renewSoon(this) ? 0xFFB8741A : OK);
+        }
+        else if (License.expired(this)) { status.setText("⛔ " + License.YEAR_OVER.replace("\n", " ")); status.setTextColor(RED); }
         else if (License.needsNet(this)) { status.setText("📶 جهازك مفعّل، بس أحتاج نت أتأكد. شغّل النت واضغط «تحقق»"); status.setTextColor(0xFFB8741A); }
         else if (License.inTrial(this)) status.setText("🎁 أنت في التجربة المجانية — باقي " + License.daysLeft(this) + " يوم");
-        else { status.setText("⛔ " + License.TRIAL_OVER.replace("\n", " ")); status.setTextColor(RED); }
+        else { status.setText("⛔ " + License.over(this).replace("\n", " ")); status.setTextColor(RED); }
 
         ownerBox.removeAllViews();
         if (License.owner(this)) {
@@ -124,6 +129,10 @@ public class LicenseActivity extends Activity {
         Toast.makeText(this, "✅ جهازك مفعّل", Toast.LENGTH_SHORT).show();
         startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         finish();
+    }
+
+    private String askLabel() {
+        return License.expired(this) || License.renewSoon(this) ? "جدّد الاشتراك" : "اطلب الاشتراك";
     }
 
     private void copy() {
@@ -212,18 +221,61 @@ public class LicenseActivity extends Activity {
                 if (fd == null) { Toast.makeText(a, "⛔ " + fe, Toast.LENGTH_LONG).show(); return; }
                 ArrayList<String> rows = new ArrayList<>();
                 rows.add("➕ أضف جهاز");
-                for (License.Entry e : fd.list)
-                    rows.add((e.owner() ? "🔑 " : "✅ ") + e.code + (e.name.isEmpty() ? "" : "  —  " + e.name));
+                for (License.Entry e : fd.list) rows.add(row(e));
                 new AlertDialog.Builder(a)
-                        .setTitle("👥 الأجهزة المفعّلة (" + fd.list.size() + ")")
+                        .setTitle("👥 الأجهزة (" + fd.list.size() + ")")
                         .setItems(rows.toArray(new String[0]), (x, w) -> {
                             if (w == 0) add(a);
-                            else remove(a, fd.list.get(w - 1));
+                            else options(a, fd.list.get(w - 1));
                         })
                         .setNegativeButton("إغلاق", null)
                         .show();
             });
         }).start();
+    }
+
+    /** One phone in the list: 🔑 owner, ♾️ for life, ✅ a running year with its end and days, ⛔ a run-out year. */
+    private static String row(License.Entry e) {
+        String who = e.code + (e.name.isEmpty() ? "" : "  —  " + e.name.replace('_', ' '));
+        if (e.owner()) return "🔑 " + who;
+        if (e.forever()) return "♾️ " + who + "  (مدى الحياة)";
+        if (e.yearly()) {
+            long left = e.endMs() - System.currentTimeMillis();
+            if (left <= 0) return "⛔ " + who + "  (انتهى " + License.show(e.until) + ")";
+            int d = (int) Math.max(1, (left + License.DAY - 1) / License.DAY);
+            return (d <= License.WARN_DAYS ? "⏳ " : "✅ ") + who + "  (لين " + License.show(e.until) + " · باقي " + d + " يوم)";
+        }
+        return "❔ " + who + "  (" + e.status + ")";
+    }
+
+    /** A phone tapped in the list: renew it by a year, give it for life, or take it off. */
+    private static void options(Activity a, License.Entry e) {
+        if (e.owner()) { remove(a, e); return; }
+        ArrayList<String> o = new ArrayList<>();
+        o.add("➕ سنة (لين " + License.show(License.plusYear(e.yearly() ? e.until : "")) + ")");
+        if (!e.forever()) o.add("♾️ خلّه مدى الحياة (مجاني)");
+        o.add("🗑️ شيل التفعيل");
+        new AlertDialog.Builder(a)
+                .setTitle(row(e))
+                .setItems(o.toArray(new String[0]), (x, w) -> {
+                    String pick = o.get(w);
+                    if (pick.startsWith("➕")) {
+                        String to = License.plusYear(e.yearly() ? e.until : "");
+                        save(a, "سنة لـ " + e.code + " لين " + to, doc -> {
+                            License.Entry f = License.find(doc.list, e.code);
+                            if (f == null) { f = new License.Entry(e.code, License.YEARLY, e.name); doc.list.add(f); }
+                            f.until = License.plusYear(f.yearly() ? f.until : "");
+                            f.status = License.YEARLY;
+                        }, "✅ " + e.code + " صار لين " + License.show(to));
+                    } else if (pick.startsWith("♾️")) {
+                        save(a, "مدى الحياة لـ " + e.code, doc -> {
+                            License.Entry f = License.find(doc.list, e.code);
+                            if (f != null) { f.status = License.FOREVER; f.until = ""; }
+                        }, "✅ " + e.code + " صار مدى الحياة");
+                    } else remove(a, e);
+                })
+                .setNegativeButton("إغلاق", null)
+                .show();
     }
 
     private static void add(Activity a) {
@@ -237,19 +289,37 @@ public class LicenseActivity extends Activity {
         EditText name = input(a, "", "اسم العميل (اختياري)", false);
         box.addView(code, full(a, 50, 6));
         box.addView(name, full(a, 50, 8));
+        android.widget.RadioGroup kind = new android.widget.RadioGroup(a);
+        android.widget.RadioButton year = new android.widget.RadioButton(a);
+        year.setText("📅 سنة (" + License.PRICE + " ريال) — لين " + License.show(License.plusYear("")));
+        year.setId(View.generateViewId());
+        android.widget.RadioButton life = new android.widget.RadioButton(a);
+        life.setText("♾️ مدى الحياة (مجاني، هدية)");
+        life.setId(View.generateViewId());
+        kind.addView(year);
+        kind.addView(life);
+        kind.check(year.getId());
+        LinearLayout.LayoutParams kp = new LinearLayout.LayoutParams(-1, -2);
+        kp.topMargin = dp(a, 6);
+        box.addView(kind, kp);
         new AlertDialog.Builder(a)
-                .setTitle("➕ فعّل جهاز مدى الحياة")
+                .setTitle("➕ فعّل جهاز")
                 .setView(box)
                 .setPositiveButton("فعّل", (d, w) -> {
                     String n = License.norm(code.getText().toString());
                     if (n.length() != 8) { Toast.makeText(a, "الكود 8 حروف وأرقام", Toast.LENGTH_LONG).show(); return; }
                     String c = n.substring(0, 4) + "-" + n.substring(4);
                     String nm = name.getText().toString().trim().replaceAll("\\s+", "_");
-                    save(a, "فعّل " + c, doc -> {
+                    boolean forLife = kind.getCheckedRadioButtonId() == life.getId();
+                    String to = License.plusYear("");
+                    save(a, "فعّل " + c + (forLife ? " مدى الحياة" : " لين " + to), doc -> {
                         License.Entry e = License.find(doc.list, c);
-                        if (e == null) doc.list.add(new License.Entry(c, License.FOREVER, nm));
-                        else { if (!e.owner()) e.status = License.FOREVER; if (!nm.isEmpty()) e.name = nm; }
-                    }, "✅ تفعّل " + c + " — يوصله خلال دقائق");
+                        if (e == null) { e = new License.Entry(c, License.YEARLY, nm); doc.list.add(e); }
+                        else if (!nm.isEmpty()) e.name = nm;
+                        if (e.owner()) return;
+                        if (forLife) { e.status = License.FOREVER; e.until = ""; }
+                        else { e.until = License.plusYear(e.yearly() ? e.until : ""); e.status = License.YEARLY; }
+                    }, "✅ تفعّل " + c + (forLife ? " مدى الحياة" : " لين " + License.show(to)) + " — يوصله خلال دقائق");
                 })
                 .setNegativeButton("إلغاء", null)
                 .show();
