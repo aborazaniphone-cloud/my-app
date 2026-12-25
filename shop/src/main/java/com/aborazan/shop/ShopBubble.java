@@ -2045,7 +2045,7 @@ public class ShopBubble extends AccessibilityService {
                 CharSequence x = c.getText();
                 if (x == null) continue;
                 String y = x.toString().trim();
-                if (y.startsWith("~") || PHONE.matcher(y).matches() || y.equalsIgnoreCase("Group Admin") || y.equals("مشرف المجموعة")) return true;
+                if (y.startsWith("~") || PHONE.matcher(phoneText(y)).matches() || y.equalsIgnoreCase("Group Admin") || y.equals("مشرف المجموعة")) return true;
             }
         }
         return false;
@@ -2135,7 +2135,7 @@ public class ShopBubble extends AccessibilityService {
         if (!License.usable(this)) { trialPanel(License.over(this)); return; }
         mLimit = License.numsLeft(this, mGroup);
         if (mLimit <= 0) { trialPanel(License.trialStop("تحفظ " + License.TRIAL_NUMS + " أرقام بس من كل جروب، وخلصتها في هذا الجروب")); return; }
-        mNums.clear(); mStage = 1; mTries = 0; mStill = 0; mScrolls = 0; mSame = 0; mSig = ""; mMoreTaps.clear();
+        mNums.clear(); mStage = 1; mTries = 0; mStill = 0; mScrolls = 0; mSame = 0; mSig = ""; mMoreTaps.clear(); mOddLogged = false;
         Journal.w(this, "━━ 📇 أجمع أرقام «" + group + "»");
         toast("📇 أفتح معلومات الجروب… لا تلمس الشاشة");
         h.removeCallbacks(members);
@@ -2147,6 +2147,14 @@ public class ShopBubble extends AccessibilityService {
         h.removeCallbacks(members);
         paintBubble();
         if (why != null) { Journal.w(this, "❌ " + why); toast(why); }
+    }
+
+    private boolean mOddLogged;
+
+    /** A number as WhatsApp writes it, without its direction marks and odd spaces: «⁦+966 54 804 5415⁩» → «+966 54 804 5415». */
+    static String phoneText(CharSequence raw) {
+        return raw.toString().replaceAll("[\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u206F\\uFEFF]", "")
+                .replaceAll("[\\u00A0\\u2000-\\u200A\\u202F\\u205F\\u3000]", " ").replace('\u2011', '-').replace('\u2010', '-').replace('\u2012', '-').replace('\u2013', '-').replace('\u2212', '-').trim();
     }
 
     /** Every phone number written on screen right now. */
@@ -2161,9 +2169,19 @@ public class ShopBubble extends AccessibilityService {
                 AccessibilityNodeInfo n = st.remove(st.size() - 1);
                 if (n == null) continue;
                 for (int i = 0; i < n.getChildCount(); i++) st.add(n.getChild(i));
-                if (n.getText() == null || n.isEditable()) continue;
-                String t = n.getText().toString();
-                if (!PHONE.matcher(t).matches()) continue;
+                if (n.isEditable()) continue;
+                CharSequence raw = n.getText() != null ? n.getText() : n.getContentDescription();
+                if (raw == null) continue;
+                String t = phoneText(raw);
+                if (!PHONE.matcher(t).matches()) {
+                    if (!mOddLogged && t.matches(".*\\+?[0-9٠-٩]{2,}.*[0-9٠-٩]{3,}.*") && t.length() < 30 && t.replaceAll("[^0-9٠-٩]", "").length() >= 9) {
+                        mOddLogged = true;
+                        StringBuilder cp = new StringBuilder();
+                        for (char ch : raw.toString().toCharArray()) if (ch > 127 || ch < 32) cp.append(String.format("\\u%04X", (int) ch));
+                        Journal.w(this, "🔢 شكل رقم ما فهمته: «" + t + "» " + cp);
+                    }
+                    continue;
+                }
                 String num = Num.canon(t.replaceAll("[^0-9٠-٩+]", ""));
                 if (num.replace("+", "").length() < 9) continue;
                 if (!me.isEmpty() && num.replace("+", "").endsWith(me.length() > 9 ? me.substring(me.length() - 9) : me)) continue;
