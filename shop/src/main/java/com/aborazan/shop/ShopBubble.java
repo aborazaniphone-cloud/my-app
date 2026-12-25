@@ -1979,24 +1979,55 @@ public class ShopBubble extends AccessibilityService {
 
     /** Taps one «more» button on screen (each one at most twice), true if it did. */
     private boolean tapMore() {
-        if (mMoreTaps.size() > 30) return false;
+        if (mMoreTaps.size() > 6) return false;
         for (AccessibilityNodeInfo w : waRoots()) for (String word : MORE_WORDS) {
             List<AccessibilityNodeInfo> l = w.findAccessibilityNodeInfosByText(word);
             if (l == null) continue;
             for (AccessibilityNodeInfo n : l) {
-                if (!n.isVisibleToUser() || n.isEditable()) continue;
+                if (!n.isVisibleToUser() || n.isEditable() || !n.refresh() || !n.isVisibleToUser()) continue;
                 CharSequence ct = n.getText() != null ? n.getText() : n.getContentDescription();
                 if (ct == null) continue;
                 String t = ct.toString().replaceAll("[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]", "").trim();
-                if (t.length() > 40 || !MORE_TEXT.matcher(t).find()) continue;
-                android.graphics.Rect r = new android.graphics.Rect();
-                n.getBoundsInScreen(r);
-                String key = t + "@" + (r.top / 40);
-                int k = mMoreTaps.getOrDefault(key, 0);
-                if (k >= 2) continue;
-                mMoreTaps.put(key, k + 1);
+                if (t.length() > 40 || !MORE_TEXT.matcher(t).find() || inMemberRow(n)) continue;
+                // each kind once: «See all (289 more)» and «See all (290 more)» are the same button
+                String key = t.replaceAll("[0-9٠-٩]+", "#").toLowerCase(java.util.Locale.ROOT);
+                if (mMoreTaps.containsKey(key)) continue;
+                mMoreTaps.put(key, 1);
                 Journal.w(this, "📋 ضغطت «" + t + "»");
                 tap(n);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A text inside a member's row (a «~ name», a number or «Group Admin» beside it) is never a «more» button. */
+    private static boolean inMemberRow(AccessibilityNodeInfo n) {
+        AccessibilityNodeInfo row = n.getParent();
+        for (int up = 0; up < 2 && row != null; up++, row = row.getParent()) {
+            ArrayList<AccessibilityNodeInfo> st = new ArrayList<>();
+            st.add(row);
+            int guard = 0;
+            while (!st.isEmpty() && guard++ < 40) {
+                AccessibilityNodeInfo c = st.remove(st.size() - 1);
+                if (c == null) continue;
+                for (int i = 0; i < c.getChildCount(); i++) st.add(c.getChild(i));
+                CharSequence x = c.getText();
+                if (x == null) continue;
+                String y = x.toString().trim();
+                if (y.startsWith("~") || PHONE.matcher(y).matches() || y.equalsIgnoreCase("Group Admin") || y.equals("مشرف المجموعة")) return true;
+            }
+        }
+        return false;
+    }
+
+    /** A member's menu («Message …», «Add to contacts») opened by mistake: close it. */
+    private boolean closeMemberMenu() {
+        for (AccessibilityNodeInfo w : waRoots()) for (String word : new String[]{"Add to contacts", "Verify security code", "إضافة إلى جهات الاتصال", "التحقق من رمز الأمان"}) {
+            List<AccessibilityNodeInfo> l = w.findAccessibilityNodeInfosByText(word);
+            if (l != null) for (AccessibilityNodeInfo n : l) if (n.isVisibleToUser()) {
+                Journal.w(this, "↩️ انفتحت قائمة عضو بالغلط — أقفلها");
+                performGlobalAction(GLOBAL_ACTION_BACK);
                 return true;
             }
         }
@@ -2134,6 +2165,7 @@ public class ShopBubble extends AccessibilityService {
             if (chatRoot() != null) { if (++mTries > 8) { membersStop("ما انفتحت معلومات الجروب"); return; } h.postDelayed(this, 900); return; }
             int got = grabNumbers();
             if (mNums.size() >= mLimit) { Journal.w(ShopBubble.this, "🎁 جمعت " + mNums.size() + " — حد التجربة"); membersDone(); return; }
+            if (closeMemberMenu()) { mSame = 0; mSig = ""; h.postDelayed(this, 900); return; }
             if (tapMore()) { mSame = 0; mSig = ""; h.postDelayed(this, 1800); return; }
             AccessibilityNodeInfo list = null;
             for (AccessibilityNodeInfo w : waRoots()) { list = biggestScrollable(w); if (list != null) break; }
