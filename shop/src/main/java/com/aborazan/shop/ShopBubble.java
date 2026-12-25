@@ -299,8 +299,8 @@ public class ShopBubble extends AccessibilityService {
     private void toPicker() {
         fStage = F_OFF;
         query = 0; tries = 0; scrolls = 0; typed = -1; settleSig = "";
-        Publish.deadline = System.currentTimeMillis() + 40_000;
-        Publish.selecting = true;
+        Publish.deadline = System.currentTimeMillis() + 25_000;
+        Publish.selecting = true; pasteWarned = false;
         h.removeCallbacks(pick);
         h.postDelayed(pick, 1500);
     }
@@ -1106,12 +1106,35 @@ public class ShopBubble extends AccessibilityService {
     private static ArrayList<String> queries(String name) {
         ArrayList<String> q = new ArrayList<>();
         String n = plain(name);
+        String pre = typedPrefix(name);
+        if (!pre.isEmpty() && !pre.equals(n)) q.add(pre);
         q.add(n);
         ArrayList<String> words = new ArrayList<>();
-        for (String w : n.split(" ")) if (w.length() >= 3) words.add(w);
+        // WhatsApp matches the name as written: a word stretched with «ـ» (العــــود) never matches «العود», so skip those
+        for (String w : rawWords(name)) if (w.length() >= 3) words.add(w);
         words.sort((a, b) -> b.length() - a.length());
         for (String w : words) if (!q.contains(w)) q.add(w);
         return q;
+    }
+
+    /** The name's words as written, emoji and marks gone, dropping any word stretched with «ـ». */
+    private static ArrayList<String> rawWords(String name) {
+        ArrayList<String> out = new ArrayList<>();
+        String n = name.replaceAll("[\\p{So}\\p{Sk}\\p{Cs}\\p{Co}\\x{FE0F}\\x{200D}\\x{20E3}]", " ")
+                .replaceAll("[\\u064B-\\u0652\\u0670\\u200B-\\u200F\\u202A-\\u202E]", "")
+                .replaceAll("[^\\p{L}\\p{N}\\p{M}\\u0640 ]+", " ");
+        for (String w : n.trim().split("\\s+")) if (!w.isEmpty() && w.indexOf('\u0640') < 0) out.add(w);
+        return out;
+    }
+
+    /** What WhatsApp's search can match: the start of the name as written, up to the first «ـ» (رواد العــــود → «رواد الع»). */
+    static String typedPrefix(String name) {
+        String n = name.replaceAll("[\\p{So}\\p{Sk}\\p{Cs}\\p{Co}\\x{FE0F}\\x{200D}\\x{20E3}]", " ")
+                .replaceAll("[\\u064B-\\u0652\\u0670\\u200B-\\u200F\\u202A-\\u202E]", "")
+                .replaceAll("[^\\p{L}\\p{N}\\p{M}\\u0640 ]+", " ").replaceAll("\\s+", " ").trim();
+        int k = n.indexOf('\u0640');
+        if (k >= 0) n = n.substring(0, k).trim();
+        return n;
     }
 
     /** Only letters, digits and single spaces: commas, emoji and symbols in a group name spoil WhatsApp's search. */
@@ -1208,7 +1231,7 @@ public class ShopBubble extends AccessibilityService {
         settleSig = "";
         Publish.batch.remove(0);
         query = 0; tries = 0; scrolls = 0; typed = -1;
-        Publish.deadline = System.currentTimeMillis() + 40_000; // each group gets its own time
+        Publish.deadline = System.currentTimeMillis() + 25_000; // each group gets its own time
         clearSearch(r);
     }
 
@@ -1221,6 +1244,13 @@ public class ShopBubble extends AccessibilityService {
     private final Runnable pick = new Runnable() {
         @Override public void run() {
             if (!Publish.selecting) return;
+            if (System.currentTimeMillis() > Publish.deadline && Publish.batch.size() > 0 && waRoot() != null) {
+                AccessibilityNodeInfo r0 = waRoot();
+                Journal.w(ShopBubble.this, "⏭ ما لقيت «" + Publish.batch.get(0) + "» في وقته — أكمل اللي بعده");
+                nextName(r0);
+                h.postDelayed(this, 700);
+                return;
+            }
             if (System.currentTimeMillis() > Publish.deadline) {
                 Publish.selecting = false;
                 if (!Publish.batch.isEmpty()) {
@@ -1244,7 +1274,8 @@ public class ShopBubble extends AccessibilityService {
                 return;
             }
             String name = Publish.batch.get(0);
-            String letters = typeable(name);
+            String letters = typedPrefix(name);
+            if (letters.length() < 2) letters = typeable(name);
             if (typed < 0) {
                 Journal.w(ShopBubble.this, "🔎 أدوّر على «" + name + "»" + (letters.equals(plain(name)) ? "" : "  (أكتب: «" + letters + "»)"));
                 typed = 0;
@@ -1290,9 +1321,7 @@ public class ShopBubble extends AccessibilityService {
                 typed++;
                 while (typed < letters.length() && letters.charAt(typed - 1) == ' ') typed++; // a space goes with the next letter
                 String q = letters.substring(0, typed);
-                Bundle b = new Bundle();
-                b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, q);
-                edit.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+                typeInto(edit, q);
                 h.postDelayed(this, typed == letters.length() ? 800 : 300);
                 return;
             }
@@ -1325,16 +1354,9 @@ public class ShopBubble extends AccessibilityService {
                     return;
                 }
                 String q = qs.get(query);
-                if (!norm(q).equals(norm(edit.getText()))) {
-                    Journal.w(ShopBubble.this, "أبحث بكلمة: «" + q + "»");
-                    Bundle b = new Bundle();
-                    b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, q);
-                    edit.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
-                    tries = 0;
-                } else if (++tries >= 2) {
-                    query++;
-                    tries = 0;
-                }
+                if (tries == 0) Journal.w(ShopBubble.this, "أبحث بكلمة: «" + q + "»");
+                if (!norm(q).equals(norm(edit.getText()))) typeInto(edit, q);
+                if (++tries >= 3) { query++; tries = 0; }
                 h.postDelayed(this, 900);
                 return;
             }
@@ -1600,6 +1622,29 @@ public class ShopBubble extends AccessibilityService {
             if (byPlace == null && b.bottom > 0 && b.top < top) byPlace = e;
         }
         return byPlace;
+    }
+
+    private boolean pasteWarned;
+
+    /** Puts {@code q} in the search box; when WhatsApp ignores that, focuses the box and pastes it instead. */
+    private void typeInto(AccessibilityNodeInfo edit, String q) {
+        Bundle b = new Bundle();
+        b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, q);
+        edit.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+        edit.refresh();
+        if (norm(q).equals(norm(edit.getText()))) return;
+        if (!pasteWarned) { pasteWarned = true; Journal.w(this, "⌨️ خانة البحث ما قبلت الكتابة — ألصق بدالها"); }
+        try {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("search", q));
+            edit.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+            edit.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+            Bundle sel = new Bundle();
+            sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, 0);
+            sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, edit.getText() == null ? 0 : edit.getText().length());
+            edit.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, sel);
+            edit.performAction(AccessibilityNodeInfo.ACTION_PASTE);
+        } catch (Exception ignored) {}
     }
 
     private void allEditable(AccessibilityNodeInfo n, int depth, ArrayList<AccessibilityNodeInfo> out) {

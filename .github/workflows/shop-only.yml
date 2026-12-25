@@ -1,0 +1,61 @@
+name: Shop only
+
+# Builds and publishes متجري alone, so a failure in another app's steps never holds it back.
+# The public update repo's newest release keeps every other app's files (copied from the release before it),
+# so their in-app updaters still find them under latest/download.
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'shop/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build Shop
+        run: gradle :shop:assembleDebug --no-daemon
+
+      - name: Shop files
+        run: |
+          mkdir -p out
+          cp shop/build/outputs/apk/debug/shop-debug.apk out/Shop.apk
+          grep -oE "versionCode [0-9]+" shop/build.gradle | grep -oE "[0-9]+" > out/shop-version.txt
+          grep -oE "versionName '[^']+'" shop/build.gradle | cut -d"'" -f2 > out/shop-name.txt
+          cat out/shop-version.txt out/shop-name.txt
+
+      - name: The other apps' files from the newest public release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          mkdir -p prev
+          gh release download -R aborazaniphone-cloud/salla-releases -D prev \
+            --pattern 'Salla.apk' --pattern 'salla-*.txt' --pattern 'Nasher.apk' --pattern 'nasher-*.txt' \
+            --pattern 'Tasmee.apk' --pattern 'tasmee-*.txt'
+          ls -la prev
+          cp prev/* out/
+
+      - name: Publish to the public update repo
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: aborazaniphone-cloud/salla-releases
+          token: ${{ secrets.RELEASES_TOKEN }}
+          tag_name: shop-${{ github.run_number }}-${{ github.run_attempt }}
+          name: متجري ${{ github.run_number }}
+          files: out/*
+          make_latest: true
