@@ -349,6 +349,49 @@ final class Data {
         return out;
     }
 
+    /**
+     * Puts these numbers under «# group» in the people list (the group is made at the end if it isn't there),
+     * skipping any already under it. Returns how many were added.
+     */
+    static int addToPeopleGroup(Context c, String group, java.util.List<String> nums, java.util.Map<String, String> names) {
+        String g = group.replaceAll("[\\r\\n#]", " ").replaceAll("\\s+", " ").trim();
+        if (g.isEmpty() || nums.isEmpty()) return 0;
+        ArrayList<String> lines = new ArrayList<>(java.util.Arrays.asList(prefs(c).getString("people", "").split("\n", -1)));
+        if (lines.size() == 1 && lines.get(0).trim().isEmpty()) lines.clear();
+        int head = -1;
+        for (int i = 0; i < lines.size(); i++) {
+            String t = lines.get(i).trim();
+            if (t.startsWith("#") && t.replaceAll("^#+", "").trim().equals(g)) { head = i; break; }
+        }
+        java.util.HashSet<String> have = new java.util.HashSet<>();
+        int end = lines.size();
+        if (head >= 0) {
+            for (int i = head + 1; i < lines.size(); i++) {
+                String t = lines.get(i).trim();
+                if (t.startsWith("#")) { end = i; break; }
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?:\\+|00)?[0-9٠-٩][0-9٠-٩ \\-()]{6,}[0-9٠-٩]").matcher(t);
+                if (m.find()) have.add(Num.canon(m.group()));
+            }
+            while (end > head + 1 && lines.get(end - 1).trim().isEmpty()) end--;
+        } else {
+            while (!lines.isEmpty() && lines.get(lines.size() - 1).trim().isEmpty()) lines.remove(lines.size() - 1);
+            if (!lines.isEmpty()) lines.add("");
+            lines.add("# " + g);
+            end = lines.size();
+        }
+        ArrayList<String> add = new ArrayList<>();
+        for (String n : nums) {
+            String k = Num.canon(n);
+            if (k.length() < 9 || !have.add(k)) continue;
+            String nm = names == null || names.get(n) == null ? "" : names.get(n).replaceAll("[\\r\\n#،,]", " ").replaceAll("\\s+", " ").trim();
+            add.add("+" + k.replace("+", "") + (nm.isEmpty() ? "" : "، " + nm));
+        }
+        if (add.isEmpty()) return 0;
+        lines.addAll(end, add);
+        prefs(c).edit().putString("people", String.join("\n", lines)).apply();
+        return add.size();
+    }
+
     /** The people groups in the order they're written, each with how many people are in it. */
     static java.util.LinkedHashMap<String, Integer> peopleGroups(Context c) {
         java.util.LinkedHashMap<String, Integer> out = new java.util.LinkedHashMap<>();

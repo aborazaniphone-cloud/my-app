@@ -2219,13 +2219,26 @@ public class ShopBubble extends AccessibilityService {
             public void afterTextChanged(android.text.Editable s) { upd.run(); }
         });
 
+        android.widget.CheckBox toPeople = new android.widget.CheckBox(this);
+        toPeople.setText("👥 وأضفهم لمجموعة «" + mGroup + "» في متجري، عشان ترسل لهم إعلاناتك في الخاص");
+        toPeople.setTextSize(13);
+        toPeople.setTextColor(INK);
+        toPeople.setChecked(Data.prefs(this).getBoolean("cnToPeople", true));
+        toPeople.setPadding(0, px(6), 0, 0);
+        box.addView(toPeople);
+
         LinearLayout r = new LinearLayout(this);
         r.setPadding(0, px(10), 0, 0);
         String group = mGroup;
         r.addView(button(this, "💾 احفظهم", OK, WHITE, v -> {
             String pt = pat.getText().toString().trim();
-            Data.prefs(this).edit().putString("cnPattern", pt.isEmpty() ? "{جروب} {رقم} {اسمه}" : pt).apply();
+            boolean tp = toPeople.isChecked();
+            Data.prefs(this).edit().putString("cnPattern", pt.isEmpty() ? "{جروب} {رقم} {اسمه}" : pt).putBoolean("cnToPeople", tp).apply();
             hidePanel();
+            if (tp) {
+                int added = Data.addToPeopleGroup(this, group, nums, owns);
+                Journal.w(this, "👥 انضاف " + added + " رقم لمجموعة «" + group + "» في الأفراد");
+            }
             saveContacts(nums, owns, group);
         }), new LinearLayout.LayoutParams(0, px(46), 1.4f));
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, px(46), 1);

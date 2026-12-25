@@ -46,7 +46,9 @@ final class Publish {
     private static String sfx(Context c) { return people(c) ? "P" : ""; }
 
     static int cap(Context c) { return capFor(c, people(c)); }
-    static int capFor(Context c, boolean people) { return p(c).getInt(people ? "autoCapP" : "autoCap", people ? 200 : 100); }
+    static int capFor(Context c, boolean people) { return p(c).getInt(people ? "autoCapP" : "autoCap", people ? NO_CAP : 100); }
+    /** «بدون حد» */
+    static final int NO_CAP = 100000;
 
     static int sentToday(Context c) { return sentTodayFor(c, people(c)); }
     static int sentTodayFor(Context c, boolean people) {
@@ -62,8 +64,15 @@ final class Publish {
         p(c).edit().putString("autoDay" + k, d).putInt("autoCount" + k, cur + n).apply();
     }
 
-    /** Rest between rounds: a few seconds for groups, 20–60 s between people (WhatsApp watches private chats more). */
-    static long gap(Context c) { return people(c) ? 20_000 : 12_000; }
+    /** Rest between rounds: a few seconds for groups; between people what the owner chose, a little different each time. */
+    static long gap(Context c) { return people(c) ? (curGap > 0 ? curGap : gapP(c) * 1000L) : 12_000; }
+
+    /** The owner's seconds between one person's message and the next (default 30). */
+    static int gapP(Context c) { return p(c).getInt("gapP", 30); }
+
+    /** this round's wait: the chosen seconds, 70–130 % of it, so it never looks like a machine */
+    private static long curGap;
+    private static void newGap(Context c) { curGap = (long) (gapP(c) * 1000L * (0.7 + Math.random() * 0.6)); }
 
     /** «لا ترسل له»: numbers (and names) the owner never sends offers to. */
     static java.util.HashSet<String> blocked(Context c) {
@@ -231,6 +240,7 @@ final class Publish {
             addToday(c, n);
         }
         lastNext = System.currentTimeMillis();
+        newGap(c);
         ArrayList<String> now = new ArrayList<>(rest.subList(0, n));
         License.addSends(c, e.id, people(c), n);
         e.doneGroups.addAll(now);

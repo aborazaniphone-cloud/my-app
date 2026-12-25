@@ -976,9 +976,9 @@ public class MainActivity extends Activity {
         LinearLayout capP = new LinearLayout(this);
         capP.setPadding(0, dp(this, 10), 0, 0);
         capP.addView(tv(this, "🤖 حد الأفراد في اليوم:  ", 14, INK, true));
-        for (int v0 : new int[]{100, 200, 300}) {
+        for (int v0 : new int[]{Publish.NO_CAP, 100, 200, 300}) {
             boolean on0 = Publish.capFor(this, true) == v0;
-            Button cb = button(this, String.valueOf(v0), on0 ? GOLD : PALE, INK, v -> {
+            Button cb = button(this, v0 == Publish.NO_CAP ? "بدون" : String.valueOf(v0), on0 ? GOLD : PALE, INK, v -> {
                 Data.prefs(this).edit().putInt("autoCapP", v0).apply(); render();
             });
             cb.setTextSize(13);
@@ -986,7 +986,27 @@ public class MainActivity extends Activity {
             cpl.setMarginEnd(dp(this, 4));
             capP.addView(cb, cpl);
         }
-        pb.addView(capP);
+        HorizontalScrollView capPs = new HorizontalScrollView(this);
+        capPs.addView(capP);
+        pb.addView(capPs);
+
+        LinearLayout gapRow = new LinearLayout(this);
+        gapRow.setPadding(0, dp(this, 10), 0, 0);
+        gapRow.addView(tv(this, "⏱ بين كل رسالة والثانية:  ", 14, INK, true));
+        for (int s0 : new int[]{15, 30, 60, 90, 120}) {
+            boolean on0 = Publish.gapP(this) == s0;
+            Button gb = button(this, s0 < 60 ? s0 + " ث" : (s0 / 60) + (s0 % 60 == 0 ? "" : ".5") + " د", on0 ? GOLD : PALE, INK, v -> {
+                Data.prefs(this).edit().putInt("gapP", s0).apply(); render();
+            });
+            gb.setTextSize(13);
+            LinearLayout.LayoutParams gpl = new LinearLayout.LayoutParams(-2, dp(this, 36));
+            gpl.setMarginEnd(dp(this, 4));
+            gapRow.addView(gb, gpl);
+        }
+        HorizontalScrollView gapScroll = new HorizontalScrollView(this);
+        gapScroll.addView(gapRow);
+        pb.addView(gapScroll);
+        pb.addView(tv(this, "الوقت يتغيّر شوي كل مرة (أقل أو أكثر بثلث) عشان ما يبان إنه إرسال آلي. كل ما طوّلت، كان أأمن لرقمك.", 12, MUTED, false));
 
         LinearLayout capRow = new LinearLayout(this);
         capRow.setPadding(0, dp(this, 10), 0, 0);
