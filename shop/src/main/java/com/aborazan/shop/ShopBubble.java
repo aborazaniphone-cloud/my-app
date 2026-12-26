@@ -2014,11 +2014,15 @@ public class ShopBubble extends AccessibilityService {
             List<AccessibilityNodeInfo> l = w.findAccessibilityNodeInfosByText(word);
             if (l == null) continue;
             for (AccessibilityNodeInfo n : l) {
-                if (!n.isVisibleToUser() || n.isEditable() || !n.refresh() || !n.isVisibleToUser()) continue;
+                n.refresh();
+                if (!n.isVisibleToUser() || n.isEditable()) continue;
                 CharSequence ct = n.getText() != null ? n.getText() : n.getContentDescription();
                 if (ct == null) continue;
                 String t = ct.toString().replaceAll("[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]", "").trim();
-                if (t.length() > 40 || !MORE_TEXT.matcher(t).find() || inMemberRow(n)) continue;
+                if (t.length() > 40 || !MORE_TEXT.matcher(t).find()) continue;
+                // «See all (452 more)» / «View all» is the members button itself; only a looser word is checked against a member's row
+                boolean strong = t.matches("(?i)^(view all|see all|عرض الكل|عرض جميع|مشاهدة الكل).*");
+                if (!strong && inMemberRow(n)) { Journal.w(this, "↷ تركت «" + t + "» — داخل صف عضو"); continue; }
                 // each kind once: «See all (289 more)» and «See all (290 more)» are the same button
                 String key = t.replaceAll("[0-9٠-٩]+", "#").toLowerCase(java.util.Locale.ROOT);
                 if (mMoreTaps.containsKey(key)) continue;
