@@ -59,7 +59,9 @@ public class ShopBubble extends AccessibilityService {
     }
 
     @Override
-    protected void onServiceConnected() { wm = (WindowManager) getSystemService(WINDOW_SERVICE); instance = this; }
+    protected void onServiceConnected() { wm = (WindowManager) getSystemService(WINDOW_SERVICE); instance = this;
+        int fx = Data.fixRepeatedNames(this); if (fx > 0) Journal.w(this, "🧹 شلت اسم مكرر من " + fx + " رقم في الأفراد"); }
+
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
@@ -918,9 +920,60 @@ public class ShopBubble extends AccessibilityService {
     private int readScrolls, readSame;
     private boolean reading;
 
-    private void startReading() {
+    private int tabTries;
+    private static final String TAB_MSG = "افتح الواتساب واضغط تبويب «Groups» (المجموعات) فوق، وبعدها اضغط «اقرأ القروبات»";
+
+    /** WhatsApp's «Groups» filter on the chats list, or null. */
+    private AccessibilityNodeInfo groupsTab(AccessibilityNodeInfo r) {
+        for (String w : new String[]{"Groups", "المجموعات", "مجموعات"}) {
+            List<AccessibilityNodeInfo> l = r.findAccessibilityNodeInfosByText(w);
+            if (l != null) for (AccessibilityNodeInfo n : l) {
+                if (!n.isVisibleToUser() || n.isEditable()) continue;
+                CharSequence t = n.getText() != null ? n.getText() : n.getContentDescription();
+                if (t == null) continue;
+                String x = t.toString().replaceAll("[\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]", "").replaceAll("[0-9٠-٩()]", "").trim();
+                if (x.equalsIgnoreCase(w)) return n;
+            }
+        }
+        return null;
+    }
+
+    /** The chip, or the view right around it, says it is the one picked. */
+    private static boolean chosen(AccessibilityNodeInfo n) {
+        if (n == null) return false;
+        if (n.isSelected() || n.isChecked()) return true;
+        AccessibilityNodeInfo p = n.getParent();
+        return p != null && p.getChildCount() <= 3 && (p.isSelected() || p.isChecked());
+    }
+
+    /** WhatsApp's «All» filter, or null. */
+    private AccessibilityNodeInfo allTab(AccessibilityNodeInfo r) {
+        for (String w : new String[]{"All", "الكل", "الجميع"}) {
+            List<AccessibilityNodeInfo> l = r.findAccessibilityNodeInfosByText(w);
+            if (l != null) for (AccessibilityNodeInfo n : l) {
+                CharSequence t = n.getText() != null ? n.getText() : n.getContentDescription();
+                if (t != null && n.isVisibleToUser() && t.toString().trim().equalsIgnoreCase(w)) return n;
+            }
+        }
+        return null;
+    }
+
+    private void startReading() { tabTries = 0; startReading2(); }
+
+    private void startReading2() {
         AccessibilityNodeInfo r = waRoot();
         if (r == null) { toast("افتح الواتساب أول"); return; }
+        // only the «Groups» tab: on «All» people's chats would be read as groups
+        if (chatRoot() != null) { Journal.w(this, "⛔ اقرأ القروبات: كنت داخل محادثة"); toast(TAB_MSG); return; }
+        AccessibilityNodeInfo tab = groupsTab(r);
+        if (tab == null) { Journal.w(this, "⛔ اقرأ القروبات: ما لقيت تبويب Groups"); toast(TAB_MSG); return; }
+        AccessibilityNodeInfo all = allTab(r);
+        boolean known = chosen(tab) || chosen(all); // some WhatsApp builds don't say which chip is picked
+        if (!known) Journal.w(this, "ℹ️ ما عرفت أي تبويب مختار — أكمل القراءة");
+        if (known && !chosen(tab)) {
+            if (tabTries++ < 2) { Journal.w(this, "👆 أضغط تبويب «Groups»"); tap(tab); h.postDelayed(this::startReading2, 1300); return; }
+            Journal.w(this, "⛔ اقرأ القروبات: تبويب Groups ما انفتح"); toast(TAB_MSG); return;
+        }
         readNames.clear();
         readScrolls = 0; readSame = 0;
         reading = true;
@@ -2100,27 +2153,35 @@ public class ShopBubble extends AccessibilityService {
         return s.isEmpty() ? group + " " + n : s;
     }
 
-    /** The «~ name» written next to a member's number in the same row. */
+    /** The «~ name» written next to a member's number, in that member's own row only (never a neighbour's). */
     private static String ownName(AccessibilityNodeInfo numNode) {
-        AccessibilityNodeInfo row = numNode.getParent();
-        for (int up = 0; up < 3 && row != null; up++) {
-            ArrayList<AccessibilityNodeInfo> st = new ArrayList<>();
-            st.add(row);
-            int guard = 0;
-            while (!st.isEmpty() && guard++ < 60) {
-                AccessibilityNodeInfo n = st.remove(st.size() - 1);
-                if (n == null) continue;
-                for (int i = 0; i < n.getChildCount(); i++) st.add(n.getChild(i));
-                if (n.getText() == null) continue;
-                String t = n.getText().toString().trim();
-                if (t.startsWith("~")) {
-                    t = t.replaceFirst("^~\\s*", "").replaceAll("[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]", "").trim();
-                    return t.length() > 40 ? t.substring(0, 40) : t;
-                }
-            }
-            row = row.getParent();
+        // the row: the last parent before the list itself
+        AccessibilityNodeInfo row = numNode;
+        for (int up = 0; up < 6; up++) {
+            AccessibilityNodeInfo p = row.getParent();
+            if (p == null || p.isScrollable() || p.getChildCount() > 4 && up > 0) break;
+            row = p;
         }
-        return "";
+        if (row == numNode) return "";
+        String found = "";
+        int names = 0, nums = 0;
+        ArrayList<AccessibilityNodeInfo> st = new ArrayList<>();
+        st.add(row);
+        int guard = 0;
+        while (!st.isEmpty() && guard++ < 40) {
+            AccessibilityNodeInfo n = st.remove(st.size() - 1);
+            if (n == null) continue;
+            for (int i = 0; i < n.getChildCount(); i++) st.add(n.getChild(i));
+            if (n.getText() == null) continue;
+            String t = phoneText(n.getText());
+            if (PHONE.matcher(t).matches()) nums++;
+            else if (t.startsWith("~")) {
+                names++;
+                t = t.replaceFirst("^~\\s*", "").trim();
+                found = t.length() > 40 ? t.substring(0, 40) : t;
+            }
+        }
+        return names == 1 && nums == 1 ? found : ""; // two numbers or two names: not one member's row
     }
 
     private void startMembers(String group) {

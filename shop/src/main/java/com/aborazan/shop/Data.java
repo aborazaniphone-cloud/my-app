@@ -389,7 +389,39 @@ final class Data {
         if (add.isEmpty()) return 0;
         lines.addAll(end, add);
         prefs(c).edit().putString("people", String.join("\n", lines)).apply();
+        fixRepeatedNames(c);
         return add.size();
+    }
+
+    /**
+     * Shop 6.4 and before could give many members of a group the same «~ name» (a neighbour's): a name written for
+     * 3 or more numbers under one group is taken off them. Returns how many lines it changed.
+     */
+    static int fixRepeatedNames(Context c) {
+        String text = prefs(c).getString("people", "");
+        if (text.isEmpty()) return 0;
+        String[] lines = text.split("\n", -1);
+        java.util.HashMap<String, Integer> count = new java.util.HashMap<>();
+        String tag = "";
+        for (String l : lines) {
+            String t = l.trim();
+            if (t.startsWith("#")) { tag = t; continue; }
+            int k = t.indexOf("، ");
+            if (t.startsWith("+") && k > 0) count.merge(tag + "\u0000" + t.substring(k + 2).trim(), 1, Integer::sum);
+        }
+        int changed = 0;
+        tag = "";
+        for (int i = 0; i < lines.length; i++) {
+            String t = lines[i].trim();
+            if (t.startsWith("#")) { tag = t; continue; }
+            int k = t.indexOf("، ");
+            if (t.startsWith("+") && k > 0 && count.getOrDefault(tag + "\u0000" + t.substring(k + 2).trim(), 0) >= 3) {
+                lines[i] = t.substring(0, k);
+                changed++;
+            }
+        }
+        if (changed > 0) prefs(c).edit().putString("people", String.join("\n", lines)).apply();
+        return changed;
     }
 
     /** The people groups in the order they're written, each with how many people are in it. */

@@ -576,6 +576,63 @@ public class MainActivity extends Activity {
         dlg[0] = new AlertDialog.Builder(this).setView(sv).setNegativeButton("إغلاق", null).show();
     }
 
+    /** Contacts this app saved as «<group> <n> <name>» where 3+ of one group share the name: found, shown, fixed only on «صلّحها». */
+    private void fixNames() {
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED
+                || checkSelfPermission(Manifest.permission.WRITE_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS}, 5);
+            return;
+        }
+        Toast.makeText(this, "⏳ أدوّر…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            java.util.HashSet<String> mine = new java.util.HashSet<>();
+            for (String k : Data.prefs(this).getAll().keySet()) if (k.startsWith("cn:")) mine.add(k.substring(3));
+            java.util.regex.Pattern P = java.util.regex.Pattern.compile("^(.+?) ([0-9]{1,5}) (.+)$");
+            java.util.HashMap<String, ArrayList<Long>> by = new java.util.HashMap<>();
+            java.util.HashMap<Long, String[]> names = new java.util.HashMap<>();
+            try (android.database.Cursor cu = getContentResolver().query(android.provider.ContactsContract.Data.CONTENT_URI,
+                    new String[]{android.provider.ContactsContract.Data._ID, android.provider.ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME},
+                    android.provider.ContactsContract.Data.MIMETYPE + "=?",
+                    new String[]{android.provider.ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE}, null)) {
+                while (cu != null && cu.moveToNext()) {
+                    String nm = cu.getString(1);
+                    if (nm == null) continue;
+                    java.util.regex.Matcher m = P.matcher(nm.trim());
+                    if (!m.matches() || !mine.contains(m.group(1))) continue;
+                    by.computeIfAbsent(m.group(1) + "\u0000" + m.group(3), k -> new ArrayList<>()).add(cu.getLong(0));
+                    names.put(cu.getLong(0), new String[]{nm.trim(), m.group(1) + " " + m.group(2)});
+                }
+            } catch (Exception ignored) {}
+            ArrayList<Long> ids = new ArrayList<>();
+            for (ArrayList<Long> l : by.values()) if (l.size() >= 3) ids.addAll(l);
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                if (ids.isEmpty()) { Toast.makeText(this, "✅ ما فيه أسماء مكررة", Toast.LENGTH_LONG).show(); return; }
+                String[] ex = names.get(ids.get(0));
+                new AlertDialog.Builder(this).setTitle("🧹 " + ids.size() + " جهة اتصال باسم مكرر")
+                        .setMessage("انحفظوا بنفس الاسم بالغلط. بشيل الاسم المكرر من آخرهم، مثلاً:\n«" + ex[0] + "»\n← «" + ex[1] + "»\n\nالرقم نفسه ما يتغيّر.")
+                        .setPositiveButton("صلّحها", (d, w) -> new Thread(() -> {
+                            ArrayList<android.content.ContentProviderOperation> ops = new ArrayList<>();
+                            for (Long id : ids) ops.add(android.content.ContentProviderOperation.newUpdate(android.provider.ContactsContract.Data.CONTENT_URI)
+                                    .withSelection(android.provider.ContactsContract.Data._ID + "=?", new String[]{String.valueOf(id)})
+                                    .withValue(android.provider.ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, names.get(id)[1])
+                                    .withValue(android.provider.ContactsContract.CommonDataKinds.StructuredName.GIVEN_NAME, null)
+                                    .withValue(android.provider.ContactsContract.CommonDataKinds.StructuredName.MIDDLE_NAME, null)
+                                    .withValue(android.provider.ContactsContract.CommonDataKinds.StructuredName.FAMILY_NAME, null).build());
+                            String err = null;
+                            try {
+                                for (int i = 0; i < ops.size(); i += 300)
+                                    getContentResolver().applyBatch(android.provider.ContactsContract.AUTHORITY, new ArrayList<>(ops.subList(i, Math.min(ops.size(), i + 300))));
+                            } catch (Exception e) { err = e.getMessage(); }
+                            String fe = err;
+                            Journal.w(this, fe == null ? "🧹 صلّحت " + ids.size() + " جهة اتصال باسم مكرر" : "❌ تصليح الأسماء: " + fe);
+                            runOnUiThread(() -> Toast.makeText(this, fe == null ? "✅ صلّحت " + ids.size() + " — سوّ Refresh في واتساب" : "⛔ " + fe, Toast.LENGTH_LONG).show());
+                        }).start())
+                        .setNegativeButton("لا", null).show();
+            });
+        }).start();
+    }
+
     /** The ad being published now: what's left, the next ones, and the buttons. */
     private View publishingCard() {
         Data.Entry cur = Publish.post(this);
@@ -1007,6 +1064,7 @@ public class MainActivity extends Activity {
         gapScroll.addView(gapRow);
         pb.addView(gapScroll);
         pb.addView(tv(this, "الوقت يتغيّر شوي كل مرة (أقل أو أكثر بثلث) عشان ما يبان إنه إرسال آلي. كل ما طوّلت، كان أأمن لرقمك.", 12, MUTED, false));
+        pb.addView(button(this, "🧹 صلّح الأسماء المكررة في جهات الاتصال", PALE, INK, v -> fixNames()), full(this, 42, 10));
 
         LinearLayout capRow = new LinearLayout(this);
         capRow.setPadding(0, dp(this, 10), 0, 0);
