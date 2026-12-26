@@ -2074,6 +2074,7 @@ public class ShopBubble extends AccessibilityService {
         while (!st.isEmpty() && guard++ < 3000) {
             AccessibilityNodeInfo n = st.remove(st.size() - 1);
             if (n == null) continue;
+            n.refresh();
             for (int i = n.getChildCount() - 1; i >= 0; i--) st.add(n.getChild(i));
             if (n.getText() != null && n.isVisibleToUser()) sb.append(n.getText()).append('|');
         }
@@ -2168,6 +2169,7 @@ public class ShopBubble extends AccessibilityService {
             while (!st.isEmpty() && guard++ < 4000) {
                 AccessibilityNodeInfo n = st.remove(st.size() - 1);
                 if (n == null) continue;
+                n.refresh(); // this service hears only window changes, so its copy of a scrolled list goes stale
                 for (int i = 0; i < n.getChildCount(); i++) st.add(n.getChild(i));
                 if (n.isEditable()) continue;
                 CharSequence raw = n.getText() != null ? n.getText() : n.getContentDescription();
