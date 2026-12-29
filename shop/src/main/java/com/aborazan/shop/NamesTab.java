@@ -66,57 +66,74 @@ final class NamesTab {
         return g;
     }
 
-    /** Every saved contact of these groups, grouped, with what needs tidying worked out. */
+    /**
+     * Every saved contact of these groups, grouped, with what needs tidying worked out. A contact belongs to a group when
+     * this app remembers making it there, when its name starts with the group's, or when its number is in the group's
+     * people list (whatever name pattern was used).
+     */
     static LinkedHashMap<String, ArrayList<Row>> load(Context c) {
         LinkedHashMap<String, ArrayList<Row>> by = new LinkedHashMap<>();
         ArrayList<String> gs = groups(c);
         if (gs.isEmpty()) return by;
-        HashMap<Long, Row> byRaw = new HashMap<>();
-        Pattern np = Pattern.compile("^([0-9]{1,5})(?: (.*))?$");
+        HashMap<Long, Row> all = new HashMap<>();
         try (Cursor cu = c.getContentResolver().query(ContactsContract.Data.CONTENT_URI,
                 new String[]{ContactsContract.Data._ID, ContactsContract.Data.RAW_CONTACT_ID,
                         ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME},
                 ContactsContract.Data.MIMETYPE + "=?", new String[]{ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE}, null)) {
             while (cu != null && cu.moveToNext()) {
-                String nm = cu.getString(2);
-                if (nm == null) continue;
-                nm = nm.trim();
-                for (String g : gs) {
-                    if (!nm.startsWith(g + " ")) continue;
-                    Matcher m = np.matcher(nm.substring(g.length() + 1));
-                    if (!m.matches()) continue;
-                    Row r = new Row();
-                    r.nameId = cu.getLong(0);
-                    r.raw = cu.getLong(1);
-                    r.name = nm;
-                    r.group = g;
-                    r.n = Integer.parseInt(m.group(1));
-                    r.rest = m.group(2) == null ? "" : m.group(2).trim();
-                    byRaw.put(r.raw, r);
-                    break;
-                }
+                Row r = new Row();
+                r.nameId = cu.getLong(0);
+                r.raw = cu.getLong(1);
+                r.name = cu.getString(2) == null ? "" : cu.getString(2).trim();
+                all.put(r.raw, r);
             }
         } catch (Exception ignored) {}
-        if (byRaw.isEmpty()) return by;
+        HashMap<String, ArrayList<Row>> byNum = new HashMap<>();
         try (Cursor cu = c.getContentResolver().query(ContactsContract.Data.CONTENT_URI,
                 new String[]{ContactsContract.Data.RAW_CONTACT_ID, ContactsContract.CommonDataKinds.Phone.NUMBER},
                 ContactsContract.Data.MIMETYPE + "=?", new String[]{ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE}, null)) {
             while (cu != null && cu.moveToNext()) {
-                Row r = byRaw.get(cu.getLong(0));
-                if (r != null && r.num.isEmpty() && cu.getString(1) != null) r.num = cu.getString(1);
+                Row r = all.get(cu.getLong(0));
+                if (r == null || cu.getString(1) == null) continue;
+                if (r.num.isEmpty()) r.num = cu.getString(1);
+                String k = key(cu.getString(1));
+                if (!k.isEmpty()) byNum.computeIfAbsent(k, x -> new ArrayList<>()).add(r);
             }
         } catch (Exception ignored) {}
-        for (String g : gs) by.put(g, new ArrayList<>());
-        for (Row r : byRaw.values()) by.get(r.group).add(r);
-        for (ArrayList<Row> l : by.values()) {
-            Collections.sort(l, (a, b) -> a.n - b.n);
+        // the people list, group by group
+        HashMap<String, HashSet<String>> pplNums = new HashMap<>();
+        for (Data.Person p : Data.persons(c)) for (String t : p.tags) pplNums.computeIfAbsent(t, x -> new HashSet<>()).add(key(p.num));
+        Pattern np = Pattern.compile("^([0-9]{1,5})(?: (.*))?$");
+        HashSet<Long> taken = new HashSet<>();
+        for (String g : gs) {
+            ArrayList<Row> l = new ArrayList<>();
+            java.util.LinkedHashSet<Long> ids = new java.util.LinkedHashSet<>();
+            for (String id : Data.prefs(c).getString("cnIds:" + g, "").split(","))
+                try { if (!id.isEmpty()) ids.add(Long.parseLong(id)); } catch (Exception ignored) {}
+            for (Row r : all.values()) if (r.name.startsWith(g + " ")) ids.add(r.raw);
+            HashSet<String> pn = pplNums.get(g);
+            if (pn != null) for (String k : pn) { ArrayList<Row> rs = byNum.get(k); if (rs != null) for (Row r : rs) ids.add(r.raw); }
+            for (Long id : ids) {
+                Row r = all.get(id);
+                if (r == null || taken.contains(id)) continue;
+                taken.add(id);
+                r.group = g;
+                Matcher m = r.name.startsWith(g + " ") ? np.matcher(r.name.substring(g.length() + 1)) : null;
+                if (m != null && m.matches()) { r.n = Integer.parseInt(m.group(1)); r.rest = m.group(2) == null ? "" : m.group(2).trim(); }
+                else { r.n = -1; r.rest = ""; }   // saved under another name pattern: listed and removable, its name left as it is
+                l.add(r);
+            }
+            if (l.isEmpty()) continue;
+            Collections.sort(l, (a, b) -> a.n != b.n ? a.n - b.n : a.name.compareTo(b.name));
             tidy(l);
+            by.put(g, l);
         }
-        // groups with no contact left are not shown
-        ArrayList<String> empty = new ArrayList<>();
-        for (java.util.Map.Entry<String, ArrayList<Row>> e : by.entrySet()) if (e.getValue().isEmpty()) empty.add(e.getKey());
-        for (String g : empty) by.remove(g);
         return by;
+    }
+
+    private static String key(String num) {
+        String d = Num.canon(num).replaceAll("[^0-9]", "");
+        return d.length() > 9 ? d.substring(d.length() - 9) : d;
     }
 
     /** Works out each row's tidy name and the repeated numbers. */
@@ -128,8 +145,9 @@ final class NamesTab {
             if (!o.isEmpty()) own.merge(o, 1, Integer::sum);
         }
         for (Row r : l) {
-            String k = Num.canon(r.num).replaceAll("[^0-9]", "");
+            String k = key(r.num);
             if (!k.isEmpty() && !seen.add(k)) { r.dup = true; continue; }
+            if (r.n < 0) continue;                           // not «<group> <n> …»: its name is the owner's choice
             String country = Num.endCountry(r.rest);
             if (country.isEmpty()) country = Num.countryName(r.num);
             String o = cleanOwn(Num.stripCountry(r.rest));
@@ -268,7 +286,7 @@ final class NamesTab {
                         String err = apply(a, ops);
                         if (err == null) {
                             SharedPreferences p = Data.prefs(a);
-                            SharedPreferences.Editor ed = p.edit().remove("cn:" + g);
+                            SharedPreferences.Editor ed = p.edit().remove("cn:" + g).remove("cnIds:" + g);
                             for (String k : p.getAll().keySet()) if (k.startsWith("cnAlias:") && g.equals(p.getString(k, ""))) ed.remove(k);
                             ed.apply();
                             if (alsoPeople) Data.removePeopleGroup(a, g);

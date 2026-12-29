@@ -2530,6 +2530,16 @@ public class ShopBubble extends AccessibilityService {
         } catch (Exception e) { return false; }
     }
 
+    /** Remembers the contacts just made (every third result is a new RawContact) under the group, for «الأسماء». */
+    private void keepIds(String group, android.content.ContentProviderResult[] res) {
+        StringBuilder sb = new StringBuilder(Data.prefs(this).getString("cnIds:" + group, ""));
+        for (int i = 0; i < res.length; i += 3)
+            if (res[i] != null && res[i].uri != null) {
+                try { sb.append(sb.length() == 0 ? "" : ",").append(android.content.ContentUris.parseId(res[i].uri)); } catch (Exception ignored) {}
+            }
+        Data.prefs(this).edit().putString("cnIds:" + group, sb.toString()).apply();
+    }
+
     private void saveContacts(ArrayList<String> nums, java.util.Map<String, String> owns, String group) {
         toast("💾 أحفظ…");
         new Thread(() -> {
@@ -2556,9 +2566,9 @@ public class ShopBubble extends AccessibilityService {
                             .withValue(ContactsContract.CommonDataKinds.Phone.NUMBER, num)
                             .withValue(ContactsContract.CommonDataKinds.Phone.TYPE, ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE).build());
                     next++; saved++;
-                    if (ops.size() >= 300) { getContentResolver().applyBatch(ContactsContract.AUTHORITY, ops); ops.clear(); }
+                    if (ops.size() >= 300) { keepIds(group, getContentResolver().applyBatch(ContactsContract.AUTHORITY, ops)); ops.clear(); }
                 }
-                if (!ops.isEmpty()) getContentResolver().applyBatch(ContactsContract.AUTHORITY, ops);
+                if (!ops.isEmpty()) keepIds(group, getContentResolver().applyBatch(ContactsContract.AUTHORITY, ops));
                 Data.prefs(this).edit().putInt("cn:" + group, next - 1).apply();
                 License.addNums(this, group, saved);
             } catch (Exception ex) { err = ex.getMessage() == null ? ex.toString() : ex.getMessage(); }
