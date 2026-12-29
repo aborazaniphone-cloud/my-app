@@ -655,8 +655,8 @@ public class MainActivity extends Activity {
                                             int count = p.getInt("cn:" + old, 0);
                                             android.content.SharedPreferences.Editor ed = p.edit().remove("cn:" + old)
                                                     .putInt("cn:" + neu, Math.max(count, p.getInt("cn:" + neu, 0)));
-                                            String ids = (p.getString("cnIds:" + neu, "") + "," + p.getString("cnIds:" + old, "")).replaceAll("^,+|,+$", "");
-                                            ed.remove("cnIds:" + old).putString("cnIds:" + neu, ids);
+                                            String idList = (p.getString("cnIds:" + neu, "") + "," + p.getString("cnIds:" + old, "")).replaceAll("^,+|,+$", "");
+                                            ed.remove("cnIds:" + old).putString("cnIds:" + neu, idList);
                                             for (String k : p.getAll().keySet())   // the WhatsApp group that saved under «old» now saves under «neu»
                                                 if (k.startsWith("cnAlias:") && old.equals(p.getString(k, ""))) ed.putString(k, neu);
                                             if (!p.contains("cnAlias:" + old)) ed.putString("cnAlias:" + old, neu);
