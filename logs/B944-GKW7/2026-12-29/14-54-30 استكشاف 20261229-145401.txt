@@ -1,0 +1,306 @@
+🔭 استكشاف «orders» — أمر 20261229-145401 — نسخة 17.88 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/orders
+العنوان: سلة | لوحة تحكم التاجر — عناصر: 1318 — نص: 1871 حرف — ارتفاع: 3282 — شاشة: 369x634
+أول الصفحة: الطلبات طلب جديد تعديل الطلب متاحة في باقتك حدّث المنتجات وبيانات العميل وخيارات الشحن والدفع لتلبية احتياجات عميلك عند تغيّرها. اعرف أكثر كل الطلبات 34171 محذوف 65 بانتظار الدفع 0 بانتظار المراجعة 1 قيد التنفيذ 0 تم التنفيذ 2442 جاري التوصيل 362 تم التوصيل 16092 تم الشحن 12933 قيد التجهيز 2 ملغى 1106 مسترجع 1168 قيد الاسترجاع 0 طلب عرض سعر 0 الكل الثلاثاء 29 ديسمبر 2026 منذ 8 ساعات - #309426491 أحمد الزهراني 𝟩,𝟩𝟢𝟢.𝟢𝟢 توصيل إصدار البوليصة بانتظار المراجعة الأربعاء 16 ديسمبر 2026 منذ 13 أيام - #306920375 محمد نايف 𝟤𝟪.𝟢𝟢 توصيل طباعة بوليصة الشحن تم التوصيل الثلاثاء 15 ديسمبر 2026 منذ 14 أيام - #306647263 فهد السويلم 𝟣,𝟧𝟣𝟫.𝟢𝟢 توصيل طباعة بوليصة الشحن تم التوصيل الإثنين 14 ديسمبر
+
+===== 1) wait: 6 =====
+انتظرت
+
+===== 2) click: s-button[aria-label="بانتظار المراجعة"]|0 =====
+⛔ ما لقيته (المطابق: 0)
+
+===== 3) wait: 3 =====
+انتظرت
+
+===== 4) cap: 260 =====
+الحد 260
+
+===== شكل الصفحة =====
+👁 div#main @0,0 369x3283 «الطلبات طلب جديد تعديل الطلب متاحة في باقتك حدّث المنتجات وبيانات العم» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+∅ div#header @0,0 0x0 «الطلبات طلب جديد» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 header#header-container.header__main @0,0 369x75 «الطلبات طلب جديد» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 div.cursor-pointer @255,23 99x30 «الطلبات» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 h2.flex.items-center.justify-center.gap-2 @255,23 99x30 «الطلبات» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 s-button#add-new.s-btn.s-btn--white.default.lg @15,15 118x45 «طلب جديد» ico=hgi-stroke.hgi-add-01
+👁 button#add-new.s-btn__wrapper.!h-[calc(var(--lg-height)-0.65rem)].shadow-sm[button]{button} @15,15 118x45 «» ⊂
+👁 i.hgi-stroke.hgi-add-01 @103,30 15x15 «»
+👁 div#app.orders @0,75 369x3208 «تعديل الطلب متاحة في باقتك حدّث المنتجات وبيانات العميل وخيارات الشحن » ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ div#page-header-slot @0,75 369x0 «»
+👁 s-panel.mb-4.s-panel.rtl.hydrated @15,90 339x167 «تعديل الطلب متاحة في باقتك حدّث المنتجات وبيانات العميل وخيارات الشحن » ico=leading-none.hgi-stroke.hgi-cancel-01
+👁 s-panel-head.hydrated @15,90 339x60 «تعديل الطلب متاحة في باقتك» ico=leading-none.hgi-stroke.hgi-cancel-01
+👁 s-tag.s-tag.s-tag--default.whitespace-nowrap.outlined @159,107 100x26 «متاحة في باقتك»
+👁 s-button.flex.w-8.h-8.justify-end @30,105 30x30 «» aria=«close» ico=leading-none.hgi-stroke.hgi-cancel-01
+👁 button.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} @30,105 32x30 «» aria=«close» ⊂
+👁 s-icon.hydrated @38,113 15x15 «»
+👁 i.leading-none.hgi-stroke.hgi-cancel-01 @38,113 15x15 «» ⊂
+👁 s-panel-body.grid.grid-cols-4.hydrated @15,150 339x107 «حدّث المنتجات وبيانات العميل وخيارات الشحن والدفع لتلبية احتياجات عميل»
+👁 s-button.block.size-full.s-btn.s-btn--transparent @273,150 66x45 «»
+👁 button.s-btn__wrapper.h-full.!p-0[button]{button} @273,150 66x45 «» ⊂
+👁 img.size-full.object-contain @273,150 66x45 «»
+👁 s-button.s-btn.s-btn--white.default.lg @30,210 228x32 «اعرف أكثر»
+👁 button.s-btn__wrapper.!w-full.h-full[button]{button} @30,210 228x32 «» ⊂
+∅ s-tooltip#tooltip.s-tooltip.s-tooltip--feature.rtl.hydrated @0,0 0x0 «»
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+∅ s-modal.h-full.s-modal.s-modal--default.closable{dialog} @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ div @0,0 0x0 «» ⊂
+∅ s-modal-head.hydrated @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ s-button.s-btn.s-btn--transparent.default.sm @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @0,0 0x0 «» ⊂
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ i.leading-none.hgi-stroke.hgi-cancel-01 @0,0 0x0 «» ⊂
+∅ s-modal-body.hydrated @0,0 0x0 «»
+👁 button.filter-entry.active.md:rounded-t-xl[submit] @239,272 131x51 «كل الطلبات 34171»
+👁 button.filter-entry[submit] @138,272 101x51 «محذوف 65»
+👁 button.filter-entry[submit] @22,272 116x51 «بانتظار الدفع 0»
+👁 button.filter-entry[submit] @-110,272 131x51 «بانتظار المراجعة 1»
+👁 button.filter-entry[submit] @-217,272 107x51 «قيد التنفيذ 0»
+👁 button.filter-entry[submit] @-341,272 125x51 «تم التنفيذ 2442»
+👁 button.filter-entry[submit] @-483,272 141x51 «جاري التوصيل 362»
+👁 button.filter-entry[submit] @-623,272 140x51 «تم التوصيل 16092»
+👁 button.filter-entry[submit] @-755,272 132x51 «تم الشحن 12933»
+👁 button.filter-entry[submit] @-864,272 109x51 «قيد التجهيز 2»
+👁 button.filter-entry[submit] @-960,272 96x51 «ملغى 1106»
+👁 button.filter-entry[submit] @-1074,272 114x51 «مسترجع 1168»
+👁 button.filter-entry[submit] @-1199,272 125x51 «قيد الاسترجاع 0»
+👁 button.filter-entry.md:rounded-b-xl[submit] @-1334,272 136x51 «طلب عرض سعر 0»
+👁 s-button.text-sm.!w-10.s-btn.s-btn--white @-1372,282 38x30 «» ico=hgi-stroke.hgi-pencil-edit-01
+👁 button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @-1372,282 38x30 «» ⊂
+👁 i.hgi-stroke.hgi-pencil-edit-01 @-1360,286 15x23 «»
+∅ s-button.filters__expander-toggle.s-btn.s-btn--default.circular @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-arrow-left-01
+∅ button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @0,0 0x0 «» ⊂
+∅ s-icon.rotate-180.hydrated @0,0 0x0 «»
+∅ i.leading-none.hgi-stroke.hgi-arrow-left-01 @0,0 0x0 «» ⊂
+👁 s-checkbox.text-sm.font-normal.text-dark-100.s-checkbox @330,348 24x24 «»
+∅ input#option_0.input[checkbox] @0,0 0x0 «undefined» ⊂
+👁 label @320,338 44x44 «» ⊂
+👁 s-input#resource-search.w-full.lg.rtl.hydrated @124,338 167x45 «» ico=hgi-stroke.hgi-search-01
+👁 input#resource-search.input.text-start[search] @162,339 86x43 «» ph=«ابحث» ⊂
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «» ico=hgi-stroke.hgi-information-circle.text-primary
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+👁 i.hgi-stroke.hgi-information-circle.text-primary @140,348 15x23 «»
+👁 s-button.s-btn.s-btn--white.default.lg @69,338 47x45 «» ico=hgi-stroke.hgi-filter
+👁 button.s-btn__wrapper.!h-[calc(var(--lg-height)-0.65rem)][button]{button} @69,338 47x45 «» ⊂
+👁 i.hgi-stroke.hgi-filter @85,353 15x15 «»
+👁 s-dropdown.sheet.end.rtl.hydrated @15,338 47x45 «» ico=hgi-solid.hgi-arrow-up-down
+👁 s-button.s-btn.s-btn--white.default.lg @15,338 47x45 «» ico=hgi-solid.hgi-arrow-up-down
+👁 button.s-btn__wrapper.!h-[calc(var(--lg-height)-0.65rem)][button]{button} @15,338 47x45 «» ⊂
+👁 i.hgi-solid.hgi-arrow-up-down @31,353 15x15 «»
+👁 s-panel.h-auto.z-[11].s-panel.no-padding @0,398 369x2787 «الثلاثاء 29 ديسمبر 2026 منذ 8 ساعات - #309426491 أحمد الزهراني 𝟩,𝟩𝟢» ico=leading-none.hgi-stroke.hgi-reload
+👁 s-panel-head.md:bg-white-100.md:z-10.md:sticky.md:top-0 @0,398 369x60 «» ico=leading-none.hgi-stroke.hgi-reload
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-reload
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+👁 s-button.s-btn.s-btn--default.default.sm @15,413 32x30 «» aria=«تحديث» ico=leading-none.hgi-stroke.hgi-reload
+👁 button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @15,413 32x30 «» aria=«تحديث» ⊂
+👁 s-icon.text-primary.hydrated @23,420 15x15 «»
+👁 i.leading-none.hgi-stroke.hgi-reload @23,420 15x15 «» ⊂
+👁 s-panel-body.hydrated @0,458 369x2727 «الثلاثاء 29 ديسمبر 2026 منذ 8 ساعات - #309426491 أحمد الزهراني 𝟩,𝟩𝟢» ico=text-base.hgi-stroke.hgi-calendar-03
+👁 li.item-entry{button} @0,495 369x155 «منذ 8 ساعات - #309426491 أحمد الزهراني 𝟩,𝟩𝟢𝟢.𝟢𝟢 توصيل إصدار البو» ico=leading-none.hgi-stroke.hgi-arrow-left-01
+👁 s-checkbox.shrink.s-checkbox.s-checkbox--default.rtl @322,520 24x24 «»
+∅ input#option_0.input[checkbox] @0,0 0x0 «undefined» ⊂
+👁 label @312,510 44x44 «» ⊂
+👁 s-icon.shrink-0.text-base.text-primary.ltr:rotate-180 @23,525 15x15 «»
+👁 i.leading-none.hgi-stroke.hgi-arrow-left-01 @23,525 15x15 «» ⊂
+👁 s-icon.scale-90.text-xs.text-dark-300.hydrated @96,560 14x14 «»
+👁 i.leading-none.hgi-stroke.hgi-shipping-truck-01 @96,560 14x14 «» ⊂
+👁 s-button.h-10.w-full.min-w-0.!overflow-hidden @207,588 139x38 «إصدار البوليصة» aria=«إصدار البوليصة»
+👁 button.s-btn__wrapper.!w-full.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @207,588 139x38 «» aria=«إصدار البوليصة» ⊂
+👁 s-button.h-10.w-full.!overflow-hidden.!px-0 @65,588 139x38 «بانتظار المراجعة» aria=«بانتظار المراجعة» ico=hgi-stroke.hgi-arrow-data-transfer-horizontal.shrink-0
+👁 button.s-btn__wrapper.!w-full.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @65,588 139x38 «» aria=«بانتظار المراجعة» ⊂
+👁 s-button.h-10.w-10.shrink-0.s-btn @23,588 38x38 «» aria=«إجراءات الطلب» ico=leading-none.hgi.hgi-solid
+👁 button.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} @23,588 38x38 «» aria=«إجراءات الطلب» ⊂
+👁 s-icon.hydrated @35,600 15x15 «»
+👁 i.leading-none.hgi.hgi-solid.hgi-rounded @35,600 15x15 «» ⊂
+↕ li.item-entry{button} @0,688 369x155 «منذ 13 أيام - #306920375 محمد نايف 𝟤𝟪.𝟢𝟢 توصيل طباعة بوليصة الشحن » ico=leading-none.hgi-stroke.hgi-arrow-left-01
+↕ s-checkbox.shrink.s-checkbox.s-checkbox--default.rtl @322,712 24x24 «»
+∅ input#option_0.input[checkbox] @0,0 0x0 «undefined» ⊂
+↕ label @312,702 44x44 «» ⊂
+↕ s-icon.shrink-0.text-base.text-primary.ltr:rotate-180 @23,717 15x15 «»
+↕ i.leading-none.hgi-stroke.hgi-arrow-left-01 @23,717 15x15 «» ⊂
+↕ s-button.h-10.w-full.min-w-0.!overflow-hidden @207,780 139x38 «طباعة بوليصة الشحن» aria=«طباعة بوليصة الشحن»
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @207,780 139x38 «» aria=«طباعة بوليصة الشحن» ⊂
+↕ s-button.h-10.w-full.!overflow-hidden.!px-0 @65,780 139x38 «تم التوصيل» aria=«تم التوصيل» ico=hgi-stroke.hgi-arrow-data-transfer-horizontal.shrink-0
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @65,780 139x38 «» aria=«تم التوصيل» ⊂
+↕ s-button.h-10.w-10.shrink-0.s-btn @23,780 38x38 «» aria=«إجراءات الطلب» ico=leading-none.hgi.hgi-solid
+↕ button.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} @23,780 38x38 «» aria=«إجراءات الطلب» ⊂
+↕ s-icon.hydrated @35,792 15x15 «»
+↕ i.leading-none.hgi.hgi-solid.hgi-rounded @35,792 15x15 «» ⊂
+↕ li.item-entry{button} @0,880 369x155 «منذ 14 أيام - #306647263 فهد السويلم 𝟣,𝟧𝟣𝟫.𝟢𝟢 توصيل طباعة بوليصة» ico=leading-none.hgi-stroke.hgi-arrow-left-01
+↕ s-checkbox.shrink.s-checkbox.s-checkbox--default.rtl @322,904 24x24 «»
+∅ input#option_0.input[checkbox] @0,0 0x0 «undefined» ⊂
+↕ label @312,894 44x44 «» ⊂
+↕ s-icon.shrink-0.text-base.text-primary.ltr:rotate-180 @23,909 15x15 «»
+↕ i.leading-none.hgi-stroke.hgi-arrow-left-01 @23,909 15x15 «» ⊂
+↕ s-button.h-10.w-full.min-w-0.!overflow-hidden @207,972 139x38 «طباعة بوليصة الشحن» aria=«طباعة بوليصة الشحن»
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @207,972 139x38 «» aria=«طباعة بوليصة الشحن» ⊂
+↕ s-button.h-10.w-full.!overflow-hidden.!px-0 @65,972 139x38 «تم التوصيل» aria=«تم التوصيل» ico=hgi-stroke.hgi-arrow-data-transfer-horizontal.shrink-0
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @65,972 139x38 «» aria=«تم التوصيل» ⊂
+↕ s-button.h-10.w-10.shrink-0.s-btn @23,972 38x38 «» aria=«إجراءات الطلب» ico=leading-none.hgi.hgi-solid
+↕ button.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} @23,972 38x38 «» aria=«إجراءات الطلب» ⊂
+↕ s-icon.hydrated @35,984 15x15 «»
+↕ i.leading-none.hgi.hgi-solid.hgi-rounded @35,984 15x15 «» ⊂
+↕ li.item-entry{button} @0,1072 369x155 «منذ 15 أيام - #306471945 محمد القاضي 𝟦𝟤𝟫.𝟢𝟢 توصيل طباعة بوليصة ال» ico=leading-none.hgi-stroke.hgi-arrow-left-01
+↕ s-checkbox.shrink.s-checkbox.s-checkbox--default.rtl @322,1096 24x24 «»
+∅ input#option_0.input[checkbox] @0,0 0x0 «undefined» ⊂
+↕ label @312,1086 44x44 «» ⊂
+↕ s-icon.shrink-0.text-base.text-primary.ltr:rotate-180 @23,1101 15x15 «»
+↕ i.leading-none.hgi-stroke.hgi-arrow-left-01 @23,1101 15x15 «» ⊂
+∅ s-tooltip#mobile-order-customer-147929772.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-more-horizontal
+↕ div @239,1136 15x15 «» ⊂
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+↕ s-icon.text-xs.hydrated @239,1136 15x15 «» aria=«محمد القاضي»
+↕ i.leading-none.hgi-stroke.hgi-more-horizontal @239,1136 15x15 «» ⊂
+↕ s-button.h-10.w-full.min-w-0.!overflow-hidden @207,1165 139x38 «طباعة بوليصة الشحن» aria=«طباعة بوليصة الشحن»
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @207,1165 139x38 «» aria=«طباعة بوليصة الشحن» ⊂
+↕ s-button.h-10.w-full.!overflow-hidden.!px-0 @65,1165 139x38 «تم التوصيل» aria=«تم التوصيل» ico=hgi-stroke.hgi-arrow-data-transfer-horizontal.shrink-0
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @65,1165 139x38 «» aria=«تم التوصيل» ⊂
+↕ s-button.h-10.w-10.shrink-0.s-btn @23,1165 38x38 «» aria=«إجراءات الطلب» ico=leading-none.hgi.hgi-solid
+↕ button.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} @23,1165 38x38 «» aria=«إجراءات الطلب» ⊂
+↕ s-icon.hydrated @35,1176 15x15 «»
+↕ i.leading-none.hgi.hgi-solid.hgi-rounded @35,1176 15x15 «» ⊂
+↕ li.item-entry{button} @0,1226 369x155 «منذ 15 أيام - #306471326 يزيد البشري 𝟦𝟧𝟢.𝟢𝟢 توصيل طباعة بوليصة ال» ico=leading-none.hgi-stroke.hgi-arrow-left-01
+↕ s-checkbox.shrink.s-checkbox.s-checkbox--default.rtl @322,1251 24x24 «»
+∅ input#option_0.input[checkbox] @0,0 0x0 «undefined» ⊂
+↕ label @312,1241 44x44 «» ⊂
+↕ s-icon.shrink-0.text-base.text-primary.ltr:rotate-180 @23,1255 15x15 «»
+↕ i.leading-none.hgi-stroke.hgi-arrow-left-01 @23,1255 15x15 «» ⊂
+↕ s-button.h-10.w-full.min-w-0.!overflow-hidden @207,1319 139x38 «طباعة بوليصة الشحن» aria=«طباعة بوليصة الشحن»
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @207,1319 139x38 «» aria=«طباعة بوليصة الشحن» ⊂
+↕ s-button.h-10.w-full.!overflow-hidden.!px-0 @65,1319 139x38 «تم التوصيل» aria=«تم التوصيل» ico=hgi-stroke.hgi-arrow-data-transfer-horizontal.shrink-0
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @65,1319 139x38 «» aria=«تم التوصيل» ⊂
+↕ s-button.h-10.w-10.shrink-0.s-btn @23,1319 38x38 «» aria=«إجراءات الطلب» ico=leading-none.hgi.hgi-solid
+↕ button.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} @23,1319 38x38 «» aria=«إجراءات الطلب» ⊂
+↕ s-icon.hydrated @35,1330 15x15 «»
+↕ i.leading-none.hgi.hgi-solid.hgi-rounded @35,1330 15x15 «» ⊂
+↕ li.item-entry{button} @0,1419 369x155 «منذ 22 أيام - #304803338 لمى الصفيان 𝟣𝟢𝟩.𝟫𝟣 توصيل طباعة بوليصة ال» ico=leading-none.hgi-stroke.hgi-arrow-left-01
+↕ s-checkbox.shrink.s-checkbox.s-checkbox--default.rtl @322,1443 24x24 «»
+∅ input#option_0.input[checkbox] @0,0 0x0 «undefined» ⊂
+↕ label @312,1433 44x44 «» ⊂
+↕ s-icon.shrink-0.text-base.text-primary.ltr:rotate-180 @23,1448 15x15 «»
+↕ i.leading-none.hgi-stroke.hgi-arrow-left-01 @23,1448 15x15 «» ⊂
+↕ s-button.h-10.w-full.min-w-0.!overflow-hidden @207,1511 139x38 «طباعة بوليصة الشحن» aria=«طباعة بوليصة الشحن»
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @207,1511 139x38 «» aria=«طباعة بوليصة الشحن» ⊂
+↕ s-button.h-10.w-full.!overflow-hidden.!px-0 @65,1511 139x38 «تم التنفيذ» aria=«تم التنفيذ» ico=hgi-stroke.hgi-arrow-data-transfer-horizontal.shrink-0
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @65,1511 139x38 «» aria=«تم التنفيذ» ⊂
+↕ s-button.h-10.w-10.shrink-0.s-btn @23,1511 38x38 «» aria=«إجراءات الطلب» ico=leading-none.hgi.hgi-solid
+↕ button.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} @23,1511 38x38 «» aria=«إجراءات الطلب» ⊂
+↕ s-icon.hydrated @35,1523 15x15 «»
+↕ i.leading-none.hgi.hgi-solid.hgi-rounded @35,1523 15x15 «» ⊂
+↕ li.item-entry{button} @0,1611 369x155 «منذ شهر واحد - #303572592 فيصل العتيبي 𝟪𝟦.𝟢𝟢 توصيل طباعة بوليصة ال» ico=leading-none.hgi-stroke.hgi-arrow-left-01
+↕ s-checkbox.shrink.s-checkbox.s-checkbox--default.rtl @322,1635 24x24 «»
+∅ input#option_0.input[checkbox] @0,0 0x0 «undefined» ⊂
+↕ label @312,1625 44x44 «» ⊂
+↕ s-icon.shrink-0.text-base.text-primary.ltr:rotate-180 @23,1640 15x15 «»
+↕ i.leading-none.hgi-stroke.hgi-arrow-left-01 @23,1640 15x15 «» ⊂
+↕ s-button.h-10.w-full.min-w-0.!overflow-hidden @207,1703 139x38 «طباعة بوليصة الشحن» aria=«طباعة بوليصة الشحن»
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @207,1703 139x38 «» aria=«طباعة بوليصة الشحن» ⊂
+↕ s-button.h-10.w-full.!overflow-hidden.!px-0 @65,1703 139x38 «تم التنفيذ» aria=«تم التنفيذ» ico=hgi-stroke.hgi-arrow-data-transfer-horizontal.shrink-0
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @65,1703 139x38 «» aria=«تم التنفيذ» ⊂
+↕ s-button.h-10.w-10.shrink-0.s-btn @23,1703 38x38 «» aria=«إجراءات الطلب» ico=leading-none.hgi.hgi-solid
+↕ button.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} @23,1703 38x38 «» aria=«إجراءات الطلب» ⊂
+↕ s-icon.hydrated @35,1715 15x15 «»
+↕ i.leading-none.hgi.hgi-solid.hgi-rounded @35,1715 15x15 «» ⊂
+↕ li.item-entry{button} @0,1803 369x155 «منذ شهر واحد - #303171167 حمد الصعب 𝟦,𝟥𝟣𝟤.𝟢𝟢 توصيل طباعة بوليصة » ico=leading-none.hgi-stroke.hgi-arrow-left-01
+↕ s-checkbox.shrink.s-checkbox.s-checkbox--default.rtl @322,1827 24x24 «»
+∅ input#option_0.input[checkbox] @0,0 0x0 «undefined» ⊂
+↕ label @312,1817 44x44 «» ⊂
+↕ s-icon.shrink-0.text-base.text-primary.ltr:rotate-180 @23,1832 15x15 «»
+↕ i.leading-none.hgi-stroke.hgi-arrow-left-01 @23,1832 15x15 «» ⊂
+↕ s-button.h-10.w-full.min-w-0.!overflow-hidden @207,1896 139x38 «طباعة بوليصة الشحن» aria=«طباعة بوليصة الشحن»
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @207,1896 139x38 «» aria=«طباعة بوليصة الشحن» ⊂
+↕ s-button.h-10.w-full.!overflow-hidden.!px-0 @65,1896 139x38 «تم التوصيل» aria=«تم التوصيل» ico=hgi-stroke.hgi-arrow-data-transfer-horizontal.shrink-0
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @65,1896 139x38 «» aria=«تم التوصيل» ⊂
+↕ s-button.h-10.w-10.shrink-0.s-btn @23,1896 38x38 «» aria=«إجراءات الطلب» ico=leading-none.hgi.hgi-solid
+↕ button.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} @23,1896 38x38 «» aria=«إجراءات الطلب» ⊂
+↕ s-icon.hydrated @35,1907 15x15 «»
+↕ i.leading-none.hgi.hgi-solid.hgi-rounded @35,1907 15x15 «» ⊂
+↕ li.item-entry{button} @0,1957 369x155 «منذ شهر واحد - #303170171 يزيد البشري 𝟦𝟨.𝟢𝟢 توصيل طباعة بوليصة الش» ico=leading-none.hgi-stroke.hgi-arrow-left-01
+↕ s-checkbox.shrink.s-checkbox.s-checkbox--default.rtl @322,1982 24x24 «»
+∅ input#option_0.input[checkbox] @0,0 0x0 «undefined» ⊂
+↕ label @312,1972 44x44 «» ⊂
+↕ s-icon.shrink-0.text-base.text-primary.ltr:rotate-180 @23,1986 15x15 «»
+↕ i.leading-none.hgi-stroke.hgi-arrow-left-01 @23,1986 15x15 «» ⊂
+↕ s-button.h-10.w-full.min-w-0.!overflow-hidden @207,2050 139x38 «طباعة بوليصة الشحن» aria=«طباعة بوليصة الشحن»
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @207,2050 139x38 «» aria=«طباعة بوليصة الشحن» ⊂
+↕ s-button.h-10.w-full.!overflow-hidden.!px-0 @65,2050 139x38 «تم التوصيل» aria=«تم التوصيل» ico=hgi-stroke.hgi-arrow-data-transfer-horizontal.shrink-0
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @65,2050 139x38 «» aria=«تم التوصيل» ⊂
+↕ s-button.h-10.w-10.shrink-0.s-btn @23,2050 38x38 «» aria=«إجراءات الطلب» ico=leading-none.hgi.hgi-solid
+↕ button.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} @23,2050 38x38 «» aria=«إجراءات الطلب» ⊂
+↕ s-icon.hydrated @35,2061 15x15 «»
+↕ i.leading-none.hgi.hgi-solid.hgi-rounded @35,2061 15x15 «» ⊂
+↕ li.item-entry{button} @0,2150 369x155 «منذ شهر واحد - #302726194 محمد القاضي 𝟦𝟨.𝟢𝟢 توصيل طباعة بوليصة الش» ico=leading-none.hgi-stroke.hgi-arrow-left-01
+↕ s-checkbox.shrink.s-checkbox.s-checkbox--default.rtl @322,2174 24x24 «»
+∅ input#option_0.input[checkbox] @0,0 0x0 «undefined» ⊂
+↕ label @312,2164 44x44 «» ⊂
+↕ s-icon.shrink-0.text-base.text-primary.ltr:rotate-180 @23,2179 15x15 «»
+↕ i.leading-none.hgi-stroke.hgi-arrow-left-01 @23,2179 15x15 «» ⊂
+∅ s-tooltip#mobile-order-customer-76306837.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-more-horizontal
+↕ div @239,2213 15x15 «» ⊂
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+↕ s-icon.text-xs.hydrated @239,2213 15x15 «» aria=«محمد القاضي»
+↕ i.leading-none.hgi-stroke.hgi-more-horizontal @239,2213 15x15 «» ⊂
+↕ s-button.h-10.w-full.min-w-0.!overflow-hidden @207,2242 139x38 «طباعة بوليصة الشحن» aria=«طباعة بوليصة الشحن»
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @207,2242 139x38 «» aria=«طباعة بوليصة الشحن» ⊂
+↕ s-button.h-10.w-full.!overflow-hidden.!px-0 @65,2242 139x38 «تم التوصيل» aria=«تم التوصيل» ico=hgi-stroke.hgi-arrow-data-transfer-horizontal.shrink-0
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @65,2242 139x38 «» aria=«تم التوصيل» ⊂
+↕ s-button.h-10.w-10.shrink-0.s-btn @23,2242 38x38 «» aria=«إجراءات الطلب» ico=leading-none.hgi.hgi-solid
+↕ button.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} @23,2242 38x38 «» aria=«إجراءات الطلب» ⊂
+↕ s-icon.hydrated @35,2254 15x15 «»
+↕ i.leading-none.hgi.hgi-solid.hgi-rounded @35,2254 15x15 «» ⊂
+↕ li.item-entry{button} @0,2342 369x155 «منذ شهر واحد - #302435076 أحمد الزهراني 𝟣,𝟢𝟢𝟢.𝟢𝟢 توصيل إصدار الب» ico=leading-none.hgi-stroke.hgi-arrow-left-01
+↕ s-checkbox.shrink.s-checkbox.s-checkbox--default.rtl @322,2366 24x24 «»
+∅ input#option_0.input[checkbox] @0,0 0x0 «undefined» ⊂
+↕ label @312,2356 44x44 «» ⊂
+↕ s-icon.shrink-0.text-base.text-primary.ltr:rotate-180 @23,2371 15x15 «»
+↕ i.leading-none.hgi-stroke.hgi-arrow-left-01 @23,2371 15x15 «» ⊂
+↕ s-icon.scale-90.text-xs.text-dark-300.hydrated @96,2406 14x14 «»
+↕ i.leading-none.hgi-stroke.hgi-shipping-truck-01 @96,2406 14x14 «» ⊂
+↕ s-button.h-10.w-full.min-w-0.!overflow-hidden @207,2434 139x38 «إصدار البوليصة» aria=«إصدار البوليصة»
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @207,2434 139x38 «» aria=«إصدار البوليصة» ⊂
+↕ s-button.h-10.w-full.!overflow-hidden.!px-0 @65,2434 139x38 «محذوف» aria=«محذوف» ico=hgi-stroke.hgi-arrow-data-transfer-horizontal.shrink-0
+↕ button.s-btn__wrapper.!w-full.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @65,2434 139x38 «» aria=«محذوف» ⊂
+↕ s-button.h-10.w-10.shrink-0.s-btn @23,2434 38x38 «» aria=«إجراءات الطلب» ico=leading-none.hgi.hgi-solid
+↕ button.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} @23,2434 38x38 «» aria=«إجراءات الطلب» ⊂
+↕ s-icon.hydrated @35,2446 15x15 «»
+↕ i.leading-none.hgi.hgi-solid.hgi-rounded @35,2446 15x15 «» ⊂
+↕ li.item-entry{button} @0,2496 369x155 «منذ شهر واحد - #302432137 أحمد الزهراني 𝟣,𝟢𝟢𝟢.𝟢𝟢 توصيل إصدار الب» ico=leading-none.hgi-stroke.hgi-arrow-left-01
+↕ s-checkbox.shrink.s-checkbox.s-checkbox--default.rtl @322,2521 24x24 «»
+∅ input#option_0.input[checkbox] @0,0 0x0 «undefined» ⊂
+↕ label @312,2511 44x44 «» ⊂
+↕ s-icon.shrink-0.text-base.text-primary.ltr:rotate-180 @23,2525 15x15 «»
+↕ i.leading-none.hgi-stroke.hgi-arrow-left-01 @23,2525 15x15 «» ⊂
+↕ s-icon.scale-90.text-xs.text-dark-300.hydrated @96,2561 14x14 «»
+↕ i.leading-none.hgi-stroke.hgi-shipping-truck-01 @96,2561 14x14 «» ⊂
+↕ s-button.h-10.w-full.min-w-0.!overflow-hidden @207,2589 139x38 «إصدار البوليصة» aria=«إصدار البوليصة»
+… و79 عنصر زيادة (ارفع #حد)
+
+===== تكرارات =====
+span.min-w-0.truncate ×60 — 151x17 — «منذ 8 ساعات - #309426491»
+div.flex.min-w-0 ×30 — 291x26 — «منذ 8 ساعات - #309426491»
+span.flex.min-w-0 ×30 — 91x21 — «𝟩,𝟩𝟢𝟢.𝟢𝟢»
+div.min-w-0 ×30 — 139x38 — «إصدار البوليصة»
+s-button.h-10.w-full ×30 — 139x38 — «إصدار البوليصة»
+li.item-entry ×15 — 369x155 — «منذ 8 ساعات - #309426491 أحمد الزهراني 𝟩,𝟩𝟢𝟢.𝟢𝟢 توصيل إصدار البوليصة بانتظار المراجعة»
+div.flex-1 ×15 — 339x124 — «منذ 8 ساعات - #309426491 أحمد الزهراني 𝟩,𝟩𝟢𝟢.𝟢𝟢 توصيل إصدار البوليصة بانتظار المراجعة»
+div.flex.w-full ×15 — 339x124 — «منذ 8 ساعات - #309426491 أحمد الزهراني 𝟩,𝟩𝟢𝟢.𝟢𝟢 توصيل إصدار البوليصة بانتظار المراجعة»
+div.min-w-0.p-1 ×15 — 330x66 — «منذ 8 ساعات - #309426491 أحمد الزهراني 𝟩,𝟩𝟢𝟢.𝟢𝟢 توصيل»
+div.grid.min-w-0 ×15 — 322x58 — «منذ 8 ساعات - #309426491 أحمد الزهراني 𝟩,𝟩𝟢𝟢.𝟢𝟢 توصيل»
+span ×15 — 70x24 — «#309426491»
+span.flex.max-w-20 ×15 — 74x19 — «أحمد الزهراني»
+span.min-w-0.overflow-hidden ×15 — 74x19 — «أحمد الزهراني»
+div.grid.w-full ×15 — 330x45 — «إصدار البوليصة بانتظار المراجعة»
+span.block.min-w-0 ×15 — 77x17 — «إصدار البوليصة»
+span.inline-flex.min-w-0 ×15 — 114x19 — «بانتظار المراجعة»
+li.max-w-full.flex ×14 — 131x51 — «كل الطلبات 34171»
+div.truncate ×14 — 62x19 — «كل الطلبات»
+button.filter-entry ×12 — 101x51 — «محذوف 65»
+header.items-list__header ×10 — 369x38 — «الثلاثاء 29 ديسمبر 2026»
+b ×8 — 35x19 — «34171»
+div.flex.items-center ×4 — 99x30 — «الطلبات»
+li ×4 — 52x58 — «الرئيسية»
+a.w-full.h-full ×4 — 52x58 — «الرئيسية»
