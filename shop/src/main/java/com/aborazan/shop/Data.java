@@ -424,6 +424,29 @@ final class Data {
         return changed;
     }
 
+    /** The short name the owner chose for a WhatsApp group in contacts (its own name when none). */
+    static String groupAlias(Context c, String waGroup) { return prefs(c).getString("cnAlias:" + waGroup, waGroup); }
+
+    static void setGroupAlias(Context c, String waGroup, String alias) {
+        if (alias.equals(waGroup)) prefs(c).edit().remove("cnAlias:" + waGroup).apply();
+        else prefs(c).edit().putString("cnAlias:" + waGroup, alias).apply();
+    }
+
+    /**
+     * «# old» becomes «# new» in the people list (merged into «# new» if that is there too). Returns true if it changed.
+     */
+    static boolean renamePeopleGroup(Context c, String old, String neu) {
+        String t = prefs(c).getString("people", "");
+        String[] lines = t.split("\n", -1);
+        boolean ch = false;
+        for (int i = 0; i < lines.length; i++) {
+            String x = lines[i].trim();
+            if (x.startsWith("#") && x.replaceAll("^#+", "").trim().equals(old)) { lines[i] = "# " + neu; ch = true; }
+        }
+        if (ch) prefs(c).edit().putString("people", String.join("\n", lines)).apply();
+        return ch;
+    }
+
     /** The people groups in the order they're written, each with how many people are in it. */
     static java.util.LinkedHashMap<String, Integer> peopleGroups(Context c) {
         java.util.LinkedHashMap<String, Integer> out = new java.util.LinkedHashMap<>();

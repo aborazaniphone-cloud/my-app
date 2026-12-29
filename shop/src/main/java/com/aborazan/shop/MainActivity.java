@@ -576,6 +576,94 @@ public class MainActivity extends Activity {
         dlg[0] = new AlertDialog.Builder(this).setView(sv).setNegativeButton("إغلاق", null).show();
     }
 
+    /** Pick a group whose members this app saved, give it a shorter name: its contacts, its people list and later saves take it. */
+    private void renameGroup() {
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED
+                || checkSelfPermission(Manifest.permission.WRITE_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS}, 6);
+            return;
+        }
+        ArrayList<String> gs = new ArrayList<>();
+        for (String k : Data.prefs(this).getAll().keySet()) if (k.startsWith("cn:")) gs.add(k.substring(3));
+        if (gs.isEmpty()) { Toast.makeText(this, "ما حفظت أرقام أي جروب للحين", Toast.LENGTH_LONG).show(); return; }
+        Collections.sort(gs);
+        new AlertDialog.Builder(this).setTitle("✏️ أي جروب؟")
+                .setItems(gs.toArray(new String[0]), (d, w) -> renameGroup(gs.get(w)))
+                .setNegativeButton("إلغاء", null).show();
+    }
+
+    private void renameGroup(String old) {
+        EditText f = new EditText(this);
+        f.setText(old.replace("\u0640", "").replaceAll("[\\p{So}\\p{Sk}]", "").replaceAll("\\s+", " ").trim());
+        f.setSingleLine(true);
+        f.setSelectAllOnFocus(true);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(this, 20), dp(this, 8), dp(this, 20), 0);
+        box.addView(tv(this, "الاسم الحالي: «" + old + "»\nاكتب الاسم الجديد:", 14, INK, false));
+        box.addView(f);
+        new AlertDialog.Builder(this).setTitle("✏️ اسم جديد").setView(box)
+                .setPositiveButton("التالي", (d, w) -> {
+                    String neu = f.getText().toString().replaceAll("[\\r\\n#]", " ").replaceAll("\\s+", " ").trim();
+                    if (neu.isEmpty() || neu.equals(old)) return;
+                    new Thread(() -> {
+                        ArrayList<long[]> ids = new ArrayList<>();
+                        ArrayList<String> to = new ArrayList<>();
+                        try (android.database.Cursor cu = getContentResolver().query(android.provider.ContactsContract.Data.CONTENT_URI,
+                                new String[]{android.provider.ContactsContract.Data._ID, android.provider.ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME},
+                                android.provider.ContactsContract.Data.MIMETYPE + "=?",
+                                new String[]{android.provider.ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE}, null)) {
+                            while (cu != null && cu.moveToNext()) {
+                                String nm = cu.getString(1);
+                                if (nm == null || !nm.startsWith(old + " ")) continue;
+                                ids.add(new long[]{cu.getLong(0)});
+                                to.add(neu + nm.substring(old.length()));
+                            }
+                        } catch (Exception ignored) {}
+                        runOnUiThread(() -> {
+                            if (isFinishing()) return;
+                            String ex = to.isEmpty() ? "" : "\n\nمثال: «" + to.get(0) + "»";
+                            new AlertDialog.Builder(this).setTitle("✏️ " + ids.size() + " جهة اتصال")
+                                    .setMessage("يصير اسمهم يبدأ بـ«" + neu + "» بدل «" + old + "»، والأرقام نفسها ما تتغيّر. والحفظ الجاي من هالجروب يكون بالاسم الجديد." + ex)
+                                    .setPositiveButton("غيّرها", (d2, w2) -> new Thread(() -> {
+                                        ArrayList<android.content.ContentProviderOperation> ops = new ArrayList<>();
+                                        for (int i = 0; i < ids.size(); i++)
+                                            ops.add(android.content.ContentProviderOperation.newUpdate(android.provider.ContactsContract.Data.CONTENT_URI)
+                                                    .withSelection(android.provider.ContactsContract.Data._ID + "=?", new String[]{String.valueOf(ids.get(i)[0])})
+                                                    .withValue(android.provider.ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, to.get(i))
+                                                    .withValue(android.provider.ContactsContract.CommonDataKinds.StructuredName.GIVEN_NAME, null)
+                                                    .withValue(android.provider.ContactsContract.CommonDataKinds.StructuredName.MIDDLE_NAME, null)
+                                                    .withValue(android.provider.ContactsContract.CommonDataKinds.StructuredName.FAMILY_NAME, null).build());
+                                        String err = null;
+                                        try {
+                                            for (int i = 0; i < ops.size(); i += 300)
+                                                getContentResolver().applyBatch(android.provider.ContactsContract.AUTHORITY, new ArrayList<>(ops.subList(i, Math.min(ops.size(), i + 300))));
+                                        } catch (Exception e) { err = e.getMessage(); }
+                                        if (err == null) {
+                                            android.content.SharedPreferences p = Data.prefs(this);
+                                            int count = p.getInt("cn:" + old, 0);
+                                            android.content.SharedPreferences.Editor ed = p.edit().remove("cn:" + old)
+                                                    .putInt("cn:" + neu, Math.max(count, p.getInt("cn:" + neu, 0)));
+                                            for (String k : p.getAll().keySet())   // the WhatsApp group that saved under «old» now saves under «neu»
+                                                if (k.startsWith("cnAlias:") && old.equals(p.getString(k, ""))) ed.putString(k, neu);
+                                            if (!p.contains("cnAlias:" + old)) ed.putString("cnAlias:" + old, neu);
+                                            ed.apply();
+                                            Data.renamePeopleGroup(this, old, neu);
+                                        }
+                                        String fe = err;
+                                        Journal.w(this, fe == null ? "✏️ «" + old + "» صار «" + neu + "» في " + ids.size() + " جهة اتصال" : "❌ تغيير الاسم: " + fe);
+                                        runOnUiThread(() -> {
+                                            Toast.makeText(this, fe == null ? "✅ تغيّر " + ids.size() + " — سوّ Refresh في واتساب" : "⛔ " + fe, Toast.LENGTH_LONG).show();
+                                            render();
+                                        });
+                                    }).start())
+                                    .setNegativeButton("لا", null).show();
+                        });
+                    }).start();
+                })
+                .setNegativeButton("إلغاء", null).show();
+    }
+
     /** Contacts this app saved as «<group> <n> <name>» where 3+ of one group share the name: found, shown, fixed only on «صلّحها». */
     private void fixNames() {
         if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED
@@ -1066,6 +1154,7 @@ public class MainActivity extends Activity {
         pb.addView(gapScroll);
         pb.addView(tv(this, "الوقت يتغيّر شوي كل مرة (أقل أو أكثر بثلث) عشان ما يبان إنه إرسال آلي. كل ما طوّلت، كان أأمن لرقمك.", 12, MUTED, false));
         pb.addView(button(this, "🧹 صلّح الأسماء المكررة في جهات الاتصال", PALE, INK, v -> fixNames()), full(this, 42, 10));
+        pb.addView(button(this, "✏️ غيّر اسم جروب في جهات الاتصال", PALE, INK, v -> renameGroup()), full(this, 42, 6));
 
         LinearLayout capRow = new LinearLayout(this);
         capRow.setPadding(0, dp(this, 10), 0, 0);

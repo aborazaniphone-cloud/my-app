@@ -2315,6 +2315,12 @@ public class ShopBubble extends AccessibilityService {
         }
     };
 
+    /** The group's name as it goes into contacts: what the field says, else WhatsApp's name. */
+    private String gn(android.widget.EditText f) {
+        String t = f.getText().toString().replaceAll("[\\r\\n#]", " ").replaceAll("\\s+", " ").trim();
+        return t.isEmpty() ? mGroup : t;
+    }
+
     private void membersDone() {
         mStage = 0;
         paintBubble();
@@ -2340,6 +2346,17 @@ public class ShopBubble extends AccessibilityService {
         box.setPadding(px(14), px(12), px(14), px(12));
         box.addView(tv(this, "📇 لقيت " + nums.size() + " رقم غير محفوظ", 17, INK, true));
         if (trial) box.addView(tv(this, "🎁 في التجربة المجانية تحفظ " + License.TRIAL_NUMS + " أرقام بس من كل جروب", 13, RED, true));
+        box.addView(tv(this, "اسم الجروب في الأسماء (قصّره إذا تبي):", 13, MUTED, false));
+        android.widget.EditText gname = new android.widget.EditText(this);
+        gname.setText(Data.groupAlias(this, mGroup));
+        gname.setTextSize(16);
+        gname.setSingleLine(true);
+        gname.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
+        gname.setBackground(round(this, WHITE, 12));
+        gname.setPadding(px(12), px(10), px(12), px(10));
+        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(-1, -2);
+        gp.topMargin = px(6);
+        box.addView(gname, gp);
         box.addView(tv(this, withName + " منهم كاتبين اسم لأنفسهم. اكتب طريقة الاسم:", 13, MUTED, false));
 
         android.widget.EditText pat = new android.widget.EditText(this);
@@ -2371,8 +2388,13 @@ public class ShopBubble extends AccessibilityService {
         TextView prev = tv(this, "", 14, GREEN, true);
         prev.setPadding(0, px(8), 0, 0);
         box.addView(prev);
-        Runnable upd = () -> prev.setText("مثال: «" + contactName(this, mGroup, start, own, pat.getText().toString()) + "»\nورقم من برّا السعودية تنضاف له دولته في آخره، مثلاً «… إندونيسيا»");
+        Runnable upd = () -> prev.setText("مثال: «" + contactName(this, gn(gname), Data.prefs(this).getInt("cn:" + gn(gname), 0) + 1, own, pat.getText().toString()) + "»\nورقم من برّا السعودية تنضاف له دولته في آخره، مثلاً «… إندونيسيا»");
         upd.run();
+        gname.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            public void afterTextChanged(android.text.Editable s) { upd.run(); }
+        });
         pat.addTextChangedListener(new android.text.TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             public void onTextChanged(CharSequence s, int a, int b, int c) {}
@@ -2389,10 +2411,12 @@ public class ShopBubble extends AccessibilityService {
 
         LinearLayout r = new LinearLayout(this);
         r.setPadding(0, px(10), 0, 0);
-        String group = mGroup;
+        String waGroup = mGroup;
         r.addView(button(this, "💾 احفظهم", OK, WHITE, v -> {
             String pt = pat.getText().toString().trim();
             boolean tp = toPeople.isChecked();
+            String group = gn(gname);
+            Data.setGroupAlias(this, waGroup, group);
             Data.prefs(this).edit().putString("cnPattern", pt.isEmpty() ? "{جروب} {رقم} {اسمه}" : pt).putBoolean("cnToPeople", tp).apply();
             hidePanel();
             if (tp) {
