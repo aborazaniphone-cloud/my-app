@@ -1094,8 +1094,24 @@ public class MainActivity extends Activity {
             Data.prefs(this).edit().putString("myNum", num.replace("+", "")).apply();
             Toast.makeText(this, num.isEmpty() ? "انشال الرقم — رجعت الطريقة القديمة" : "انحفظ ✅ — النشر صار بالتحويل", Toast.LENGTH_SHORT).show();
         }), full(this, 44, 8));
-        LinearLayout pb = card(this);
-        pb.addView(tv(this, "👤 الأفراد (التجار اللي ينتظرون عروضك)", 17, INK, true));
+        // «الأفراد» folds away: its list can be hundreds of lines
+        LinearLayout pbCard = card(this);
+        boolean pOpen = Data.prefs(this).getBoolean("peopleOpen", false);
+        int pCount = Data.people(this).size(), gCount = Data.peopleGroups(this).size();
+        TextView pHead = tv(this, (pOpen ? "▾ " : "◂ ") + "👤 الأفراد  ·  " + pCount + " شخص" + (gCount > 0 ? " في " + gCount + " مجموعة" : ""), 17, INK, true);
+        pHead.setPadding(0, dp(this, 4), 0, dp(this, 4));
+        pbCard.addView(pHead);
+        LinearLayout pb = new LinearLayout(this);
+        pb.setOrientation(LinearLayout.VERTICAL);
+        pb.setVisibility(pOpen ? View.VISIBLE : View.GONE);
+        pbCard.addView(pb);
+        pHead.setOnClickListener(v -> {
+            boolean open = pb.getVisibility() != View.VISIBLE;
+            pb.setVisibility(open ? View.VISIBLE : View.GONE);
+            Data.prefs(this).edit().putBoolean("peopleOpen", open).apply();
+            pHead.setText((open ? "▾ " : "◂ ") + "👤 الأفراد  ·  " + pCount + " شخص" + (gCount > 0 ? " في " + gCount + " مجموعة" : ""));
+        });
+        pb.addView(tv(this, "(التجار اللي ينتظرون عروضك)", 13, MUTED, false));
         pb.addView(tv(this, "كل شخص في سطر: الرقم، وبعده الاسم إذا تبي. مثال:\n0551234567، أبو فهد\n+62 812 3456 789، Pak Budi\n"
                 + "اللي له اسم تبدأ رسالته بـ\"هلا أبو فهد 👋\".", 13, MUTED, false));
         pb.addView(tv(this, "\n🏷️ المجموعات: اكتب # واسم المجموعة في سطر، واللي تحته كلهم منها:\n"
@@ -1110,6 +1126,15 @@ public class MainActivity extends Activity {
             pb.addView(tv(this, sb.toString().trim(), 14, GREEN, true));
         }
         EditText people = input(this, Data.prefs(this).getString("people", ""), "# كلمنتان\n0551234567، أبو فهد", true);
+        // the list scrolls inside its own box (about 12 lines), not the whole page
+        people.setMaxLines(12);
+        people.setVerticalScrollBarEnabled(true);
+        people.setOnTouchListener((v, ev) -> {
+            if (v.canScrollVertically(1) || v.canScrollVertically(-1)) v.getParent().requestDisallowInterceptTouchEvent(true);
+            if (ev.getAction() == android.view.MotionEvent.ACTION_UP || ev.getAction() == android.view.MotionEvent.ACTION_CANCEL)
+                v.getParent().requestDisallowInterceptTouchEvent(false);
+            return false;
+        });
         LinearLayout.LayoutParams ppl = new LinearLayout.LayoutParams(-1, -2);
         ppl.topMargin = dp(this, 8);
         pb.addView(people, ppl);
@@ -1173,7 +1198,7 @@ public class MainActivity extends Activity {
         capScroll.addView(capRow);
         b3.addView(capScroll);
         col.addView(b3);
-        col.addView(pb);
+        col.addView(pbCard);
 
         LinearLayout lg = card(this);
         lg.addView(tv(this, "📜 السجل", 17, INK, true));
