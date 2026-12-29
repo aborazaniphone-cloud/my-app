@@ -1,0 +1,298 @@
+package com.aborazan.shop;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ContentProviderOperation;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.provider.ContactsContract;
+import android.view.View;
+import android.widget.CheckBox;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import static com.aborazan.shop.Ui.*;
+
+/**
+ * «الأسماء»: the contacts this app saved, group by group (named «<group> <n> <name> <country>»): how many, which need
+ * tidying (a name of only lines or «ـ», one name shared by many, a missing country, the same number twice), and per
+ * group: see them, rename the group, tidy, or delete them all. Nothing in the phone changes before the owner says so.
+ */
+final class NamesTab {
+    private NamesTab() {}
+
+    /** One saved contact. */
+    static final class Row {
+        long raw;          // RawContacts._ID
+        long nameId;       // its StructuredName row
+        String name = "", num = "", group = "", rest = "";
+        int n;
+        String fixed;      // the tidy name, or null when it is fine
+        boolean dup;       // the same number saved again under this group: to remove
+    }
+
+    /** A member's own «~ name» as it may go into a contact: no «ـ», and nothing when it has no letter or digit. */
+    static String cleanOwn(String own) {
+        if (own == null) return "";
+        String t = own.replace("\u0640", "").replaceAll("[\\u200B-\\u200F\\u202A-\\u202E\\u2066-\\u2069]", "")
+                .replaceAll("\\s+", " ").trim();
+        return t.matches(".*[\\p{L}\\p{N}].*") ? t : "";
+    }
+
+    static boolean allowed(Context c) {
+        return c.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+                && c.checkSelfPermission(Manifest.permission.WRITE_CONTACTS) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** The groups this app has saved members for (as their names go in contacts). */
+    static ArrayList<String> groups(Context c) {
+        ArrayList<String> g = new ArrayList<>();
+        for (String k : Data.prefs(c).getAll().keySet()) if (k.startsWith("cn:")) g.add(k.substring(3));
+        // longest first, so «السوق الحرة للعود vip» wins over «السوق الحرة»
+        Collections.sort(g, (a, b) -> b.length() - a.length());
+        return g;
+    }
+
+    /** Every saved contact of these groups, grouped, with what needs tidying worked out. */
+    static LinkedHashMap<String, ArrayList<Row>> load(Context c) {
+        LinkedHashMap<String, ArrayList<Row>> by = new LinkedHashMap<>();
+        ArrayList<String> gs = groups(c);
+        if (gs.isEmpty()) return by;
+        HashMap<Long, Row> byRaw = new HashMap<>();
+        Pattern np = Pattern.compile("^([0-9]{1,5})(?: (.*))?$");
+        try (Cursor cu = c.getContentResolver().query(ContactsContract.Data.CONTENT_URI,
+                new String[]{ContactsContract.Data._ID, ContactsContract.Data.RAW_CONTACT_ID,
+                        ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME},
+                ContactsContract.Data.MIMETYPE + "=?", new String[]{ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE}, null)) {
+            while (cu != null && cu.moveToNext()) {
+                String nm = cu.getString(2);
+                if (nm == null) continue;
+                nm = nm.trim();
+                for (String g : gs) {
+                    if (!nm.startsWith(g + " ")) continue;
+                    Matcher m = np.matcher(nm.substring(g.length() + 1));
+                    if (!m.matches()) continue;
+                    Row r = new Row();
+                    r.nameId = cu.getLong(0);
+                    r.raw = cu.getLong(1);
+                    r.name = nm;
+                    r.group = g;
+                    r.n = Integer.parseInt(m.group(1));
+                    r.rest = m.group(2) == null ? "" : m.group(2).trim();
+                    byRaw.put(r.raw, r);
+                    break;
+                }
+            }
+        } catch (Exception ignored) {}
+        if (byRaw.isEmpty()) return by;
+        try (Cursor cu = c.getContentResolver().query(ContactsContract.Data.CONTENT_URI,
+                new String[]{ContactsContract.Data.RAW_CONTACT_ID, ContactsContract.CommonDataKinds.Phone.NUMBER},
+                ContactsContract.Data.MIMETYPE + "=?", new String[]{ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE}, null)) {
+            while (cu != null && cu.moveToNext()) {
+                Row r = byRaw.get(cu.getLong(0));
+                if (r != null && r.num.isEmpty() && cu.getString(1) != null) r.num = cu.getString(1);
+            }
+        } catch (Exception ignored) {}
+        for (String g : gs) by.put(g, new ArrayList<>());
+        for (Row r : byRaw.values()) by.get(r.group).add(r);
+        for (ArrayList<Row> l : by.values()) {
+            Collections.sort(l, (a, b) -> a.n - b.n);
+            tidy(l);
+        }
+        // groups with no contact left are not shown
+        ArrayList<String> empty = new ArrayList<>();
+        for (java.util.Map.Entry<String, ArrayList<Row>> e : by.entrySet()) if (e.getValue().isEmpty()) empty.add(e.getKey());
+        for (String g : empty) by.remove(g);
+        return by;
+    }
+
+    /** Works out each row's tidy name and the repeated numbers. */
+    private static void tidy(ArrayList<Row> l) {
+        HashMap<String, Integer> own = new HashMap<>();
+        HashSet<String> seen = new HashSet<>();
+        for (Row r : l) {
+            String o = cleanOwn(Num.stripCountry(r.rest));
+            if (!o.isEmpty()) own.merge(o, 1, Integer::sum);
+        }
+        for (Row r : l) {
+            String k = Num.canon(r.num).replaceAll("[^0-9]", "");
+            if (!k.isEmpty() && !seen.add(k)) { r.dup = true; continue; }
+            String country = Num.endCountry(r.rest);
+            if (country.isEmpty()) country = Num.countryName(r.num);
+            String o = cleanOwn(Num.stripCountry(r.rest));
+            if (own.getOrDefault(o, 0) >= 3) o = "";            // a neighbour's name given to many
+            String want = r.group + " " + r.n + (o.isEmpty() ? "" : " " + o) + (country.isEmpty() ? "" : " " + country);
+            if (!want.equals(r.name)) r.fixed = want;
+        }
+    }
+
+    static int needs(List<Row> l) {
+        int k = 0;
+        for (Row r : l) if (r.fixed != null || r.dup) k++;
+        return k;
+    }
+
+    // ------------------------------------------------------------------ the tab
+
+    static void render(MainActivity a, LinearLayout col) {
+        col.addView(tv(a, "📇 الأسماء", 20, INK, true));
+        col.addView(tv(a, "جهات الاتصال اللي حفظها متجري من الجروبات. ما يتغيّر شي في جوالك إلا لما توافق. "
+                + "وبعد أي تعديل سوّ Refresh في واتساب (💬 ← ⋮ ← Refresh).", 13, MUTED, false));
+        if (!allowed(a)) {
+            col.addView(button(a, "🔓 اسمح لمتجري يقرأ جهات الاتصال", GOLD, INK, v -> a.requestPermissions(
+                    new String[]{Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS}, 7)), full(a, 46, 12));
+            return;
+        }
+        TextView wait = tv(a, "⏳ أجمع الأسماء…", 15, MUTED, true);
+        wait.setPadding(0, dp(a, 16), 0, 0);
+        col.addView(wait);
+        new Thread(() -> {
+            LinkedHashMap<String, ArrayList<Row>> by = load(a);
+            a.runOnUiThread(() -> {
+                if (a.isFinishing()) return;
+                col.removeView(wait);
+                if (by.isEmpty()) { col.addView(tv(a, "\nما فيه أسماء محفوظة من الجروبات للحين.", 15, MUTED, false)); return; }
+                int total = 0, fix = 0;
+                for (ArrayList<Row> l : by.values()) { total += l.size(); fix += needs(l); }
+                col.addView(tv(a, "\n" + total + " جهة اتصال في " + by.size() + " جروب" + (fix > 0 ? " · " + fix + " تحتاج تنظيف" : " · كلها نظيفة ✅"),
+                        15, fix > 0 ? RED : OK, true));
+                if (fix > 0) {
+                    ArrayList<Row> everyone = new ArrayList<>();
+                    for (ArrayList<Row> l : by.values()) everyone.addAll(l);
+                    col.addView(button(a, "🧹 نظّف الكل (" + fix + ")", GOLD, INK, v -> askTidy(a, "كل الجروبات", everyone)), full(a, 44, 8));
+                }
+                for (java.util.Map.Entry<String, ArrayList<Row>> e : by.entrySet()) col.addView(groupCard(a, e.getKey(), e.getValue()));
+            });
+        }).start();
+    }
+
+    private static View groupCard(MainActivity a, String g, ArrayList<Row> l) {
+        LinearLayout c = card(a);
+        c.addView(tv(a, "📇 " + g, 16, INK, true));
+        int k = needs(l);
+        c.addView(tv(a, l.size() + " رقم" + (k > 0 ? " · " + k + " تحتاج تنظيف" : " · نظيفة ✅"), 13, k > 0 ? RED : OK, true));
+        LinearLayout r1 = new LinearLayout(a);
+        r1.setPadding(0, dp(a, 8), 0, 0);
+        r1.addView(button(a, "👁 الأسماء", PALE, INK, v -> show(a, g, l)), new LinearLayout.LayoutParams(0, dp(a, 40), 1));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, dp(a, 40), 1);
+        sp.setMarginStart(dp(a, 6));
+        r1.addView(button(a, "✏️ غيّر الاسم", PALE, INK, v -> a.renameGroup(g)), sp);
+        c.addView(r1);
+        LinearLayout r2 = new LinearLayout(a);
+        r2.setPadding(0, dp(a, 6), 0, 0);
+        android.widget.Button t = button(a, "🧹 نظّف" + (k > 0 ? " (" + k + ")" : ""), k > 0 ? GOLD : PALE, INK, v -> askTidy(a, g, l));
+        t.setEnabled(k > 0);
+        r2.addView(t, new LinearLayout.LayoutParams(0, dp(a, 40), 1));
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(0, dp(a, 40), 1);
+        dl.setMarginStart(dp(a, 6));
+        r2.addView(button(a, "🗑️ احذفهم كلهم", PALE, RED, v -> askDelete(a, g, l)), dl);
+        c.addView(r2);
+        return c;
+    }
+
+    private static void show(Activity a, String g, ArrayList<Row> l) {
+        StringBuilder sb = new StringBuilder();
+        for (Row r : l) {
+            sb.append(r.name).append("\n").append(Num.pretty(Num.canon(r.num).replaceAll("[^0-9]", "")));
+            if (r.dup) sb.append("  ⚠️ مكرر");
+            else if (r.fixed != null) sb.append("\n  ← ").append(r.fixed);
+            sb.append("\n\n");
+        }
+        TextView t = tv(a, sb.toString().trim(), 14, INK, false);
+        t.setPadding(dp(a, 20), dp(a, 8), dp(a, 20), dp(a, 8));
+        t.setTextIsSelectable(true);
+        android.widget.ScrollView sv = new android.widget.ScrollView(a);
+        sv.addView(t);
+        new AlertDialog.Builder(a).setTitle("📇 " + g + " (" + l.size() + ")").setView(sv).setPositiveButton("تم", null).show();
+    }
+
+    private static void askTidy(MainActivity a, String what, ArrayList<Row> l) {
+        int names = 0, dups = 0;
+        Row ex = null;
+        for (Row r : l) { if (r.dup) dups++; else if (r.fixed != null) { names++; if (ex == null) ex = r; } }
+        if (names + dups == 0) return;
+        StringBuilder m = new StringBuilder();
+        if (names > 0) m.append("✏️ ").append(names).append(" اسم يتصلّح (يشيل الخطوط والتطويل والاسم المكرر، ويضيف الدولة للأرقام الدولية)");
+        if (ex != null) m.append("\nمثال: «").append(ex.name).append("»\n← «").append(ex.fixed).append("»");
+        if (dups > 0) m.append(names > 0 ? "\n\n" : "").append("🗑️ ").append(dups).append(" رقم محفوظ مرتين: تنحذف النسخة الزايدة وتبقى الأولى");
+        m.append("\n\nالأرقام نفسها ما تتغيّر.");
+        new AlertDialog.Builder(a).setTitle("🧹 تنظيف " + what).setMessage(m.toString())
+                .setPositiveButton("نظّف", (d, w) -> new Thread(() -> {
+                    ArrayList<ContentProviderOperation> ops = new ArrayList<>();
+                    for (Row r : l) {
+                        if (r.dup) ops.add(ContentProviderOperation.newDelete(ContactsContract.RawContacts.CONTENT_URI)
+                                .withSelection(ContactsContract.RawContacts._ID + "=?", new String[]{String.valueOf(r.raw)}).build());
+                        else if (r.fixed != null) ops.add(ContentProviderOperation.newUpdate(ContactsContract.Data.CONTENT_URI)
+                                .withSelection(ContactsContract.Data._ID + "=?", new String[]{String.valueOf(r.nameId)})
+                                .withValue(ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, r.fixed)
+                                .withValue(ContactsContract.CommonDataKinds.StructuredName.GIVEN_NAME, null)
+                                .withValue(ContactsContract.CommonDataKinds.StructuredName.MIDDLE_NAME, null)
+                                .withValue(ContactsContract.CommonDataKinds.StructuredName.FAMILY_NAME, null).build());
+                    }
+                    String err = apply(a, ops);
+                    Journal.w(a, err == null ? "🧹 نظّفت " + ops.size() + " جهة اتصال في «" + what + "»" : "❌ التنظيف: " + err);
+                    done(a, err == null ? "✅ نظّفت " + ops.size() + " — سوّ Refresh في واتساب" : "⛔ " + err);
+                }).start())
+                .setNegativeButton("لا", null).show();
+    }
+
+    private static void askDelete(MainActivity a, String g, ArrayList<Row> l) {
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(a, 20), dp(a, 8), dp(a, 20), 0);
+        box.addView(tv(a, "تنحذف " + l.size() + " جهة اتصال باسم «" + g + "» من جوالك، وما ترجع.\nجهات الاتصال الثانية ما تنلمس.", 14, INK, false));
+        CheckBox ppl = new CheckBox(a);
+        ppl.setText("👥 واحذف مجموعتهم من «الأفراد» في متجري");
+        ppl.setChecked(true);
+        box.addView(ppl);
+        new AlertDialog.Builder(a).setTitle("🗑️ حذف أسماء «" + g + "»").setView(box)
+                .setPositiveButton("احذفهم", (d, w) -> {
+                    boolean alsoPeople = ppl.isChecked();
+                    new Thread(() -> {
+                        ArrayList<ContentProviderOperation> ops = new ArrayList<>();
+                        for (Row r : l) ops.add(ContentProviderOperation.newDelete(ContactsContract.RawContacts.CONTENT_URI)
+                                .withSelection(ContactsContract.RawContacts._ID + "=?", new String[]{String.valueOf(r.raw)}).build());
+                        String err = apply(a, ops);
+                        if (err == null) {
+                            SharedPreferences p = Data.prefs(a);
+                            SharedPreferences.Editor ed = p.edit().remove("cn:" + g);
+                            for (String k : p.getAll().keySet()) if (k.startsWith("cnAlias:") && g.equals(p.getString(k, ""))) ed.remove(k);
+                            ed.apply();
+                            if (alsoPeople) Data.removePeopleGroup(a, g);
+                        }
+                        Journal.w(a, err == null ? "🗑️ حذفت " + l.size() + " جهة اتصال باسم «" + g + "»" : "❌ الحذف: " + err);
+                        done(a, err == null ? "✅ انحذف " + l.size() + " — سوّ Refresh في واتساب" : "⛔ " + err);
+                    }).start();
+                })
+                .setNegativeButton("إلغاء", null).show();
+    }
+
+    private static String apply(Context c, ArrayList<ContentProviderOperation> ops) {
+        try {
+            for (int i = 0; i < ops.size(); i += 300)
+                c.getContentResolver().applyBatch(ContactsContract.AUTHORITY, new ArrayList<>(ops.subList(i, Math.min(ops.size(), i + 300))));
+            return null;
+        } catch (Exception e) { return String.valueOf(e.getMessage()); }
+    }
+
+    private static void done(MainActivity a, String msg) {
+        a.runOnUiThread(() -> {
+            if (a.isFinishing()) return;
+            Toast.makeText(a, msg, Toast.LENGTH_LONG).show();
+            a.refresh();
+        });
+    }
+}

@@ -424,6 +424,21 @@ final class Data {
         return changed;
     }
 
+    /** Takes «# group» and the lines under it out of the people list. */
+    static boolean removePeopleGroup(Context c, String group) {
+        String[] lines = prefs(c).getString("people", "").split("\n", -1);
+        ArrayList<String> out = new ArrayList<>();
+        boolean in = false, ch = false;
+        for (String l : lines) {
+            String t = l.trim();
+            if (t.startsWith("#")) in = t.replaceAll("^#+", "").trim().equals(group);
+            if (in) { ch = true; continue; }
+            out.add(l);
+        }
+        if (ch) prefs(c).edit().putString("people", String.join("\n", out).replaceAll("\n{3,}", "\n\n").trim()).apply();
+        return ch;
+    }
+
     /** The short name the owner chose for a WhatsApp group in contacts (its own name when none). */
     static String groupAlias(Context c, String waGroup) { return prefs(c).getString("cnAlias:" + waGroup, waGroup); }
 

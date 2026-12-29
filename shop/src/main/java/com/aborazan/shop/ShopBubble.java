@@ -2187,7 +2187,7 @@ public class ShopBubble extends AccessibilityService {
                 found = t.length() > 40 ? t.substring(0, 40) : t;
             }
         }
-        return names == 1 && nums == 1 ? found : ""; // two numbers or two names: not one member's row
+        return names == 1 && nums == 1 ? NamesTab.cleanOwn(found) : ""; // two numbers or two names: not one member's row
     }
 
     private void startMembers(String group) {

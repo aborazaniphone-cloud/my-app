@@ -30,7 +30,7 @@ import static com.aborazan.shop.Ui.*;
 
 /** متجري: the catalog, ready posts to publish, and the setup. */
 public class MainActivity extends Activity {
-    private static final String[] TABS = {"إعلاناتي", "الإعداد"};
+    private static final String[] TABS = {"إعلاناتي", "الأسماء", "الإعداد"};
     private FrameLayout body;
     private final Button[] tabs = new Button[TABS.length];
     private int tab = 0;
@@ -199,7 +199,18 @@ public class MainActivity extends Activity {
             tabs[i].setTextColor(i == tab ? INK : 0xFFF3E9D2);
         }
         body.removeAllViews();
-        if (tab == 0) renderAds(); else renderSetup();
+        if (tab == 0) renderAds(); else if (tab == 1) renderNames(); else renderSetup();
+    }
+
+    /** Draws the page again (after a change made off the UI thread). */
+    void refresh() { render(); }
+
+    private void renderNames() {
+        ScrollView sv = new ScrollView(this);
+        LinearLayout col = column(this);
+        sv.addView(col);
+        NamesTab.render(this, col);
+        body.addView(sv, new FrameLayout.LayoutParams(-1, -1));
     }
 
     // =================================================================== إعلاناتي: one list, found fast
@@ -592,7 +603,7 @@ public class MainActivity extends Activity {
                 .setNegativeButton("إلغاء", null).show();
     }
 
-    private void renameGroup(String old) {
+    void renameGroup(String old) {
         EditText f = new EditText(this);
         f.setText(old.replace("\u0640", "").replaceAll("[\\p{So}\\p{Sk}]", "").replaceAll("\\s+", " ").trim());
         f.setSingleLine(true);
@@ -841,7 +852,7 @@ public class MainActivity extends Activity {
             new AlertDialog.Builder(this).setTitle("📣 انشر")
                     .setMessage("اكتب أسماء جروباتك أو أرقام الأفراد في الإعداد، والفقاعة ترسل لهم.\n\nأو افتح الواتساب الحين واختار بنفسك.")
                     .setPositiveButton("افتح الواتساب", (x, y) -> send(java.util.Collections.singletonList(e)))
-                    .setNeutralButton("روح للإعداد", (x, y) -> { tab = 1; render(); })
+                    .setNeutralButton("روح للإعداد", (x, y) -> { tab = 2; render(); })
                     .setNegativeButton("إلغاء", null).show();
             return;
         }

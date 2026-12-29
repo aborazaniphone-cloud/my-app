@@ -182,4 +182,18 @@ final class Num {
         for (Country c : LIST) if (c.name.equals(s.trim())) return true;
         return false;
     }
+
+    /** The country name a contact's tail ends with («أبو فهد إندونيسيا» → «إندونيسيا»), "" for none. */
+    static String endCountry(String s) {
+        if (s == null) return "";
+        String t = s.trim(), best = "";
+        for (Country c : LIST) if ((t.equals(c.name) || t.endsWith(" " + c.name)) && c.name.length() > best.length()) best = c.name;
+        return best;
+    }
+
+    /** The tail without its country. */
+    static String stripCountry(String s) {
+        String k = endCountry(s);
+        return k.isEmpty() ? (s == null ? "" : s.trim()) : s.trim().substring(0, s.trim().length() - k.length()).trim();
+    }
 }

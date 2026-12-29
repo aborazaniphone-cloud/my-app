@@ -10,8 +10,8 @@ android {
         applicationId 'com.aborazan.shop'
         minSdk 29
         targetSdk 34
-        versionCode 58
-        versionName '6.8'
+        versionCode 59
+        versionName '6.9'
     }
 
     signingConfigs {
