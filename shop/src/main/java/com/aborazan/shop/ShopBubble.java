@@ -2160,26 +2160,33 @@ public class ShopBubble extends AccessibilityService {
     }
 
     /** The «~ name» written next to a member's number, in that member's own row only (never a neighbour's). */
-    private static String ownName(AccessibilityNodeInfo numNode) {
-        // the row: the last parent before the list itself
+    private String ownName(AccessibilityNodeInfo numNode) {
+        // the row: the last parent before the list itself (read fresh: the copy this service keeps goes stale on scroll)
         AccessibilityNodeInfo row = numNode;
-        for (int up = 0; up < 6; up++) {
+        for (int up = 0; up < 8; up++) {
             AccessibilityNodeInfo p = row.getParent();
-            if (p == null || p.isScrollable() || p.getChildCount() > 4 && up > 0) break;
+            if (p == null) break;
+            p.refresh();
+            if (p.isScrollable() || p.getChildCount() > 12) break;
             row = p;
         }
         if (row == numNode) return "";
         String found = "";
         int names = 0, nums = 0;
+        StringBuilder seen = new StringBuilder();
         ArrayList<AccessibilityNodeInfo> st = new ArrayList<>();
         st.add(row);
         int guard = 0;
-        while (!st.isEmpty() && guard++ < 40) {
+        while (!st.isEmpty() && guard++ < 60) {
             AccessibilityNodeInfo n = st.remove(st.size() - 1);
             if (n == null) continue;
+            n.refresh();
             for (int i = 0; i < n.getChildCount(); i++) st.add(n.getChild(i));
-            if (n.getText() == null) continue;
-            String t = phoneText(n.getText());
+            CharSequence raw = n.getText();
+            if (raw == null) continue;
+            String t = phoneText(raw);
+            if (t.isEmpty()) continue;
+            if (seen.length() < 160) seen.append('[').append(t).append(']');
             if (PHONE.matcher(t).matches()) nums++;
             else if (t.startsWith("~")) {
                 names++;
@@ -2187,8 +2194,15 @@ public class ShopBubble extends AccessibilityService {
                 found = t.length() > 40 ? t.substring(0, 40) : t;
             }
         }
-        return names == 1 && nums == 1 ? NamesTab.cleanOwn(found) : ""; // two numbers or two names: not one member's row
+        String own = names == 1 && nums == 1 ? NamesTab.cleanOwn(found) : ""; // two numbers or two names: not one member's row
+        if (own.isEmpty() && !mRowLogged && (names != 1 || nums != 1)) {
+            mRowLogged = true;
+            Journal.w(this, "🔎 صف بدون اسم واضح: " + names + " اسم، " + nums + " رقم " + seen);
+        }
+        return own;
     }
+
+    private boolean mRowLogged;
 
     private void startMembers(String group) {
         Journal.w(this, "📇 ضغطت «احفظ أرقام أعضاء الجروب» في «" + group + "»");
@@ -2207,7 +2221,7 @@ public class ShopBubble extends AccessibilityService {
         if (!License.usable(this)) { trialPanel(License.over(this)); return; }
         mLimit = License.numsLeft(this, mGroup);
         if (mLimit <= 0) { trialPanel(License.trialStop("تحفظ " + License.TRIAL_NUMS + " أرقام بس من كل جروب، وخلصتها في هذا الجروب")); return; }
-        mNums.clear(); mStage = 1; mTries = 0; mStill = 0; mScrolls = 0; mSame = 0; mSig = ""; mMoreTaps.clear(); mOddLogged = false;
+        mNums.clear(); mStage = 1; mTries = 0; mStill = 0; mScrolls = 0; mSame = 0; mSig = ""; mMoreTaps.clear(); mOddLogged = false; mRowLogged = false;
         Journal.w(this, "━━ 📇 أجمع أرقام «" + group + "»");
         toast("📇 أفتح معلومات الجروب… لا تلمس الشاشة");
         h.removeCallbacks(members);
