@@ -77,9 +77,27 @@ public class ShopBubble extends AccessibilityService {
             return;
         }
         if (p.equals(getPackageName()) || p.equals("com.android.systemui") || p.contains("inputmethod")
-                || p.contains("keyboard") || p.contains("honeyboard") || p.equals("android")) return;
+                || p.contains("keyboard") || p.contains("honeyboard") || p.equals("android") || isKeyboard(p)) return;
         hiddenForNow = false;
         hideAll();
+    }
+
+    private java.util.HashSet<String> imes;
+
+    /** Any keyboard app on this phone (SwiftKey, Samsung, Gboard…): its window opening is not leaving WhatsApp. */
+    private boolean isKeyboard(String p) {
+        if (imes == null) {
+            imes = new java.util.HashSet<>();
+            try {
+                android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                for (android.view.inputmethod.InputMethodInfo i : im.getInputMethodList()) imes.add(i.getPackageName());
+            } catch (Exception ignored) {}
+            try {
+                String d = android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.DEFAULT_INPUT_METHOD);
+                if (d != null && d.contains("/")) imes.add(d.substring(0, d.indexOf('/')));
+            } catch (Exception ignored) {}
+        }
+        return imes.contains(p);
     }
 
     /** Hidden "until I leave WhatsApp" — back next time WhatsApp opens. */
@@ -1748,6 +1766,12 @@ public class ShopBubble extends AccessibilityService {
             bubble.setText("👆\n" + collected);
             bubble.setTextSize(13);
             bubble.setTextColor(WHITE);
+        } else if (mSavePending && !mNums.isEmpty() && !pub) {
+            g.setColor(0xFF7C3AED);
+            bubble.setBackground(g);
+            bubble.setText("💾\n" + mNums.size());
+            bubble.setTextSize(13);
+            bubble.setTextColor(WHITE);
         } else if (pub) {
             int left = Publish.remaining(this, Publish.post(this)).size();
             bubble.setText((Publish.auto(this) ? "🤖\n" : "📣\n") + left);
@@ -1849,6 +1873,8 @@ public class ShopBubble extends AccessibilityService {
         if (collecting) { stopCollecting(); return; }
         if (dStage != D_OFF) { delStop(); return; }
         if (mStage != 0) { membersStop(null); membersDone(); return; }
+        // the members' numbers gathered but not saved yet (the panel closed by itself): straight back to them
+        if (mSavePending && !mNums.isEmpty()) { membersDone(); return; }
         // the ads, as متجري shows them: pinned first, then its order; the archive stays out
         ArrayList<Data.Entry> ads = Ads.view(Data.load(this, Data.POSTS), "", "", Data.prefs(this).getInt("adsSort", Ads.SORT_NEW));
         DisplayMetrics dm = getResources().getDisplayMetrics();
@@ -2335,6 +2361,9 @@ public class ShopBubble extends AccessibilityService {
         return t.isEmpty() ? mGroup : t;
     }
 
+    /** Numbers gathered and not yet saved or cancelled: the bubble's panel offers them again. */
+    private boolean mSavePending;
+
     private void membersDone() {
         mStage = 0;
         paintBubble();
@@ -2343,7 +2372,8 @@ public class ShopBubble extends AccessibilityService {
         boolean trial = !License.licensed(this);
         ArrayList<String> nums = trial && found.size() > mLimit ? new ArrayList<>(found.subList(0, mLimit)) : found;
         Journal.w(this, "📇 لقيت " + nums.size() + " رقم غير محفوظ في «" + mGroup + "»");
-        if (nums.isEmpty()) { toast("ما لقيت أرقام غير محفوظة — كلهم عندك"); return; }
+        if (nums.isEmpty()) { mSavePending = false; toast("ما لقيت أرقام غير محفوظة — كلهم عندك"); return; }
+        mSavePending = true;
         int start = Data.prefs(this).getInt("cn:" + mGroup, 0) + 1;
         String sampleOwn = "";
         for (String n : nums) { String o = owns.get(n); if (o != null && !o.isEmpty()) { sampleOwn = o; break; } }
@@ -2432,7 +2462,9 @@ public class ShopBubble extends AccessibilityService {
             String group = gn(gname);
             Data.setGroupAlias(this, waGroup, group);
             Data.prefs(this).edit().putString("cnPattern", pt.isEmpty() ? "{جروب} {رقم} {اسمه}" : pt).putBoolean("cnToPeople", tp).apply();
+            mSavePending = false;
             hidePanel();
+            paintBubble();
             if (tp) {
                 int added = Data.addToPeopleGroup(this, group, nums, owns);
                 Journal.w(this, "👥 انضاف " + added + " رقم لمجموعة «" + group + "» في الأفراد");
@@ -2441,7 +2473,7 @@ public class ShopBubble extends AccessibilityService {
         }), new LinearLayout.LayoutParams(0, px(46), 1.4f));
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, px(46), 1);
         cp.setMarginStart(px(6));
-        r.addView(button(this, "إلغاء", GREEN2, 0xFFF3E9D2, v -> hidePanel()), cp);
+        r.addView(button(this, "إلغاء", GREEN2, 0xFFF3E9D2, v -> { mSavePending = false; hidePanel(); paintBubble(); }), cp);
         box.addView(r);
 
         // focusable, so the keyboard can type in the pattern box; sits high so the keyboard doesn't cover it
