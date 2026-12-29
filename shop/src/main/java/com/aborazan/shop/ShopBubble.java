@@ -2142,6 +2142,12 @@ public class ShopBubble extends AccessibilityService {
     private final java.util.LinkedHashMap<String, String> mNums = new java.util.LinkedHashMap<>();
 
     /** The contact name from the owner's pattern: {جروب} {رقم} {اسمه}. */
+    /** A number from outside Saudi Arabia gets its country at the end: «… 12 أبو فهد إندونيسيا». */
+    static String withCountry(String name, String num) {
+        String k = Num.countryName(num);
+        return k.isEmpty() || name.endsWith(k) ? name : name + " " + k;
+    }
+
     static String contactName(android.content.Context c, String group, int n, String own) {
         return contactName(c, group, n, own, Data.prefs(c).getString("cnPattern", "{جروب} {رقم} {اسمه}"));
     }
@@ -2365,7 +2371,7 @@ public class ShopBubble extends AccessibilityService {
         TextView prev = tv(this, "", 14, GREEN, true);
         prev.setPadding(0, px(8), 0, 0);
         box.addView(prev);
-        Runnable upd = () -> prev.setText("مثال: «" + contactName(this, mGroup, start, own, pat.getText().toString()) + "»");
+        Runnable upd = () -> prev.setText("مثال: «" + contactName(this, mGroup, start, own, pat.getText().toString()) + "»\nورقم من برّا السعودية تنضاف له دولته في آخره، مثلاً «… إندونيسيا»");
         upd.run();
         pat.addTextChangedListener(new android.text.TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
@@ -2473,7 +2479,7 @@ public class ShopBubble extends AccessibilityService {
                     ops.add(android.content.ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
                             .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, back)
                             .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE)
-                            .withValue(ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, contactName(this, group, next, owns.get(n))).build());
+                            .withValue(ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, withCountry(contactName(this, group, next, owns.get(n)), n)).build());
                     ops.add(android.content.ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
                             .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, back)
                             .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE)

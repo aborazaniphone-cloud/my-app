@@ -167,4 +167,19 @@ final class Num {
         Country c = country(n);
         return c == null ? "" : c.flag;
     }
+
+    /** The country name of an international number («+62 812…» → «إندونيسيا»), "" for Saudi or unknown. */
+    static String countryName(String raw) {
+        String d = canon(raw).replaceAll("[^0-9]", "");
+        if (d.startsWith("00")) d = d.substring(2);
+        Country c = country(d);
+        return c == null || "966".equals(c.code) ? "" : c.name;
+    }
+
+    /** A country name this app writes at the end of a contact. */
+    static boolean isCountry(String s) {
+        if (s == null) return false;
+        for (Country c : LIST) if (c.name.equals(s.trim())) return true;
+        return false;
+    }
 }

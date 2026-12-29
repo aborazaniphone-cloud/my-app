@@ -598,7 +598,8 @@ public class MainActivity extends Activity {
                     String nm = cu.getString(1);
                     if (nm == null) continue;
                     java.util.regex.Matcher m = P.matcher(nm.trim());
-                    if (!m.matches() || !mine.contains(m.group(1))) continue;
+                    if (!m.matches() || !mine.contains(m.group(1)) || Num.isCountry(m.group(3))
+                            || Num.isCountry(m.group(3).replaceAll("^.* ", ""))) continue; // a country is meant to repeat
                     by.computeIfAbsent(m.group(1) + "\u0000" + m.group(3), k -> new ArrayList<>()).add(cu.getLong(0));
                     names.put(cu.getLong(0), new String[]{nm.trim(), m.group(1) + " " + m.group(2)});
                 }
