@@ -1,0 +1,4 @@
+#استكشاف: products
+#انتظر: 9
+#كود: li.item-entry[data-id]|0 6000
+#كود: li.item-entry[data-id]|4 6000
