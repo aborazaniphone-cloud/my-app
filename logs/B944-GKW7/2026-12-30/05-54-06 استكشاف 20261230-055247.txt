@@ -1,0 +1,141 @@
+🔭 استكشاف «themes/editor/page-options/header?version_id=726529779» — أمر 20261230-055247 — نسخة 17.88 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/themes/editor/page-options/header?version_id=726529779
+العنوان: تخصيص الثيم — عناصر: 525 — نص: 175 حرف — ارتفاع: 634 — شاشة: 369x634
+أول الصفحة: ثيم رائد Twig منشور أنت الآن تخصِّص رأس الصفحة قوائم Header خصِّص القوائم الظاهرة في صفحات متجرك لعرض تجربة تنقُّل واضحة لعملائك. اختر القائمة إضافة قائمة جديدة حفظ التغييرات
+
+===== 1) wait: 12 =====
+انتظرت
+
+===== 2) outline: div[role="dialog"] =====
+👁 span @0,90 369x41 «»
+∅ h2#radix-:r9: @0,125 369x0 «»
+∅ p#radix-:rb: @0,125 369x0 «»
+∅ button.close-sidebar-btn.bg-red-50.hover:bg-red-100.transition-all[button] @0,0 0x0 «إغلاق الشريط الجانبي» ico=hgi-stroke.hgi-cancel-01.text-red-400
+👁 button.transition.back-link.flex.shrink-0[submit] @317,143 38x38 «» ico=hgi-stroke.hgi-arrow-left-02.-scale-x-100
+👁 h2.font-bold.text-base @256,218 94x23 «قوائم Header»
+👁 form-builder#theme-options-form @0,313 369x269 «اختر القائمة إضافة قائمة جديدة حفظ التغييرات» ico=leading-none.sicon-list
+👁 s-panel.s-panel.rtl.hydrated @2,315 365x135 «اختر القائمة إضافة قائمة جديدة» ico=leading-none.sicon-list
+👁 s-panel-body.flex.flex-col.gap-4.w-full @2,315 365x135 «اختر القائمة إضافة قائمة جديدة» ico=leading-none.sicon-list
+👁 label.field-wrapper__label @17,330 335x23 «اختر القائمة» ico=leading-none.sicon-list
+👁 s-icon.hydrated @337,334 15x15 «»
+👁 s-select#header_menu_type.w-full.rtl.hydrated @17,360 335x38 «» ico=sicon-list
+∅ select#header_menu_type.hidden @0,0 0x0 «categories» aria=«select dropdown» ⊂
+∅ option#categories @0,0 0x0 «التصنيفات» ⊂
+👁 div.input-wrapper{button} @17,360 335x38 «التصنيفات» aria=«Select dropdown» ico=leading-none.hgi-stroke.hgi-arrow-down-01 ⊂
+👁 label.input.py-1.false.truncate @55,367 254x23 «التصنيفات» ⊂
+👁 s-icon.hydrated @33,371 15x15 «» ⊂
+👁 i.leading-none.hgi-stroke.hgi-arrow-down-01 @33,371 15x15 «» ⊂
+👁 i.sicon-list @317,369 19x19 «»
+👁 a.flex.gap-2.text-primary @17,412 335x23 «إضافة قائمة جديدة» ico=sicon-caret-left
+👁 s-panel.s-panel.rtl.hydrated @2,474 365x68 «حفظ التغييرات»
+👁 s-panel-body.w-full.hydrated @2,475 365x68 «حفظ التغييرات»
+👁 s-button#form-theme-options-form-submit-button.s-btn.s-btn--default.default.md @17,490 335x38 «حفظ التغييرات»
+👁 button#form-theme-options-form-submit-button.s-btn__wrapper.!w-full.!h-[calc(var(--md-height)-0.65rem)][button]{button} @17,490 335x38 «» ⊂
+👁 s-panel.s-panel.rtl.hydrated @2,315 365x522 «»
+👁 s-panel-body.flex.flex-col.gap-4.w-full @2,315 365x522 «»
+👁 s-skeleton.w-full.s-skeleton.s-skeleton--rich-content.hydrated{status} @17,330 335x239 «»
+👁 s-list-entry-skeleton.w-full.hydrated @17,330 335x56 «» ⊂
+👁 s-box-skeleton.hydrated @277,330 75x56 «» ⊂
+👁 s-box-skeleton.hydrated @137,341 125x9 «» ⊂
+👁 s-box-skeleton.hydrated @137,365 125x9 «» ⊂
+👁 s-box-skeleton.hydrated @17,341 90x9 «» ⊂
+👁 s-box-skeleton.hydrated @17,365 45x9 «» ⊂
+👁 s-article-skeleton.w-full.hydrated @17,401 335x167 «» ⊂
+👁 s-list-entry-skeleton.w-full.hydrated @17,401 335x56 «» ⊂
+👁 s-box-skeleton.hydrated @277,401 75x56 «» ⊂
+👁 s-box-skeleton.hydrated @137,413 125x9 «» ⊂
+👁 s-box-skeleton.hydrated @137,437 125x9 «» ⊂
+👁 s-box-skeleton.hydrated @17,413 90x9 «» ⊂
+👁 s-box-skeleton.hydrated @17,437 45x9 «» ⊂
+👁 s-skeleton.w-full.s-skeleton.s-skeleton--rich-content.hydrated{status} @17,583 335x239 «»
+👁 s-list-entry-skeleton.w-full.hydrated @17,583 335x56 «» ⊂
+👁 s-box-skeleton.hydrated @277,583 75x56 «» ⊂
+👁 s-box-skeleton.hydrated @137,595 125x9 «» ⊂
+👁 s-box-skeleton.hydrated @137,619 125x9 «» ⊂
+👁 s-box-skeleton.hydrated @17,595 90x9 «» ⊂
+👁 s-box-skeleton.hydrated @17,619 45x9 «» ⊂
+↕ s-article-skeleton.w-full.hydrated @17,655 335x167 «» ⊂
+↕ s-list-entry-skeleton.w-full.hydrated @17,655 335x56 «» ⊂
+↕ s-box-skeleton.hydrated @277,655 75x56 «» ⊂
+↕ s-box-skeleton.hydrated @137,666 125x9 «» ⊂
+↕ s-box-skeleton.hydrated @137,690 125x9 «» ⊂
+↕ s-box-skeleton.hydrated @17,666 90x9 «» ⊂
+↕ s-box-skeleton.hydrated @17,690 45x9 «» ⊂
+↕ s-panel.s-panel.rtl.hydrated @2,837 365x86 «»
+↕ s-panel-body.flex.flex-col.gap-4.w-full @2,837 365x86 «»
+↕ s-skeleton.w-full.s-skeleton.s-skeleton--list-entry.hydrated{status} @17,852 335x56 «»
+↕ s-list-entry-skeleton.w-full.hydrated @17,852 335x56 «» ⊂
+↕ s-box-skeleton.hydrated @277,852 75x56 «» ⊂
+↕ s-box-skeleton.hydrated @137,863 125x9 «» ⊂
+↕ s-box-skeleton.hydrated @137,887 125x9 «» ⊂
+↕ s-box-skeleton.hydrated @17,863 90x9 «» ⊂
+↕ s-box-skeleton.hydrated @17,887 45x9 «» ⊂
+
+===== 3) html: div[role="dialog"]|0 =====
+المطابق: 1
+<div role="dialog" id="radix-:ra:" data-state="open" data-vaul-drawer-direction="bottom" data-vaul-drawer data-vaul-delayed-snap-points="true" data-vaul-snap-points="true" data-vaul-custom-container="false" data-vaul-animate="true" class="drawer fixed editor-sheet editor-sheet--with-bottom-bar drawer--allow-background-interaction drawer--sheet bottom-0 end-" aria-labelledby="radix-:r9:" aria-describedby="radix-:rb:">
+ <div class="w-full h-8">
+  <div data-vaul-drawer-visible="true" data-vaul-handle aria-hidden="true">
+   <span data-vaul-handle-hitarea aria-hidden="true">
+ <h2 id="radix-:r9:" ∅>
+ <p id="radix-:rb:" ∅>
+ <main class="drawer__slot scrollable scrollable--y editor-sheet__slot ">
+  <div class="main-sidebar__inner w-full h-full ltr:md:border-r rtl:md:border-l border-gray-300 bg-white-100 custom-scrollbar">
+   <button type="button" class="close-sidebar-btn bg-red-50 hover:bg-red-100 transition-all duration-300 md:!hidden mobile:!hidden text-2xm absolute rtl" ∅>
+    <span class="sr-only" ∅>
+     "إغلاق الشريط الجانبي"
+    <i class="hgi-stroke hgi-cancel-01 text-red-400 text-[18px]" aria-hidden="true" ∅>
+   <div class="main-sidebar bg-white-100 h-full flex menu-wrap rtl:pr-[54px] ltr:pl-[54px]">
+    <div class="flex flex-col h-full">
+     <div class="bg-white-100 sticky top-0 z-10">
+      <div class="flex items-center border-b border-gray-300">
+       <button class="transition back-link flex shrink-0 rounded-full w-10 h-10 items-center justify-center rtl:mr-4 ltr:ml-4 border-r-transpa">
+        <i class="hgi-stroke hgi-arrow-left-02 -scale-x-100 text-2xl">
+       <div class="flex flex-col flex-1 px-3 py-4 min-h-[60px]">
+        <span class="opacity-60 text-xs mb-1">
+         "أنت الآن تخصِّص"
+        <span class="flex items-center -translate-y-0.5 font-bold">
+         "رأس الصفحة"
+     <div class="page-header flex flex-col gap-2 p-5 border-b border-gray-300">
+      <div class="flex flex-row justify-between items-center">
+       <div class="flex items-center gap-2">
+        <h2 class="font-bold text-base">
+         "قوائم Header"
+      <p class="text-gary-600">
+       "خصِّص القوائم الظاهرة في صفحات متجرك لعرض تجربة تنقُّل واضحة لعملائك."
+     <div class="form-builder-outer-wrapper flex flex-col flex-grow theme-options-wrap relative ">
+      <div class="w-full h-full">
+       <form-builder id="theme-options-form">
+        <div class="salla-form-builder-horizontal salla-form-builder-theme-options-form flex flex-col gap-4 w-full p-0.5">
+         <div class="form--root-wrapper relative">
+          <div class="transition-opacity duration-300 visible opacity-100">
+           <form class="form--elements-wrapper w-full ">
+            <s-panel class="s-panel rtl hydrated">
+             #shadow
+              <slot ∅>
+             <s-panel-body class="flex flex-col gap-4 w-full hydrated">
+              #shadow
+               <slot ∅>
+              <div class="field-wrapper text-start form--items-dropdown-list flex flex-col gap-2">
+               <label class="field-wrapper__label " for="header_menu_type">
+                <div class="w-full flex flex-col gap-2">
+                 <div class="flex gap-2 items-center">
+                  <s-icon class="hydrated">
+                   #shadow
+                    <i class="leading-none sicon-list">
+                  <div class="flex">
+                   "اختر القائمة"
+               <div class="items-center w-full min-w-0">
+                <s-select name="header_menu_type" id="header_menu_type" placeholder="يرجى الاختيار من الخيارات" class="w-full rtl hydrated">
+                 #shadow
+                  <div class>
+                   <select id="header_menu_type" name="header_menu_type" class="hidden" aria-label="select dropdown" value*="categories" ∅>
+                    <option id="categories" value="categories" ∅>
+                    "التصنيفات"
+                   <slot name="toggle" ∅>
+                   <div class="input-wrapper" role="button" tabindex="0" aria-label="Select dropdown" aria-expanded="false">
+…✂ (ارفع الحد)
+
+===== 4) cap: 300 =====
+الحد 300
