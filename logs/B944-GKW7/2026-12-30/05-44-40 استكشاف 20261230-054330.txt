@@ -1,0 +1,469 @@
+🔭 استكشاف «channels» — أمر 20261230-054330 — نسخة 17.88 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/channels
+العنوان: سلة | لوحة تحكم التاجر — عناصر: 211 — نص: 54 حرف — ارتفاع: 634 — شاشة: 369x634
+أول الصفحة: 404 العودة للرئيسية الرئيسية الطلبات المنتجات التقارير
+
+===== 1) wait: 5 =====
+انتظرت
+
+===== 2) click: footer#bottom-bar-container s-button|0 =====
+ضغطت: 👁 s-button.flex.h-full.w-full.items-center @303,560 51x51 «» ico=leading-none.hgi-menu-11.hgi-solid
+بعدها — URL نفسه
+ظهر 101 عنصر جديد في 2 صندوق
+--- صندوق جديد 1: 👁 div.drawer__overlay.bg-gray/80.dark:bg-white-300/80 @0,0 369x634 «»
+<div class="drawer__overlay bg-gray/80 dark:bg-white-300/80 " data-aria-hidden="true" aria-hidden="true">
+--- صندوق جديد 2: 👁 div#radix-:r9:.drawer.fixed.bottom-0.start-0{dialog} @0,0 369x634 «الكل الطلبات المنتجات التسويق المتجر الإلكتروني قنوات البيع العملاء ال» ico=leading-none.hgi-stroke.hgi-cancel-01
+<div role="dialog" id="radix-:r9:" data-state="open" data-vaul-drawer-direction="right" data-vaul-drawer data-vaul-delayed-snap-points="false" data-vaul-snap-points="false" data-vaul-custom-container="false" data-vaul-animate="true" class="drawer fixed bottom-0 start-0 md:max-w-drawer drawer--fullscreen-mobile" aria-labelledby="radix-:r8:" aria-describedby="radix-:rg:">
+ <h2 id="radix-:r8:" ∅>
+ <p id="radix-:rg:" ∅>
+ <header class="drawer__header">
+  <div class="flex flex-col gap-1" data-testid="drawer-header-title-wrapper">
+   <h2 id="radix-:r8:" class="drawer__header__title">
+    "الكل"
+  <s-button class="w-10 !h-10 s-btn s-btn--white default md outlined rtl h-auto hydrated">
+   #shadow
+    <button class="s-btn__wrapper h-full" role="button" type="button">
+     <span class="s-btn__label text-center">
+      <slot ∅>
+   <s-icon class="hydrated">
+    #shadow
+     <i class="leading-none hgi-stroke hgi-cancel-01">
+ <main class="drawer__slot scrollable scrollable--y overflow-hidden">
+  <div class="w-full h-full flex flex-col">
+   <s-input placeholder="ابحث" value class="mb-4 w-full md rtl hydrated">
+    #shadow
+     <div class="input-wrapper">
+      <slot name="start" ∅>
+      <input placeholder="ابحث" type="text" class="input text-start" value*="">
+      <slot name="end" ∅>
+    <s-icon slot="start" class="hydrated">
+     #shadow
+      <i class="leading-none hgi-stroke hgi-search-01">
+   <div class="flex-1 overflow-y-auto">
+    <s-accordion-group class="overflow-hidden hydrated" role="group">
+     #shadow
+      <slot ∅>
+     <s-accordion name class="hydrated">
+      #shadow
+       <div class="s-accordion s-accordion--transparent default rtl" aria-expanded="false">
+        <div class="s-accordion__head">
+         <slot name="head" ∅>
+        <div class="s-accordion__body" ∅>
+         <slot name="body" ∅>
+      <h3 slot="head" class="flex items-center gap-4 font-semibold">
+       <s-icon class="hydrated">
+        #shadow
+         <i class="leading-none hgi-stroke hgi-delivery-box-02">
+       "الطلبات"
+      <div slot="body" ∅>
+       <ul class="flex flex-col gap-1" ∅>
+        <li class="w-full" ∅>
+         <a class="w-full flex items-center justify-start font-medium gap-2 p-3 rounded-xl hover:bg-secondary-100" href="/orders" ∅>
+          <span ∅>
+           "إدارة الطلبات"
+        <li class="w-full" ∅>
+         <a aria-current="page" class="w-full flex items-center justify-start font-medium gap-2 p-3 rounded-xl hover:bg-secondary-100 active" href="/channels?settings=%2Forders" ∅>
+          <span ∅>
+           "إعدادات الطلبات"
+        <li class="w-full" ∅>
+         <a class="w-full flex items-center justify-start font-medium gap-2 p-3 rounded-xl hover:bg-secondary-100" href="/orders/statuses" ∅>
+          <span ∅>
+           "حالات الطلب"
+        <li class="w-full" ∅>
+         <div class="mega-menu-item__trigger cursor-pointer w-full flex items-center justify-start font-medium gap-2 p-3 rounded-xl hover:bg-" ∅>
+          <s-button class="s-btn s-btn--transparent default md rtl h-auto hydrated" ∅>
+           #shadow
+…✂ (ارفع الحد)
+
+===== 3) wait: 3 =====
+انتظرت
+
+===== 4) click: text:المتجر الإلكتروني|0 =====
+ضغطت: 👁 h3.flex.items-center.gap-4.font-semibold @218,311 136x23 «المتجر الإلكتروني» ico=leading-none.hgi-stroke.hgi-chart-breakout-square
+بعدها — URL نفسه
+ظهر 21 عنصر جديد في 2 صندوق
+--- صندوق جديد 1: 👁 div.s-accordion__body @15,351 339x257 «» ⊂
+<div class="s-accordion__body">
+ <slot name="body">
+--- صندوق جديد 2: 👁 div @15,351 339x242 «تصميم المتجر الأكثر زيارة متجر الثيمات دومين المتجر الصفحات التعريفية »
+<div slot="body">
+ <ul class="flex flex-col gap-1">
+  <li class="w-full">
+   <a class="w-full flex items-center justify-start font-medium gap-2 p-3 rounded-xl hover:bg-secondary-100" href="/themes">
+    <span>
+     "تصميم المتجر"
+    <div class="flex items-center gap-1">
+     <s-tag class="s-tag s-tag--warning whitespace-nowrap sm rtl hydrated">
+      #shadow
+       <slot ∅>
+      "الأكثر زيارة"
+  <li class="w-full">
+   <a class="w-full flex items-center justify-start font-medium gap-2 p-3 rounded-xl hover:bg-secondary-100" href="/themes/marketplace">
+    <span>
+     "متجر الثيمات"
+  <li class="w-full">
+   <a class="w-full flex items-center justify-start font-medium gap-2 p-3 rounded-xl hover:bg-secondary-100" href="/manage/domain">
+    <span>
+     "دومين المتجر"
+  <li class="w-full">
+   <a class="w-full flex items-center justify-start font-medium gap-2 p-3 rounded-xl hover:bg-secondary-100" href="/channel/pages">
+    <span>
+     "الصفحات التعريفية"
+  <li class="w-full">
+   <a class="w-full flex items-center justify-start font-medium gap-2 p-3 rounded-xl hover:bg-secondary-100" href="/manage/custom-urls">
+    <span>
+     "روابط مخصصة"
+
+===== 5) wait: 5 =====
+انتظرت
+
+===== 6) click: text:تصميم المتجر|0 =====
+ضغطت: 👁 span @257,364 86x23 «تصميم المتجر»
+بعدها — URL https://s.salla.sa/themes
+ظهر 105 عنصر جديد في 13 صندوق
+--- صندوق جديد 1: 👁 div.container.mt-4.md:mt-0 @0,75 369x173 «إدارة الثيمات متاحة في باقتك شاهد الفيديو وتعرَّف على كل خطوات تصميم م» ico=leading-none.hgi-stroke.hgi-cancel-01
+<div data-sticky-table-ignore class="container mt-4 md:mt-0">
+ <div class="promo-banner promo-banner--education contents promo-banner--default " ∅>
+  <s-panel class="mb-4 s-panel rtl hydrated">
+   #shadow
+    <slot ∅>
+   <s-panel-head data-collapsed="true" class="hydrated">
+    #shadow
+     <div class="w-full flex items-center justify-between gap-4">
+      <slot name="title" ∅>
+      <slot name="actions" ∅>
+    <div slot="title" class="flex flex-col">
+     <div class="flex justify-between w-full gap-2">
+      <div class="flex items-center gap-2 md:!mb-2 flex-wrap-reverse">
+       <span class="font-semibold text-sm md:!text-base">
+        "إدارة الثيمات"
+       <span class="contents" ∅>
+        <s-tag class="s-tag s-tag--default whitespace-nowrap outlined sm rtl hydrated">
+         #shadow
+          <slot ∅>
+         "متاحة في باقتك"
+      <s-button aria-label="close" class="flex w-8 h-8 justify-end s-btn s-btn--white default md outlined rtl hydrated">
+       #shadow
+        <button class="s-btn__wrapper !h-[calc(var(--md-height)-0.65rem)]" role="button" type="button" aria-label="close">
+         <span class="s-btn__label text-center" ∅>
+          <slot ∅>
+       <s-icon class="hydrated">
+        #shadow
+         <i class="leading-none hgi-stroke hgi-cancel-01">
+   <s-panel-body class="grid grid-cols-4 hydrated">
+    #shadow
+     <slot ∅>
+    <div class="promo-banner__media-mobile flex">
+     <s-button class="block size-full s-btn s-btn--transparent default md rtl h-auto hydrated">
+      #shadow
+       <button class="s-btn__wrapper h-full !p-0" role="button" type="button">
+        <span class="s-btn__label text-center">
+         <slot ∅>
+      <img src="https://cdn.assets.salla.network/static/images/banners/themes.jpg" class="size-full object-contain">
+    <p class="text-xs leading-4 w-full text-start col-span-3">
+     "شاهد الفيديو وتعرَّف على كل خطوات تصميم متجرك بالتفصيل، من اختيار العناصر وترتيبها إلى نشر الواجهة ا"
+    <div class="!col-span-3 !col-start-2 !row-start-2 flex justify-end gap-1">
+     <s-button class="s-btn s-btn--white default lg !w-full outlined rtl h-auto hydrated">
+      #shadow
+       <button class="s-btn__wrapper !w-full h-full" role="button" type="button">
+        <span class="s-btn__label text-center">
+         <slot ∅>
+      "اعرف أكثر"
+--- صندوق جديد 2: 👁 s-panel.mb-4.s-panel.rtl.hydrated @15,75 339x173 «إدارة الثيمات متاحة في باقتك شاهد الفيديو وتعرَّف على كل خطوات تصميم م» ico=leading-none.hgi-stroke.hgi-cancel-01
+<s-panel class="mb-4 s-panel rtl hydrated">
+ #shadow
+  <slot ∅>
+ <s-panel-head data-collapsed="true" class="hydrated">
+  #shadow
+   <div class="w-full flex items-center justify-between gap-4">
+    <slot name="title" ∅>
+    <slot name="actions" ∅>
+  <div slot="title" class="flex flex-col">
+   <div class="flex justify-between w-full gap-2">
+    <div class="flex items-center gap-2 md:!mb-2 flex-wrap-reverse">
+     <span class="font-semibold text-sm md:!text-base">
+      "إدارة الثيمات"
+     <span class="contents" ∅>
+      <s-tag class="s-tag s-tag--default whitespace-nowrap outlined sm rtl hydrated">
+       #shadow
+        <slot ∅>
+       "متاحة في باقتك"
+    <s-button aria-label="close" class="flex w-8 h-8 justify-end s-btn s-btn--white default md outlined rtl hydrated">
+     #shadow
+      <button class="s-btn__wrapper !h-[calc(var(--md-height)-0.65rem)]" role="button" type="button" aria-label="close">
+       <span class="s-btn__label text-center" ∅>
+        <slot ∅>
+     <s-icon class="hydrated">
+      #shadow
+       <i class="leading-none hgi-stroke hgi-cancel-01">
+ <s-panel-body class="grid grid-cols-4 hydrated">
+  #shadow
+   <slot ∅>
+  <div class="promo-banner__media-mobile flex">
+   <s-button class="block size-full s-btn s-btn--transparent default md rtl h-auto hydrated">
+    #shadow
+     <button class="s-btn__wrapper h-full !p-0" role="button" type="button">
+      <span class="s-btn__label text-center">
+       <slot ∅>
+    <img src="https://cdn.assets.salla.network/static/images/banners/themes.jpg" class="size-full object-contain">
+  <p class="text-xs leading-4 w-full text-start col-span-3">
+   "شاهد الفيديو وتعرَّف على كل خطوات تصميم متجرك بالتفصيل، من اختيار العناصر وترتيبها إلى نشر الواجهة ا"
+  <div class="!col-span-3 !col-start-2 !row-start-2 flex justify-end gap-1">
+   <s-button class="s-btn s-btn--white default lg !w-full outlined rtl h-auto hydrated">
+    #shadow
+     <button class="s-btn__wrapper !w-full h-full" role="button" type="button">
+      <span class="s-btn__label text-center">
+       <slot ∅>
+    "اعرف أكثر"
+--- صندوق جديد 3: 👁 s-tag.s-tag.s-tag--default.whitespace-nowrap.outlined @161,92 100x26 «متاحة في باقتك»
+<s-tag class="s-tag s-tag--default whitespace-nowrap outlined sm rtl hydrated">
+ #shadow
+  <slot ∅>
+ "متاحة في باقتك"
+--- صندوق جديد 4: 👁 div.container @0,271 369x1105 «رائد Twig تنسيق بدون عنوان - ترقية إلى ثيم رائد منشور تخصيص رائد Twig » ico=leading-none.hgi-stroke.hgi-tick-02
+<div class="container">
+ <div class="preview-requests-wrap flex items-center justify-between gap-4 my-6 min-h-[35px]">
+ <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+  <div class="bg-white-100 rounded-2xl border p-4 border border-secondary">
+   <div class="relative w-full overflow-hidden rounded-xl border">
+    <div class="theme-entry__thumb-wrapper">
+     <img src="https://cdn.portal.files.salla.network/uploads/1UFGYZnUj1ypyKCXPoziMiF" class="w-full object-cover">
+    <a href="/themes/marketplace/277388345" ∅>
+     <span class="absolute top-3 right-3 bg-white-100 text-dark-300 text-xs px-2 py-1 rounded-full">
+      "رائد Twig"
+   <div class="flex items-center justify-between mt-4">
+    <h3 class="flex items-center gap-2">
+     <span class="font-semibold text-primary text-base truncate overflow-hidden whitespace-nowrap">
+      "تنسيق بدون عنوان - ترقية إلى ثيم رائد"
+     <s-tooltip id="is-default-verison" class="s-tooltip s-tooltip--default rtl hydrated" data-toggle="hover" ∅>
+      #shadow
+       <div>
+        <slot name="toggle" ∅>
+       <s-overlay class="hydrated" ∅>
+        #shadow
+         <s-click-outside class="contents hydrated" ∅>
+          <slot ∅>
+          <slot name="arrow" ∅>
+        <div class="s-tooltip__wrapper normal" ∅>
+         <slot name="title" ∅>
+         <slot ∅>
+        <div slot="arrow" class="arrow" ∅>
+      <s-icon slot="toggle" class="flex w-5 h-5 text-white dark:text-primary-300 bg-primary dark:bg-secondary-300 rounded-full shrink-0 hydrated">
+       #shadow
+        <i class="leading-none hgi-stroke hgi-tick-02">
+      <article class="text-xs text-center" ∅>
+       <p ∅>
+        "افتراضي"
+    <div class="flex items-center gap-2 text-sm">
+     <div class="text-success-600 bg-success-100 rounded-full px-2 py-1 text-sm flex items-center gap-1">
+      <span class="w-2.5 h-2.5 rounded-full bg-success-600 inline-block">
+      "منشور"
+      <s-tooltip id="last_updated_tooltip" class="s-tooltip s-tooltip--default rtl hydrated" data-toggle="hover" ∅>
+       #shadow
+        <div>
+         <slot name="toggle" ∅>
+        <s-overlay class="hydrated" ∅>
+         #shadow
+          <s-click-outside class="contents hydrated" ∅>
+           <slot ∅>
+           <slot name="arrow" ∅>
+         <div class="s-tooltip__wrapper normal" ∅>
+          <slot name="title" ∅>
+          <slot ∅>
+         <div slot="arrow" class="arrow" ∅>
+       <s-icon slot="toggle" class="text-success-600 hydrated">
+        #shadow
+         <i class="leading-none hgi-stroke hgi-information-circle">
+       <article class="text-center" ∅>
+        <span class="flex items-start flex-col justify-start gap-1.5" ∅>
+         <span class="text-xs shrink-0 mb-1" ∅>
+          "آخر تعديل"
+          ":"
+         <span class="flex items-center gap-1 shrink-0" ∅>
+          <i class="hgi-stroke hgi-calendar-03 text-sm" ∅>
+          <span class="text-xs text-primary-force" ∅>
+           "2026/12/18"
+         <span class="flex items-center gap-1 shrink-0" ∅>
+          <i class="hgi-stroke hgi-clock-01 text-sm" ∅>
+…✂ (ارفع الحد)
+
+===== 7) wait: 8 =====
+انتظرت
+
+===== 8) cap: 300 =====
+الحد 300
+
+===== شكل الصفحة =====
+👁 div#main @0,0 369x1473 «المتجر الإلكتروني إدارة الثيمات متاحة في باقتك شاهد الفيديو وتعرَّف عل» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+∅ div#header @0,0 0x0 «المتجر الإلكتروني» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 header#header-container.header__main @0,0 369x60 «المتجر الإلكتروني» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 div.cursor-pointer @176,15 178x30 «المتجر الإلكتروني» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 h2.flex.items-center.justify-center.gap-2 @176,15 178x30 «المتجر الإلكتروني» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 div#app.themes @0,60 369x1413 «إدارة الثيمات متاحة في باقتك شاهد الفيديو وتعرَّف على كل خطوات تصميم م» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ div#page-header-slot @0,60 369x0 «»
+👁 s-panel.mb-4.s-panel.rtl.hydrated @15,75 339x173 «إدارة الثيمات متاحة في باقتك شاهد الفيديو وتعرَّف على كل خطوات تصميم م» ico=leading-none.hgi-stroke.hgi-cancel-01
+👁 s-panel-head.hydrated @15,75 339x60 «إدارة الثيمات متاحة في باقتك» ico=leading-none.hgi-stroke.hgi-cancel-01
+👁 s-tag.s-tag.s-tag--default.whitespace-nowrap.outlined @161,92 100x26 «متاحة في باقتك»
+👁 s-button.flex.w-8.h-8.justify-end @30,90 30x30 «» aria=«close» ico=leading-none.hgi-stroke.hgi-cancel-01
+👁 button.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} @30,90 32x30 «» aria=«close» ⊂
+👁 s-icon.hydrated @38,98 15x15 «»
+👁 i.leading-none.hgi-stroke.hgi-cancel-01 @38,98 15x15 «» ⊂
+👁 s-panel-body.grid.grid-cols-4.hydrated @15,135 339x113 «شاهد الفيديو وتعرَّف على كل خطوات تصميم متجرك بالتفصيل، من اختيار العن»
+👁 s-button.block.size-full.s-btn.s-btn--transparent @273,135 66x51 «»
+👁 button.s-btn__wrapper.h-full.!p-0[button]{button} @273,135 66x51 «» ⊂
+👁 img.size-full.object-contain @273,135 66x51 «»
+👁 s-button.s-btn.s-btn--white.default.lg @30,201 228x32 «اعرف أكثر»
+👁 button.s-btn__wrapper.!w-full.h-full[button]{button} @30,201 228x32 «» ⊂
+∅ s-tooltip#tooltip.s-tooltip.s-tooltip--feature.rtl.hydrated @0,0 0x0 «»
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+∅ s-modal.h-full.s-modal.s-modal--default.closable{dialog} @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ div @0,0 0x0 «» ⊂
+∅ s-modal-head.hydrated @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ s-button.s-btn.s-btn--transparent.default.sm @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @0,0 0x0 «» ⊂
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ i.leading-none.hgi-stroke.hgi-cancel-01 @0,0 0x0 «» ⊂
+∅ s-modal-body.hydrated @0,0 0x0 «»
+∅ a @337,517 0x0 «رائد Twig» →/themes/marketplace/277388345
+👁 h3.flex.items-center.gap-2 @89,535 250x23 «تنسيق بدون عنوان - ترقية إلى ثيم رائد» ico=leading-none.hgi-stroke.hgi-tick-02
+∅ s-tooltip#is-default-verison.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-tick-02
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+👁 s-icon.flex.w-5.h-5.text-white @89,537 19x19 «»
+👁 i.leading-none.hgi-stroke.hgi-tick-02 @91,539 14x14 «» ⊂
+∅ s-tooltip#last_updated_tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-information-circle
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+👁 s-icon.text-success-600.hydrated @13,539 14x14 «»
+👁 i.leading-none.hgi-stroke.hgi-information-circle @13,539 14x14 «» ⊂
+∅ s-tooltip#channels_tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-computer
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+👁 div.flex.items-center.-space-x-2.rtl:space-x-reverse @312,578 26x26 «» ico=leading-none.hgi-stroke.hgi-computer
+👁 s-icon.hydrated @318,583 15x15 «»
+👁 i.leading-none.hgi-stroke.hgi-computer @318,583 15x15 «» ⊂
+👁 s-button.s-btn.s-btn--default.default.sm @70,575 85x30 «تخصيص» ico=leading-none.hgi-stroke.hgi-paint-board
+👁 a.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)]{link} @70,575 85x30 «» →https://s.salla.sa/themes/editor/277388345?version_id=726529779 ⊂
+👁 s-icon.hydrated @132,582 15x15 «»
+👁 i.leading-none.hgi-stroke.hgi-paint-board @132,582 15x15 «» ⊂
+👁 span @79,581 46x17 «تخصيص»
+👁 s-button.s-btn.s-btn--secondary.default.sm @31,575 32x30 «» ico=leading-none.hgi-stroke.hgi-more-horizontal-circle-01
+👁 button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @31,575 32x30 «» ⊂
+👁 s-icon.hydrated @39,582 15x15 «»
+👁 i.leading-none.hgi-stroke.hgi-more-horizontal-circle-01 @39,582 15x15 «» ⊂
+∅ s-overlay.popover.z-50.!max-w-[16rem].hydrated @0,0 0x0 «تعديل النشرمعاينةنسخ الرابطإعادة تسميةتكرارنسخة جديدة» ico=leading-none.hgi-stroke.hgi-property-edit
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+∅ s-list-item.clickable.hydrated{button} @0,0 0x0 «تعديل النشر» ico=leading-none.hgi-stroke.hgi-property-edit
+∅ slot @0,0 0x0 «» ⊂
+∅ div.item-inner @0,0 0x0 «» ⊂
+∅ slot @0,0 0x0 «» ⊂
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ i.leading-none.hgi-stroke.hgi-property-edit @0,0 0x0 «» ⊂
+∅ s-list-item.clickable.hydrated{button} @0,0 0x0 «معاينة» ico=leading-none.hgi-stroke.hgi-view
+∅ slot @0,0 0x0 «» ⊂
+∅ div.item-inner @0,0 0x0 «» ⊂
+∅ slot @0,0 0x0 «» ⊂
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ i.leading-none.hgi-stroke.hgi-view @0,0 0x0 «» ⊂
+∅ s-list-item.clickable.hydrated{button} @0,0 0x0 «نسخ الرابط» ico=leading-none.hgi-stroke.hgi-copy-02
+∅ slot @0,0 0x0 «» ⊂
+∅ div.item-inner @0,0 0x0 «» ⊂
+∅ slot @0,0 0x0 «» ⊂
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ i.leading-none.hgi-stroke.hgi-copy-02 @0,0 0x0 «» ⊂
+∅ s-list-item.clickable.hydrated{button} @0,0 0x0 «إعادة تسمية» ico=leading-none.hgi-stroke.hgi-edit-02
+∅ slot @0,0 0x0 «» ⊂
+∅ div.item-inner @0,0 0x0 «» ⊂
+∅ slot @0,0 0x0 «» ⊂
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ i.leading-none.hgi-stroke.hgi-edit-02 @0,0 0x0 «» ⊂
+∅ s-list-item.is-feature.hydrated @0,0 0x0 «تكرار» ico=leading-none.hgi-stroke.hgi-repeat-one-01
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ s-list-item.is-feature.hydrated @0,0 0x0 «نسخة جديدة» ico=leading-none.hgi-stroke.hgi-plus-sign
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ a @337,832 0x0 «رائد Twig» →/themes/marketplace/277388345
+↕ h3.flex.items-center.gap-2 @225,850 113x23 «تنسيق بدون عنوان»
+↕ s-button.s-btn.s-btn--default.default.sm @70,890 85x30 «تخصيص» ico=leading-none.hgi-stroke.hgi-paint-board
+↕ a.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)]{link} @70,890 85x30 «» →https://s.salla.sa/themes/editor/277388345?version_id=1908848117 ⊂
+↕ s-icon.hydrated @132,897 15x15 «»
+↕ i.leading-none.hgi-stroke.hgi-paint-board @132,897 15x15 «» ⊂
+↕ span @79,896 46x17 «تخصيص»
+↕ s-button.s-btn.s-btn--secondary.default.sm @31,890 32x30 «» ico=leading-none.hgi-stroke.hgi-more-horizontal-circle-01
+↕ button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @31,890 32x30 «» ⊂
+↕ s-icon.hydrated @39,897 15x15 «»
+↕ i.leading-none.hgi-stroke.hgi-more-horizontal-circle-01 @39,897 15x15 «» ⊂
+∅ s-overlay.popover.z-50.!max-w-[16rem].hydrated @0,0 0x0 «نشرمعاينةنسخ الرابطإعادة تسميةتكرارنسخة جديدةحذف النسخة» ico=leading-none.hgi-stroke.hgi-upload-03
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+∅ s-list-item.clickable.hydrated{button} @0,0 0x0 «نشر» ico=leading-none.hgi-stroke.hgi-upload-03
+∅ slot @0,0 0x0 «» ⊂
+∅ div.item-inner @0,0 0x0 «» ⊂
+∅ slot @0,0 0x0 «» ⊂
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ i.leading-none.hgi-stroke.hgi-upload-03 @0,0 0x0 «» ⊂
+∅ s-list-item.clickable.hydrated{button} @0,0 0x0 «معاينة» ico=leading-none.hgi-stroke.hgi-view
+∅ slot @0,0 0x0 «» ⊂
+∅ div.item-inner @0,0 0x0 «» ⊂
+∅ slot @0,0 0x0 «» ⊂
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ i.leading-none.hgi-stroke.hgi-view @0,0 0x0 «» ⊂
+∅ s-list-item.clickable.hydrated{button} @0,0 0x0 «نسخ الرابط» ico=leading-none.hgi-stroke.hgi-copy-02
+∅ slot @0,0 0x0 «» ⊂
+∅ div.item-inner @0,0 0x0 «» ⊂
+∅ slot @0,0 0x0 «» ⊂
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ i.leading-none.hgi-stroke.hgi-copy-02 @0,0 0x0 «» ⊂
+∅ s-list-item.clickable.hydrated{button} @0,0 0x0 «إعادة تسمية» ico=leading-none.hgi-stroke.hgi-edit-02
+∅ slot @0,0 0x0 «» ⊂
+∅ div.item-inner @0,0 0x0 «» ⊂
+∅ slot @0,0 0x0 «» ⊂
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ i.leading-none.hgi-stroke.hgi-edit-02 @0,0 0x0 «» ⊂
+∅ s-list-item.is-feature.hydrated @0,0 0x0 «تكرار» ico=leading-none.hgi-stroke.hgi-repeat-one-01
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ s-list-item.is-feature.hydrated @0,0 0x0 «نسخة جديدة» ico=leading-none.hgi-stroke.hgi-plus-sign
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ s-list-item.clickable.hydrated{button} @0,0 0x0 «حذف النسخة» ico=leading-none.hgi-stroke.hgi-delete-02
+∅ slot @0,0 0x0 «» ⊂
+∅ div.item-inner @0,0 0x0 «» ⊂
+∅ slot @0,0 0x0 «» ⊂
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ i.leading-none.hgi-stroke.hgi-delete-02 @0,0 0x0 «» ⊂
+↕ h2.text-2xl.md:text-3xl.font-bold.text-primary @15,1210 339x30 «ودّك تجدّد مظهر متجرك؟»
+↕ s-button.s-btn.s-btn--default.default.md @121,1323 127x38 «اكتشفها الآن» ico=leading-none.hgi-stroke.hgi-arrow-left-01
+↕ button.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} @121,1323 127x38 «» ⊂
+↕ s-icon.text-primary-force.ltr:-scale-x-100.hydrated @136,1334 15x15 «»
+↕ i.leading-none.hgi-stroke.hgi-arrow-left-01 @136,1334 15x15 «» ⊂
+∅ div#navigation-rail @0,0 0x0 «»
+∅ div#chat @0,0 0x0 «»
+∅ aside#sidebar @369,0 0x634 «»
+👁 footer#bottom-bar-container @0,537 369x98 «الرئيسية الطلبات المنتجات التقارير» ico=leading-none.hgi-menu-11.hgi-solid
+👁 s-click-outside.hydrated @15,552 339x68 «الرئيسية الطلبات المنتجات التقارير» ico=leading-none.hgi-menu-11.hgi-solid
+👁 nav#nav-tabs.nav.nav--tabs.!static @15,552 339x68 «الرئيسية الطلبات المنتجات التقارير» ico=leading-none.hgi-menu-11.hgi-solid
+👁 s-button.flex.h-full.w-full.items-center @303,560 51x51 «» ico=leading-none.hgi-menu-11.hgi-solid
+👁 button.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)].!p-0[button]{button} @303,560 51x51 «» ⊂
+👁 s-icon.font-normal.text-primary.hydrated @317,574 23x23 «»
+👁 i.leading-none.hgi-menu-11.hgi-solid @317,574 23x23 «» ⊂
+👁 a.w-full.h-full.flex.flex-col @242,557 52x58 «الرئيسية» →/ ico=sicon-light.sicon-light-salla.text-xl
+👁 a.w-full.h-full.flex.flex-col @186,557 52x58 «الطلبات» →/orders ico=hgi-stroke.hgi-delivery-box-02.text-xl
+👁 a.w-full.h-full.flex.flex-col @131,557 52x58 «المنتجات» →/products ico=hgi-stroke.hgi-shirt-01.text-xl
+👁 a.w-full.h-full.flex.flex-col @76,557 52x58 «التقارير» →/reports/performance ico=hgi-stroke.hgi-pie-chart.text-xl
+👁 button[button] @15,559 53x53 «» aria=«اسأل أو اطلب من مشمر»
+👁 s-ai-icon.s-ai-icon--solid.hydrated @19,563 45x45 «»
+👁 div.s-ai-icon__bg @-4,541 90x90 «» ⊂
+👁 div.s-ai-icon__sparkle @28,572 27x27 «» ⊂
+∅ div#fab-container @0,0 0x0 «»
+∅ div#root @0,0 0x0 «»
+👁 iframe#intercom-frame @0,0 1x1 «» aria=«Intercom»
+∅ div#intercom-tooltips-container.intercom-namespace @0,1473 369x0 «»
+∅ div#intercom-css-container @0,1473 369x0 «»
+∅ div#intercom-container.intercom-namespace @0,1473 369x0 «»
+∅ div#intercom-modal-container @0,1473 369x0 «»
+
+===== تكرارات =====
+div.flex.items-center ×6 — 178x30 — «المتجر الإلكتروني»
+li ×4 — 52x58 — «الرئيسية»
+a.w-full.h-full ×4 — 52x58 — «الرئيسية»
+div.flex.justify-between ×3 — 309x30 — «إدارة الثيمات متاحة في باقتك»
+s-button.s-btn.s-btn--default ×3 — 85x30 — «تخصيص»
