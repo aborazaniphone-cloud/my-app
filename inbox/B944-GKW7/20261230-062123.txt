@@ -1,0 +1,7 @@
+#استكشاف: themes/editor/component/featured_products?version_id=1908848117
+#انتظر: 12
+#كم: s-select
+#كود: s-select|-1 6000
+#كود: s-select|-2 3000
+#كود: s-select|-3 3000
+#نص: form-builder|0
