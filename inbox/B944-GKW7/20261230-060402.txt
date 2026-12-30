@@ -1,0 +1,5 @@
+#استكشاف: themes/editor/component/featured_products?version_id=1908848117
+#انتظر: 12
+#كود: s-button[id*="submit"]|0 2000
+#كم: s-button[id*="submit"]
+#كود: s-button.s-btn--default|0 1500
