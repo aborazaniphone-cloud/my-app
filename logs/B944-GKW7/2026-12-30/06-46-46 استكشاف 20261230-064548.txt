@@ -1,0 +1,89 @@
+🔭 استكشاف «themes/editor/component/fixed_products?version_id=726529779» — أمر 20261230-064548 — نسخة 17.89 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/themes/editor/component/fixed_products?version_id=726529779
+العنوان: تخصيص الثيم — عناصر: 667 — نص: 337 حرف — ارتفاع: 632 — شاشة: 369x632
+أول الصفحة: ثيم رائد Twig منشور أنت الآن تخصِّص منتجات ثابتة العنوان الرئيسي * AR نوع المنتجات * عدد المنتجات * إعدادات متقدمة ظهور العنصر حسب المتصفح اختر أين يظهر هذا العنصر حسب تجربة التصفُّح. ظهور العنصر حسب اللغة اختر اللغات التي يظهر فيها هذا العنصر، اتركه فارغاً لإظهاره في جميع اللغات. اختر نسخة الثيم يمكنك اختيار نسخة أو أكثر حفظ التغييرات
+
+===== 1) wait: 11 =====
+انتظرت
+
+===== 2) text: form-builder|0 =====
+العنوان الرئيسي
+*
+AR
+نوع المنتجات
+*
+عدد المنتجات
+*
+إعدادات متقدمة
+ظهور العنصر حسب المتصفح
+اختر أين يظهر هذا العنصر حسب تجربة التصفُّح.
+ظهور العنصر حسب اللغة
+اختر اللغات التي يظهر فيها هذا العنصر، اتركه فارغاً لإظهاره في جميع اللغات.
+اختر نسخة الثيم
+يمكنك اختيار نسخة أو أكثر
+حفظ التغييرات
+  ⌨ input#title.input.text-start = «أحدث المنتجات»
+  ⌨ select#type.hidden = «latest_products»
+  ⌨ select#limit.hidden = «4»
+  ⌨ select#channel_visibility.hidden = «mobile»
+  ⌨ select#languages.hidden = «en»
+
+===== 3) html: s-select|0 3000 =====
+المطابق: 6
+<s-select value="/themes/editor" class="w-full md rtl hydrated">
+ #shadow
+  <div class>
+   <select id class="hidden" aria-label="select dropdown" value*="/themes/editor" ∅>
+    <option id="/themes/editor" value="/themes/editor" ∅>
+     "الصفحة الرئيسية"
+    <option id="/themes/editor/product" value="/themes/editor/product" ∅>
+     "صفحة تفاصيل المنتج"
+    <option id="/themes/editor/categories" value="/themes/editor/categories" ∅>
+     "صفحة التصنيفات"
+    <option id="/themes/editor/pages" value="/themes/editor/pages" ∅>
+     "الصفحات التعريفية"
+    <option id="/themes/editor/thank-you" value="/themes/editor/thank-you" ∅>
+     "صفحة شكراً لطلبك"
+    <option id="/themes/editor/landing-pages" value="/themes/editor/landing-pages" ∅>
+     "صفحات الهبوط"
+   <slot name="toggle" ∅>
+   <div class="input-wrapper" role="button" tabindex="0" aria-label="Select dropdown" aria-expanded="false">
+    <slot name="start" ∅>
+    <label class="input py-1 false truncate whitespace-nowrap leading-[1.25]">
+     "الصفحة الرئيسية"
+    <s-icon class="hydrated">
+     #shadow
+      <i class="leading-none hgi-stroke hgi-arrow-down-01">
+  <slot name="end" ∅>
+
+===== 4) html: s-select|1 3000 =====
+المطابق: 6
+<s-select name="type" id="type" placeholder="يرجى الاختيار من الخيارات" class="w-full rtl hydrated">
+ #shadow
+  <div class>
+   <select id="type" name="type" class="hidden" aria-label="select dropdown" value*="latest_products" ∅>
+    <option id="0" value="category" ∅>
+     "منتجات من تصنيف"
+    <option id="1" value="tag" ∅>
+     "منتجات مع وسم"
+    <option id="2" value="most_sales" ∅>
+     "الأكثر مبيعا"
+    <option id="3" value="latest_products" ∅>
+     "أحدث المنتجات"
+    <option id="4" value="chosen_products" ∅>
+     "منتجات مختارة"
+    <option id="5" value="random_products" ∅>
+     "منتجات عشوائية"
+    <option id="6" value="top_rated_products" ∅>
+     "الأعلى تقييما"
+   <slot name="toggle" ∅>
+   <div class="input-wrapper" role="button" tabindex="0" aria-label="Select dropdown" aria-expanded="false">
+    <slot name="start" ∅>
+    <label class="input py-1 false truncate whitespace-nowrap leading-[1.25]">
+     "أحدث المنتجات"
+    <s-icon class="hydrated">
+     #shadow
+      <i class="leading-none hgi-stroke hgi-arrow-down-01">
+  <slot name="end" ∅>
+ <i value slot="start" placeholder class="sicon-t-shirt">
