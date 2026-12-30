@@ -1,0 +1,121 @@
+🔭 استكشاف «themes/editor/homepage?version_id=726529779» — أمر 20261230-065826 — نسخة 17.89 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/themes/editor/homepage?version_id=726529779
+العنوان: تخصيص الثيم — عناصر: 1271 — نص: 1188 حرف — ارتفاع: 634 — شاشة: 369x634
+أول الصفحة: ثيم رائد Twig منشور الصفحة الرئيسية رأس الصفحة إعدادات رأس الصفحة الشريط الإعلاني عناصر الصفحة منتجات مميزة آراء العملاء مميزات المتجر منتجات ثابتة منتجات على ذوقك إضافة عنصر جديد حفظ التغييرات تذييل الصفحة إعدادات تذييل الصفحة قنوات خدمة العملاء شهادة منصة الأعمال حسابات التواصل الاجتماعي تطبيق المتجر بانر تطبيق المتجر إضافة عنصر جديد شراء عناصر ميز متجرك إنشاء عنصر بالذكاء الإصطناعي صور متحركة (محسنة) روابط سريعة منتجات متحركة مع خلفية صور مربعة (محسنة) الماركات التجارية آراء عملاء مخصصة منتجات مميزة بانر عريض صور متحركة آراء العملاء مميزات المتجر فيديو يوتيوب قائمة عناصر منتجات ثابتة منتجات متحركة خلفية المتجر حزمة عناصر الذكاء الاصطناعي (1) Placeholder مقترحة لك من مشمر منتجات على ذوقك ب
+
+===== 1) wait: 13 =====
+انتظرت
+
+===== 2) html: a.grow|0 400 =====
+المطابق: 5
+<a class="grow min-w-0" href="/themes/editor/component/edit/126805731?version_id=726529779">
+ <span class="font-medium truncate block" title="منتجات مميزة">
+  "منتجات مميزة"
+
+===== 3) click: button[id^="actions-dropdown"]|0 =====
+ضغطت: 👁 button#actions-dropdown-rc.inline-flex.justify-center.items-center.w-9[submit] @38,296 34x34 «» ico=hgi-stroke.hgi-more-horizontal-circle-01.text-xm
+بعدها — URL نفسه
+ظهر 32 عنصر جديد في 1 صندوق
+--- صندوق جديد 1: 👁 s-overlay.sheet.hydrated @0,0 369x634 «إخفاء تكرار إعدادات العنصر إعادة تسمية حذف» ico=leading-none.hgi-stroke.hgi-view-off
+<s-overlay class="sheet hydrated">
+ #shadow
+  <div>
+  <div role="dialog" aria-modal="true">
+   <div>
+    <div ∅>
+    <span>
+     "منتجات مميزة"
+    <s-button class="s-btn s-btn--white default md outlined rtl h-auto hydrated">
+     #shadow
+      <button class="s-btn__wrapper h-full" role="button" type="button">
+       <span class="s-btn__label text-center">
+        <slot ∅>
+     <s-icon class="hydrated">
+      #shadow
+       <i class="leading-none hgi-stroke hgi-cancel-01">
+   <div>
+    <slot ∅>
+ <div class="flex flex-col w-full">
+  <s-list-item class="border-b border-gray-100 clickable hydrated" role="button" tabindex="0">
+   #shadow
+    <slot name="start" ∅>
+    <div class="item-inner">
+     <slot ∅>
+    <slot name="end" ∅>
+   <s-icon slot="start" class="hydrated">
+    #shadow
+     <i class="leading-none hgi-stroke hgi-view-off">
+   "إخفاء"
+  <s-list-item class="border-b border-gray-100 clickable hydrated" role="button" tabindex="0">
+   #shadow
+    <slot name="start" ∅>
+    <div class="item-inner">
+     <slot ∅>
+    <slot name="end" ∅>
+   <s-icon slot="start" class="hydrated">
+    #shadow
+     <i class="leading-none hgi-stroke hgi-copy-01">
+   "تكرار"
+  <s-list-item class="border-b border-gray-100 clickable hydrated" role="button" tabindex="0">
+   #shadow
+    <slot name="start" ∅>
+    <div class="item-inner">
+     <slot ∅>
+    <slot name="end" ∅>
+   <s-icon slot="start" class="hydrated">
+    #shadow
+     <i class="leading-none hgi-stroke hgi-settings-01">
+   "إعدادات العنصر"
+  <s-list-item class="border-b border-gray-100 clickable hydrated" role="button" tabindex="0">
+   #shadow
+    <slot name="start" ∅>
+    <div class="item-inner">
+     <slot ∅>
+    <slot name="end" ∅>
+   <s-icon slot="start" class="hydrated">
+    #shadow
+     <i class="leading-none hgi-stroke hgi-pencil-edit-01">
+   "إعادة تسمية"
+  <s-list-item class="text-red-500 clickable hydrated" role="button" tabindex="0">
+   #shadow
+    <slot name="start" ∅>
+    <div class="item-inner">
+     <slot ∅>
+    <slot name="end" ∅>
+   <s-icon slot="start" class="text-red-500 hydrated">
+    #shadow
+     <i class="leading-none hgi-stroke hgi-delete-02">
+   "حذف"
+
+===== 4) wait: 2 =====
+انتظرت
+
+===== 5) click: text:إخفاء|0 =====
+ضغطت: 👁 s-list-item.border-b.border-gray-100.clickable.hydrated{button} @0,388 369x43 «إخفاء» ico=leading-none.hgi-stroke.hgi-view-off
+بعدها — URL نفسه
+ظهر 17 عنصر جديد في 4 صندوق
+--- صندوق جديد 1: 👁 iframe#store_preview.rounded-t-2xl.overflow-hidden.transition-all.duration-300 @0,53 369x582 «»
+<iframe src="https://salla.sa/kesrat_oudah/theme/1298199463/edit?utm_source=dashboa" class="rounded-t-2xl overflow-hidden transition-all duration-300" id="store_preview">
+--- صندوق جديد 2: 👁 button.w-9.h-9.hover:bg-gray-200.rounded-lg[submit] @71,296 34x34 «» ico=hgi-stroke.hgi-view.text-2xm
+<button slot="toggle" class="w-9 h-9 hover:bg-gray-200 rounded-lg inline-flex justify-center items-center">
+ <i class="hgi-stroke hgi-view text-2xm">
+--- صندوق جديد 3: 👁 i.hgi-stroke.hgi-more-horizontal-circle-01.text-xm @46,300 17x26 «»
+<i class="hgi-stroke hgi-more-horizontal-circle-01 text-xm">
+--- صندوق جديد 4: 👁 footer#bottom-bar-container @0,581 369x53 «» ico=hgi-stroke.hgi-note.editor-tab-bar__icon
+<footer id="bottom-bar-container" data-aria-hidden="true" aria-hidden="true">
+ <div class="editor-tab-bar ">
+  <nav class="editor-tab-bar__nav">
+   <a class="editor-tab-bar__item is-active" aria-label="صفحات المتجر" aria-current="page" href="/themes/editor/homepage?version_id=726529779">
+    <i class="hgi-stroke hgi-note editor-tab-bar__icon" aria-hidden="true">
+   <a class="editor-tab-bar__item " aria-label="هوية وبيانات المتجر" href="/themes/editor/main-info?version_id=726529779">
+    <i class="hgi-stroke hgi-rounded hgi-paint-board editor-tab-bar__icon" aria-hidden="true">
+   <a class="editor-tab-bar__item " aria-label="خيارات التصميم" href="/themes/editor/theme-options?version_id=726529779">
+    <i class="hgi-stroke hgi-rounded hgi-settings-01 editor-tab-bar__icon" aria-hidden="true">
+   <a class="editor-tab-bar__item " aria-label="تخصيص متقدم" href="/themes/editor/customization?version_id=726529779">
+    <i class="hgi-stroke hgi-rounded hgi-source-code editor-tab-bar__icon" aria-hidden="true">
+   <a class="editor-tab-bar__item " aria-label="خدمات إضافية" href="/themes/editor/extra-services?version_id=726529779">
+    <i class="hgi-stroke hgi-rounded hgi-dashboard-square-add editor-tab-bar__icon" aria-hidden="true">
+
+===== 6) wait: 5 =====
+انتظرت
