@@ -1,0 +1,3 @@
+#استكشاف: themes/editor/homepage?version_id=726529779
+#انتظر: 12
+#نص: div[role="dialog"]|0
