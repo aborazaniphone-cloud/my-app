@@ -1,0 +1,6 @@
+#استكشاف: themes/editor/homepage?version_id=1908848117
+#انتظر: 12
+#نص: div[role="dialog"]|0
+#كود: a.grow|0 800
+#كود: a.grow|1 800
+#كود: a.grow|2 800
