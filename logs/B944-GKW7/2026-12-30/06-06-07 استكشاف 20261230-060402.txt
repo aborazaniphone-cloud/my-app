@@ -1,0 +1,32 @@
+🔭 استكشاف «themes/editor/component/featured_products?version_id=1908848117» — أمر 20261230-060402 — نسخة 17.88 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/themes/editor/component/featured_products?version_id=1908848117
+العنوان: تخصيص الثيم — عناصر: 704 — نص: 484 حرف — ارتفاع: 634 — شاشة: 369x634
+أول الصفحة: ثيم رائد Twig غير منشور أنت الآن تخصِّص منتجات مميزة طريقة العرض * تبويبات المنتجات يمكن إضافة عدة منتجات على شكل مجموعات (تبويبات)، ويمكن للزائر التنقل بينها عن طريق النقر على اسماء التبويبات تبويب #1 عنوان التبويب * AR مجموعة منتجات من: * إضافة إعدادات متقدمة ظهور العنصر حسب المتصفح اختر أين يظهر هذا العنصر حسب تجربة التصفُّح. ظهور العنصر حسب اللغة اختر اللغات التي يظهر فيها هذا العنصر، اتركه فارغاً لإظهاره في جميع اللغات. اختر نسخة الثيم يمكنك اختيار نسخة أو أكثر حفظ التغييرات
+
+===== 1) wait: 12 =====
+انتظرت
+
+===== 2) html: s-button[id*="submit"]|0 2000 =====
+المطابق: 1
+<s-button id="form-home-item-form-submit-button" class="s-btn s-btn--default default md !w-full rtl hydrated">
+ #shadow
+  <button class="s-btn__wrapper !w-full !h-[calc(var(--md-height)-0.65rem)]" role="button" type="button" id="form-home-item-form-submit-button">
+   <span class="s-btn__label text-center">
+    <slot ∅>
+ "حفظ التغييرات"
+
+===== 3) count: s-button[id*="submit"] =====
+الكل: 1 — الظاهر: 1
+
+===== 4) html: s-button.s-btn--default|0 1500 =====
+المطابق: 2
+<s-button class="flex form--collection-add top-2 pb-2 s-btn s-btn--default default xm rtl hydrated">
+ #shadow
+  <button class="s-btn__wrapper" role="button" type="button">
+   <span class="s-btn__label text-center">
+    <slot ∅>
+ <s-icon class="hydrated">
+  #shadow
+   <i class="leading-none hgi-stroke hgi-add-01">
+ "إضافة"
