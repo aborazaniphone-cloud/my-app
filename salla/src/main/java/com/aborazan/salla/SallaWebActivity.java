@@ -224,12 +224,13 @@ public class SallaWebActivity extends Activity {
             i.removeExtra("explore");
             String steps = i.getStringExtra("exploreSteps"); i.removeExtra("exploreSteps");
             exploreId = i.getStringExtra("exploreId"); i.removeExtra("exploreId");
+            boolean edit = i.getBooleanExtra("exploreEdit", false) && License.owner(this); i.removeExtra("exploreEdit");
             toolsRun = false; orderId = 0; pending = null;
             explorePath = ex;
-            pendingExplore = "SP.explore(" + (steps == null || steps.isEmpty() ? "[]" : steps) + ")";
+            pendingExplore = "SP.explore(" + (steps == null || steps.isEmpty() ? "[]" : steps) + (edit ? ",true)" : ")");
             startRun();
             newRunLog();
-            note("🔭 استكشاف «" + ex + "» — 🏪 " + Stores.activeName(this));
+            note((edit ? "✏️ تعديل «" : "🔭 استكشاف «") + ex + "» — 🏪 " + Stores.activeName(this));
             aborted = false; pageRetried = false;
             if (i.getBooleanExtra("bg", false)) { i.removeExtra("bg"); goBack(); }
             web.loadUrl("https://s.salla.sa/" + ex);

@@ -4516,7 +4516,51 @@
       .sort(function (a, b) { return b.g.length - a.g.length; }).slice(0, 30)
       .map(function (x) { var r = rect(x.g[0]); return x.k + ' ×' + x.g.length + ' — ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' — «' + clean(x.g[0].innerText).slice(0, 110) + '»'; }).join('\n');
   }
-  async function explore(steps) {
+  // ✏️ the owner's own store edited from the chat (17.89): the theme editor and the store's pages only; never a delete, a purchase, a publish
+  var XNOEDIT = /حذف|احذف|إلغاء|الغاء|شراء|اشتر|ترقية|دفع|نشر|خروج|استيراد|تصدير|delete|remove|trash|destroy|cancel|\bpay|purchase|upgrade|publish|logout|signout/i;
+  function xEditPage() { return /^\/(themes\/editor\/|channel\/pages(\/|$))/.test(location.pathname); }
+  function xEditSafe(e) {
+    if (!xEditPage()) return 'الصفحة مو من صفحات التصميم: ' + location.pathname;
+    for (var a = e, k = 0; a && k < 8; a = a.parentNode || a.host || null, k++) {
+      if (a.nodeType != 1) continue;
+      var tg = String(a.tagName).toLowerCase(), role = (a.getAttribute && a.getAttribute('role')) || '';
+      if (k && !(/^(a|button|s-button|s-list-item|li|label)$/.test(tg) || /^(button|menuitem|option|link)$/.test(role))) continue;
+      var g = function (n) { return (a.getAttribute && a.getAttribute(n)) || ''; };
+      var ics = all(a).slice(0, 40).map(function (c) { return /^(i|s-icon|svg)$/i.test(c.tagName) ? xClass(c) : ''; }).join(' ');
+      var m = [clean(a.innerText), g('aria-label'), g('title'), a.id || '', xClass(a), g('href'), ics].join(' ').match(XNOEDIT);
+      if (m) return 'فيه «' + m[0] + '»';
+    }
+    return '';
+  }
+  // the field itself: a native one (also inside Salla's own box), or a rich-text box
+  function xField(e) {
+    if (!e) return null;
+    if (/^(input|textarea|select)$/i.test(e.tagName) || e.isContentEditable) return e;
+    return (e.shadowRoot ? all(e.shadowRoot) : []).concat(all(e)).filter(function (c) { return (/^(input|textarea|select)$/i.test(c.tagName) && !/^(hidden|file|password)$/.test(c.type)) || c.isContentEditable; })[0] || null;
+  }
+  function xVal(f) { return f.isContentEditable ? String(f.innerText || '').replace(/\u00a0/g, ' ').trim() : String(f.value == null ? '' : f.value); }
+  function xPut(f, text) {
+    if (f.isContentEditable) {
+      f.focus();
+      var sel = getSelection(), rg = document.createRange(); rg.selectNodeContents(f); sel.removeAllRanges(); sel.addRange(rg);
+      if (!document.execCommand('insertText', false, text)) f.textContent = text;
+      f.dispatchEvent(new Event('input', { bubbles: true, composed: true })); return;
+    }
+    var proto = /^select$/i.test(f.tagName) ? HTMLSelectElement.prototype : /^textarea$/i.test(f.tagName) ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    try { f.focus(); } catch (x) {}
+    Object.getOwnPropertyDescriptor(proto, 'value').set.call(f, text);
+    ['input', 'change'].forEach(function (t) { f.dispatchEvent(new Event(t, { bubbles: true, composed: true })); });
+  }
+  // some words swapped for others inside a rich-text box, the rest (lines, bold, links) left as it is; how many places changed
+  function xSwap(f, a, b) {
+    if (!f.isContentEditable) { var v = xVal(f), n = v.split(a).length - 1; if (n) xPut(f, v.split(a).join(b)); return n; }
+    var w = document.createTreeWalker(f, NodeFilter.SHOW_TEXT), t, hits = 0, nodes = [];
+    while ((t = w.nextNode())) nodes.push(t);
+    nodes.forEach(function (x) { var c = x.nodeValue.split(a).length - 1; if (c) { hits += c; x.nodeValue = x.nodeValue.split(a).join(b); } });
+    if (hits) f.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    return hits;
+  }
+  async function explore(steps, edit) {
     keepT0 = true; T0 = Date.now(); window.__abort = 0;
     var o = [];
     function say(s) { o.push(s); }
@@ -4548,17 +4592,33 @@
           continue;
         }
         if (what == 'count') { var f1 = xFind(v); say('الكل: ' + f1.list.length + ' — الظاهر: ' + f1.list.filter(vis).length); reported = true; continue; }
+        if (what == 'write' || what == 'swap') {
+          // a change that doesn't take ends the run there: nothing after it (the save) is pressed
+          var ps = v.split('=>').map(function (x) { return x.trim(); }), fd = edit && xEditPage() ? xField(xFind(ps[0]).el) : null;
+          if (!edit) { say('⛔ الكتابة ممنوعة في الاستكشاف'); break; }
+          if (!fd || ps.length != (what == 'swap' ? 3 : 2) || (what == 'swap' && !ps[1])) { say('⛔ ما لقيت الحقل أو الأمر ناقص — وقفت هنا'); break; }
+          var was = xVal(fd), put = ps[ps.length - 1], n9 = 1;
+          if (what == 'swap') n9 = xSwap(fd, ps[1], put); else xPut(fd, put);
+          await sleep(900);
+          var now = xVal(xField(xFind(ps[0]).el) || fd);
+          var took = what == 'write' ? clean(now) == clean(put) : n9 > 0 && now.indexOf(put) >= 0 && (put.indexOf(ps[1]) >= 0 || now.indexOf(ps[1]) < 0);
+          if (!took) { say('⛔ ما ثبت التغيير — وقفت هنا (المواضع: ' + n9 + ')\nقبل: ' + was + '\nالحين: ' + now); break; }
+          say('✏️ غيّرت ' + xDesc(fd) + (what == 'swap' ? ' (' + n9 + ' موضع): «' + ps[1] + '» ← «' + put + '»' : '') + '\n--- قبل ---\n' + was + '\n--- بعد ---\n' + now);
+          L('✏️ ' + (what == 'swap' ? '«' + ps[1] + '» صارت «' + put + '»' : 'كان «' + was.slice(0, 150) + '» — صار «' + put.slice(0, 150) + '»'));
+          reported = true; continue;
+        }
         if (what == 'click' || what == 'tap' || what == 'hover') {
           var f2 = xFind(v), e = f2.el;
-          if (!e) { say('⛔ ما لقيته (المطابق: ' + f2.list.length + ')'); continue; }
+          if (!e) { say('⛔ ما لقيته (المطابق: ' + f2.list.length + ')'); if (edit) break; continue; }
           if (!onScreen(e)) { try { e.scrollIntoView({ block: 'center' }); } catch (x1) {} await sleep(450); }
           var before = location.href, shown = new Set(all().filter(vis));
           if (what == 'hover') {
             ['pointerover', 'pointerenter', 'mouseover', 'mouseenter', 'mousemove'].forEach(function (t) { try { e.dispatchEvent(new MouseEvent(t, { bubbles: !/enter$/.test(t), cancelable: true, view: window })); } catch (x2) {} });
             say('حومت على: ' + xLine(e));
           } else {
-            var why = xSafe(e);
-            if (why) { say('⛔ ما ضغطته — ممنوع في الاستكشاف: ' + why + ' — ' + xLine(e)); continue; }
+            var why = edit ? xEditSafe(e) : xSafe(e);
+            if (why) { say('⛔ ما ضغطته — ممنوع: ' + why + ' — ' + xLine(e)); if (edit) break; continue; }
+            if (edit) L('👆 ضغطت «' + clean(e.innerText || e.getAttribute('aria-label') || '').slice(0, 60) + '»');
             say('ضغطت: ' + xLine(e));
             if (what == 'tap') tap(e); else e.click();
           }
