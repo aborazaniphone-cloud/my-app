@@ -1,0 +1,4 @@
+#استكشاف: themes/editor/277388345?version_id=1908848117
+#انتظر: 12
+#اضغط: button[id^="actions-dropdown"]|0
+#انتظر: 2
