@@ -1,0 +1,78 @@
+🔭 استكشاف «themes/editor/customization?version_id=726529779» — أمر 20261230-054652 — نسخة 17.88 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/themes/editor/customization?version_id=726529779
+العنوان: تخصيص الثيم — عناصر: 397 — نص: 235 حرف — ارتفاع: 634 — شاشة: 369x634
+أول الصفحة: ثيم رائد Twig منشور تخصيص متقدم تحكَّم في مظهر متجرك ووظائفه باستخدام CSS و JavaScript. تحتاج مساعدة؟ اطَّلع على الدليل هذه الميزة متاحة فقط لمتجر سبيشل, برو تخصيص باستخدام CSS تخصيص باستخدام JavaScript جرِّب Twilight لتصميم ثيمك الخاص
+
+===== 1) wait: 14 =====
+انتظرت
+
+===== 2) text: div[role="dialog"] =====
+تخصيص متقدم
+تحكَّم في مظهر متجرك ووظائفه باستخدام CSS و JavaScript. تحتاج مساعدة؟ اطَّلع على الدليل 
+هذه الميزة متاحة فقط لمتجر سبيشل, برو
+تخصيص باستخدام CSS
+تخصيص باستخدام JavaScript
+جرِّب Twilight لتصميم ثيمك الخاص
+
+===== 3) html: div[role="dialog"]|0 =====
+المطابق: 1
+<div role="dialog" id="radix-:r8:" data-state="open" data-vaul-drawer-direction="bottom" data-vaul-drawer data-vaul-delayed-snap-points="true" data-vaul-snap-points="true" data-vaul-custom-container="false" data-vaul-animate="true" class="drawer fixed editor-sheet editor-sheet--with-bottom-bar drawer--allow-background-interaction drawer--sheet bottom-0 end-" aria-labelledby="radix-:r7:" aria-describedby="radix-:r9:">
+ <div class="w-full h-8">
+  <div data-vaul-drawer-visible="true" data-vaul-handle aria-hidden="true">
+   <span data-vaul-handle-hitarea aria-hidden="true">
+ <h2 id="radix-:r7:" ∅>
+ <p id="radix-:r9:" ∅>
+ <main class="drawer__slot scrollable scrollable--y editor-sheet__slot ">
+  <div class="main-sidebar__inner w-full h-full ltr:md:border-r rtl:md:border-l border-gray-300 bg-white-100 custom-scrollbar">
+   <button type="button" class="close-sidebar-btn bg-red-50 hover:bg-red-100 transition-all duration-300 md:!hidden mobile:!hidden text-2xm absolute rtl" ∅>
+    <span class="sr-only" ∅>
+     "إغلاق الشريط الجانبي"
+    <i class="hgi-stroke hgi-cancel-01 text-red-400 text-[18px]" aria-hidden="true" ∅>
+   <div class="main-sidebar bg-white-100 h-full flex menu-wrap rtl:pr-[54px] ltr:pl-[54px]">
+    <div>
+     <div class="page-header flex flex-col gap-2 p-5 border-b border-gray-300">
+      <div class="flex flex-row justify-between items-center">
+       <div class="flex items-center gap-2">
+        <h2 class="font-bold text-base">
+         "تخصيص متقدم"
+      <p class="text-gary-600">
+       "تحكَّم في مظهر متجرك ووظائفه باستخدام CSS و JavaScript."
+       "تحتاج مساعدة؟"
+       <a href="https://help.salla.sa/article/135260882" class="font-bold hover:text-primary group">
+        <span class="group-hover:underline">
+         "اطَّلع على الدليل"
+        <i class="hgi-stroke hgi-link-backward ltr:-scale-x-100">
+      <div class="mt-3">
+       <s-alert-box class="s-alert-box s-alert-box--warning flat rtl hydrated">
+        #shadow
+         <div class="s-alert-box__wrapper items-center">
+          <slot name="icon" ∅>
+          <div class="inner">
+           <div ∅>
+            <slot name="desc" ∅>
+        <article slot="desc">
+         <p>
+          "هذه الميزة متاحة فقط لمتجر سبيشل, برو"
+     <nav class="py-5">
+      <a class="bg-white-100 transition hover:bg-gray-200 rounded-xl mx-7 flex justify-between items-center py-2.5 px-3" href="/themes/editor/customization/css?version_id=726529779">
+       <div class="flex items-center">
+        <i class="hgi-stroke hgi-paint-brush-02 w-[18px] ltr:mr-3 rtl:mr-0 rtl:ml-3 text-[18px] leading-none">
+        <span class="inline-block font-medium">
+         "تخصيص باستخدام CSS"
+       <i class="hgi-stroke hgi-arrow-left-01 opacity-40 text-lg ltr:-scale-x-100">
+      <a class="bg-white-100 transition hover:bg-gray-200 rounded-xl mx-7 flex justify-between items-center py-2.5 px-3" href="/themes/editor/customization/js?version_id=726529779">
+       <div class="flex items-center">
+        <i class="hgi-stroke hgi-code w-[18px] ltr:mr-3 rtl:mr-0 rtl:ml-3 text-[18px] leading-none">
+        <span class="inline-block font-medium">
+         "تخصيص باستخدام JavaScript"
+       <i class="hgi-stroke hgi-arrow-left-01 opacity-40 text-lg ltr:-scale-x-100">
+      <a href="https://docs.salla.dev/?nav=01HNFTD5Y5ESFQS3P9MJ0721VM" class="bg-white-100 transition hover:bg-gray-200 rounded-xl mx-7 flex justify-between items-center py-2.5 px-3">
+       <div class="flex items-center">
+        <i class="hgi-stroke hgi-document-attachment w-[20px] ltr:mr-3 rtl:mr-0 rtl:ml-3 text-[20px] leading-none">
+        <span class="inline-block font-medium">
+         "جرِّب Twilight لتصميم ثيمك الخاص"
+       <i class="hgi-stroke hgi-arrow-left-01 opacity-40 text-lg ltr:-scale-x-100">
+
+===== 4) cap: 300 =====
+الحد 300
