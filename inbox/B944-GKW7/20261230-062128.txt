@@ -1,0 +1,4 @@
+#استكشاف: themes/editor/main-info?version_id=726529779
+#انتظر: 12
+#نص: div.ql-editor|0
+#نص: s-input|0
