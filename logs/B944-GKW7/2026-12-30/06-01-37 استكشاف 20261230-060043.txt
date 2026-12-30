@@ -1,0 +1,460 @@
+🔭 استكشاف «themes/editor/component/store_features?version_id=1908848117» — أمر 20261230-060043 — نسخة 17.88 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/themes/editor/component/store_features?version_id=1908848117
+العنوان: تخصيص الثيم — عناصر: 834 — نص: 444 حرف — ارتفاع: 634 — شاشة: 369x634
+أول الصفحة: ثيم رائد Twig غير منشور أنت الآن تخصِّص مميزات المتجر ميزة #1 العنوان الرئيسي * AR العنوان الفرعي * AR ميزة #2 العنوان الرئيسي * AR العنوان الفرعي * AR ميزة #3 العنوان الرئيسي * AR العنوان الفرعي * AR إضافة إعدادات متقدمة ظهور العنصر حسب المتصفح اختر أين يظهر هذا العنصر حسب تجربة التصفُّح. ظهور العنصر حسب اللغة اختر اللغات التي يظهر فيها هذا العنصر، اتركه فارغاً لإظهاره في جميع اللغات. اختر نسخة الثيم يمكنك اختيار نسخة أو أكثر حفظ التغييرات
+
+===== 1) wait: 12 =====
+انتظرت
+
+===== 2) html: div[role="dialog"]|0 30000 =====
+المطابق: 1
+<div role="dialog" id="radix-:r8:" data-state="open" data-vaul-drawer-direction="bottom" data-vaul-drawer data-vaul-delayed-snap-points="true" data-vaul-snap-points="true" data-vaul-custom-container="false" data-vaul-animate="true" class="drawer fixed editor-sheet editor-sheet--with-bottom-bar drawer--allow-background-interaction drawer--sheet bottom-0 end-" aria-labelledby="radix-:r7:" aria-describedby="radix-:r9:">
+ <div class="w-full h-8">
+  <div data-vaul-drawer-visible="true" data-vaul-handle aria-hidden="true">
+   <span data-vaul-handle-hitarea aria-hidden="true">
+ <h2 id="radix-:r7:" ∅>
+ <p id="radix-:r9:" ∅>
+ <main class="drawer__slot scrollable scrollable--y editor-sheet__slot ">
+  <div class="main-sidebar__inner w-full h-full ltr:md:border-r rtl:md:border-l border-gray-300 bg-white-100 custom-scrollbar">
+   <button type="button" class="close-sidebar-btn bg-red-50 hover:bg-red-100 transition-all duration-300 md:!hidden mobile:!hidden text-2xm absolute rtl" ∅>
+    <span class="sr-only" ∅>
+     "إغلاق الشريط الجانبي"
+    <i class="hgi-stroke hgi-cancel-01 text-red-400 text-[18px]" aria-hidden="true" ∅>
+   <div class="main-sidebar bg-white-100 h-full flex menu-wrap rtl:pr-[54px] ltr:pl-[54px]">
+    <div>
+     <div class="bg-white-100 sticky top-0 z-10">
+      <div class="flex items-center border-b border-gray-300 px-4">
+       <a class="transition back-link flex shrink-0 rounded-full w-10 h-10 items-center justify-center border-r-transparent z-40 top-0 bg" href="/themes/editor/homepage?version_id=1908848117">
+        <i class="hgi-stroke hgi-arrow-left-02 -scale-x-100 text-2xl">
+       <div class="flex flex-col flex-1 px-4 py-4 min-h-[60px]">
+        <span class="opacity-60 text-xs mb-1">
+         "أنت الآن تخصِّص"
+        <span class="flex gap-2 items-baseline -translate-y-0.5 font-bold">
+         <span title="مميزات المتجر" class="max-w-[180px] overflow-hidden inline-block whitespace-nowrap text-ellipsis">
+          "مميزات المتجر"
+         <small class="opacity-60 max-w-[100px] overflow-hidden inline-block whitespace-nowrap text-ellipsis font-normal" ∅>
+        <ic-anchor-point class="intercom-namespace" ∅>
+         <div id="tooltip-anchor-142125" role="button" tabindex="0" aria-expanded="false" aria-label="مرساة التلميح" class="e63435j3 intercom-with-namespace-v5w2kf e63435j5">
+          <svg/>
+     <div class="form-builder-outer-wrapper flex-grow relative h-full ">
+      <div class="w-full h-full">
+       <form-builder id="home-item-form">
+        <div class="salla-form-builder-horizontal salla-form-builder-home-item-form flex flex-col gap-4 w-full p-0.5">
+         <div class="form--root-wrapper relative">
+          <div class="transition-opacity duration-300 visible opacity-100">
+           <div class="flex flex-col gap-4 w-full">
+            <form class="form--elements-wrapper w-full ">
+             <s-panel class="s-panel rtl hydrated">
+              #shadow
+               <slot ∅>
+              <s-panel-body class="flex flex-col gap-4 w-full hydrated">
+               #shadow
+                <slot ∅>
+               <div class="form--static-description text-start">
+                <p class="block my-1 text-gray-500">
+                 <img src="https://cdn.salla.network/images/themes/legacy-blocks/store-features.p">
+               <div id="items" class="field-wrapper text-start">
+                <div class="input-container">
+                 <div class="w-full ">
+                  <div class="fieldset flex items-center gap-2">
+                   <div class="rounded-lg border-gray-300 bg-white-100 border mb-4 block w-full">
+                    <div class="flex items-center gap-2 cursor-pointer select-none border-b border-gray-300 bg-gray-100 px-3 py-2">
+                    <span role="button" tabindex="0" aria-disabled="false" aria-roledescription="sortable" aria-describedby="DndDescribedBy-0" class="cursor-grab hover:opacity-75 p-1 active:cursor-grabbing shrink-0">
+                    <s-icon class="hydrated">
+                    #shadow
+                    <i class="leading-none hgi-stroke hgi-drag-drop-vertical">
+                    <h5 class="flex-1 min-w-0 truncate">
+                    "ميزة #1"
+                    <div class="flex items-center shrink-0">
+                    <span role="button" title="إخفاء" class="relative cursor-pointer text-gray-500 hover:text-gray-700 transition duration-100 ease-linear p-2">
+                    <s-icon class="hydrated">
+                    #shadow
+                    <i class="leading-none hgi-stroke hgi-view-off">
+                    <s-icon class="text-gray-500 shrink-0 transition-transform duration-200 rotate-180 hydrated">
+                    #shadow
+                    <i class="leading-none hgi-stroke hgi-arrow-down-01">
+                    <div class=" flex w-full gap-3 flex-col min-w-0 p-4 ">
+                    <div name="items[0][items.icon]" class="field-wrapper text-start form--string-icon form--inline">
+                    <label class="field-wrapper__label " for="items.icon">
+                    <div class="w-full flex flex-col gap-2">
+                    <div class="flex gap-2 items-center">
+                    <s-icon class="hydrated">
+                    #shadow
+                    <i class="leading-none sicon-format-text-alt">
+                    <div class="flex">
+                    "العنوان الرئيسي"
+                    <span class="text-red-400 mr-0.5">
+                    "*"
+                    <div class>
+                    <div class="form--iconpicker-container">
+                    <div class="relative">
+                    <s-button id="items.icon__items_fb-row-1798599681102-c5ci9b7nj" class="form--inline s-btn s-btn--secondary default md outlined rtl hydrated">
+                    #shadow
+                    <button class="s-btn__wrapper !h-[calc(var(--md-height)-0.65rem)]" role="button" type="button" id="items.icon__items_fb-row-1798599681102-c5ci9b7nj">
+                    <span class="s-btn__label text-center">
+                    <slot ∅>
+                    <div class="flex justify-between items-center gap-3 w-full">
+                    <i class="sicon-store2 text-md">
+                    <i class="hgi hgi-stroke hgi-arrow-down-01 transition-transform ">
+                    <s-overlay class="popover z-50 hydrated" ∅>
+                    #shadow
+                    <s-click-outside class="contents hydrated" ∅>
+                    <slot ∅>
+                    <slot name="arrow" ∅>
+                    <div name="items[0][items.main_title]" class="field-wrapper text-start form--string-text">
+                    <div class>
+                    <div class>
+                    <div id="items.main_title" class="multilanguage-wrapper relative">
+                    <s-input id="items.main_title" name="items.main_title" type="text" value="تسوق آمن" placeholder="العنوان الرئيسي" aria-label="items.main_title" class="rounded w-full placeholder-gray-400 required md rtl hydrated">
+                    #shadow
+                    <div class="input-wrapper">
+                    <slot name="start" ∅>
+                    <input id="items.main_title" name="items.main_title" placeholder="العنوان الرئيسي" type="text" class="input text-start" value*="تسوق آمن">
+                    <slot name="end" class="shift-end" ∅>
+                    <i value slot="start" placeholder class="sicon-format-text-alt">
+                    <s-dropdown slot="end" name="language_selector" id="language_selector" class="sheet end rtl hydrated">
+                    #shadow
+                    <slot name="dropdown-head" ∅>
+                    <s-button data-toggle="true" slot="dropdown-head" class="text-sm s-btn s-btn--white default md outlined rtl h-auto hydrated h-full">
+                    #shadow
+                    <button class="s-btn__wrapper h-full" role="button" type="button" data-toggle="true" slot="dropdown-head">
+                    <span class="s-btn__label text-center">
+                    <slot ∅>
+                    "AR"
+                    <s-icon class="hydrated">
+                    #shadow
+                    <i class="leading-none hgi-stroke hgi-arrow-down-01">
+                    <div name="items[0][items.sub_title]" class="field-wrapper text-start form--string-text">
+                    <label class="field-wrapper__label " for="items.sub_title">
+                    <div class="w-full flex flex-col gap-2">
+                    <div class="flex gap-2 items-center">
+                    <s-icon class="hydrated">
+                    #shadow
+                    <i class="leading-none sicon-type-square">
+                    <div class="flex">
+                    "العنوان الفرعي"
+                    <span class="text-red-400 mr-0.5">
+                    "*"
+                    <div class>
+                    <div class>
+                    <div id="items.sub_title" class="multilanguage-wrapper relative">
+                    <s-input id="items.sub_title" name="items.sub_title" type="text" value="استمتع بتجربة آمنة وخصوصية تامة" placeholder="العنوان الفرعي" aria-label="items.sub_title" class="rounded w-full placeholder-gray-400 required md rtl hydrated">
+                    #shadow
+                    <div class="input-wrapper">
+                    <slot name="start" ∅>
+                    <input id="items.sub_title" name="items.sub_title" placeholder="العنوان الفرعي" type="text" class="input text-start" value*="استمتع بتجربة آمنة وخصوصية تامة">
+                    <slot name="end" class="shift-end" ∅>
+                    <i value slot="start" placeholder class="sicon-type-square">
+                    <s-dropdown slot="end" name="language_selector" id="language_selector" class="sheet end rtl hydrated">
+                    #shadow
+                    <slot name="dropdown-head" ∅>
+                    <s-button data-toggle="true" slot="dropdown-head" class="text-sm s-btn s-btn--white default md outlined rtl h-auto hydrated h-full">
+                    #shadow
+                    <button class="s-btn__wrapper h-full" role="button" type="button" data-toggle="true" slot="dropdown-head">
+                    <span class="s-btn__label text-center">
+                    <slot ∅>
+                    "AR"
+                    <s-icon class="hydrated">
+                    #shadow
+                    <i class="leading-none hgi-stroke hgi-arrow-down-01">
+                 <div class="w-full ">
+                  <div class="fieldset flex items-center gap-2">
+                   <div class="rounded-lg border-gray-300 bg-white-100 border mb-4 block w-full">
+                    <div class="flex items-center gap-2 cursor-pointer select-none border-b border-gray-300 bg-gray-100 px-3 py-2">
+                    <span role="button" tabindex="0" aria-disabled="false" aria-roledescription="sortable" aria-describedby="DndDescribedBy-0" class="cursor-grab hover:opacity-75 p-1 active:cursor-grabbing shrink-0">
+                    <s-icon class="hydrated">
+                    #shadow
+                    <i class="leading-none hgi-stroke hgi-drag-drop-vertical">
+                    <h5 class="flex-1 min-w-0 truncate">
+                    "ميزة #2"
+                    <div class="flex items-center shrink-0">
+                    <span role="button" title="إخفاء" class="relative cursor-pointer text-gray-500 hover:text-gray-700 transition duration-100 ease-linear p-2">
+                    <s-icon class="hydrated">
+                    #shadow
+                    <i class="leading-none hgi-stroke hgi-view-off">
+                    <s-icon class="text-gray-500 shrink-0 transition-transform duration-200 rotate-180 hydrated">
+                    #shadow
+                    <i class="leading-none hgi-stroke hgi-arrow-down-01">
+                    <div class=" flex w-full gap-3 flex-col min-w-0 p-4 ">
+                    <div name="items[1][items.icon]" class="field-wrapper text-start form--string-icon form--inline">
+                    <label class="field-wrapper__label " for="items.icon">
+                    <div class="w-full flex flex-col gap-2">
+                    <div class="flex gap-2 items-center">
+                    <s-icon class="hydrated">
+                    #shadow
+                    <i class="leading-none sicon-format-text-alt">
+                    <div class="flex">
+                    "العنوان الرئيسي"
+                    <span class="text-red-400 mr-0.5">
+                    "*"
+                    <div class>
+                    <div class="form--iconpicker-container">
+                    <div class="relative">
+                    <s-button id="items.icon__items_fb-row-1798599681102-1pfnfqnin" class="form--inline s-btn s-btn--secondary default md outlined rtl hydrated">
+                    #shadow
+                    <button class="s-btn__wrapper !h-[calc(var(--md-height)-0.65rem)]" role="button" type="button" id="items.icon__items_fb-row-1798599681102-1pfnfqnin">
+                    <span class="s-btn__label text-center">
+                    <slot ∅>
+                    <div class="flex justify-between items-center gap-3 w-full">
+                    <i class="sicon-shipping-fast text-md">
+                    <i class="hgi hgi-stroke hgi-arrow-down-01 transition-transform ">
+                    <s-overlay class="popover z-50 hydrated" ∅>
+                    #shadow
+                    <s-click-outside class="contents hydrated" ∅>
+                    <slot ∅>
+                    <slot name="arrow" ∅>
+                    <div name="items[1][items.main_title]" class="field-wrapper text-start form--string-text">
+                    <div class>
+                    <div class>
+                    <div id="items.main_title" class="multilanguage-wrapper relative">
+                    <s-input id="items.main_title" name="items.main_title" type="text" value="خدمة العملاء" placeholder="العنوان الرئيسي" aria-label="items.main_title" class="rounded w-full placeholder-gray-400 required md rtl hydrated">
+                    #shadow
+                    <div class="input-wrapper">
+                    <slot name="start" ∅>
+                    <input id="items.main_title" name="items.main_title" placeholder="العنوان الرئيسي" type="text" class="input text-start" value*="خدمة العملاء">
+                    <slot name="end" class="shift-end" ∅>
+                    <i value slot="start" placeholder class="sicon-format-text-alt">
+                    <s-dropdown slot="end" name="language_selector" id="language_selector" class="sheet end rtl hydrated">
+                    #shadow
+                    <slot name="dropdown-head" ∅>
+                    <s-button data-toggle="true" slot="dropdown-head" class="text-sm s-btn s-btn--white default md outlined rtl h-auto hydrated h-full">
+                    #shadow
+                    <button class="s-btn__wrapper h-full" role="button" type="button" data-toggle="true" slot="dropdown-head">
+                    <span class="s-btn__label text-center">
+                    <slot ∅>
+                    "AR"
+                    <s-icon class="hydrated">
+                    #shadow
+                    <i class="leading-none hgi-stroke hgi-arrow-down-01">
+                    <div name="items[1][items.sub_title]" class="field-wrapper text-start form--string-text">
+                    <label class="field-wrapper__label " for="items.sub_title">
+                    <div class="w-full flex flex-col gap-2">
+                    <div class="flex gap-2 items-center">
+                    <s-icon class="hydrated">
+                    #shadow
+                    <i class="leading-none sicon-type-square">
+                    <div class="flex">
+                    "العنوان الفرعي"
+                    <span class="text-red-400 mr-0.5">
+                    "*"
+                    <div class>
+                    <div class>
+                    <div id="items.sub_title" class="multilanguage-wrapper relative">
+                    <s-input id="items.sub_title" name="items.sub_title" type="text" value="تواصل معنا في أي وقت" placeholder="العنوان الفرعي" aria-label="items.sub_title" class="rounded w-full placeholder-gray-400 required md rtl hydrated">
+                    #shadow
+                    <div class="input-wrapper">
+                    <slot name="start" ∅>
+                    <input id="items.sub_title" name="items.sub_title" placeholder="العنوان الفرعي" type="text" class="input text-start" value*="تواصل معنا في أي وقت">
+                    <slot name="end" class="shift-end" ∅>
+                    <i value slot="start" placeholder class="sicon-type-square">
+                    <s-dropdown slot="end" name="language_selector" id="language_selector" class="sheet end rtl hydrated">
+                    #shadow
+                    <slot name="dropdown-head" ∅>
+                    <s-button data-toggle="true" slot="dropdown-head" class="text-sm s-btn s-btn--white default md outlined rtl h-auto hydrated h-full">
+                    #shadow
+                    <button class="s-btn__wrapper h-full" role="button" type="button" data-toggle="true" slot="dropdown-head">
+                    <span class="s-btn__label text-center">
+                    <slot ∅>
+                    "AR"
+                    <s-icon class="hydrated">
+                    #shadow
+                    <i class="leading-none hgi-stroke hgi-arrow-down-01">
+                 <div class="w-full ">
+                  <div class="fieldset flex items-center gap-2">
+                   <div class="rounded-lg border-gray-300 bg-white-100 border mb-4 block w-full">
+                    <div class="flex items-center gap-2 cursor-pointer select-none border-b border-gray-300 bg-gray-100 px-3 py-2">
+                    <span role="button" tabindex="0" aria-disabled="false" aria-roledescription="sortable" aria-describedby="DndDescribedBy-0" class="cursor-grab hover:opacity-75 p-1 active:cursor-grabbing shrink-0">
+                    <s-icon class="hydrated">
+                    #shadow
+                    <i class="leading-none hgi-stroke hgi-drag-drop-vertical">
+                    <h5 class="flex-1 min-w-0 truncate">
+                    "ميزة #3"
+                    <div class="flex items-center shrink-0">
+                    <span role="button" title="إخفاء" class="relative cursor-pointer text-gray-500 hover:text-gray-700 transition duration-100 ease-linear p-2">
+                    <s-icon class="hydrated">
+                    #shadow
+                    <i class="leading-none hgi-stroke hgi-view-off">
+                    <s-icon class="text-gray-500 shrink-0 transition-transform duration-200 rotate-180 hydrated">
+                    #shadow
+                    <i class="leading-none hgi-stroke hgi-arrow-down-01">
+                    <div class=" flex w-full gap-3 flex-col min-w-0 p-4 ">
+                    <div name="items[2][items.icon]" class="field-wrapper text-start form--string-icon form--inline">
+                    <label class="field-wrapper__label " for="items.icon">
+                    <div class="w-full flex flex-col gap-2">
+                    <div class="flex gap-2 items-center">
+                    <s-icon class="hydrated">
+                    #shadow
+                    <i class="leading-none sicon-format-text-alt">
+                    <div class="flex">
+                    "العنوان الرئيسي"
+                    <span class="text-red-400 mr-0.5">
+                    "*"
+                    <div class>
+                    <div class="form--iconpicker-container">
+                    <div class="relative">
+                    <s-button id="items.icon__items_fb-row-1798599681102-u5d9m56w8" class="form--inline s-btn s-btn--secondary default md outlined rtl hydrated">
+                    #shadow
+                    <button class="s-btn__wrapper !h-[calc(var(--md-height)-0.65rem)]" role="button" type="button" id="items.icon__items_fb-row-1798599681102-u5d9m56w8">
+                    <span class="s-btn__label text-center">
+                    <slot ∅>
+                    <div class="flex justify-between items-center gap-3 w-full">
+                    <i class="sicon-fire text-md">
+                    <i class="hgi hgi-stroke hgi-arrow-down-01 transition-transform ">
+                    <s-overlay class="popover z-50 hydrated" ∅>
+                    #shadow
+                    <s-click-outside class="contents hydrated" ∅>
+                    <slot ∅>
+                    <slot name="arrow" ∅>
+                    <div name="items[2][items.main_title]" class="field-wrapper text-start form--string-text">
+                    <div class>
+                    <div class>
+                    <div id="items.main_title" class="multilanguage-wrapper relative">
+                    <s-input id="items.main_title" name="items.main_title" type="text" value="شحن سريع" placeholder="العنوان الرئيسي" aria-label="items.main_title" class="rounded w-full placeholder-gray-400 required md rtl hydrated">
+                    #shadow
+                    <div class="input-wrapper">
+                    <slot name="start" ∅>
+                    <input id="items.main_title" name="items.main_title" placeholder="العنوان الرئيسي" type="text" class="input text-start" value*="شحن سريع">
+                    <slot name="end" class="shift-end" ∅>
+                    <i value slot="start" placeholder class="sicon-format-text-alt">
+                    <s-dropdown slot="end" name="language_selector" id="language_selector" class="sheet end rtl hydrated">
+                    #shadow
+                    <slot name="dropdown-head" ∅>
+                    <s-button data-toggle="true" slot="dropdown-head" class="text-sm s-btn s-btn--white default md outlined rtl h-auto hydrated h-full">
+                    #shadow
+                    <button class="s-btn__wrapper h-full" role="button" type="button" data-toggle="true" slot="dropdown-head">
+                    <span class="s-btn__label text-center">
+                    <slot ∅>
+                    "AR"
+                    <s-icon class="hydrated">
+                    #shadow
+                    <i class="leading-none hgi-stroke hgi-arrow-down-01">
+                    <div name="items[2][items.sub_title]" class="field-wrapper text-start form--string-text">
+                    <label class="field-wrapper__label " for="items.sub_title">
+                    <div class="w-full flex flex-col gap-2">
+                    <div class="flex gap-2 items-center">
+                    <s-icon class="hydrated">
+                    #shadow
+                    <i class="leading-none sicon-type-square">
+                    <div class="flex">
+                    "العنوان الفرعي"
+                    <span class="text-red-400 mr-0.5">
+                    "*"
+                    <div class>
+                    <div class>
+                    <div id="items.sub_title" class="multilanguage-wrapper relative">
+                    <s-input id="items.sub_title" name="items.sub_title" type="text" value="استلم طلبك في وقت قياسي" placeholder="العنوان الفرعي" aria-label="items.sub_title" class="rounded w-full placeholder-gray-400 required md rtl hydrated">
+                    #shadow
+                    <div class="input-wrapper">
+                    <slot name="start" ∅>
+                    <input id="items.sub_title" name="items.sub_title" placeholder="العنوان الفرعي" type="text" class="input text-start" value*="استلم طلبك في وقت قياسي">
+                    <slot name="end" class="shift-end" ∅>
+                    <i value slot="start" placeholder class="sicon-type-square">
+                    <s-dropdown slot="end" name="language_selector" id="language_selector" class="sheet end rtl hydrated">
+                    #shadow
+                    <slot name="dropdown-head" ∅>
+                    <s-button data-toggle="true" slot="dropdown-head" class="text-sm s-btn s-btn--white default md outlined rtl h-auto hydrated h-full">
+                    #shadow
+                    <button class="s-btn__wrapper h-full" role="button" type="button" data-toggle="true" slot="dropdown-head">
+                    <span class="s-btn__label text-center">
+                    <slot ∅>
+                    "AR"
+                    <s-icon class="hydrated">
+                    #shadow
+                    <i class="leading-none hgi-stroke hgi-arrow-down-01">
+                 <div id="DndDescribedBy-0" ∅>
+                  "To pick up a draggable item, press the space bar. While dragging, use the arrow keys to move the ite"
+                 <div id="DndLiveRegion-0" role="status" aria-live="assertive" aria-atomic="true">
+                 <s-button disabled="true" class="flex form--collection-add top-2 pb-2 s-btn s-btn--default default xm disabled rtl hydrated">
+                  #shadow
+                   <button class="s-btn__wrapper" role="button" type="button" disabled>
+                    <span class="s-btn__label text-center">
+                    <slot ∅>
+                  <s-icon class="hydrated">
+                   #shadow
+                    <i class="leading-none hgi-stroke hgi-add-01">
+                  "إضافة"
+                 <small class="text-danger-400" ∅>
+             <s-panel name="advanced_settings" class="s-panel rtl hydrated" data-collapsed="false">
+              #shadow
+               <slot ∅>
+              <s-panel-head data-collapsed="false" class="hydrated">
+               #shadow
+                <div class="w-full flex items-center justify-between gap-4">
+                 <slot name="title" ∅>
+                 <slot name="actions" ∅>
+                 <button role="button" class="s-panel-head__collapse">
+                  <s-icon class="s-panel-head__icon s-panel-head__icon--closed hydrated" ∅>
+                   #shadow
+                    <i class="leading-none hgi-stroke hgi-unfold-more" ∅>
+                  <s-icon class="s-panel-head__icon s-panel-head__icon--open hydrated">
+                   #shadow
+                    <i class="leading-none hgi-stroke hgi-unfold-less">
+               <h1 slot="title">
+                "إعدادات متقدمة"
+              <s-panel-body class="flex flex-col gap-3 hydrated" data-collapsed="false">
+               #shadow
+                <slot ∅>
+               <div class="field-wrapper text-start form--items-dropdown-list flex flex-col gap-2">
+                <label class="field-wrapper__label " for="channel_visibility">
+                 <div class="w-full flex flex-col gap-2">
+                  <div class="flex gap-2 items-center">
+                   <div class="flex">
+                    "ظهور العنصر حسب المتصفح"
+                  <p class="text-sm font-normal text-dark-100">
+                   "اختر أين يظهر هذا العنصر حسب تجربة التصفُّح."
+                <div class="items-center w-full min-w-0">
+                 <s-select name="channel_visibility" id="channel_visibility" placeholder="اختر" class="w-full rtl hydrated">
+                  #shadow
+                   <div class>
+                    <select id="channel_visibility" name="channel_visibility" class="hidden" aria-label="select dropdown" value*="mobile" ∅>
+                    <option id="0" value="desktop" ∅>
+                    "نسخة سطح المكتب"
+                    <option id="1" value="mobile" ∅>
+                    "نسخة الجوال"
+                    <slot name="toggle" ∅>
+                    <div class="input-wrapper" role="button" tabindex="0" aria-label="Select dropdown" aria-expanded="false">
+                    <slot name="start" ∅>
+                    <span class="flex input py-1 false overflow-x-auto">
+                    <s-tag id="desktop" data-id="desktop" data-value="desktop" class="s-tag s-tag--default whitespace-nowrap outlined sm rtl hydrated">
+                    #shadow
+                    <slot ∅>
+                    "نسخة سطح المكتب"
+                    <s-tag id="mobile" data-id="mobile" data-value="mobile" class="s-tag s-tag--default whitespace-nowrap outlined sm rtl hydrated">
+                    #shadow
+                    <slot ∅>
+                    "نسخة الجوال"
+                    <span class="clear-selection flex">
+                    <s-icon class="hydrated">
+                    #shadow
+                    <i class="leading-none hgi-stroke hgi-arrow-down-01">
+                   <slot name="end" ∅>
+               <div class="field-wrapper text-start form--items-dropdown-list flex flex-col gap-2">
+                <label class="field-wrapper__label " for="languages">
+                 <div class="w-full flex flex-col gap-2">
+                  <div class="flex gap-2 items-center">
+                   <div class="flex">
+                    "ظهور العنصر حسب اللغة"
+                  <p class="text-sm font-normal text-dark-100">
+                   "اختر اللغات التي يظهر فيها هذا العنصر، اتركه فارغاً لإظهاره في جميع اللغات."
+                <div class="items-center w-full min-w-0">
+                 <s-select name="languages" id="languages" placeholder="جميع اللغات" class="w-full rtl hydrated">
+                  #shadow
+                   <div class>
+                    <select id="languages" name="languages" class="hidden" aria-label="select dropdown" value*="en" ∅>
+                    <option id="0" value="en" ∅>
+                    "English"
+                    <option id="1" value="ar" ∅>
+                    "العربية"
+                    <slot name="toggle" ∅>
+                    <div class="input-wrapper" role="button" tabindex="0" aria-label="Select dropdown" aria-expanded="false">
+                    <slot name="start" ∅>
+                    <label class="input py-1 false truncate leading-none placeholder">
+                    "جميع اللغات"
+                    <s-icon class="hydrated">
+                    #shadow
+                    <i class="leading-none hgi-stroke hgi-arrow-down-01">
+                   <slot name="end" ∅>
+               <div class="field-wrapper text-start form--items-dropdown-list flex flex-col gap-2">
+                <label class="field-wrapper__label " for="versions">
+…✂ (ارفع الحد)
