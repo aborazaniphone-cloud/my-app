@@ -1,0 +1,102 @@
+🔭 استكشاف «channel/pages» — أمر 20261230-060053 — نسخة 17.88 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/channel/pages
+العنوان: سلة | لوحة تحكم التاجر — عناصر: 339 — نص: 476 حرف — ارتفاع: 1104 — شاشة: 369x634
+أول الصفحة: المتجر الإلكتروني صفحة جديدة الصفحات التعريفية متاحة في باقتك أنشئ صفحات تعرّف بمتجرك، وتوضح سياساتك وكل المعلومات التي يحتاجها عميلك، عشان تقدم تجربة أوضح وتبني ثقة تدعم قرار الشراء من أول زيارة. اعرف أكثر سياسة الإسترجاع , طلب إسترجاع منشور عامة سياسة الخصوصية منشور عامة تقييم وآراء العملاء حول المنتج الأكثر مبيعاً مسودة عامة تتبع الشحنات منشور عامة شهادة ضريبة القيمة المضافة منشور عامة نظام الشكاوى منشور عامة حاسبة مهمة منشور كود HTML الرئيسية الطلبات المنتجات التقارير
+
+===== 1) wait: 10 =====
+انتظرت
+
+===== 2) cap: 200 =====
+الحد 200
+
+===== شكل الصفحة =====
+👁 div#main @0,-337 369x1104 «المتجر الإلكتروني صفحة جديدة الصفحات التعريفية متاحة في باقتك أنشئ صفح» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+∅ div#header @0,0 0x0 «المتجر الإلكتروني صفحة جديدة» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 header#header-container.header__main @0,0 369x75 «المتجر الإلكتروني صفحة جديدة» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 div.cursor-pointer @176,23 178x30 «المتجر الإلكتروني» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 h2.flex.items-center.justify-center.gap-2 @176,23 178x30 «المتجر الإلكتروني» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 s-button#add-new.s-btn.s-btn--white.default.lg @15,15 137x45 «صفحة جديدة» ico=hgi-stroke.hgi-add-01
+👁 button#add-new.s-btn__wrapper.!h-[calc(var(--lg-height)-0.65rem)].shadow-sm[button]{button} @15,15 137x45 «» ⊂
+👁 i.hgi-stroke.hgi-add-01 @122,30 15x15 «»
+👁 div#app.channel @0,-262 369x1029 «الصفحات التعريفية متاحة في باقتك أنشئ صفحات تعرّف بمتجرك، وتوضح سياسات» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ div#page-header-slot @0,-262 369x0 «»
+↕ s-panel.mb-4.s-panel.rtl.hydrated @15,-247 339x190 «الصفحات التعريفية متاحة في باقتك أنشئ صفحات تعرّف بمتجرك، وتوضح سياسات» ico=leading-none.hgi-stroke.hgi-cancel-01
+↕ s-panel-head.hydrated @15,-247 339x60 «الصفحات التعريفية متاحة في باقتك» ico=leading-none.hgi-stroke.hgi-cancel-01
+↕ s-tag.s-tag.s-tag--default.whitespace-nowrap.outlined @125,-230 100x26 «متاحة في باقتك»
+↕ s-button.flex.w-8.h-8.justify-end @30,-232 30x30 «» aria=«close» ico=leading-none.hgi-stroke.hgi-cancel-01
+↕ button.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} @30,-232 32x30 «» aria=«close» ⊂
+↕ s-icon.hydrated @38,-224 15x15 «»
+↕ i.leading-none.hgi-stroke.hgi-cancel-01 @38,-224 15x15 «» ⊂
+↕ s-panel-body.grid.grid-cols-4.hydrated @15,-187 339x130 «أنشئ صفحات تعرّف بمتجرك، وتوضح سياساتك وكل المعلومات التي يحتاجها عميل»
+↕ s-button.s-btn.s-btn--white.default.lg @30,-103 228x32 «اعرف أكثر»
+↕ button.s-btn__wrapper.!w-full.h-full[button]{button} @30,-103 228x32 «» ⊂
+∅ s-tooltip#tooltip.s-tooltip.s-tooltip--feature.rtl.hydrated @0,0 0x0 «»
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+∅ s-modal.h-full.s-modal.s-modal--default.closable{dialog} @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ div @0,0 0x0 «» ⊂
+∅ s-modal-head.hydrated @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ s-button.s-btn.s-btn--transparent.default.sm @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @0,0 0x0 «» ⊂
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ i.leading-none.hgi-stroke.hgi-cancel-01 @0,0 0x0 «» ⊂
+∅ s-modal-body.hydrated @0,0 0x0 «»
+👁 s-input#resource-search.w-full.lg.rtl.hydrated @69,90 285x45 «» ico=hgi-stroke.hgi-search-01
+👁 input#resource-search.input.text-start[search] @85,91 226x43 «» ph=«ابحث» ⊂
+👁 s-dropdown.sheet.end.rtl.hydrated @15,90 47x45 «» ico=hgi-solid.hgi-arrow-up-down
+👁 s-button.s-btn.s-btn--white.default.lg @15,90 47x45 «» ico=hgi-solid.hgi-arrow-up-down
+👁 button.s-btn__wrapper.!h-[calc(var(--lg-height)-0.65rem)][button]{button} @15,90 47x45 «» ⊂
+👁 i.hgi-solid.hgi-arrow-up-down @31,105 15x15 «»
+👁 s-panel.h-auto.s-panel.no-padding.rtl @0,34 369x636 «سياسة الإسترجاع , طلب إسترجاع منشور عامة سياسة الخصوصية منشور عامة تقي» ico=leading-none.hgi-stroke.hgi-file-02
+👁 s-panel-body.hydrated @0,34 369x636 «سياسة الإسترجاع , طلب إسترجاع منشور عامة سياسة الخصوصية منشور عامة تقي» ico=leading-none.hgi-stroke.hgi-file-02
+👁 li.item-entry.first{button} @0,34 369x86 «سياسة الإسترجاع , طلب إسترجاع منشور عامة» ico=leading-none.hgi-stroke.hgi-file-02
+👁 h2.font-bold.line-clamp-1.text-base.flex-1 @92,51 262x23 «سياسة الإسترجاع , طلب إسترجاع»
+👁 li.item-entry{button} @0,119 369x86 «سياسة الخصوصية منشور عامة» ico=leading-none.hgi-stroke.hgi-file-02
+👁 h2.font-bold.line-clamp-1.text-base.flex-1 @92,136 262x23 «سياسة الخصوصية»
+👁 li.item-entry{button} @0,205 369x86 «تقييم وآراء العملاء حول المنتج الأكثر مبيعاً مسودة عامة» ico=leading-none.hgi-stroke.hgi-file-02
+👁 h2.font-bold.line-clamp-1.text-base.flex-1 @96,222 258x23 «تقييم وآراء العملاء حول المنتج الأكثر مبيعاً»
+👁 li.item-entry{button} @0,290 369x86 «تتبع الشحنات منشور عامة» ico=leading-none.hgi-stroke.hgi-file-02
+👁 h2.font-bold.line-clamp-1.text-base.flex-1 @92,307 262x23 «تتبع الشحنات»
+👁 li.item-entry{button} @0,376 369x86 «شهادة ضريبة القيمة المضافة منشور عامة» ico=leading-none.hgi-stroke.hgi-file-02
+👁 h2.font-bold.line-clamp-1.text-base.flex-1 @92,393 262x23 «شهادة ضريبة القيمة المضافة»
+👁 li.item-entry{button} @0,461 369x86 «نظام الشكاوى منشور عامة» ico=leading-none.hgi-stroke.hgi-file-02
+👁 h2.font-bold.line-clamp-1.text-base.flex-1 @92,478 262x23 «نظام الشكاوى»
+👁 li.item-entry{button} @0,547 369x85 «حاسبة مهمة منشور كود HTML» ico=leading-none.hgi-stroke.hgi-file-02
+👁 h2.font-bold.line-clamp-1.text-base.flex-1 @92,564 262x23 «حاسبة مهمة»
+∅ div#navigation-rail @0,0 0x0 «»
+∅ div#chat @0,0 0x0 «»
+∅ aside#sidebar @369,0 0x634 «»
+👁 footer#bottom-bar-container @0,537 369x98 «الرئيسية الطلبات المنتجات التقارير» ico=leading-none.hgi-menu-11.hgi-solid
+👁 s-click-outside.hydrated @15,552 339x68 «الرئيسية الطلبات المنتجات التقارير» ico=leading-none.hgi-menu-11.hgi-solid
+👁 nav#nav-tabs.nav.nav--tabs.!static @15,552 339x68 «الرئيسية الطلبات المنتجات التقارير» ico=leading-none.hgi-menu-11.hgi-solid
+👁 s-button.flex.h-full.w-full.items-center @303,560 51x51 «» ico=leading-none.hgi-menu-11.hgi-solid
+👁 button.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)].!p-0[button]{button} @303,560 51x51 «» ⊂
+👁 s-icon.font-normal.text-primary.hydrated @317,574 23x23 «»
+👁 i.leading-none.hgi-menu-11.hgi-solid @317,574 23x23 «» ⊂
+👁 a.w-full.h-full.flex.flex-col @242,557 52x58 «الرئيسية» →/ ico=sicon-light.sicon-light-salla.text-xl
+👁 a.w-full.h-full.flex.flex-col @186,557 52x58 «الطلبات» →/orders ico=hgi-stroke.hgi-delivery-box-02.text-xl
+👁 a.w-full.h-full.flex.flex-col @131,557 52x58 «المنتجات» →/products ico=hgi-stroke.hgi-shirt-01.text-xl
+👁 a.w-full.h-full.flex.flex-col @76,557 52x58 «التقارير» →/reports/performance ico=hgi-stroke.hgi-pie-chart.text-xl
+👁 button[button] @15,559 53x53 «» aria=«اسأل أو اطلب من مشمر»
+👁 s-ai-icon.s-ai-icon--solid.hydrated @19,563 45x45 «»
+👁 div.s-ai-icon__bg @-4,541 90x90 «» ⊂
+👁 div.s-ai-icon__sparkle @28,572 27x27 «» ⊂
+∅ div#fab-container @0,536 369x0 «»
+∅ div#root @0,0 0x0 «»
+↕ iframe#intercom-frame @0,-337 1x1 «» aria=«Intercom»
+∅ div#intercom-tooltips-container.intercom-namespace @0,767 369x0 «»
+∅ div#intercom-css-container @0,767 369x0 «»
+∅ div#intercom-container.intercom-namespace @0,767 369x0 «»
+∅ div#intercom-modal-container @0,767 369x0 «»
+
+===== تكرارات =====
+div.flex.items-center ×17 — 178x30 — «المتجر الإلكتروني»
+div.flex-1 ×7 — 339x55 — «سياسة الإسترجاع , طلب إسترجاع منشور عامة»
+h2.font-bold.line-clamp-1 ×7 — 262x23 — «سياسة الإسترجاع , طلب إسترجاع»
+div.rounded-full.px-2 ×7 — 66x27 — «منشور»
+span.flex.items-center ×7 — 41x13 — «عامة»
+span ×7 — 25x13 — «عامة»
+li.item-entry ×6 — 369x86 — «سياسة الخصوصية منشور عامة»
+li ×4 — 52x58 — «الرئيسية»
+a.w-full.h-full ×4 — 52x58 — «الرئيسية»
