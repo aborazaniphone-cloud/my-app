@@ -3,3 +3,7 @@
 ===== السجل =====
 ✏️ تعديل «themes/editor/component/fixed_products?version_id=726529779» — 🏪 كسرة عودة
 🔭 الصفحة: https://s.salla.sa/themes/editor/component/fixed_products?version_id=726529779
+39.3s ✏️ كان «أحدث المنتجات» — صار «منتجاتنا»
+40.3s ✏️ كان «4» — صار «8»
+41.3s 👆 ضغطت «»
+🔭 خلص الاستكشاف (847 حرف)
