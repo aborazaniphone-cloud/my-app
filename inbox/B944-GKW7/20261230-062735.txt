@@ -1,0 +1,8 @@
+#متجر: كسرة عودة
+#تعديل: themes/editor/component/store_features?version_id=1908848117
+#انتظر: 12
+#اكتب: s-input[value="تواصل معنا في أي وقت"]|0 => تواصل معنا على الواتساب
+#اكتب: s-input[value="شحن سريع"]|0 => توصيل لباب بيتك
+#اكتب: s-input[value="استلم طلبك في وقت قياسي"]|0 => نشحن طلبك ونوصله لك
+#اضغط: s-button#form-home-item-form-submit-button|0
+#انتظر: 5
