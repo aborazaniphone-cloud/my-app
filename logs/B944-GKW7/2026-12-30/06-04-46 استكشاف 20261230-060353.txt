@@ -1,0 +1,688 @@
+🔭 استكشاف «channel/pages» — أمر 20261230-060353 — نسخة 17.88 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/channel/pages
+العنوان: سلة | لوحة تحكم التاجر — عناصر: 339 — نص: 476 حرف — ارتفاع: 1104 — شاشة: 369x634
+أول الصفحة: المتجر الإلكتروني صفحة جديدة الصفحات التعريفية متاحة في باقتك أنشئ صفحات تعرّف بمتجرك، وتوضح سياساتك وكل المعلومات التي يحتاجها عميلك، عشان تقدم تجربة أوضح وتبني ثقة تدعم قرار الشراء من أول زيارة. اعرف أكثر سياسة الإسترجاع , طلب إسترجاع منشور عامة سياسة الخصوصية منشور عامة تقييم وآراء العملاء حول المنتج الأكثر مبيعاً مسودة عامة تتبع الشحنات منشور عامة شهادة ضريبة القيمة المضافة منشور عامة نظام الشكاوى منشور عامة حاسبة مهمة منشور كود HTML الرئيسية الطلبات المنتجات التقارير
+
+===== 1) wait: 8 =====
+انتظرت
+
+===== 2) click: li.item-entry|0 =====
+ضغطت: 👁 li.item-entry.first{button} @0,370 369x86 «سياسة الإسترجاع , طلب إسترجاع منشور عامة» ico=leading-none.hgi-stroke.hgi-file-02
+بعدها — URL https://s.salla.sa/channel/pages/335900471
+ظهر 398 عنصر جديد في 6 صندوق
+--- صندوق جديد 1: 👁 div.container.mt-4.md:mt-0 @0,90 369x190 «الصفحات التعريفية متاحة في باقتك أنشئ صفحات تعرّف بمتجرك، وتوضح سياسات» ico=leading-none.hgi-stroke.hgi-cancel-01
+<div data-sticky-table-ignore class="container mt-4 md:mt-0">
+ <div class="promo-banner promo-banner--education contents promo-banner--default " ∅>
+  <s-panel class="mb-4 s-panel rtl hydrated">
+   #shadow
+    <slot ∅>
+   <s-panel-head data-collapsed="true" class="hydrated">
+    #shadow
+     <div class="w-full flex items-center justify-between gap-4">
+      <slot name="title" ∅>
+      <slot name="actions" ∅>
+    <div slot="title" class="flex flex-col">
+     <div class="flex justify-between w-full gap-2">
+      <div class="flex items-center gap-2 md:!mb-2 flex-wrap-reverse">
+       <span class="font-semibold text-sm md:!text-base">
+        "الصفحات التعريفية"
+       <span class="contents" ∅>
+        <s-tag class="s-tag s-tag--default whitespace-nowrap outlined sm rtl hydrated">
+         #shadow
+          <slot ∅>
+         "متاحة في باقتك"
+      <s-button aria-label="close" class="flex w-8 h-8 justify-end s-btn s-btn--white default md outlined rtl hydrated">
+       #shadow
+        <button class="s-btn__wrapper !h-[calc(var(--md-height)-0.65rem)]" role="button" type="button" aria-label="close">
+         <span class="s-btn__label text-center" ∅>
+          <slot ∅>
+       <s-icon class="hydrated">
+        #shadow
+         <i class="leading-none hgi-stroke hgi-cancel-01">
+   <s-panel-body class="grid grid-cols-4 hydrated">
+    #shadow
+     <slot ∅>
+    <div class="promo-banner__media-mobile flex">
+     <img src="https://cdn.salla.network/images/themes/store-design/marketplace-upgra" class="size-full object-contain">
+    <p class="text-xs leading-4 w-full text-start col-span-3">
+     "أنشئ صفحات تعرّف بمتجرك، وتوضح سياساتك وكل المعلومات التي يحتاجها عميلك، عشان تقدم تجربة أوضح وتبني "
+    <div class="!col-span-3 !col-start-2 !row-start-2 flex justify-end gap-1">
+     <s-button class="s-btn s-btn--white default lg !w-full outlined rtl h-auto hydrated">
+      #shadow
+       <button class="s-btn__wrapper !w-full h-full" role="button" type="button">
+        <span class="s-btn__label text-center">
+         <slot ∅>
+      "اعرف أكثر"
+--- صندوق جديد 2: 👁 s-panel.mb-4.s-panel.rtl.hydrated @15,90 339x190 «الصفحات التعريفية متاحة في باقتك أنشئ صفحات تعرّف بمتجرك، وتوضح سياسات» ico=leading-none.hgi-stroke.hgi-cancel-01
+<s-panel class="mb-4 s-panel rtl hydrated">
+ #shadow
+  <slot ∅>
+ <s-panel-head data-collapsed="true" class="hydrated">
+  #shadow
+   <div class="w-full flex items-center justify-between gap-4">
+    <slot name="title" ∅>
+    <slot name="actions" ∅>
+  <div slot="title" class="flex flex-col">
+   <div class="flex justify-between w-full gap-2">
+    <div class="flex items-center gap-2 md:!mb-2 flex-wrap-reverse">
+     <span class="font-semibold text-sm md:!text-base">
+      "الصفحات التعريفية"
+     <span class="contents" ∅>
+      <s-tag class="s-tag s-tag--default whitespace-nowrap outlined sm rtl hydrated">
+       #shadow
+        <slot ∅>
+       "متاحة في باقتك"
+    <s-button aria-label="close" class="flex w-8 h-8 justify-end s-btn s-btn--white default md outlined rtl hydrated">
+     #shadow
+      <button class="s-btn__wrapper !h-[calc(var(--md-height)-0.65rem)]" role="button" type="button" aria-label="close">
+       <span class="s-btn__label text-center" ∅>
+        <slot ∅>
+     <s-icon class="hydrated">
+      #shadow
+       <i class="leading-none hgi-stroke hgi-cancel-01">
+ <s-panel-body class="grid grid-cols-4 hydrated">
+  #shadow
+   <slot ∅>
+  <div class="promo-banner__media-mobile flex">
+   <img src="https://cdn.salla.network/images/themes/store-design/marketplace-upgra" class="size-full object-contain">
+  <p class="text-xs leading-4 w-full text-start col-span-3">
+   "أنشئ صفحات تعرّف بمتجرك، وتوضح سياساتك وكل المعلومات التي يحتاجها عميلك، عشان تقدم تجربة أوضح وتبني "
+  <div class="!col-span-3 !col-start-2 !row-start-2 flex justify-end gap-1">
+   <s-button class="s-btn s-btn--white default lg !w-full outlined rtl h-auto hydrated">
+    #shadow
+     <button class="s-btn__wrapper !w-full h-full" role="button" type="button">
+      <span class="s-btn__label text-center">
+       <slot ∅>
+    "اعرف أكثر"
+--- صندوق جديد 3: 👁 s-tag.s-tag.s-tag--default.whitespace-nowrap.outlined @125,107 100x26 «متاحة في باقتك»
+<s-tag class="s-tag s-tag--default whitespace-nowrap outlined sm rtl hydrated">
+ #shadow
+  <slot ∅>
+ "متاحة في باقتك"
+--- صندوق جديد 4: 👁 div.drawer__overlay.bg-gray/80.dark:bg-white-300/80 @0,0 369x634 «»
+<div class="drawer__overlay bg-gray/80 dark:bg-white-300/80 " data-aria-hidden="true" aria-hidden="true">
+
+===== 3) wait: 12 =====
+انتظرت
+
+===== 4) text: div#app|0 =====
+الصفحات التعريفية
+متاحة في باقتك
+أنشئ صفحات تعرّف بمتجرك، وتوضح سياساتك وكل المعلومات التي يحتاجها عميلك، عشان تقدم تجربة أوضح وتبني ثقة تدعم قرار الشراء من أول زيارة.
+اعرف أكثر
+سياسة الإسترجاع , طلب إسترجاع
+منشور
+عامة
+سياسة الخصوصية
+منشور
+عامة
+تقييم وآراء العملاء حول المنتج الأكثر مبيعاً
+مسودة
+عامة
+تتبع الشحنات
+منشور
+عامة
+شهادة ضريبة القيمة المضافة
+منشور
+عامة
+نظام الشكاوى
+منشور
+عامة
+حاسبة مهمة
+منشور
+كود HTML
+1 من 7
+بيانات SEO
+معلومات الصفحة
+عنوان الصفحة
+*
+AR
+نوع الصفحة
+محتوى الصفحة
+*
+السلام عليكم ورحمة الله وبركاته
+كسرة عودة تهتم بك
+1 - الإرجاع متاح لأي سبب
+2 - فترة الإسترجاع 3 أيام بعد استلام الطلب والإستبدال 7 أيام من استلام الطلب
+3 - تكلفة الإسترجاع يتحملها العميل وتساوي 51 ريال مع شركة فاستلو أو يرسلها العميل مع شركة أرامكس أو سمسا بطريقته (لا نقبل أي طلب مسترجع مع غير هذه الثلاث شركات)
+4 - جميع العروض الخاصة بشهر رمضان الكريم والعيد السعيد مستثناة من الإسترجاع والإستبدال بسبب أنها عروض ترويجية.
+5 - جميع التوزيعات غير قابلة للإسترجاع بسبب صعوبة التغليف وحساسية المحتويات .
+6 - جميع العروض الترويجيّة غير قابلة للإسترجاع
+لطلب الإسترجاع تواصل معنا واتسأب 0594441829
+أو بالضغط على إيقونة الواتسأب أسفل الصفحة جهة اليمين
+AR
+حفظ التغييرات
+حذف الصفحة
+  ⌨ input#title.input.text-start = «سياسة الإسترجاع , طلب إسترجاع»
+  ⌨ input#option_general.input = «general»
+  ⌨ input#option_return_policy.input = «return_policy»
+  ⌨ input#option_privacy_policy.input = «privacy_policy»
+  ⌨ input#option_html_code.input = «html_code»
+  ⌨ input#option_0.input = «undefined»
+
+===== 5) html: div#app|0 30000 =====
+المطابق: 1
+<div id="app" class="channel" data-app="channel">
+ <div id="page-header-slot" data-aria-hidden="true" aria-hidden="true" ∅>
+ <div data-sticky-table-ignore class="container mt-4 md:mt-0">
+  <div class="promo-banner promo-banner--education contents promo-banner--default " ∅>
+   <s-panel class="mb-4 s-panel rtl hydrated">
+    #shadow
+     <slot ∅>
+    <s-panel-head data-collapsed="true" class="hydrated">
+     #shadow
+      <div class="w-full flex items-center justify-between gap-4">
+       <slot name="title" ∅>
+       <slot name="actions" ∅>
+     <div slot="title" class="flex flex-col">
+      <div class="flex justify-between w-full gap-2">
+       <div class="flex items-center gap-2 md:!mb-2 flex-wrap-reverse">
+        <span class="font-semibold text-sm md:!text-base">
+         "الصفحات التعريفية"
+        <span class="contents" ∅>
+         <s-tag class="s-tag s-tag--default whitespace-nowrap outlined sm rtl hydrated">
+          #shadow
+           <slot ∅>
+          "متاحة في باقتك"
+       <s-button aria-label="close" class="flex w-8 h-8 justify-end s-btn s-btn--white default md outlined rtl hydrated">
+        #shadow
+         <button class="s-btn__wrapper !h-[calc(var(--md-height)-0.65rem)]" role="button" type="button" aria-label="close">
+          <span class="s-btn__label text-center" ∅>
+           <slot ∅>
+        <s-icon class="hydrated">
+         #shadow
+          <i class="leading-none hgi-stroke hgi-cancel-01">
+    <s-panel-body class="grid grid-cols-4 hydrated">
+     #shadow
+      <slot ∅>
+     <div class="promo-banner__media-mobile flex">
+      <img src="https://cdn.salla.network/images/themes/store-design/marketplace-upgra" class="size-full object-contain">
+     <p class="text-xs leading-4 w-full text-start col-span-3">
+      "أنشئ صفحات تعرّف بمتجرك، وتوضح سياساتك وكل المعلومات التي يحتاجها عميلك، عشان تقدم تجربة أوضح وتبني "
+     <div class="!col-span-3 !col-start-2 !row-start-2 flex justify-end gap-1">
+      <s-button class="s-btn s-btn--white default lg !w-full outlined rtl h-auto hydrated">
+       #shadow
+        <button class="s-btn__wrapper !w-full h-full" role="button" type="button">
+         <span class="s-btn__label text-center">
+          <slot ∅>
+       "اعرف أكثر"
+ <div class="Toastify" data-aria-hidden="true" aria-hidden="true" ∅>
+ <s-tooltip id="tooltip" class="s-tooltip s-tooltip--feature rtl hydrated" data-toggle="hover" data-aria-hidden="true" aria-hidden="true" ∅>
+  #shadow
+   <div ∅>
+    <slot name="toggle" ∅>
+   <s-overlay class="hydrated" ∅>
+    #shadow
+     <s-click-outside class="contents hydrated" ∅>
+      <slot ∅>
+      <slot name="arrow" ∅>
+    <div class="s-tooltip__wrapper normal" ∅>
+     <slot name="title" ∅>
+     <slot ∅>
+    <div slot="arrow" class="arrow" ∅>
+ <div class="salla-partners-chat__wrapper" data-aria-hidden="true" aria-hidden="true" ∅>
+ <s-modal class="h-full s-modal s-modal--default closable xlg hydrated" role="dialog" data-closable data-scrollable data-aria-hidden="true" aria-hidden="true" ∅>
+  #shadow
+   <div ∅>
+   <div ∅>
+    <div ∅>
+     <div ∅>
+      <slot ∅>
+  <s-modal-head class="hydrated" ∅>
+   #shadow
+    <slot ∅>
+   <div class="ms-auto flex shrink-0 items-center gap-1" ∅>
+    <div class="flex items-center empty:hidden" data-modal-header-actions="true" ∅>
+    <s-button data-modal-close="true" class="s-btn s-btn--transparent default sm rtl hydrated" ∅>
+     #shadow
+      <button class="s-btn__wrapper !h-[calc(var(--sm-height)-0.65rem)]" role="button" type="button" data-modal-close="true" ∅>
+       <span class="s-btn__label text-center" ∅>
+        <slot ∅>
+     <s-icon class="hydrated" ∅>
+      #shadow
+       <i class="leading-none hgi-stroke hgi-cancel-01" ∅>
+  <s-modal-body class="hydrated" ∅>
+   #shadow
+    <slot ∅>
+ <div class="container container--mobile" data-aria-hidden="true" aria-hidden="true">
+  <div class="resource">
+   <section class="resource__sections">
+    <div class="resource__head">
+     <div class="resource__search flex items-center gap-2 p-4">
+      <s-input id="resource-search" type="search" value placeholder="ابحث" class="w-full lg rtl hydrated">
+       #shadow
+        <div class="input-wrapper">
+         <slot name="start" ∅>
+         <input id="resource-search" placeholder="ابحث" type="search" class="input text-start" value*="">
+         <slot name="end" ∅>
+       <i slot="start" class="hgi-stroke hgi-search-01">
+      <s-dropdown class="sheet end rtl hydrated">
+       #shadow
+        <slot name="dropdown-head" ∅>
+       <s-button data-toggle="true" slot="dropdown-head" class="s-btn s-btn--white default lg outlined rtl hydrated">
+        #shadow
+         <button class="s-btn__wrapper !h-[calc(var(--lg-height)-0.65rem)]" role="button" type="button" data-toggle="true" slot="dropdown-head">
+          <span class="s-btn__label text-center">
+           <slot ∅>
+        <i class="hgi-solid hgi-arrow-up-down">
+    <section class="resource__items">
+     <s-panel class="h-auto s-panel no-padding rtl hydrated ">
+      #shadow
+       <slot ∅>
+      <s-panel-body class="hydrated">
+       #shadow
+        <slot ∅>
+       <div class="rounded-b-lg overflow-hidden">
+        <section class="infinite-loader resource__items-scroll max-w-full lg:overflow-y-auto">
+         <ul class="resource__items-list reveal">
+          <li data-id="335900471" role="button" class="item-entry first">
+           <div class="flex-1">
+            <div>
+             <div class="flex items-center justify-between gap-3 mb-4">
+              <h2 class="font-bold line-clamp-1 text-base flex-1">
+               "سياسة الإسترجاع , طلب إسترجاع"
+              <div class="text-success-600 bg-success-100 rounded-full px-2 py-1 text-sm flex items-center gap-1 flex-shrink-0">
+               <span class="w-2.5 h-2.5 rounded-full bg-success-600 inline-block">
+               "منشور"
+             <div class="flex items-center justify-between w-full gap-5 text-xs">
+              <div class="flex items-center gap-2.5">
+               <span class="flex items-center gap-1 leading-none">
+                <i class="leading-none hgi-stroke hgi-file-02">
+                <span>
+                 "عامة"
+          <li data-id="1609624085" role="button" class="item-entry ">
+           <div class="flex-1">
+            <div>
+             <div class="flex items-center justify-between gap-3 mb-4">
+              <h2 class="font-bold line-clamp-1 text-base flex-1">
+               "سياسة الخصوصية"
+              <div class="text-success-600 bg-success-100 rounded-full px-2 py-1 text-sm flex items-center gap-1 flex-shrink-0">
+               <span class="w-2.5 h-2.5 rounded-full bg-success-600 inline-block">
+               "منشور"
+             <div class="flex items-center justify-between w-full gap-5 text-xs">
+              <div class="flex items-center gap-2.5">
+               <span class="flex items-center gap-1 leading-none">
+                <i class="leading-none hgi-stroke hgi-file-02">
+                <span>
+                 "عامة"
+          <li data-id="1790438560" role="button" class="item-entry ">
+           <div class="flex-1">
+            <div>
+             <div class="flex items-center justify-between gap-3 mb-4">
+              <h2 class="font-bold line-clamp-1 text-base flex-1">
+               "تقييم وآراء العملاء حول المنتج الأكثر مبيعاً"
+              <div class="text-dark-300 bg-gray-200 rounded-full px-2 py-1 text-sm flex items-center gap-1 flex-shrink-0">
+               <span class="w-2.5 h-2.5 rounded-full bg-dark-300 inline-block">
+               "مسودة"
+             <div class="flex items-center justify-between w-full gap-5 text-xs">
+              <div class="flex items-center gap-2.5">
+               <span class="flex items-center gap-1 leading-none">
+                <i class="leading-none hgi-stroke hgi-file-02">
+                <span>
+                 "عامة"
+          <li data-id="1151077281" role="button" class="item-entry ">
+           <div class="flex-1">
+            <div>
+             <div class="flex items-center justify-between gap-3 mb-4">
+              <h2 class="font-bold line-clamp-1 text-base flex-1">
+               "تتبع الشحنات"
+              <div class="text-success-600 bg-success-100 rounded-full px-2 py-1 text-sm flex items-center gap-1 flex-shrink-0">
+               <span class="w-2.5 h-2.5 rounded-full bg-success-600 inline-block">
+               "منشور"
+             <div class="flex items-center justify-between w-full gap-5 text-xs">
+              <div class="flex items-center gap-2.5">
+               <span class="flex items-center gap-1 leading-none">
+                <i class="leading-none hgi-stroke hgi-file-02">
+                <span>
+                 "عامة"
+          <li data-id="528766899" role="button" class="item-entry ">
+           <div class="flex-1">
+            <div>
+             <div class="flex items-center justify-between gap-3 mb-4">
+              <h2 class="font-bold line-clamp-1 text-base flex-1">
+               "شهادة ضريبة القيمة المضافة"
+              <div class="text-success-600 bg-success-100 rounded-full px-2 py-1 text-sm flex items-center gap-1 flex-shrink-0">
+               <span class="w-2.5 h-2.5 rounded-full bg-success-600 inline-block">
+               "منشور"
+             <div class="flex items-center justify-between w-full gap-5 text-xs">
+              <div class="flex items-center gap-2.5">
+               <span class="flex items-center gap-1 leading-none">
+                <i class="leading-none hgi-stroke hgi-file-02">
+                <span>
+                 "عامة"
+          <li data-id="1074552088" role="button" class="item-entry ">
+           <div class="flex-1">
+            <div>
+             <div class="flex items-center justify-between gap-3 mb-4">
+              <h2 class="font-bold line-clamp-1 text-base flex-1">
+               "نظام الشكاوى"
+              <div class="text-success-600 bg-success-100 rounded-full px-2 py-1 text-sm flex items-center gap-1 flex-shrink-0">
+               <span class="w-2.5 h-2.5 rounded-full bg-success-600 inline-block">
+               "منشور"
+             <div class="flex items-center justify-between w-full gap-5 text-xs">
+              <div class="flex items-center gap-2.5">
+               <span class="flex items-center gap-1 leading-none">
+                <i class="leading-none hgi-stroke hgi-file-02">
+                <span>
+                 "عامة"
+          <li data-id="961497157" role="button" class="item-entry ">
+           <div class="flex-1">
+            <div>
+             <div class="flex items-center justify-between gap-3 mb-4">
+              <h2 class="font-bold line-clamp-1 text-base flex-1">
+               "حاسبة مهمة"
+              <div class="text-success-600 bg-success-100 rounded-full px-2 py-1 text-sm flex items-center gap-1 flex-shrink-0">
+               <span class="w-2.5 h-2.5 rounded-full bg-success-600 inline-block">
+               "منشور"
+             <div class="flex items-center justify-between w-full gap-5 text-xs">
+              <div class="flex items-center gap-2.5">
+               <span class="flex items-center gap-1 leading-none">
+                <i class="leading-none hgi-stroke hgi-file-02">
+                <span>
+                 "كود HTML"
+         <div class="h-10 w-full">
+ <div class="bottom-padding" data-aria-hidden="true" aria-hidden="true">
+ <div class="drawer__overlay bg-gray/80 dark:bg-white-300/80 " data-aria-hidden="true" aria-hidden="true">
+ <div role="dialog" id="radix-:rb:" data-state="open" data-vaul-drawer-direction="bottom" data-vaul-drawer data-vaul-delayed-snap-points="false" data-vaul-snap-points="false" data-vaul-custom-container="false" data-vaul-animate="true" class="drawer fixed bottom-0 end-0 lg:max-w-lg drawer--fullscreen-mobile" aria-labelledby="radix-:ra:" aria-describedby="radix-:rk:">
+  <h2 id="radix-:ra:" ∅>
+  <p id="radix-:rk:" ∅>
+  <header class="resource__drawer__header">
+   <s-button class="w-10 !h-10 z-10 s-btn s-btn--white default md outlined rtl h-auto hydrated">
+    #shadow
+     <button class="s-btn__wrapper h-full" role="button" type="button">
+      <span class="s-btn__label text-center">
+       <slot ∅>
+    <s-icon class="leading-none hydrated">
+     #shadow
+      <i class="leading-none hgi-stroke hgi-greater-than">
+   <div data-vaul-drawer-visible="true" data-vaul-handle aria-hidden="true" class="!absolute -translate-x-1/2 cursor-pointer end-1/2 top-2">
+    <span data-vaul-handle-hitarea aria-hidden="true">
+   <div class="flex items-center gap-2 z-10">
+    <s-button disabled="true" class="w-10 !h-10 s-btn s-btn--white default md outlined disabled rtl h-auto hydrated">
+     #shadow
+      <button class="s-btn__wrapper h-full" role="button" type="button" disabled>
+       <span class="s-btn__label text-center">
+        <slot ∅>
+     <s-icon class="hydrated">
+      #shadow
+       <i class="leading-none hgi-stroke hgi-greater-than">
+    <span class="text-sm font-medium text-inherit text-dark">
+     "1"
+     "من"
+     "7"
+    <s-button class="w-10 !h-10 s-btn s-btn--white default md outlined rtl h-auto hydrated">
+     #shadow
+      <button class="s-btn__wrapper h-full" role="button" type="button">
+       <span class="s-btn__label text-center">
+        <slot ∅>
+     <s-icon class="hydrated">
+      #shadow
+       <i class="leading-none hgi-stroke hgi-less-than">
+  <main class="drawer__slot scrollable scrollable--y drawer--resource-page bg-gray-200 ">
+   <div class="w-full flex flex-col gap-4 flex-shrink min-w-0">
+    <div data-advanced-table-mode="false" class="contents [&_[data-actions-panel]]:block [&[data-advanced-table-mode=false]_[data-actions-container=mobile]]:flex-wrap [&" ∅>
+     <div data-actions-panel="true" class="contents w-full sticky z-[8] top-0 -my-4 py-4">
+      <s-panel class="s-panel rtl hydrated">
+       #shadow
+        <slot ∅>
+       <s-panel-body class="actionbar-panel flex flex-col gap-8 hydrated">
+        #shadow
+         <slot ∅>
+        <div id="action-details-anchor-rl" class="flex flex-col gap-4">
+         <div data-actions-container="mobile" class="flex gap-2 justify-between items-start">
+          <div class="field-wrapper max-w-fit">
+           <div class="flex mt-auto">
+            <s-button class="s-btn s-btn--default default !w-full outlined rtl hydrated">
+             #shadow
+              <button class="s-btn__wrapper !w-full" role="button" type="button">
+               <span class="s-btn__label text-start">
+                <slot ∅>
+             <span class="flex items-center gap-2">
+              "بيانات SEO"
+          <div class="flex gap-2">
+           <div class="field-wrapper">
+            <div class="w-full text-start">
+             <s-button id="dropdown-0" class="w-full text-start s-btn s-btn--white default md outlined rtl hydrated">
+              #shadow
+               <button class="s-btn__wrapper !h-[calc(var(--md-height)-0.65rem)]" role="button" type="button" id="dropdown-0">
+                <span class="s-btn__label text-center">
+                 <slot ∅>
+              <i class="hgi hgi-solid hgi-more-vertical-circle-01">
+             <s-overlay class="whitespace-normal break-words sheet hydrated" ∅>
+              #shadow
+              <div ∅>
+               <h3 class="text-primary font-medium px-4 pt-4" ∅>
+                "الحالة"
+               <s-list-item data-value="toggle_status_active" class="clickable hydrated" aria-disabled role="listitem" ∅>
+                #shadow
+                 <slot name="start" ∅>
+                 <div class="item-inner" ∅>
+                  <slot ∅>
+                 <slot name="end" ∅>
+                <i slot="start" class="hgi-stroke hgi-tick-01 text-primary-force" ∅>
+                <span class ∅>
+                 "منشور"
+               <s-list-item data-value="toggle_status_inactive" class="clickable hydrated" role="listitem" ∅>
+                #shadow
+                 <slot name="start" ∅>
+                 <div class="item-inner" ∅>
+                  <slot ∅>
+                 <slot name="end" ∅>
+                <i slot="start" class="hgi-stroke hgi-cancel-01 text-danger" ∅>
+                <span class="text-danger" ∅>
+                 "مسودة"
+              <div ∅>
+               <h3 class="text-primary font-medium px-4 pt-4" ∅>
+                "أخرى"
+               <s-list-item data-value="visit_page" class="clickable hydrated" role="listitem" ∅>
+                #shadow
+                 <slot name="start" ∅>
+                 <div class="item-inner" ∅>
+                  <slot ∅>
+                 <slot name="end" ∅>
+                <i slot="start" class="hgi-stroke hgi-link-square-01 text-primary-force" ∅>
+                <span class ∅>
+                 "زيارة الصفحة"
+               <s-list-item data-value="copy_url" class="clickable hydrated" role="listitem" ∅>
+                #shadow
+                 <slot name="start" ∅>
+                 <div class="item-inner" ∅>
+                  <slot ∅>
+                 <slot name="end" ∅>
+                <i slot="start" class="hgi-stroke hgi-copy-01 text-primary-force" ∅>
+                <span class ∅>
+                 "نسخ الرابط"
+               <s-list-item data-value="delete_page" class="clickable hydrated" role="listitem" ∅>
+                #shadow
+                 <slot name="start" ∅>
+                 <div class="item-inner" ∅>
+                  <slot ∅>
+                 <slot name="end" ∅>
+                <i slot="start" class="hgi-stroke hgi-unavailable text-danger" ∅>
+                <span class="text-danger" ∅>
+                 "حذف الصفحة"
+        <div class="transition[height,opacity] ease-in-out empty:hidden" ∅>
+    <section class="resource__slot mt-4">
+     <div class="w-full">
+      <s-panel class="s-panel rtl hydrated">
+       #shadow
+        <slot ∅>
+       <s-panel-body class="hydrated">
+        #shadow
+         <slot ∅>
+        <s-panel class="s-panel rtl hydrated">
+         #shadow
+          <slot ∅>
+         <s-panel-head data-collapsed="true" class="hydrated">
+          #shadow
+           <div class="w-full flex items-center justify-between gap-4">
+            <slot name="title" ∅>
+            <slot name="actions" ∅>
+          <h2 slot="title">
+           "معلومات الصفحة"
+         <s-panel-body class="hydrated">
+          #shadow
+           <slot ∅>
+          <div class="space-y-6">
+           <div class="w-full h-full">
+            <form-builder id="page_form" class="form-builder">
+             <div class="salla-form-builder-horizontal salla-form-builder-page_form flex flex-col gap-4 w-full p-0.5">
+              <div class="form--root-wrapper relative">
+               <div class="transition-opacity duration-300 visible opacity-100">
+                <form class="form--elements-wrapper w-full form-builder">
+                 <s-panel class="s-panel rtl hydrated">
+                  #shadow
+                   <slot ∅>
+                  <s-panel-body class="flex flex-col gap-4 w-full p-0 hydrated">
+                   #shadow
+                    <slot ∅>
+                   <div class="field-wrapper text-start form--string-string flex flex-col gap-2">
+                    <label class="field-wrapper__label " for="title">
+                    <div class="w-full flex flex-col gap-2">
+                    <div class="flex gap-2 items-center">
+                    <div class="flex">
+                    "عنوان الصفحة"
+                    <span class="text-red-400 mr-0.5">
+                    "*"
+                    <div class>
+                    <div id="title" class="multilanguage-wrapper relative">
+                    <s-input id="title" name="title" type="text" value="سياسة الإسترجاع , طلب إسترجاع" placeholder="أضف عنوان الصفحة" aria-label="title" class="rounded w-full placeholder-gray-400 required md rtl hydrated">
+                    #shadow
+                    <div class="input-wrapper">
+                    <slot name="start" ∅>
+                    <input id="title" name="title" placeholder="أضف عنوان الصفحة" type="text" class="input text-start" value*="سياسة الإسترجاع , طلب إسترجاع">
+                    <slot name="end" class="shift-end" ∅>
+                    <s-dropdown slot="end" name="language_selector" id="language_selector" class="sheet end rtl hydrated">
+                    #shadow
+                    <slot name="dropdown-head" ∅>
+                    <s-button data-toggle="true" slot="dropdown-head" class="text-sm s-btn s-btn--white default md outlined rtl h-auto hydrated h-full">
+                    #shadow
+                    <button class="s-btn__wrapper h-full" role="button" type="button" data-toggle="true" slot="dropdown-head">
+                    <span class="s-btn__label text-center">
+                    <slot ∅>
+                    "AR"
+                    <s-icon class="hydrated">
+                    #shadow
+                    <i class="leading-none hgi-stroke hgi-arrow-down-01">
+                   <div class="field-wrapper text-start form--items-radio-list flex flex-col gap-2">
+                    <label class="field-wrapper__label " for="page_type">
+                    <div class="w-full flex flex-col gap-2">
+                    <div class="flex gap-2 items-center">
+                    <div class="flex">
+                    "نوع الصفحة"
+                    <div class="flex gap-6 flex-col">
+                    <s-radio id="page_type" value="general" name="page_type" class="s-radio s-radio--text group w-full s-radio--wide rtl hydrated">
+                    #shadow
+                    <ul class="flex items-start justify-start flex-wrap gap-3 flex-row">
+                    <li class>
+                    <input type="radio" class="input" data-id="general" id="option_general" name="page_type" value="general" checked*>
+                    <label class for="option_general">
+                    <div class>
+                    <h4>
+                    "عام"
+                    <li class>
+                    <input type="radio" class="input" data-id="return_policy" id="option_return_policy" name="page_type" value="return_policy">
+                    <label class for="option_return_policy">
+                    <div class>
+                    <h4>
+                    "سياسة الاستبدال والإسترجاع"
+                    <li class>
+                    <input type="radio" class="input" data-id="privacy_policy" id="option_privacy_policy" name="page_type" value="privacy_policy">
+                    <label class for="option_privacy_policy">
+                    <div class>
+                    <h4>
+                    "سياسة الاستخدام والخصوصية"
+                    <li class="is-feature">
+                    <input type="radio" class="input" data-id="html_code" id="option_html_code" name="page_type" value="html_code" disabled>
+                    <label class for="option_html_code">
+                    <div class>
+                    <h4>
+                    "HTML Code"
+                   <div class="field-wrapper text-start form--string-lingual flex flex-col gap-2">
+                    <label class="field-wrapper__label " for="content">
+                    <div class="w-full flex flex-col gap-2">
+                    <div class="flex gap-2 items-center">
+                    <div class="flex">
+                    "محتوى الصفحة"
+                    <span class="text-red-400 mr-0.5">
+                    "*"
+                    <s-lingual-field id="content" name="content" type="richText" class="s-lingual-field s-lingual-field--richText rtl w-full relative flex items-start justify-start gap-4 hydrated">
+                    <div class="s-lingual-field__editor-wrap">
+                    <s-editor type="richText" class="flex-1 required md rtl s-editor multilingual hydrated">
+                    <div class="s-editor__wrapper">
+                    <s-editor-toolbar class="hydrated">
+                    <div id="toolbar" class="s-editor__toolbar ql-toolbar ql-snow" role="toolbar" aria-label="شريط أدوات المحرر">
+                    <span class="ql-formats" role="group" aria-label="مجموعة خيارات التنسيق">
+                    <button type="button" class="ql-bold" title="عريض" aria-label="عريض" aria-pressed="false">
+                    <svg/>
+                    <button type="button" class="ql-italic" title="مائل" aria-label="مائل" aria-pressed="false">
+                    <svg/>
+                    <button type="button" class="ql-underline" title="تسطير" aria-label="تسطير" aria-pressed="false">
+                    <svg/>
+                    <button type="button" class="ql-strike" title="يتوسطه خط" aria-label="يتوسطه خط" aria-pressed="false">
+                    <svg/>
+                    <span class="ql-formats" role="group" aria-label="مجموعة خيارات التنسيق">
+                    <button type="button" class="ql-direction" value="rtl" title="اتجاه النص من اليمين إلى اليسار" aria-label="اتجاه النص من اليمين إلى اليسار" aria-pressed="false">
+                    <svg/>
+                    <svg ∅/>
+                    <span class="ql-align ql-picker ql-icon-picker" title="محاذاة النص" aria-label="محاذاة النص">
+                    <span class="ql-picker-label" tabindex="0" role="button" aria-expanded="false" aria-controls="ql-picker-options-0" data-value="start" data-label="editor_toolbar.options.align_start">
+                    <svg/>
+                    <span class="ql-picker-options" aria-hidden="true" tabindex="-1" id="ql-picker-options-0" ∅>
+                    <span tabindex="0" role="button" class="ql-picker-item" data-value="start" data-label="editor_toolbar.options.align_start" ∅>
+                    <svg ∅/>
+                    <span tabindex="0" role="button" class="ql-picker-item" data-value="center" data-label="توسيط" ∅>
+                    <svg ∅/>
+                    <span tabindex="0" role="button" class="ql-picker-item" data-value="end" data-label="editor_toolbar.options.align_end" ∅>
+                    <svg ∅/>
+                    <span tabindex="0" role="button" class="ql-picker-item" data-value="justify" data-label="ضبط" ∅>
+                    <svg ∅/>
+                    <select class="ql-align" title="محاذاة النص" aria-label="محاذاة النص" value*="" ∅>
+                    <option value="start" aria-label="editor_toolbar.options.align_start" ∅>
+                    "editor_toolbar.options.align_start"
+                    <option value="center" aria-label="توسيط" ∅>
+                    "توسيط"
+                    <option value="end" aria-label="editor_toolbar.options.align_end" ∅>
+                    "editor_toolbar.options.align_end"
+                    <option value="justify" aria-label="ضبط" ∅>
+                    "ضبط"
+                    <button type="button" class="ql-list" value="ordered" title="قائمة مرقمة" aria-label="قائمة مرقمة" aria-pressed="false">
+                    <svg/>
+                    <button type="button" class="ql-list" value="bullet" title="قائمة نقطية" aria-label="قائمة نقطية" aria-pressed="false">
+                    <svg/>
+                    <span class="ql-formats" role="group" aria-label="مجموعة خيارات التنسيق">
+                    <button type="button" class="ql-header" value="1" title="عنوان 1" aria-label="عنوان 1" aria-pressed="false">
+                    <svg/>
+                    <button type="button" class="ql-header" value="2" title="عنوان 2" aria-label="عنوان 2" aria-pressed="false">
+                    <svg/>
+                    <button type="button" class="ql-header" value="3" title="عنوان 3" aria-label="عنوان 3" aria-pressed="false">
+                    <svg/>
+                    <span class="ql-formats" role="group" aria-label="مجموعة خيارات التنسيق">
+                    <button type="button" class="ql-indent" value="-1" title="تقليل المسافة البادئة" aria-label="تقليل المسافة البادئة" aria-pressed="false">
+                    <svg/>
+                    <button type="button" class="ql-indent" value="+1" title="زيادة المسافة البادئة" aria-label="زيادة المسافة البادئة" aria-pressed="false">
+                    <svg/>
+                    <span class="ql-formats" role="group" aria-label="مجموعة خيارات التنسيق">
+                    <span class="ql-color ql-picker ql-color-picker keep-color" title="لون النص" aria-label="لون النص">
+                    <span class="ql-picker-label" tabindex="0" role="button" aria-expanded="false" aria-controls="ql-picker-options-1" data-value>
+                    <svg/>
+                    <span class="ql-picker-expand">
+                    <svg/>
+                    <span class="ql-picker-options" aria-hidden="true" tabindex="-1" id="ql-picker-options-1" ∅>
+                    <p tabindex="0" role="button" class="ql-picker-item blank" data-value data-dark="true" ∅>
+                    <span ∅>
+                    "Remove color"
+                    <p tabindex="0" role="button" class="ql-picker-item" data-value="rgb(255, 255, 255)" ∅>
+                    <p tabindex="0" role="button" class="ql-picker-item" data-value="rgb(0, 0, 0)" data-dark="true" ∅>
+                    <p tabindex="0" role="button" class="ql-picker-item" data-value="rgb(72, 83, 104)" data-dark="true" ∅>
+                    <p tabindex="0" role="button" class="ql-picker-item" data-value="rgb(41, 114, 244)" data-dark="true" ∅>
+                    <p tabindex="0" role="button" class="ql-picker-item" data-value="rgb(0, 163, 245)" data-dark="true" ∅>
+                    <p tabindex="0" role="button" class="ql-picker-item" data-value="rgb(49, 155, 98)" data-dark="true" ∅>
+                    <p tabindex="0" role="button" class="ql-picker-item" data-value="rgb(222, 60, 54)" data-dark="true" ∅>
+                    <p tabindex="0" role="button" class="ql-picker-item" data-value="rgb(248, 136, 37)" ∅>
+                    <p tabindex="0" role="button" class="ql-picker-item" data-value="rgb(245, 196, 0)" ∅>
+                    <p tabindex="0" role="button" class="ql-picker-item" data-value="rgb(153, 56, 215)" data-dark="true" ∅>
+                    <p tabindex="0" role="button" class="ql-picker-item" data-value="rgb(242, 242, 242)" ∅>
+                    <p tabindex="0" role="button" class="ql-picker-item" data-value="rgb(127, 127, 127)" data-dark="true" ∅>
+…✂ (ارفع الحد)
