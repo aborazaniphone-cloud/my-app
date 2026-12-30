@@ -1,0 +1,119 @@
+🔭 استكشاف «themes/editor/footer/social-media?version_id=726529779» — أمر 20261230-055301 — نسخة 17.88 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/themes/editor/footer/social-media?version_id=726529779
+العنوان: تخصيص الثيم — عناصر: 445 — نص: 214 حرف — ارتفاع: 634 — شاشة: 369x634
+أول الصفحة: ثيم رائد Twig منشور أنت الآن تخصِّص حسابات التواصل الاجتماعي ستُطبَّق التغييرات على كل نسخ الثيم وصفحة بيانات المتجر الأساسية. حساب انستجرام حساب إكس حساب سناب شات حساب تيك توك قناة يوتيوب حساب فيسبوك حفظ التغييرات
+
+===== 1) wait: 12 =====
+انتظرت
+
+===== 2) outline: div[role="dialog"] =====
+👁 span @0,90 369x41 «»
+∅ h2#radix-:r7: @0,125 369x0 «»
+∅ p#radix-:r9: @0,125 369x0 «»
+∅ button.close-sidebar-btn.bg-red-50.hover:bg-red-100.transition-all[button] @0,0 0x0 «إغلاق الشريط الجانبي» ico=hgi-stroke.hgi-cancel-01.text-red-400
+👁 button.transition.back-link.flex.shrink-0[submit] @317,143 38x38 «» ico=hgi-stroke.hgi-arrow-left-02.-scale-x-100
+👁 s-alert-box.s-alert-box.s-alert-box--info.flat.rtl @15,214 339x69 «ستُطبَّق التغييرات على كل نسخ الثيم وصفحة بيانات المتجر الأساسية.»
+👁 label.block.text-sm.font-medium @15,302 339x19 «حساب انستجرام»
+👁 s-input.border-gray-300.w-full.lg.rtl @15,332 339x45 «» ico=leading-none.hgi.hgi-stroke
+👁 input.input.text-start[text] @31,333 282x43 «kesrat_oudah» ph=«أدخل رابط حساب انستجرام» ⊂
+👁 s-icon.hydrated @320,333 18x43 «»
+👁 label.block.text-sm.font-medium @15,396 339x19 «حساب إكس»
+👁 s-input.border-gray-300.w-full.lg.rtl @15,427 339x45 «» ico=leading-none.hgi.hgi-stroke
+👁 input.input.text-start[text] @31,428 282x43 «» ph=«أدخل رابط حساب إكس» ⊂
+👁 s-icon.hydrated @320,428 18x43 «»
+👁 label.block.text-sm.font-medium @15,490 339x19 «حساب سناب شات»
+👁 s-input.border-gray-300.w-full.lg.rtl @15,521 339x45 «» ico=leading-none.hgi.hgi-stroke
+👁 input.input.text-start[text] @31,522 282x43 «kesrat_oudah» ph=«أدخل رابط حساب سناب شات» ⊂
+👁 s-icon.hydrated @320,522 18x43 «»
+👁 label.block.text-sm.font-medium @15,585 339x19 «حساب تيك توك»
+👁 s-input.border-gray-300.w-full.lg.rtl @15,615 339x45 «» ico=leading-none.hgi.hgi-stroke
+👁 input.input.text-start[text] @31,616 282x43 «kesratoudah» ph=«أدخل رابط حساب تيك توك» ⊂
+👁 s-icon.hydrated @320,616 18x43 «»
+↕ label.block.text-sm.font-medium @15,679 339x19 «قناة يوتيوب»
+↕ s-input.border-gray-300.w-full.lg.rtl @15,710 339x45 «» ico=leading-none.hgi.hgi-stroke
+↕ input.input.text-start[text] @31,710 282x43 «https://www.youtube.com/channel/UC6O0xdbNCxtQ5cmNSj312Ew» ph=«أدخل رابط قناة يوتيوب» ⊂
+↕ s-icon.hydrated @320,710 18x43 «»
+↕ label.block.text-sm.font-medium @15,773 339x19 «حساب فيسبوك»
+↕ s-input.border-gray-300.w-full.lg.rtl @15,804 339x45 «» ico=leading-none.hgi.hgi-stroke
+↕ input.input.text-start[text] @31,805 282x43 «» ph=«أدخل رابط حساب فيسبوك» ⊂
+↕ s-icon.hydrated @320,805 18x43 «»
+👁 s-button.s-btn.s-btn--default.default.lg @11,525 347x45 «حفظ التغييرات»
+👁 button.s-btn__wrapper.!w-full.!h-[calc(var(--lg-height)-0.65rem)][button]{button} @11,525 347x45 «» ⊂
+
+===== 3) html: div[role="dialog"]|0 =====
+المطابق: 1
+<div role="dialog" id="radix-:r8:" data-state="open" data-vaul-drawer-direction="bottom" data-vaul-drawer data-vaul-delayed-snap-points="true" data-vaul-snap-points="true" data-vaul-custom-container="false" data-vaul-animate="true" class="drawer fixed editor-sheet editor-sheet--with-bottom-bar drawer--allow-background-interaction drawer--sheet bottom-0 end-" aria-labelledby="radix-:r7:" aria-describedby="radix-:r9:">
+ <div class="w-full h-8">
+  <div data-vaul-drawer-visible="true" data-vaul-handle aria-hidden="true">
+   <span data-vaul-handle-hitarea aria-hidden="true">
+ <h2 id="radix-:r7:" ∅>
+ <p id="radix-:r9:" ∅>
+ <main class="drawer__slot scrollable scrollable--y editor-sheet__slot ">
+  <div class="main-sidebar__inner w-full h-full ltr:md:border-r rtl:md:border-l border-gray-300 bg-white-100 custom-scrollbar">
+   <button type="button" class="close-sidebar-btn bg-red-50 hover:bg-red-100 transition-all duration-300 md:!hidden mobile:!hidden text-2xm absolute rtl" ∅>
+    <span class="sr-only" ∅>
+     "إغلاق الشريط الجانبي"
+    <i class="hgi-stroke hgi-cancel-01 text-red-400 text-[18px]" aria-hidden="true" ∅>
+   <div class="main-sidebar bg-white-100 h-full flex menu-wrap rtl:pr-[54px] ltr:pl-[54px]">
+    <div>
+     <div class="bg-white-100 sticky top-0 z-10">
+      <div class="flex items-center border-b border-gray-300">
+       <button class="transition back-link flex shrink-0 rounded-full w-10 h-10 items-center justify-center rtl:mr-4 ltr:ml-4 border-r-transpa">
+        <i class="hgi-stroke hgi-arrow-left-02 -scale-x-100 text-2xl">
+       <div class="flex flex-col flex-1 px-3 py-4 min-h-[60px]">
+        <span class="opacity-60 text-xs mb-1">
+         "أنت الآن تخصِّص"
+        <span class="flex items-center -translate-y-0.5 font-bold">
+         "حسابات التواصل الاجتماعي"
+     <div class="p-4 flex flex-col gap-5">
+      <s-alert-box class="s-alert-box s-alert-box--info flat rtl hydrated">
+       #shadow
+        <div class="s-alert-box__wrapper items-center">
+         <slot name="icon" ∅>
+         <div class="inner">
+          <div ∅>
+           <slot name="desc" ∅>
+       <article slot="desc">
+        <p>
+         "ستُطبَّق التغييرات على كل نسخ الثيم وصفحة بيانات المتجر الأساسية."
+      <div class="flex flex-col gap-3">
+       <label class="block text-sm font-medium">
+        "حساب انستجرام"
+       <div class="flex flex-col gap-1">
+        <s-input type="text" placeholder="أدخل رابط حساب انستجرام" value="kesrat_oudah" class="border-gray-300 w-full lg rtl hydrated">
+         #shadow
+          <div class="input-wrapper">
+           <slot name="start" ∅>
+           <input placeholder="أدخل رابط حساب انستجرام" type="text" class="input text-start" value*="kesrat_oudah">
+           <slot name="end" ∅>
+         <s-icon slot="start" class="hydrated">
+          #shadow
+           <i class="leading-none hgi hgi-stroke hgi-instagram">
+      <div class="flex flex-col gap-3">
+       <label class="block text-sm font-medium">
+        "حساب إكس"
+       <div class="flex flex-col gap-1">
+        <s-input type="text" placeholder="أدخل رابط حساب إكس" value class="border-gray-300 w-full lg rtl hydrated">
+         #shadow
+          <div class="input-wrapper">
+           <slot name="start" ∅>
+           <input placeholder="أدخل رابط حساب إكس" type="text" class="input text-start" value*="">
+           <slot name="end" ∅>
+         <s-icon slot="start" class="hydrated">
+          #shadow
+           <i class="leading-none hgi hgi-stroke hgi-new-twitter">
+      <div class="flex flex-col gap-3">
+       <label class="block text-sm font-medium">
+        "حساب سناب شات"
+       <div class="flex flex-col gap-1">
+        <s-input type="text" placeholder="أدخل رابط حساب سناب شات" value="kesrat_oudah" class="border-gray-300 w-full lg rtl hydrated">
+         #shadow
+          <div class="input-wrapper">
+           <slot name="start" ∅>
+           <input placeholder="أدخل رابط حساب سناب شات" type="text" class="input text-start" value*="kesrat_oudah">
+           <slot name="end" ∅>
+…✂ (ارفع الحد)
+
+===== 4) cap: 300 =====
+الحد 300
