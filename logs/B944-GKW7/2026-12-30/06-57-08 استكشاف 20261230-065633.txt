@@ -1,0 +1,500 @@
+🔭 استكشاف «themes/editor/advertisements/1890882780» — أمر 20261230-065633 — نسخة 17.89 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/themes/editor/advertisements/1890882780
+العنوان: تخصيص الثيم — عناصر: 787 — نص: 277 حرف — ارتفاع: 634 — شاشة: 369x634
+أول الصفحة: ثيم رائد Twig منشور أنت الآن تخصِّص التوصيل المجاني معاينة العنصر عنوان الإعلان * نص الإعلان * أيقونة الإعلان رابط الإعلان * الرابط الخارجي تاريخ انتهاء الإعلان * صفحات عرض الإعلان * قنوات العرض * اختر نسخة الثيم يمكنك اختيار نسخة أو أكثر لون النص * لون الخلفية * حفظ التغييرات
+
+===== 1) wait: 12 =====
+انتظرت
+
+===== 2) text: div[role="dialog"]|0 =====
+أنت الآن تخصِّص
+التوصيل المجاني
+معاينة العنصر
+عنوان الإعلان
+*
+نص الإعلان
+*
+أيقونة الإعلان
+رابط الإعلان
+*
+الرابط الخارجي
+تاريخ انتهاء الإعلان
+*
+صفحات عرض الإعلان
+*
+قنوات العرض
+*
+اختر نسخة الثيم
+يمكنك اختيار نسخة أو أكثر
+لون النص
+*
+لون الخلفية
+*
+حفظ التغييرات
+  ⌨ input#title.input.text-start = «التوصيل المجاني»
+  ⌨ textarea#description.input = «welcome so much , u can contact us In whatsapp , just click here»
+  ⌨ select#type.name.hidden = «external_link»
+  ⌨ input#type.link.input.text-undefined = «https://api.whatsapp.com/send/?phone=966599776340&amp;amp;amp;amp;amp;amp;amp;am»
+  ⌨ input#expire_date.input.flatpickr-input = «28-07-2027»
+  ⌨ input.input.form-control.input = «يوليو 28, 2027»
+  ⌨ select.flatpickr-monthDropdown-months = «6»
+  ⌨ input.numInput.cur-year = «2027»
+  ⌨ select#pages.hidden = «all»
+  ⌨ select#applied_in.hidden = «all»
+  ⌨ select#versions.hidden = «all»
+  ⌨ input#field_style.font_color.input = «#ffffff»
+  ⌨ input#field_style.background_color.input = «#22532c»
+
+===== 3) html: div[role="dialog"]|0 26000 =====
+المطابق: 1
+<div role="dialog" id="radix-:r8:" data-state="open" data-vaul-drawer-direction="bottom" data-vaul-drawer data-vaul-delayed-snap-points="true" data-vaul-snap-points="true" data-vaul-custom-container="false" data-vaul-animate="true" class="drawer fixed editor-sheet editor-sheet--with-bottom-bar drawer--allow-background-interaction drawer--sheet bottom-0 end-" aria-labelledby="radix-:r7:" aria-describedby="radix-:r9:">
+ <div class="w-full h-8">
+  <div data-vaul-drawer-visible="true" data-vaul-handle aria-hidden="true">
+   <span data-vaul-handle-hitarea aria-hidden="true">
+ <h2 id="radix-:r7:" ∅>
+ <p id="radix-:r9:" ∅>
+ <main class="drawer__slot scrollable scrollable--y editor-sheet__slot ">
+  <div class="main-sidebar__inner w-full h-full ltr:md:border-r rtl:md:border-l border-gray-300 bg-white-100 custom-scrollbar">
+   <button type="button" class="close-sidebar-btn bg-red-50 hover:bg-red-100 transition-all duration-300 md:!hidden mobile:!hidden text-2xm absolute rtl" ∅>
+    <span class="sr-only" ∅>
+     "إغلاق الشريط الجانبي"
+    <i class="hgi-stroke hgi-cancel-01 text-red-400 text-[18px]" aria-hidden="true" ∅>
+   <div class="main-sidebar bg-white-100 h-full flex menu-wrap rtl:pr-[54px] ltr:pl-[54px]">
+    <div>
+     <div class="bg-white-100 sticky top-0 z-10">
+      <div class="flex items-center border-b border-gray-300 px-4">
+       <a class="transition back-link flex shrink-0 rounded-full w-10 h-10 items-center justify-center border-r-transparent z-40 top-0 bg" href="/themes/editor/advertisements">
+        <i class="hgi-stroke hgi-arrow-left-02 -scale-x-100 text-2xl">
+       <div class="flex flex-col flex-1 px-4 py-4 min-h-[60px]">
+        <span class="opacity-60 text-xs mb-1">
+         "أنت الآن تخصِّص"
+        <span class="flex items-center -translate-y-0.5 font-bold">
+         "التوصيل المجاني"
+        <ic-anchor-point class="intercom-namespace" ∅>
+         <div id="tooltip-anchor-142125" role="button" tabindex="0" aria-expanded="false" aria-label="مرساة التلميح" class="e63435j3 intercom-with-namespace-ncntcq e63435j5">
+          <svg/>
+     <div class="ad-details-preview-area m-4 flex flex-col border border-gray-300 rounded-lg !h-[32] items-center justify-center">
+      <div class="flex justify-center items-center w-full h-full p-1">
+       <h1 class="text-md font-semibold text-center">
+        "معاينة العنصر"
+      <div class="flex items-center justify-center p-4 h-full w-full bg-gray-200">
+       <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAA+MAAABqCAYAAADX04BdAAAB" class="w-auto h-full object-cover">
+     <div class="orm-builder-outer-wrapper relative">
+      <div class="w-full h-full">
+       <form-builder id="advertisements-form" class>
+        <div class="salla-form-builder-vertical salla-form-builder-advertisements-form flex flex-col gap-4 w-full p-0.5">
+         <div class="form--root-wrapper relative">
+          <div class="transition-opacity duration-300 visible opacity-100">
+           <form class="form--elements-wrapper w-full ">
+            <s-panel class="s-panel rtl hydrated">
+             #shadow
+              <slot ∅>
+             <s-panel-body class="flex flex-col gap-4 w-full hydrated">
+              #shadow
+               <slot ∅>
+              <div class="form--string-string flex flex-col gap-2">
+               <label class="field-wrapper__label " for="title">
+                <div class="w-full flex flex-col gap-2">
+                 <div class="flex gap-2 items-center">
+                  <s-icon class="hydrated">
+                   #shadow
+                    <i class="leading-none sicon-ticket">
+                  <div class="flex">
+                   "عنوان الإعلان"
+                   <span class="text-red-400 mr-0.5">
+                    "*"
+               <div class>
+                <s-input id="title" type="text" value="التوصيل المجاني" placeholder="اكتب عنوانًا لا يظهر للعملاء" class="rounded w-full placeholder-gray-400 required md rtl hydrated">
+                 #shadow
+                  <div class="input-wrapper">
+                   <slot name="start" ∅>
+                   <input id="title" placeholder="اكتب عنوانًا لا يظهر للعملاء" type="text" class="input text-start" value*="التوصيل المجاني">
+                   <slot name="end" ∅>
+              <div class="form--string-textarea flex flex-col gap-2">
+               <label class="field-wrapper__label " for="description">
+                <div class="w-full flex flex-col gap-2">
+                 <div class="flex gap-2 items-center">
+                  <s-icon class="hydrated">
+                   #shadow
+                    <i class="leading-none sicon-page-content">
+                  <div class="flex">
+                   "نص الإعلان"
+                   <span class="text-red-400 mr-0.5">
+                    "*"
+               <s-textarea id="description" placeholder="اكتب النص الذي سيظهر للعملاء" value="welcome so much , u can contact us In whatsapp , just click here" class="rounded w-full placeholder-gray-400 required rtl hydrated">
+                #shadow
+                 <div class="input-wrapper">
+                  <slot name="start" ∅>
+                  <textarea class="input" id="description" placeholder="اكتب النص الذي سيظهر للعملاء" value*="welcome so much , u can contact us In whatsapp , just click here">
+                  <slot name="end" ∅>
+              <div class="form--string-icon flex flex-col gap-2">
+               <label class="field-wrapper__label " for="style.icon">
+                <div class="w-full flex flex-col gap-2">
+                 <div class="flex gap-2 items-center">
+                  <s-icon class="hydrated" ∅>
+                   #shadow
+                    <i class="leading-none sicon-emoji-happy" ∅>
+                  <div class="flex">
+                   "أيقونة الإعلان"
+               <div class="form--iconpicker-container">
+                <div class="relative">
+                 <s-button id="style.icon" class="s-btn s-btn--secondary default md outlined rtl hydrated">
+                  #shadow
+                   <button class="s-btn__wrapper !h-[calc(var(--md-height)-0.65rem)]" role="button" type="button" id="style.icon">
+                    <span class="s-btn__label text-center">
+                    <slot ∅>
+                  <div class="flex justify-between items-center gap-3 w-full">
+                   <i class="sicon-bell text-md">
+                   <i class="hgi hgi-stroke hgi-arrow-down-01 transition-transform ">
+                 <s-overlay class="popover z-50 hydrated" ∅>
+                  #shadow
+                   <s-click-outside class="contents hydrated" ∅>
+                    <slot ∅>
+                    <slot name="arrow" ∅>
+              <div class="form--items-dropdown-list flex flex-col gap-2">
+               <label class="field-wrapper__label " for="type.name">
+                <div class="w-full flex flex-col gap-2">
+                 <div class="flex gap-2 items-center">
+                  <s-icon class="hydrated">
+                   #shadow
+                    <i class="leading-none sicon-link">
+                  <div class="flex">
+                   "رابط الإعلان"
+                   <span class="text-red-400 mr-0.5">
+                    "*"
+               <div class="items-center w-full min-w-0">
+                <s-select name="type.name" id="type.name" placeholder="يرجى الاختيار من الخيارات" class="w-full rtl hydrated">
+                 #shadow
+                  <div class>
+                   <select id="type.name" name="type.name" class="hidden" aria-label="select dropdown" value*="external_link" ∅>
+                    <option id="0" value="without_url" ∅>
+                    "بدون رابط"
+                    <option id="1" value="product" ∅>
+                    "منتج"
+                    <option id="2" value="category" ∅>
+                    "تصنيف"
+                    <option id="3" value="offers" ∅>
+                    "العروض"
+                    <option id="4" value="external_link" ∅>
+                    "رابط خارجي"
+                   <slot name="toggle" ∅>
+                   <div class="input-wrapper" role="button" tabindex="0" aria-label="Select dropdown" aria-expanded="false">
+                    <slot name="start" ∅>
+                    <label class="input py-1 false truncate whitespace-nowrap leading-[1.25]">
+                    "رابط خارجي"
+                    <s-icon class="hydrated">
+                    #shadow
+                    <i class="leading-none hgi-stroke hgi-arrow-down-01">
+                  <slot name="end" ∅>
+              <div class="form--string-url flex flex-col gap-2">
+               <label class="field-wrapper__label " for="type.link">
+                <div class="w-full flex flex-col gap-2">
+                 <div class="flex gap-2 items-center">
+                  <div class="flex">
+                   "الرابط الخارجي"
+               <s-input id="type.link" type="url" placeholder="http://" value="https://api.whatsapp.com/send/?phone=966599776340&amp;amp;amp;amp;amp;" class="rounded w-full placeholder-gray-400 md rtl hydrated">
+                #shadow
+                 <div class="input-wrapper">
+                  <slot name="start" ∅>
+                  <input id="type.link" placeholder="http://" type="url" class="input text-undefined" value*="https://api.whatsapp.com/send/?phone=966599776340&amp;amp;amp;amp;amp;amp;amp;am">
+                  <slot name="end" ∅>
+              <div class="form--string-date flex flex-col gap-2">
+               <label class="field-wrapper__label " for="expire_date">
+                <div class="w-full flex flex-col gap-2">
+                 <div class="flex gap-2 items-center">
+                  <s-icon class="hydrated">
+                   #shadow
+                    <i class="leading-none sicon-calendar-cancel">
+                  <div class="flex">
+                   "تاريخ انتهاء الإعلان"
+                   <span class="text-red-400 mr-0.5">
+                    "*"
+               <div class>
+                <s-calendar id="expire_date" value="2027-07-28" placeholder="حدِّد تاريخ الانتهاء" class="rounded w-full placeholder-gray-400 s-calendar required date rtl start hydrated">
+                 #shadow
+                  <div class="input-wrapper">
+                   <slot name="start" ∅>
+                   <div class="flatpickr-wrapper">
+                    <input type="hidden" class="input flatpickr-input" id="expire_date" placeholder="حدِّد تاريخ الانتهاء" value="28-07-2027" ∅>
+                    <input class="input form-control input" placeholder="حدِّد تاريخ الانتهاء" tabindex="0" type="text" readonly="readonly" value*="يوليو 28, 2027">
+                    <div class="flatpickr-calendar animate static s-calendar" tabindex="-1">
+                    <div class="flatpickr-months">
+                    <span class="flatpickr-prev-month">
+                    <svg/>
+                    <div class="flatpickr-month">
+                    <div class="flatpickr-current-month">
+                    <select class="flatpickr-monthDropdown-months" aria-label="شهر" tabindex="-1" value*="6">
+                    <option class="flatpickr-monthDropdown-month" value="0" tabindex="-1" ∅>
+                    "يناير"
+                    <option class="flatpickr-monthDropdown-month" value="1" tabindex="-1" ∅>
+                    "فبراير"
+                    <option class="flatpickr-monthDropdown-month" value="2" tabindex="-1" ∅>
+                    "مارس"
+                    <option class="flatpickr-monthDropdown-month" value="3" tabindex="-1" ∅>
+                    "أبريل"
+                    <option class="flatpickr-monthDropdown-month" value="4" tabindex="-1" ∅>
+                    "مايو"
+                    <option class="flatpickr-monthDropdown-month" value="5" tabindex="-1" ∅>
+                    "يونيو"
+                    <option class="flatpickr-monthDropdown-month" value="6" tabindex="-1" ∅>
+                    "يوليو"
+                    <option class="flatpickr-monthDropdown-month" value="7" tabindex="-1" ∅>
+                    "أغسطس"
+                    <option class="flatpickr-monthDropdown-month" value="8" tabindex="-1" ∅>
+                    "سبتمبر"
+                    <option class="flatpickr-monthDropdown-month" value="9" tabindex="-1" ∅>
+                    "أكتوبر"
+                    <option class="flatpickr-monthDropdown-month" value="10" tabindex="-1" ∅>
+                    "نوفمبر"
+                    <option class="flatpickr-monthDropdown-month" value="11" tabindex="-1" ∅>
+                    "ديسمبر"
+                    <div class="numInputWrapper">
+                    <input class="numInput cur-year" type="number" tabindex="-1" aria-label="سنة" value*="2027">
+                    <span class="arrowUp">
+                    <span class="arrowDown">
+                    <span class="flatpickr-next-month">
+                    <svg/>
+                    <div class="flatpickr-innerContainer">
+                    <div class="flatpickr-rContainer">
+                    <div class="flatpickr-weekdays">
+                    <div class="flatpickr-weekdaycontainer">
+                    <span class="flatpickr-weekday">
+                    "سبت"
+                    <span class="flatpickr-weekday">
+                    "أحد"
+                    <span class="flatpickr-weekday">
+                    "اثنين"
+                    <span class="flatpickr-weekday">
+                    "ثلاثاء"
+                    <span class="flatpickr-weekday">
+                    "أربعاء"
+                    <span class="flatpickr-weekday">
+                    "خميس"
+                    <span class="flatpickr-weekday">
+                    "جمعة"
+                    <div class="flatpickr-days" tabindex="-1">
+                    <div class="dayContainer">
+                    <span class="flatpickr-day prevMonthDay" aria-label="يونيو 26, 2027" tabindex="-1">
+                    "26"
+                    <span class="flatpickr-day prevMonthDay" aria-label="يونيو 27, 2027" tabindex="-1">
+                    "27"
+                    <span class="flatpickr-day prevMonthDay" aria-label="يونيو 28, 2027" tabindex="-1">
+                    "28"
+                    <span class="flatpickr-day prevMonthDay" aria-label="يونيو 29, 2027" tabindex="-1">
+                    "29"
+                    <span class="flatpickr-day prevMonthDay" aria-label="يونيو 30, 2027" tabindex="-1">
+                    "30"
+                    <span class="flatpickr-day" aria-label="يوليو 1, 2027" tabindex="-1">
+                    "1"
+                    <span class="flatpickr-day" aria-label="يوليو 2, 2027" tabindex="-1">
+                    "2"
+                    <span class="flatpickr-day" aria-label="يوليو 3, 2027" tabindex="-1">
+                    "3"
+                    <span class="flatpickr-day" aria-label="يوليو 4, 2027" tabindex="-1">
+                    "4"
+                    <span class="flatpickr-day" aria-label="يوليو 5, 2027" tabindex="-1">
+                    "5"
+                    <span class="flatpickr-day" aria-label="يوليو 6, 2027" tabindex="-1">
+                    "6"
+                    <span class="flatpickr-day" aria-label="يوليو 7, 2027" tabindex="-1">
+                    "7"
+                    <span class="flatpickr-day" aria-label="يوليو 8, 2027" tabindex="-1">
+                    "8"
+                    <span class="flatpickr-day" aria-label="يوليو 9, 2027" tabindex="-1">
+                    "9"
+                    <span class="flatpickr-day" aria-label="يوليو 10, 2027" tabindex="-1">
+                    "10"
+                    <span class="flatpickr-day" aria-label="يوليو 11, 2027" tabindex="-1">
+                    "11"
+                    <span class="flatpickr-day" aria-label="يوليو 12, 2027" tabindex="-1">
+                    "12"
+                    <span class="flatpickr-day" aria-label="يوليو 13, 2027" tabindex="-1">
+                    "13"
+                    <span class="flatpickr-day" aria-label="يوليو 14, 2027" tabindex="-1">
+                    "14"
+                    <span class="flatpickr-day" aria-label="يوليو 15, 2027" tabindex="-1">
+                    "15"
+                    <span class="flatpickr-day" aria-label="يوليو 16, 2027" tabindex="-1">
+                    "16"
+                    <span class="flatpickr-day" aria-label="يوليو 17, 2027" tabindex="-1">
+                    "17"
+                    <span class="flatpickr-day" aria-label="يوليو 18, 2027" tabindex="-1">
+                    "18"
+                    <span class="flatpickr-day" aria-label="يوليو 19, 2027" tabindex="-1">
+                    "19"
+                    <span class="flatpickr-day" aria-label="يوليو 20, 2027" tabindex="-1">
+                    "20"
+                    <span class="flatpickr-day" aria-label="يوليو 21, 2027" tabindex="-1">
+                    "21"
+                    <span class="flatpickr-day" aria-label="يوليو 22, 2027" tabindex="-1">
+                    "22"
+                    <span class="flatpickr-day" aria-label="يوليو 23, 2027" tabindex="-1">
+                    "23"
+                    <span class="flatpickr-day" aria-label="يوليو 24, 2027" tabindex="-1">
+                    "24"
+                    <span class="flatpickr-day" aria-label="يوليو 25, 2027" tabindex="-1">
+                    "25"
+                    <span class="flatpickr-day" aria-label="يوليو 26, 2027" tabindex="-1">
+                    "26"
+                    <span class="flatpickr-day" aria-label="يوليو 27, 2027" tabindex="-1">
+                    "27"
+                    <span class="flatpickr-day selected" aria-label="يوليو 28, 2027" tabindex="-1">
+                    "28"
+                    <span class="flatpickr-day" aria-label="يوليو 29, 2027" tabindex="-1">
+                    "29"
+                    <span class="flatpickr-day" aria-label="يوليو 30, 2027" tabindex="-1">
+                    "30"
+                    <span class="flatpickr-day" aria-label="يوليو 31, 2027" tabindex="-1">
+                    "31"
+                    <span class="flatpickr-day nextMonthDay" aria-label="أغسطس 1, 2027" tabindex="-1">
+                    "1"
+                    <span class="flatpickr-day nextMonthDay" aria-label="أغسطس 2, 2027" tabindex="-1">
+                    "2"
+                    <span class="flatpickr-day nextMonthDay" aria-label="أغسطس 3, 2027" tabindex="-1">
+                    "3"
+                    <span class="flatpickr-day nextMonthDay" aria-label="أغسطس 4, 2027" tabindex="-1">
+                    "4"
+                    <span class="flatpickr-day nextMonthDay" aria-label="أغسطس 5, 2027" tabindex="-1">
+                    "5"
+                    <span class="flatpickr-day nextMonthDay" aria-label="أغسطس 6, 2027" tabindex="-1">
+                    "6"
+                   <slot name="end" ∅>
+              <div class="form--items-dropdown-list flex flex-col gap-2">
+               <label class="field-wrapper__label " for="pages">
+                <div class="w-full flex flex-col gap-2">
+                 <div class="flex gap-2 items-center">
+                  <s-icon class="hydrated">
+                   #shadow
+                    <i class="leading-none sicon-menu">
+                  <div class="flex">
+                   "صفحات عرض الإعلان"
+                   <span class="text-red-400 mr-0.5">
+                    "*"
+               <div class="items-center w-full min-w-0">
+                <s-select name="pages" id="pages" placeholder="يرجى الاختيار من الخيارات" class="w-full rtl hydrated">
+                 #shadow
+                  <div class>
+                   <select id="pages" name="pages" class="hidden" aria-label="select dropdown" value*="all" ∅>
+                    <option id="0" value="all" ∅>
+                    "الكل"
+                    <option id="1" value="home" ∅>
+                    "الصفحة الرئيسية"
+                    <option id="2" value="category" ∅>
+                    "صفحات التصنيفات"
+                    <option id="3" value="product" ∅>
+                    "صفحات المنتجات"
+                    <option id="4" value="cart" ∅>
+                    "السلة"
+                    <option id="5" value="payment" ∅>
+                    "صفحة إتمام الطلب"
+                   <slot name="toggle" ∅>
+                   <div class="input-wrapper" role="button" tabindex="0" aria-label="Select dropdown" aria-expanded="false">
+                    <slot name="start" ∅>
+                    <span class="flex input py-1 false">
+                    "الكل"
+                    <span class="clear-selection flex">
+                    <s-icon class="hydrated">
+                    #shadow
+                    <i class="leading-none hgi-stroke hgi-arrow-down-01">
+                  <slot name="end" ∅>
+              <div class="form--items-dropdown-list flex flex-col gap-2">
+               <label class="field-wrapper__label " for="applied_in">
+                <div class="w-full flex flex-col gap-2">
+                 <div class="flex gap-2 items-center">
+                  <s-icon class="hydrated" ∅>
+                   #shadow
+                    <i class="leading-none sicon-device-desktop" ∅>
+                  <div class="flex">
+                   "قنوات العرض"
+                   <span class="text-red-400 mr-0.5">
+                    "*"
+               <div class="items-center w-full min-w-0">
+                <s-select name="applied_in" id="applied_in" placeholder="يرجى الاختيار من الخيارات" class="w-full rtl hydrated">
+                 #shadow
+                  <div class>
+                   <select id="applied_in" name="applied_in" class="hidden" aria-label="select dropdown" value*="all" ∅>
+                    <option id="0" value="all" ∅>
+                    "الكل"
+                    <option id="1" value="web" ∅>
+                    "موقع المتجر فقط"
+                    <option id="2" value="app" ∅>
+                    "تطبيق المتجر فقط"
+                   <slot name="toggle" ∅>
+                   <div class="input-wrapper" role="button" tabindex="0" aria-label="Select dropdown" aria-expanded="false">
+                    <slot name="start" ∅>
+                    <label class="input py-1 false truncate whitespace-nowrap leading-[1.25]">
+                    "الكل"
+                    <s-icon class="hydrated">
+                    #shadow
+                    <i class="leading-none hgi-stroke hgi-arrow-down-01">
+                  <slot name="end" ∅>
+              <div class="form--items-dropdown-list flex flex-col gap-2">
+               <label class="field-wrapper__label " for="versions">
+                <div class="w-full flex flex-col gap-2">
+                 <div class="flex gap-2 items-center">
+                  <s-icon class="hydrated" ∅>
+                   #shadow
+                    <i class="leading-none sicon-mobile" ∅>
+                  <div class="flex">
+                   "اختر نسخة الثيم"
+                 <p class="text-sm font-normal text-dark-100">
+                  "يمكنك اختيار نسخة أو أكثر"
+               <div class="items-center w-full min-w-0">
+                <s-select name="versions" id="versions" placeholder="اختر الإصدارات" class="w-full rtl hydrated">
+                 #shadow
+                  <div class>
+                   <select id="versions" name="versions" class="hidden" aria-label="select dropdown" value*="all" ∅>
+                    <option id="0" value="all" ∅>
+                    "الكل"
+                    <option id="1" value="726529779" ∅>
+                    "تنسيق بدون عنوان - ترقية إلى ثيم رائد"
+                    <option id="2" value="1908848117" ∅>
+                    "تنسيق بدون عنوان"
+                   <slot name="toggle" ∅>
+                   <div class="input-wrapper" role="button" tabindex="0" aria-label="Select dropdown" aria-expanded="false">
+                    <slot name="start" ∅>
+                    <span class="flex input py-1 false">
+                    "الكل"
+                    <span class="clear-selection flex">
+                    <s-icon class="hydrated">
+                    #shadow
+                    <i class="leading-none hgi-stroke hgi-arrow-down-01">
+                  <slot name="end" ∅>
+              <div class="form--string-color flex flex-col gap-2">
+               <label class="field-wrapper__label " for="style.font_color">
+                <div class="w-full flex flex-col gap-2">
+                 <div class="flex gap-2 items-center">
+                  <div class="flex">
+                   "لون النص"
+                   <span class="text-red-400 mr-0.5">
+                    "*"
+               <div class>
+                <s-color-picker id="style.font_color" type="color" value="#ffffff" class="required rtl hydrated">
+                 #shadow
+                  <div class="input-wrapper">
+                   <slot name="start" ∅>
+                   <label id="#ffffff-hex-label" for="field_style.font_color">
+                    <span class="input-color">
+                    <span>
+                    "#ffffff"
+                   <input class="input" type="color" name="field_style.font_color" id="field_style.font_color" value*="#ffffff">
+                   <slot name="end" ∅>
+              <div class="form--string-color flex flex-col gap-2">
+               <label class="field-wrapper__label " for="style.background_color">
+                <div class="w-full flex flex-col gap-2">
+                 <div class="flex gap-2 items-center">
+                  <div class="flex">
+                   "لون الخلفية"
+                   <span class="text-red-400 mr-0.5">
+                    "*"
+               <div class>
+                <s-color-picker id="style.background_color" type="color" value="#22532c" class="required rtl hydrated">
+                 #shadow
+                  <div class="input-wrapper">
+                   <slot name="start" ∅>
+                   <label id="#22532c-hex-label" for="field_style.background_color">
+                    <span class="input-color">
+                    <span>
+                    "#22532c"
+…✂ (ارفع الحد)
