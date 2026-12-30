@@ -1,0 +1,6 @@
+#استكشاف: themes/editor/main-info?version_id=1908848117
+#انتظر: 12
+#نص: div.ql-editor|0
+#كم: s-button[id*="submit"]
+#كم: text:حفظ التغييرات
+#كود: s-button.s-btn--default|0 1500
