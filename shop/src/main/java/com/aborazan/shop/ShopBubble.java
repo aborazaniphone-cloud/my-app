@@ -926,7 +926,13 @@ public class ShopBubble extends AccessibilityService {
 
     /** Adds one name to the groups list; false when it's already there. */
     private boolean addGroup(String name) {
+        name = fullName(name);
         for (String g : Data.groups(this)) if (norm(g).equals(norm(name))) return false;
+        String cut = name.replaceAll("[\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]", "").trim();
+        if (cut.endsWith("…") || cut.endsWith("...")) {
+            String p = norm(cut.replaceAll("(…|\\.\\.\\.)$", ""));
+            for (String g : Data.groups(this)) if (p.length() >= 3 && norm(g).startsWith(p)) return false;
+        }
         String cur = Data.prefs(this).getString("groups", "").trim();
         Data.prefs(this).edit().putString("groups", cur.isEmpty() ? name : cur + "\n" + name).apply();
         return true;
@@ -2804,7 +2810,26 @@ public class ShopBubble extends AccessibilityService {
         return getRootInActiveWindow();
     }
 
-    private String chatTitle() {
+    /** The open chat's name in full: WhatsApp cuts a long one («سحر الشرق لل…»); the full one comes from your list when it is there. */
+    private String chatTitle() { return fullName(chatTitleRaw()); }
+
+    /** «سحر الشرق لل…» → «💫 سحر الشرق للعود الطبيعي💫» when exactly one name in your groups starts that way; else as it is. */
+    String fullName(String t) {
+        if (t == null) return "";
+        String x = t.replaceAll("[\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]", "").trim();
+        if (!x.endsWith("…") && !x.endsWith("...")) return t;
+        String p = norm(x.replaceAll("(…|\\.\\.\\.)$", ""));
+        if (p.length() < 3) return t;
+        String hit = null;
+        for (String g : Data.groups(this)) {
+            String gx = g.trim();
+            if (gx.endsWith("…") || gx.endsWith("...")) continue;
+            if (norm(gx).startsWith(p)) { if (hit != null && !hit.equals(gx)) return t; hit = gx; }
+        }
+        return hit == null ? t : hit;
+    }
+
+    private String chatTitleRaw() {
         for (AccessibilityNodeInfo w : waRoots()) {
             List<AccessibilityNodeInfo> l = w.findAccessibilityNodeInfosByViewId(waPkg + ":id/conversation_contact_name");
             if (l != null && !l.isEmpty() && l.get(0).getText() != null) return l.get(0).getText().toString().trim();

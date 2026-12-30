@@ -1079,6 +1079,7 @@ public class MainActivity extends Activity {
         b3.addView(tv(this, "👥 جروباتك (للنشر)", 17, INK, true));
         b3.addView(tv(this, "اكتب أسماء الجروبات اللي تنشر فيها، كل جروب في سطر، بالضبط مثل ما هي مكتوبة في الواتساب. "
                 + "الفقاعة تدوّر عليها بالاسم وتختارها لك.", 13, MUTED, false));
+        Data.dropCutGroups(this);
         EditText groups = input(this, Data.prefs(this).getString("groups", ""), "تجار العود\nسوق البخور\n…", true);
         LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(-1, -2);
         gp.topMargin = dp(this, 8);

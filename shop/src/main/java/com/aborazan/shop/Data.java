@@ -439,6 +439,31 @@ final class Data {
         return ch;
     }
 
+    /**
+     * Your groups list without WhatsApp's cut copies: «سحر الشرق لل…» goes when «💫 سحر الشرق للعود الطبيعي💫» is there.
+     * Returns how many went.
+     */
+    static int dropCutGroups(Context c) {
+        ArrayList<String> gs = new ArrayList<>();
+        for (String s : prefs(c).getString("groups", "").split("\n")) if (!s.trim().isEmpty()) gs.add(s.trim());
+        ArrayList<String> keep = new ArrayList<>();
+        int gone = 0;
+        for (String g : gs) {
+            String x = g.replaceAll("[\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]", "").trim();
+            boolean cut = x.endsWith("…") || x.endsWith("...");
+            String p = ShopBubble.norm(x.replaceAll("(…|\\.\\.\\.)$", ""));
+            boolean covered = false;
+            if (cut && p.length() >= 3) for (String o : gs) {
+                String ox = o.trim();
+                if (ox.equals(g) || ox.endsWith("…") || ox.endsWith("...")) continue;
+                if (ShopBubble.norm(ox).startsWith(p)) { covered = true; break; }
+            }
+            if (covered) gone++; else keep.add(g);
+        }
+        if (gone > 0) prefs(c).edit().putString("groups", String.join("\n", keep)).apply();
+        return gone;
+    }
+
     /** The short name the owner chose for a WhatsApp group in contacts (its own name when none). */
     static String groupAlias(Context c, String waGroup) { return prefs(c).getString("cnAlias:" + waGroup, waGroup); }
 
