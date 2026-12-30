@@ -1,0 +1,5 @@
+#متجر: كسرة عودة
+#تعديل: themes/editor/component/testimonial?version_id=1908848117
+#انتظر: 12
+#اضغط: s-button#form-home-item-form-submit-button|0
+#انتظر: 5
