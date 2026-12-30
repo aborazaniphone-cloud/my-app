@@ -1,0 +1,6 @@
+#استكشاف: channel/pages
+#انتظر: 8
+#اضغط: li.item-entry|0
+#انتظر: 12
+#نص: div#app|0
+#كود: div#app|0 30000
