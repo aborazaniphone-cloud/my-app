@@ -1,0 +1,6 @@
+#استكشاف: themes/editor/homepage?version_id=1908848117
+#انتظر: 12
+#نص: div[role="dialog"]|0
+#اضغط: s-button[id^="more-info-dropdown"]|0
+#انتظر: 2
+#نص: text:معاينة|0
