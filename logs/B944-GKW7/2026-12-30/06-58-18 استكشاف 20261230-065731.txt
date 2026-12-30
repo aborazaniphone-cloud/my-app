@@ -1,0 +1,83 @@
+🔭 استكشاف «themes/editor/advertisements/1890882780» — أمر 20261230-065731 — نسخة 17.89 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/themes/editor/advertisements/1890882780
+العنوان: تخصيص الثيم — عناصر: 786 — نص: 277 حرف — ارتفاع: 632 — شاشة: 369x632
+أول الصفحة: ثيم رائد Twig منشور أنت الآن تخصِّص التوصيل المجاني معاينة العنصر عنوان الإعلان * نص الإعلان * أيقونة الإعلان رابط الإعلان * الرابط الخارجي تاريخ انتهاء الإعلان * صفحات عرض الإعلان * قنوات العرض * اختر نسخة الثيم يمكنك اختيار نسخة أو أكثر لون النص * لون الخلفية * حفظ التغييرات
+
+===== 1) wait: 13 =====
+انتظرت
+
+===== 2) write: s-textarea#description|0 => مرحبًا بكم في كسرة عودة، نتشرف بخدمتكم. للتواصل واتساب اضغط هنا =====
+✏️ غيّرت textarea#description.input
+--- قبل ---
+welcome so much , u can contact us In whatsapp , just click here
+--- بعد ---
+مرحبًا بكم في كسرة عودة، نتشرف بخدمتكم. للتواصل واتساب اضغط هنا
+
+===== 3) wait: 1 =====
+انتظرت
+
+===== 4) click: text:حفظ التغييرات|0 =====
+ضغطت: 👁 s-button#form-advertisements-form-submit-button.s-btn.s-btn--default.default.md @15,527 337x38 «حفظ التغييرات»
+بعدها — URL https://s.salla.sa/themes/editor/advertisements
+ظهر 23 عنصر جديد في 4 صندوق
+--- صندوق جديد 1: 👁 iframe#store_preview.rounded-t-2xl.overflow-hidden.transition-all.duration-300 @0,53 369x580 «»
+<iframe src="https://salla.sa/kesrat_oudah/theme/1298199463/edit?utm_source=dashboa" class="rounded-t-2xl overflow-hidden transition-all duration-300" id="store_preview">
+--- صندوق جديد 2: 👁 div.relative.min-h-screen.fade-enter-done @0,125 369x455 «أنت الآن تخصِّص الشريط الإعلاني إنشاء إعلان جديد» ico=hgi-stroke.hgi-arrow-left-02.-scale-x-100
+<div class="relative min-h-screen fade-enter-done">
+ <div class="bg-white-100 sticky top-0 z-10">
+  <div class="flex items-center border-b border-gray-300 px-4">
+   <button class="transition back-link flex shrink-0 rounded-full w-10 h-10 items-center justify-center border-r-transparent z-40 top-0 bg">
+    <i class="hgi-stroke hgi-arrow-left-02 -scale-x-100 text-2xl">
+   <div class="flex flex-col flex-1 px-4 py-4 min-h-[60px]">
+    <span class="opacity-60 text-xs mb-1">
+     "أنت الآن تخصِّص"
+    <span class="flex items-center -translate-y-0.5 font-bold">
+     "الشريط الإعلاني"
+   <div class="shrink-0">
+    <s-tooltip class="s-tooltip s-tooltip--default rtl hydrated" data-toggle="hover" ∅>
+     #shadow
+      <div>
+       <slot name="toggle" ∅>
+      <s-overlay class="hydrated" ∅>
+       #shadow
+        <s-click-outside class="contents hydrated" ∅>
+         <slot ∅>
+         <slot name="arrow" ∅>
+       <div class="s-tooltip__wrapper normal" ∅>
+        <slot name="title" ∅>
+        <slot ∅>
+       <div slot="arrow" class="arrow" ∅>
+     <button slot="toggle" class="flex items-center opacity-60 hover:opacity-100 transition duration-150 ease-in-out">
+      <i class="hgi-stroke hgi-information-circle">
+     <h4 slot="title" ∅>
+      "إبراز عروضك أسهل مع الشريط الإعلاني"
+     <article ∅>
+      <p ∅>
+       "أنشئ إعلانًا جديدًا وفعِّل ظهوره لمعاينة كيف سيراه العملاء أعلى الصفحات التي تختارها."
+      <p class="mt-2" ∅>
+       "تحتاج مساعدة؟"
+       <a href="https://help.salla.sa/article/%D8%AA%D8%AE%D8%B5%D9%8A%D8%B5-%D8%A7%D9" class="font-bold hover:text-primary group" ∅>
+        <span class="group-hover:underline" ∅>
+         "اطَّلع على الدليل"
+        <i class="hgi-stroke hgi-link-backward ltr:-scale-x-100" ∅>
+      <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABPcAAAKPCAYAAAABuy9UAAAB" class="mt-4 w-[350px] h-auto object-cover" ∅>
+ <div class="absolute inset-0 bg-white/80 z-50 flex justify-center items-center">
+  <div class="h-24 flex justify-center items-center ">
+   <span class="transition flex mx-2 justify-center items-center before:content-[''] before:inline-block before:w-6 before:h-6 before:bo">
+ <div class="p-4">
+  <button class="w-full btn-add-new" disabled>
+   <s-loader role="status" class="s-loader s-loader--default sm hydrated">
+    #shadow
+     <svg class="s-loader__icon"/>
+   <span class="mx-3 text-primary -translate-y-0.5 ">
+    "إنشاء إعلان جديد"
+--- صندوق جديد 3: 👁 div @15,150 15x23 «» ⊂
+<div>
+ <slot name="toggle" ∅>
+--- صندوق جديد 4: 👁 button.flex.items-center.opacity-60.hover:opacity-100[submit] @15,150 15x23 «» ico=hgi-stroke.hgi-information-circle
+<button slot="toggle" class="flex items-center opacity-60 hover:opacity-100 transition duration-150 ease-in-out">
+ <i class="hgi-stroke hgi-information-circle">
+
+===== 5) wait: 6 =====
+انتظرت
