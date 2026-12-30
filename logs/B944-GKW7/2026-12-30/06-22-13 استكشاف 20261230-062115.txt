@@ -1,0 +1,37 @@
+🔭 استكشاف «themes/editor/main-info?version_id=726529779» — أمر 20261230-062115 — نسخة 17.89 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/themes/editor/main-info?version_id=726529779
+العنوان: تخصيص الثيم — عناصر: 734 — نص: 924 حرف — ارتفاع: 634 — شاشة: 369x634
+أول الصفحة: ثيم رائد Twig منشور هوية وبيانات المتجر امنح متجرك مظهرًا احترافيًا عبر تخصيص بياناته الأساسية وهويته البصرية. بيانات المتجر ستُطبَّق التغييرات على كل نسخ الثيم وصفحة بيانات المتجر الأساسية. اسم المتجر * اختر اسمًا مميزًا لعلامتك التجارية. AR وصف المتجر (اختياري) اكتب وصفًا موجزًا وجذابًا يظهر لزوّار متجرك بيع العود و دهن العود ... استيراد شخصي .. جميع أنواع العود .. طبيعي - محسن - صناعي .. نرضي جميع الأذواق بحول الله .. الشحن والتوصيل إلى باب المنزل بحول الله .. AR شعار المتجر أضف شعارًا يعبِّر عن هوية متجرك بوضوح. أفضل مقاس للصورة: 260 × 260 بكسل أيقونة تبويب المتصفِّح تظهر الأيقونة كرمز صغير بجانب اسم المتجر في تبويب المتصفِّح. اختر من المعرض أفضل مقاس للأيقونة: 32 × 32 بكسل لون المتجر لو
+
+===== 1) wait: 12 =====
+انتظرت
+
+===== 2) write: div.ql-editor|0 => كسرة عودة: عود ودهن عود باستيراد شخصي. طبيعي ومحسّن وصناعي، يناسب كل الأذواق، ونوصله لباب بيتك. =====
+✏️ غيّرت div.ql-editor.notranslate
+--- قبل ---
+بيع العود و دهن العود ... استيراد شخصي .. جميع أنواع العود .. طبيعي - محسن - صناعي .. نرضي جميع الأذواق بحول الله .. الشحن والتوصيل إلى باب المنزل بحول الله ..
+--- بعد ---
+كسرة عودة: عود ودهن عود باستيراد شخصي. طبيعي ومحسّن وصناعي، يناسب كل الأذواق، ونوصله لباب بيتك.
+
+===== 3) click: text:حفظ التغييرات|0 =====
+ضغطت: 👁 s-button.s-btn.s-btn--default.default.lg @11,525 347x45 «حفظ التغييرات»
+بعدها — URL نفسه
+ظهر 13 عنصر جديد في 2 صندوق
+--- صندوق جديد 1: 👁 div#1.Toastify__toast.Toastify__toast-theme--light.Toastify__toast--success.Toastify__toast--rtl @0,0 369x64 «تم حفظ البيانات بنجاح» ico=svg
+<div id="1" data-in="true" class="Toastify__toast Toastify__toast-theme--light Toastify__toast--success Toastify__toast--rtl Toastify__toast--close-on-cli" data-pos="top">
+ <div role="alert" class="Toastify__toast-body">
+  <div class="Toastify__toast-icon Toastify--animate-icon Toastify__zoom-enter">
+   <svg/>
+  <div>
+   "تم حفظ البيانات بنجاح"
+ <button class="Toastify__close-button Toastify__close-button--light" type="button" aria-label="close">
+  <svg aria-hidden="true"/>
+ <div class="Toastify__progress-bar--wrp" data-hidden="true">
+  <div class="Toastify__progress-bar--bg Toastify__progress-bar-theme--light Toastify__progress-bar--success">
+  <div role="progressbar" aria-hidden="true" aria-label="notification timer" class="Toastify__progress-bar Toastify__progress-bar--animated Toastify__progress-bar-theme--light Toastify__progress-bar--succ">
+--- صندوق جديد 2: 👁 iframe#store_preview.rounded-t-2xl.overflow-hidden.transition-all.duration-300 @0,53 369x582 «»
+<iframe src="https://salla.sa/kesrat_oudah/theme/1298199463/edit?utm_source=dashboa" class="rounded-t-2xl overflow-hidden transition-all duration-300" id="store_preview">
+
+===== 4) wait: 6 =====
+انتظرت
