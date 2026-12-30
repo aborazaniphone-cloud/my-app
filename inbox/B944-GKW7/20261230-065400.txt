@@ -1,0 +1,3 @@
+#استكشاف: themes/editor/advertisements?version_id=726529779
+#انتظر: 12
+#كود: div[role="dialog"]|0 9000
