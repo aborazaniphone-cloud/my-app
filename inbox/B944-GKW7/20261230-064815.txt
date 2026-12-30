@@ -1,0 +1,7 @@
+#متجر: كسرة عودة
+#تعديل: themes/editor/component/fixed_products?version_id=726529779
+#انتظر: 12
+#اكتب: s-input#title|0 => منتجاتنا
+#اكتب: select#limit|0 => 8
+#اضغط: s-button#form-home-item-form-submit-button|0
+#انتظر: 5
