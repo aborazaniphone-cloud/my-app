@@ -1,0 +1,8 @@
+#متجر: كسرة عودة
+#تعديل: themes/editor/homepage?version_id=726529779
+#انتظر: 13
+#كود: a.grow|0 400
+#اضغط: button[id^="actions-dropdown"]|0
+#انتظر: 2
+#اضغط: text:إخفاء|0
+#انتظر: 5
