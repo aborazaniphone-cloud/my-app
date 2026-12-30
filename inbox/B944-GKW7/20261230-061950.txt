@@ -1,0 +1,10 @@
+#متجر: كسرة عودة
+#تعديل: channel/pages/335900471
+#انتظر: 10
+#بدل: div[contenteditable="true"]|0 => 0594441829 => 0599776340
+#بدل: div[contenteditable="true"]|0 => واتسأب => واتساب
+#بدل: div[contenteditable="true"]|0 => إيقونة => أيقونة
+#بدل: div[contenteditable="true"]|0 => إسترجاع => استرجاع
+#بدل: div[contenteditable="true"]|0 => إستبدال => استبدال
+#اضغط: text:حفظ التغييرات|0
+#انتظر: 6
