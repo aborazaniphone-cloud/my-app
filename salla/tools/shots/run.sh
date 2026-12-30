@@ -67,6 +67,16 @@ shot 03-home 0.5
 for i in 1 2 3 4; do swipe $CX $((HT * 7 / 10)) $CX $((HT * 3 / 10)) 600; shot 04-home-down-$i 1; done
 adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && adb pull /sdcard/ui.xml "$OUT/ui-bottom.xml" > /dev/null 2>&1
 
+# ---- 2a. 🎙 «تحدث معي»: hearing, a question, and the order read back (the answers handed in by adb; no microphone, no internet)
+adb shell pm grant $PKG android.permission.RECORD_AUDIO > /dev/null 2>&1
+adb shell "run-as $PKG sh -c 'mkdir -p files/test-pages'"
+talk() { adb shell am force-stop $PKG; adb shell "am start -W -n $PKG/.TalkActivity --es demo '$2'" > /dev/null; shot "$1" 2.5; }
+talk 05-talk-hear 'x'
+talk 06-talk-ask '{"name":"سيد الشلمي","city":"جدة"}'
+talk 07-talk-card '{"name":"سيد الشلمي","phone":"0500000000","city":"جدة","district":"حي الحرازات","items":[{"q":"ميني مستكه","n":2}],"amount":"350","pay":"paid","ship":"pickup"}'
+adb logcat -d -b crash > "$OUT/crash-talk.txt" 2>/dev/null
+adb shell "run-as $PKG sh -c 'rm -rf files/test-pages'"
+
 # ---- 2b. 🎁 the coupons screen: before any read, then with sixty-three made-up coupons read whole, a delete picked
 tap() { # tap «a text on the screen» [which one]
   adb shell uiautomator dump /sdcard/t.xml > /dev/null 2>&1; adb pull /sdcard/t.xml /tmp/t.xml > /dev/null 2>&1

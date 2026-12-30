@@ -790,6 +790,7 @@ public class SallaWebActivity extends Activity {
             if (multi) { runOnUiThread(() -> { endRun(); if (mCur != 0) mRes.put(mCur, "⛔ " + where); orderId = 0; mTok++; note("⛔ وقف: " + where + " — للطلب اللي بعده"); root.postDelayed(SallaWebActivity.this::nextMulti, 2500); }); return; }
             Bubble.progress(-1, where);
             runOnUiThread(() -> { endRun(); if (orderId != 0) {
+                Voice.stopped(SallaWebActivity.this, orderId);
                 Order so = Order.get(SallaWebActivity.this, orderId); Report.stopped(SallaWebActivity.this, so == null ? "" : so.title(), where); String hint = where != null && where.contains("ما لقيته في سلة") && Stores.count(SallaWebActivity.this) > 1
                         ? "\n\n🏪 أنت الحين على «" + Stores.activeName(SallaWebActivity.this) + "». لو الطلب لمتجر ثاني، بدّل المتجر من فوق في الرئيسية وانسخ الرسالة مرة ثانية." : "";
                 NoticeActivity.writeReport(SallaWebActivity.this, "⛔ وقف عند «" + where + "» — نسخة " + verName() + "\n\n===== السجل =====\n" + lines, false);
@@ -1070,6 +1071,7 @@ public class SallaWebActivity extends Activity {
         o.sallaNo = no;
         o.done = true;
         o.save(this);
+        Voice.made(this, o.id, no);
     }
 
     private WebView invWeb;

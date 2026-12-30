@@ -80,6 +80,8 @@ public class AssistActivity extends Activity {
         col.addView(button(this, "⚙️ المفتاح والنموذج", PALE, INK, v -> settings()), full(this, 46, 12));
         setContentView(sv);
         if (p().getString("key", "").isEmpty()) settings();
+        String q = b == null ? getIntent().getStringExtra("q") : null; // said in «تحدث معي»: the plan is shown here, and waits for «نفذ»
+        if (q != null && !q.isEmpty()) { ask.setText(q); send(); }
     }
 
     // ---------- settings: the key stays in this phone's private storage

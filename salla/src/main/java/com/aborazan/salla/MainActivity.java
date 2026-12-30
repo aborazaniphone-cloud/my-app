@@ -497,6 +497,7 @@ public class MainActivity extends Activity {
     private void work() {
         section("الشغل اليومي", null, null);
         boolean own = License.owner(this);
+        if (own) talk();
         int pay = Follow.left(this, Follow.PAY);
         int[] icon = {R.drawable.i_follow, R.drawable.i_tools, R.drawable.i_chart, R.drawable.i_globe, R.drawable.i_chat, own ? R.drawable.i_spark : R.drawable.i_book};
         String[][] T = {
@@ -524,6 +525,30 @@ public class MainActivity extends Activity {
             gq.setMargins(side - px(5), 0, side - px(5), 0);
             list.addView(g, gq);
         }
+    }
+
+    /** 🎙 The voice button (owners): the full width, gold, above the tiles. */
+    private void talk() {
+        LinearLayout t = new LinearLayout(this);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setPaddingRelative(px(14), px(13), px(16), px(13));
+        t.setBackground(Look.goldFill(this, 22));
+        t.setElevation(px(5));
+        t.addView(Look.chip(this, R.drawable.i_mic, GOLD2, DEEP, 25, 24), new LinearLayout.LayoutParams(px(48), px(48)));
+        LinearLayout n = new LinearLayout(this);
+        n.setOrientation(LinearLayout.VERTICAL);
+        n.setPaddingRelative(px(12), 0, 0, 0);
+        TextView a = tv(this, "تحدث معي", 19, DEEP, true);
+        a.setTypeface(title(this));
+        n.addView(a);
+        n.addView(tv(this, "لتنفيذ أمر سريع", 13, 0xFF4A3A14, false));
+        t.addView(n, new LinearLayout.LayoutParams(0, -2, 1));
+        t.setContentDescription("تحدث معي لتنفيذ أمر سريع");
+        t.setOnClickListener(v -> startActivity(new Intent(this, TalkActivity.class)));
+        Look.touch(t, 22, false, true);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.setMargins(side, 0, side, px(8));
+        list.addView(t, p);
     }
 
     /** A tile: an icon in a soft square, its name, one line under it; the first one filled, with a count when it has one. */

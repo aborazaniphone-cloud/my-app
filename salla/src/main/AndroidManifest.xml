@@ -8,10 +8,14 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <queries>
         <package android:name="com.whatsapp" />
         <package android:name="com.whatsapp.w4b" />
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
     </queries>
 
     <application
@@ -93,6 +97,8 @@
         <activity android:name=".CouponsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".CouponNewActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".AssistActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <!-- 🎙 an order asked for by voice -->
+        <activity android:name=".TalkActivity" android:exported="false" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden" />
         <!-- 💬 an order sent from the Claude chat: no screen of its own -->
         <activity
             android:name=".RemoteActivity"

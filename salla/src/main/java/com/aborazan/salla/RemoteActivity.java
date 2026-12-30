@@ -287,6 +287,8 @@ public class RemoteActivity extends Activity {
         return Order.prefs(c);
     }
     private static boolean hidden(String k) { return "orders".equals(k); }
+    /** A key or a password: its name goes back to the chat, never its value (the answers land in a public branch). */
+    private static boolean secret(String k) { return k.matches("(?i).*(key|token|secret|pass).*"); }
 
     static String set(Context c, String line) {
         int eq = line.indexOf('=');
@@ -307,6 +309,7 @@ public class RemoteActivity extends Activity {
             else e.putString(key, val);
         } catch (NumberFormatException x) { return "⛔ «" + key + "» يبي رقم: " + val; }
         e.commit();
+        if (secret(key)) return "⚙️ " + which + "." + key + ": 🔒 انحفظ";
         return "⚙️ " + which + "." + key + ": " + (old == null ? "(جديد)" : "«" + old + "»") + " ← «" + p.getAll().get(key) + "»";
     }
 
@@ -325,7 +328,7 @@ public class RemoteActivity extends Activity {
             s.append("\n===== ").append(f[1]).append(" (").append(f[0]).append(".) =====\n");
             for (Map.Entry<String, ?> en : new TreeMap<>(file(c, f[0]).getAll()).entrySet()) {
                 if (hidden(en.getKey())) continue;
-                String v = String.valueOf(en.getValue());
+                String v = secret(en.getKey()) ? "🔒 مخفي" : String.valueOf(en.getValue());
                 if (v.length() > 160) v = v.substring(0, 160) + "…";
                 s.append(en.getKey()).append(" = ").append(v.replace('\n', ' ')).append('\n');
             }
