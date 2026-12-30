@@ -1,0 +1,101 @@
+🔭 استكشاف «themes/editor/advertisements?version_id=726529779» — أمر 20261230-055256 — نسخة 17.88 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/themes/editor/advertisements?version_id=726529779
+العنوان: تخصيص الثيم — عناصر: 428 — نص: 84 حرف — ارتفاع: 634 — شاشة: 369x634
+أول الصفحة: ثيم رائد Twig منشور أنت الآن تخصِّص الشريط الإعلاني إنشاء إعلان جديد التوصيل المجاني
+
+===== 1) wait: 12 =====
+انتظرت
+
+===== 2) outline: div[role="dialog"] =====
+👁 span @0,90 369x41 «»
+∅ h2#radix-:r9: @0,125 369x0 «»
+∅ p#radix-:rb: @0,125 369x0 «»
+∅ button.close-sidebar-btn.bg-red-50.hover:bg-red-100.transition-all[button] @0,0 0x0 «إغلاق الشريط الجانبي» ico=hgi-stroke.hgi-cancel-01.text-red-400
+👁 button.transition.back-link.flex.shrink-0[submit] @317,143 38x38 «» ico=hgi-stroke.hgi-arrow-left-02.-scale-x-100
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «» ico=hgi-stroke.hgi-information-circle
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+👁 button.flex.items-center.opacity-60.hover:opacity-100[submit] @15,151 15x23 «» ico=hgi-stroke.hgi-information-circle
+∅ h4 @0,0 0x0 «إبراز عروضك أسهل مع الشريط الإعلاني»
+∅ a.font-bold.hover:text-primary.group @0,0 0x0 «اطَّلع على الدليل» →https://help.salla.sa/article/%D8%AA%D8%AE%D8%B5%D9%8A%D8%B5-%D8%A7%D9 ico=hgi-stroke.hgi-link-backward.ltr:-scale-x-100
+👁 button.w-full.btn-add-new[submit] @15,214 339x44 «إنشاء إعلان جديد» ico=sicon-add.text-primary.transition
+👁 a.px-3.py-1.5.inline-flex.items-center @157,271 197x50 «التوصيل المجاني» →/themes/editor/advertisements/1890882780 ico=rtl:ml-3.ltr:mr-3.inline-block
+👁 s-tooltip.flex.h-full.s-tooltip.s-tooltip--default @109,281 38x30 «» ico=hgi-stroke.hgi-pencil-edit-01.text-lg
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+👁 a.w-10.h-full.hover:bg-gray-100.inline-flex @109,281 38x30 «» →/themes/editor/advertisements/1890882780 ico=hgi-stroke.hgi-pencil-edit-01.text-lg
+👁 button.inline-flex.justify-center.items-center.w-10[submit] @72,275 38x42 «» ico=hgi-stroke.hgi-delete-02.text-2xm
+👁 s-toggle#ad-status-1890882780.inline-flex.justify-center.items-center.h-full ✔ @23,283 41x26 «»
+👁 label @23,283 41x26 «» ⊂
+∅ input#ad-status-1890882780[checkbox] ✔ @0,0 0x0 «on» ⊂
+
+===== 3) html: div[role="dialog"]|0 =====
+المطابق: 1
+<div role="dialog" id="radix-:ra:" data-state="open" data-vaul-drawer-direction="bottom" data-vaul-drawer data-vaul-delayed-snap-points="true" data-vaul-snap-points="true" data-vaul-custom-container="false" data-vaul-animate="true" class="drawer fixed editor-sheet editor-sheet--with-bottom-bar drawer--allow-background-interaction drawer--sheet bottom-0 end-" aria-labelledby="radix-:r9:" aria-describedby="radix-:rb:">
+ <div class="w-full h-8">
+  <div data-vaul-drawer-visible="true" data-vaul-handle aria-hidden="true">
+   <span data-vaul-handle-hitarea aria-hidden="true">
+ <h2 id="radix-:r9:" ∅>
+ <p id="radix-:rb:" ∅>
+ <main class="drawer__slot scrollable scrollable--y editor-sheet__slot ">
+  <div class="main-sidebar__inner w-full h-full ltr:md:border-r rtl:md:border-l border-gray-300 bg-white-100 custom-scrollbar">
+   <button type="button" class="close-sidebar-btn bg-red-50 hover:bg-red-100 transition-all duration-300 md:!hidden mobile:!hidden text-2xm absolute rtl" ∅>
+    <span class="sr-only" ∅>
+     "إغلاق الشريط الجانبي"
+    <i class="hgi-stroke hgi-cancel-01 text-red-400 text-[18px]" aria-hidden="true" ∅>
+   <div class="main-sidebar bg-white-100 h-full flex menu-wrap rtl:pr-[54px] ltr:pl-[54px]">
+    <div class="relative min-h-screen">
+     <div class="bg-white-100 sticky top-0 z-10">
+      <div class="flex items-center border-b border-gray-300 px-4">
+       <button class="transition back-link flex shrink-0 rounded-full w-10 h-10 items-center justify-center border-r-transparent z-40 top-0 bg">
+        <i class="hgi-stroke hgi-arrow-left-02 -scale-x-100 text-2xl">
+       <div class="flex flex-col flex-1 px-4 py-4 min-h-[60px]">
+        <span class="opacity-60 text-xs mb-1">
+         "أنت الآن تخصِّص"
+        <span class="flex items-center -translate-y-0.5 font-bold">
+         "الشريط الإعلاني"
+       <div class="shrink-0">
+        <s-tooltip class="s-tooltip s-tooltip--default rtl hydrated" data-toggle="hover" ∅>
+         #shadow
+          <div>
+           <slot name="toggle" ∅>
+          <s-overlay class="hydrated" ∅>
+           #shadow
+            <s-click-outside class="contents hydrated" ∅>
+             <slot ∅>
+             <slot name="arrow" ∅>
+           <div class="s-tooltip__wrapper normal" ∅>
+            <slot name="title" ∅>
+            <slot ∅>
+           <div slot="arrow" class="arrow" ∅>
+         <button slot="toggle" class="flex items-center opacity-60 hover:opacity-100 transition duration-150 ease-in-out">
+          <i class="hgi-stroke hgi-information-circle">
+         <h4 slot="title" ∅>
+          "إبراز عروضك أسهل مع الشريط الإعلاني"
+         <article ∅>
+          <p ∅>
+           "أنشئ إعلانًا جديدًا وفعِّل ظهوره لمعاينة كيف سيراه العملاء أعلى الصفحات التي تختارها."
+          <p class="mt-2" ∅>
+           "تحتاج مساعدة؟"
+           <a href="https://help.salla.sa/article/%D8%AA%D8%AE%D8%B5%D9%8A%D8%B5-%D8%A7%D9" class="font-bold hover:text-primary group" ∅>
+            <span class="group-hover:underline" ∅>
+             "اطَّلع على الدليل"
+            <i class="hgi-stroke hgi-link-backward ltr:-scale-x-100" ∅>
+          <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABPcAAAKPCAYAAAABuy9UAAAB" class="mt-4 w-[350px] h-auto object-cover" ∅>
+     <div class="p-4">
+      <button class="w-full btn-add-new">
+       <i class="sicon-add text-primary transition duration-150 ease-in-out" aria-hidden="true">
+       <span class="mx-3 text-primary -translate-y-0.5 ">
+        "إنشاء إعلان جديد"
+      <div class="relative bg-white-100">
+       <div class="flex flex-row items-center drag-item mb-3">
+        <div class="transition-opacity duration-300 flex grow max-w-[calc(100%-125px)] whitespace-nowrap">
+         <a class="px-3 py-1.5 inline-flex items-center grow min-h-[50px] max-w-[calc(100%-10px)]" href="/themes/editor/advertisements/1890882780">
+          <i class="rtl:ml-3 ltr:mr-3 inline-block text-xl" ∅>
+          <div class="flex flex-col max-w-[calc(100%-5px)]">
+           <span class="w-full overflow-hidden text-ellipsis inline-block">
+…✂ (ارفع الحد)
+
+===== 4) cap: 300 =====
+الحد 300
