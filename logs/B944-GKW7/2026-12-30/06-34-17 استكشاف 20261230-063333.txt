@@ -1,0 +1,384 @@
+🔭 استكشاف «themes/editor/component/featured_products?version_id=726529779» — أمر 20261230-063333 — نسخة 17.89 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/themes/editor/component/featured_products?version_id=726529779
+العنوان: تخصيص الثيم — عناصر: 706 — نص: 480 حرف — ارتفاع: 632 — شاشة: 369x632
+أول الصفحة: ثيم رائد Twig منشور أنت الآن تخصِّص منتجات مميزة طريقة العرض * تبويبات المنتجات يمكن إضافة عدة منتجات على شكل مجموعات (تبويبات)، ويمكن للزائر التنقل بينها عن طريق النقر على اسماء التبويبات تبويب #1 عنوان التبويب * AR مجموعة منتجات من: * إضافة إعدادات متقدمة ظهور العنصر حسب المتصفح اختر أين يظهر هذا العنصر حسب تجربة التصفُّح. ظهور العنصر حسب اللغة اختر اللغات التي يظهر فيها هذا العنصر، اتركه فارغاً لإظهاره في جميع اللغات. اختر نسخة الثيم يمكنك اختيار نسخة أو أكثر حفظ التغييرات
+
+===== 1) wait: 12 =====
+انتظرت
+
+===== 2) click: s-button#form-home-item-form-submit-button|0 =====
+ضغطت: 👁 s-button#form-home-item-form-submit-button.s-btn.s-btn--default.default.md @15,527 337x38 «حفظ التغييرات»
+بعدها — URL https://s.salla.sa/themes/editor/homepage?version_id=726529779
+ظهر 445 عنصر جديد في 25 صندوق
+--- صندوق جديد 1: 👁 div#1.Toastify__toast.Toastify__toast-theme--light.Toastify__toast--success.Toastify__toast--rtl @0,0 369x64 «حُفظت التغييرات بنجاح.» ico=svg
+<div id="1" data-in="true" class="Toastify__toast Toastify__toast-theme--light Toastify__toast--success Toastify__toast--rtl Toastify__toast--close-on-cli" data-pos="top">
+ <div role="alert" class="Toastify__toast-body">
+  <div class="Toastify__toast-icon Toastify--animate-icon Toastify__zoom-enter">
+   <svg/>
+  <div>
+   "حُفظت التغييرات بنجاح."
+ <button class="Toastify__close-button Toastify__close-button--light" type="button" aria-label="close">
+  <svg aria-hidden="true"/>
+ <div class="Toastify__progress-bar--wrp" data-hidden="true">
+  <div class="Toastify__progress-bar--bg Toastify__progress-bar-theme--light Toastify__progress-bar--success">
+  <div role="progressbar" aria-hidden="true" aria-label="notification timer" class="Toastify__progress-bar Toastify__progress-bar--animated Toastify__progress-bar-theme--light Toastify__progress-bar--succ">
+--- صندوق جديد 2: 👁 iframe#store_preview.rounded-t-2xl.overflow-hidden.transition-all.duration-300 @0,53 369x580 «»
+<iframe src="https://salla.sa/kesrat_oudah/theme/1298199463/edit?utm_source=dashboa" class="rounded-t-2xl overflow-hidden transition-all duration-300" id="store_preview">
+--- صندوق جديد 3: 👁 header.editor-sheet__header @0,125 369x49 «الصفحة الرئيسية»
+<header class="editor-sheet__header">
+ <h2 class="editor-sheet__title">
+  "الصفحة الرئيسية"
+--- صندوق جديد 4: 👁 div.h-full.flex.flex-col.fade-enter-done @0,174 369x406 «رأس الصفحة إعدادات رأس الصفحة الشريط الإعلاني عناصر الصفحة إضافة عنصر » ico=hgi.hgi-stroke.hgi-arrow-down-01
+<div class="h-full flex flex-col fade-enter-done">
+ <div class="h-24 flex justify-center items-center absolute top-1/2 left-1/2 -translate-y-1/2 -translate-x-1/2 z-10">
+  <span class="transition flex mx-2 justify-center items-center before:content-[''] before:inline-block before:w-6 before:h-6 before:bo">
+ <div class="border-b border-gray-300">
+  <header role="button" tabindex="0" class="flex items-center justify-between gap-2.5 hover:opacity-80 cursor-pointer font-bold text-base py-4 px-5 transition-all d">
+   <span class="flex items-center gap-2.5">
+    <i class="hgi hgi-stroke hgi-arrow-down-01 text-lg opacity-60 shrink-0 transition-all duration-500">
+    <span>
+     "رأس الصفحة"
+    <s-tooltip class="s-tooltip s-tooltip--default rtl hydrated" data-toggle="hover" ∅>
+     #shadow
+      <div>
+       <slot name="toggle" ∅>
+      <s-overlay class="hydrated" ∅>
+       #shadow
+        <s-click-outside class="contents hydrated" ∅>
+         <slot ∅>
+         <slot name="arrow" ∅>
+       <div class="s-tooltip__wrapper normal" ∅>
+        <slot name="title" ∅>
+        <slot ∅>
+       <div slot="arrow" class="arrow" ∅>
+     <button slot="toggle" class="flex items-center opacity-60 hover:opacity-100 transition duration-150 ease-in-out">
+      <i class="hgi-stroke hgi-information-circle">
+     <h4 slot="title" ∅>
+      "رأس وتذييل الصفحة"
+     <article ∅>
+      <p ∅>
+       "سهِّل تنقُّل عملائك داخل متجرك عبر تخصيص القوائم والروابط في رأس وتذييل صفحات المتجر."
+      <p class="mt-2" ∅>
+       "تحتاج مساعدة؟"
+       <a href="https://help.salla.sa/article/615197520" class="font-bold hover:text-primary group" ∅>
+        <span class="group-hover:underline" ∅>
+         "اطَّلع على الدليل"
+        <i class="hgi-stroke hgi-link-backward ltr:-scale-x-100" ∅>
+  <div class="ReactCollapse--collapse" aria-hidden="true" ∅>
+   <div class="ReactCollapse--content">
+    <nav class="pb-4">
+     <a class="bg-white-100 transition hover:bg-gray-200 rounded-xl mx-7 flex justify-between items-center py-2.5 px-3" href="/themes/editor/page-options/header?version_id=726529779">
+      <div class="flex items-center">
+       <i class="hgi-stroke hgi-settings-01 w-[18px] ltr:mr-3 rtl:mr-0 rtl:ml-3 text-[18px] leading-none">
+       <span class="inline-block font-medium">
+        "إعدادات رأس الصفحة"
+      <i class="hgi-stroke hgi-arrow-left-01 opacity-40 text-lg ltr:-scale-x-100">
+     <a class="bg-white-100 transition hover:bg-gray-200 rounded-xl mx-7 flex justify-between items-center py-2.5 px-3" href="/themes/editor/advertisements?version_id=726529779">
+      <div class="flex items-center">
+       <i class="hgi-stroke hgi-promotion w-[18px] ltr:mr-3 rtl:mr-0 rtl:ml-3 text-[18px] leading-none">
+       <span class="inline-block font-medium">
+        "الشريط الإعلاني"
+      <i class="hgi-stroke hgi-arrow-left-01 opacity-40 text-lg ltr:-scale-x-100">
+ <div class="min-h-0 overflow-y-auto">
+  <div class="header-area">
+   <header role="button" tabindex="0" class="flex items-center justify-between gap-2.5 hover:opacity-80 cursor-pointer font-bold text-base py-4 px-5 transition-all d">
+…✂ (ارفع الحد)
+
+===== 3) wait: 5 =====
+انتظرت
+
+===== شكل الصفحة =====
+👁 div#main @0,0 369x633 «حُفظت التغييرات بنجاح. ثيم رائد Twig منشور الصفحة الرئيسية رأس الصفحة » ico=svg
+∅ div#header @0,0 0x0 «»
+👁 div#app.themes-editor @0,0 369x633 «حُفظت التغييرات بنجاح. ثيم رائد Twig منشور الصفحة الرئيسية رأس الصفحة » ico=svg
+∅ div#page-header-slot @0,0 369x0 «»
+👁 div#1.Toastify__toast.Toastify__toast-theme--light.Toastify__toast--success.Toastify__toast--rtl @425,0 369x64 «حُفظت التغييرات بنجاح.» ico=svg
+👁 button.Toastify__close-button.Toastify__close-button--light[button] @433,8 14x16 «» aria=«close» ico=svg
+∅ div.Toastify__progress-bar.Toastify__progress-bar--animated.Toastify__progress-bar-theme--light.Toastify__progress-bar--success{progressbar} @795,59 0x5 «» aria=«notification timer»
+∅ s-tooltip#tooltip.s-tooltip.s-tooltip--feature.rtl.hydrated @0,0 0x0 «»
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+∅ s-modal.h-full.s-modal.s-modal--default.closable{dialog} @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ div @0,0 0x0 «» ⊂
+∅ s-modal-head.hydrated @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ s-button.s-btn.s-btn--transparent.default.sm @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @0,0 0x0 «» ⊂
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ i.leading-none.hgi-stroke.hgi-cancel-01 @0,0 0x0 «» ⊂
+∅ s-modal-body.hydrated @0,0 0x0 «»
+∅ s-button.md:hidden.mobile:hidden.w-8.s-btn @0,0 0x0 «فتح الشريط الجانبي» ico=leading-none.hgi.hgi-stroke
+∅ button.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} @0,0 0x0 «» ⊂
+∅ span.sr-only @0,0 0x0 «فتح الشريط الجانبي»
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ i.leading-none.hgi.hgi-stroke.hgi-cancel-01 @0,0 0x0 «» ⊂
+👁 s-tag.s-tag.s-tag--success.s-tag--status.whitespace-nowrap @196,11 74x29 «منشور»
+👁 s-select.w-full.md.rtl.hydrated @59,7 154x38 «»
+∅ select.hidden @0,0 0x0 «/themes/editor» aria=«select dropdown» ⊂
+∅ option#/themes/editor @0,0 0x0 «الصفحة الرئيسية» ⊂
+∅ option#/themes/editor/product @0,0 0x0 «صفحة تفاصيل المنتج» ⊂
+∅ option#/themes/editor/categories @0,0 0x0 «صفحة التصنيفات» ⊂
+∅ option#/themes/editor/pages @0,0 0x0 «الصفحات التعريفية» ⊂
+∅ option#/themes/editor/thank-you @0,0 0x0 «صفحة شكراً لطلبك» ⊂
+∅ option#/themes/editor/landing-pages @0,0 0x0 «صفحات الهبوط» ⊂
+👁 div.input-wrapper{button} @59,7 154x38 «الصفحة الرئيسية» aria=«Select dropdown» ico=leading-none.hgi-stroke.hgi-arrow-down-01 ⊂
+👁 label.input.py-1.false.truncate @98,15 100x23 «الصفحة الرئيسية» ⊂
+👁 s-icon.hydrated @75,18 15x15 «» ⊂
+👁 i.leading-none.hgi-stroke.hgi-arrow-down-01 @75,18 15x15 «» ⊂
+∅ s-tag.absolute.hidden.sm:inline-flex.top-1/2 @0,0 0x0 «تجريبي»
+∅ button.outline-none.w-10.h-10.rounded-lg[submit] @0,0 0x0 «» ico=hgi-stroke.hgi-modern-tv.text-xl
+∅ button.outline-none.w-10.h-10.rounded-lg[submit] @0,0 0x0 «» ico=hgi-stroke.hgi-smart-phone-01.text-xl
+👁 s-button#more-info-dropdown-r6.s-btn.s-btn--white.default.sm @49,11 32x30 «» ico=leading-none.hgi-stroke.hgi-more-horizontal-circle-01
+👁 button#more-info-dropdown-r6.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @49,11 32x30 «» ⊂
+👁 s-icon.hydrated @57,18 15x15 «»
+👁 i.leading-none.hgi-stroke.hgi-more-horizontal-circle-01 @57,18 15x15 «» ⊂
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-logout-05
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+👁 s-button.s-btn.s-btn--white.default.sm @9,11 32x30 «» ico=leading-none.hgi-stroke.hgi-logout-05
+👁 button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @9,11 32x30 «» ⊂
+👁 s-icon.text-red-500.header-exit-icon.hydrated @18,18 15x15 «»
+👁 i.leading-none.hgi-stroke.hgi-logout-05 @18,18 15x15 «» ⊂
+∅ s-overlay.sheet.hydrated @0,0 0x0 «ثيم رائد Twig (تنسيق بدون عنوان - ترقية إلى ثيم رائد)المطور: سلةمعاينة» ico=leading-none.hgi-stroke.hgi-eye
+∅ h3.font-bold.text-sm.mb-2.5 @0,0 0x0 «ثيم رائد Twig (تنسيق بدون عنوان - ترقية إلى ثيم رائد)»
+∅ s-list-item.border-b.border-gray-300.dark:border-b-white/10.last:border-0{button} @0,0 0x0 «معاينة» ico=leading-none.hgi-stroke.hgi-eye
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ s-list-item.border-b.border-gray-300.dark:border-b-white/10.last:border-0{button} @0,0 0x0 «دليل المستخدم» ico=leading-none.hgi-stroke.hgi-book-open-01
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ s-list-item.border-b.border-gray-300.dark:border-b-white/10.last:border-0{button} @0,0 0x0 «تواصل مع الدعم» ico=leading-none.hgi-stroke.hgi-headset
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «إخفاء القائمة الجانبية» ico=rtl:-scale-x-100.hgi-stroke.hgi-text-indent
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+∅ button.quick-nav-item.hidden.md:!flex[submit] @0,0 0x0 «» ico=rtl:-scale-x-100.hgi-stroke.hgi-text-indent
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «صفحات المتجر» ico=hgi-stroke.hgi-note.leading-none
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+∅ a.quick-nav-item.active @0,0 0x0 «» aria=«صفحات المتجر» →/themes/editor/homepage?version_id=726529779 ico=hgi-stroke.hgi-note.leading-none
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «هوية وبيانات المتجر» ico=hgi-stroke.hgi-rounded.hgi-paint-board
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+∅ a.quick-nav-item @0,0 0x0 «» aria=«هوية وبيانات المتجر» →/themes/editor/main-info?version_id=726529779 ico=hgi-stroke.hgi-rounded.hgi-paint-board
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «خيارات التصميم» ico=hgi-stroke.hgi-rounded.hgi-settings-01
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+∅ a.quick-nav-item @0,0 0x0 «» aria=«خيارات التصميم» →/themes/editor/theme-options?version_id=726529779 ico=hgi-stroke.hgi-rounded.hgi-settings-01
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «تخصيص متقدم» ico=hgi-stroke.hgi-rounded.hgi-source-code
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+∅ a.quick-nav-item @0,0 0x0 «» aria=«تخصيص متقدم» →/themes/editor/customization?version_id=726529779 ico=hgi-stroke.hgi-rounded.hgi-source-code
+∅ span.absolute.w-1.5.h-1.5.rounded-full @0,0 0x0 «» aria=«Pro feature indicator»
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «خدمات إضافية» ico=hgi-stroke.hgi-rounded.hgi-dashboard-square-add
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+∅ a.quick-nav-item @0,0 0x0 «» aria=«خدمات إضافية» →/themes/editor/extra-services?version_id=726529779 ico=hgi-stroke.hgi-rounded.hgi-dashboard-square-add
+👁 iframe#store_preview.rounded-t-2xl.overflow-hidden.transition-all.duration-300 @0,53 369x580 «»
+👁 div#radix-:r8:.drawer.fixed.editor-sheet.editor-sheet--with-bottom-bar{dialog} @0,95 369x538 «الصفحة الرئيسية رأس الصفحة إعدادات رأس الصفحة الشريط الإعلاني عناصر ال» ico=hgi-stroke.hgi-cancel-01.text-red-400
+👁 span @0,89 369x41 «»
+∅ h2#radix-:r7: @0,125 369x0 «»
+∅ p#radix-:r9: @0,125 369x0 «»
+👁 h2.editor-sheet__title @26,136 317x25 «الصفحة الرئيسية»
+∅ button.close-sidebar-btn.bg-red-50.hover:bg-red-100.transition-all[button] @0,0 0x0 «إغلاق الشريط الجانبي» ico=hgi-stroke.hgi-cancel-01.text-red-400
+👁 header.flex.items-center.justify-between.gap-2.5{button} @0,174 369x56 «رأس الصفحة» ico=hgi.hgi-stroke.hgi-arrow-down-01
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «» ico=hgi-stroke.hgi-information-circle
+👁 div @215,190 15x23 «» ⊂
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+👁 button.flex.items-center.opacity-60.hover:opacity-100[submit] @215,190 15x23 «» ico=hgi-stroke.hgi-information-circle
+∅ h4 @0,0 0x0 «رأس وتذييل الصفحة»
+∅ a.font-bold.hover:text-primary.group @0,0 0x0 «اطَّلع على الدليل» →https://help.salla.sa/article/615197520 ico=hgi-stroke.hgi-link-backward.ltr:-scale-x-100
+👁 a.bg-white-100.transition.hover:bg-gray-200.rounded-xl @26,229 317x44 «إعدادات رأس الصفحة» →/themes/editor/page-options/header?version_id=726529779 ico=hgi-stroke.hgi-settings-01.w-[18px]
+👁 a.bg-white-100.transition.hover:bg-gray-200.rounded-xl @26,274 317x44 «الشريط الإعلاني» →/themes/editor/advertisements?version_id=726529779 ico=hgi-stroke.hgi-promotion.w-[18px]
+👁 header.flex.items-center.justify-between.gap-2.5{button} @0,230 369x56 «عناصر الصفحة» ico=hgi.hgi-stroke.hgi-arrow-down-01
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «» ico=hgi-stroke.hgi-information-circle
+👁 div @205,247 15x23 «» ⊂
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+👁 button.flex.items-center.opacity-60.hover:opacity-100[submit] @205,247 15x23 «» ico=hgi-stroke.hgi-information-circle
+∅ a.font-bold.hover:text-primary.group @0,0 0x0 «اطَّلع على الدليل» →https://help.salla.sa/article/809816048 ico=hgi-stroke.hgi-link-backward.ltr:-scale-x-100
+👁 a.grow.min-w-0 @113,301 167x23 «منتجات مميزة» →/themes/editor/component/edit/126805731?version_id=726529779
+👁 s-tooltip.flex.h-full.s-tooltip.s-tooltip--default @71,295 34x34 «» ico=hgi-stroke.hgi-pencil-edit-01.text-2xm
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+👁 a.w-9.h-9.hover:bg-gray-200.rounded-lg @71,295 34x34 «» →/themes/editor/component/edit/126805731?version_id=726529779 ico=hgi-stroke.hgi-pencil-edit-01.text-2xm
+👁 button#actions-dropdown-rc.inline-flex.justify-center.items-center.w-9[submit] @38,295 34x34 «» ico=hgi-stroke.hgi-more-horizontal-circle-01.text-xm
+∅ button.relative.shrink-0.w-5.h-5[button] @0,0 0x0 «» aria=«إضافة عنصر جديد» ico=hgi-stroke.hgi-add-01.text-xs
+∅ s-overlay.sheet.hydrated @0,0 0x0 «إخفاءتكرارإعدادات العنصرإعادة تسميةحذف» ico=leading-none.hgi-stroke.hgi-view-off
+∅ s-list-item.border-b.border-gray-100.clickable.hydrated{button} @0,0 0x0 «إخفاء» ico=leading-none.hgi-stroke.hgi-view-off
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ s-list-item.border-b.border-gray-100.clickable.hydrated{button} @0,0 0x0 «تكرار» ico=leading-none.hgi-stroke.hgi-copy-01
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ s-list-item.border-b.border-gray-100.clickable.hydrated{button} @0,0 0x0 «إعدادات العنصر» ico=leading-none.hgi-stroke.hgi-settings-01
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ s-list-item.border-b.border-gray-100.clickable.hydrated{button} @0,0 0x0 «إعادة تسمية» ico=leading-none.hgi-stroke.hgi-pencil-edit-01
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ s-list-item.text-red-500.clickable.hydrated{button} @0,0 0x0 «حذف» ico=leading-none.hgi-stroke.hgi-delete-02
+∅ s-icon.text-red-500.hydrated @0,0 0x0 «»
+👁 a.grow.min-w-0 @113,353 167x23 «منتجات على ذوقك» →/themes/editor/component/bundle_component/c4e8a2f1-7d3b-4f9a-b6e2-8c1d
+👁 s-tooltip.flex.h-full.s-tooltip.s-tooltip--default @71,348 34x34 «» ico=hgi-stroke.hgi-pencil-edit-01.text-2xm
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+👁 a.w-9.h-9.hover:bg-gray-200.rounded-lg @71,348 34x34 «» →/themes/editor/component/bundle_component/c4e8a2f1-7d3b-4f9a-b6e2-8c1d ico=hgi-stroke.hgi-pencil-edit-01.text-2xm
+👁 button#actions-dropdown-rd.inline-flex.justify-center.items-center.w-9[submit] @38,348 34x34 «» ico=hgi-stroke.hgi-more-horizontal-circle-01.text-xm
+∅ button.relative.shrink-0.w-5.h-5[button] @0,0 0x0 «» aria=«إضافة عنصر جديد» ico=hgi-stroke.hgi-add-01.text-xs
+∅ s-overlay.sheet.hydrated @0,0 0x0 «إخفاءتكرارإعدادات العنصرإعادة تسميةحذف» ico=leading-none.hgi-stroke.hgi-view-off
+∅ s-list-item.border-b.border-gray-100.clickable.hydrated{button} @0,0 0x0 «إخفاء» ico=leading-none.hgi-stroke.hgi-view-off
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ s-list-item.border-b.border-gray-100.clickable.hydrated{button} @0,0 0x0 «تكرار» ico=leading-none.hgi-stroke.hgi-copy-01
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ s-list-item.border-b.border-gray-100.clickable.hydrated{button} @0,0 0x0 «إعدادات العنصر» ico=leading-none.hgi-stroke.hgi-settings-01
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ s-list-item.border-b.border-gray-100.clickable.hydrated{button} @0,0 0x0 «إعادة تسمية» ico=leading-none.hgi-stroke.hgi-pencil-edit-01
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ s-list-item.text-red-500.clickable.hydrated{button} @0,0 0x0 «حذف» ico=leading-none.hgi-stroke.hgi-delete-02
+∅ s-icon.text-red-500.hydrated @0,0 0x0 «»
+👁 button.w-full.flex.items-center.gap-2[submit] @26,391 317x60 «إضافة عنصر جديد» ico=hgi-stroke.hgi-add-circle.text-2xl
+👁 s-button.s-btn.s-btn--default.default.lg ⛔ @11,463 347x45 «حفظ التغييرات»
+👁 button.s-btn__wrapper.!w-full.!h-[calc(var(--lg-height)-0.65rem)][button]{button} ⛔ @11,463 347x45 «» ⊂
+👁 header.flex.items-center.justify-between.gap-2.5{button} @0,520 369x56 «تذييل الصفحة» ico=hgi.hgi-stroke.hgi-arrow-down-01
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «» ico=hgi-stroke.hgi-information-circle
+👁 div @209,537 15x23 «» ⊂
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+👁 button.flex.items-center.opacity-60.hover:opacity-100[submit] @209,537 15x23 «» ico=hgi-stroke.hgi-information-circle
+∅ h4 @0,0 0x0 «رأس وتذييل الصفحة»
+∅ a.font-bold.hover:text-primary.group @0,0 0x0 «اطَّلع على الدليل» →https://help.salla.sa/article/615197520 ico=hgi-stroke.hgi-link-backward.ltr:-scale-x-100
+👁 a.bg-white-100.transition.hover:bg-gray-200.rounded-xl @26,576 317x44 «إعدادات تذييل الصفحة» →/themes/editor/page-options/footer?version_id=726529779 ico=hgi-stroke.hgi-settings-01.w-[18px]
+👁 a.bg-white-100.transition.hover:bg-gray-200.rounded-xl @26,620 317x44 «قنوات خدمة العملاء» →/themes/editor/footer/customer-service?version_id=726529779 ico=hgi-stroke.hgi-customer-service-01.w-[18px]
+↕ a.bg-white-100.transition.hover:bg-gray-200.rounded-xl @26,665 317x44 «شهادة منصة الأعمال» →/themes/editor/footer/sbc?version_id=726529779 ico=hgi-stroke.hgi-rounded.hgi-certificate-01
+↕ a.bg-white-100.transition.hover:bg-gray-200.rounded-xl @26,709 317x44 «حسابات التواصل الاجتماعي» →/themes/editor/footer/social-media?version_id=726529779 ico=hgi-stroke.hgi-instagram.w-[18px]
+↕ a.bg-white-100.transition.hover:bg-gray-200.rounded-xl @26,754 317x44 «تطبيق المتجر» →/themes/editor/footer/mobile-app?version_id=726529779 ico=hgi-stroke.hgi-smart-phone-01.w-[18px]
+↕ a.bg-white-100.transition.hover:bg-gray-200.rounded-xl @26,798 317x44 «بانر تطبيق المتجر» →/themes/editor/app-settings?version_id=726529779 ico=hgi-stroke.hgi-download-square-02.w-[18px]
+∅ div.iframe-overlay @0,0 0x0 «»
+👁 h2.text-[16px].font-bold @236,195 119x24 «إضافة عنصر جديد»
+👁 a @57,189 121x38 «شراء عناصر» →/themes/editor/bundles?version_id=726529779 ico=sicon-cart2
+👁 s-button.s-btn.s-btn--default.default.md @57,189 121x38 «شراء عناصر» ico=sicon-cart2
+👁 button.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} @57,189 121x38 «» ⊂
+👁 s-button.w-[35px].h-[35px].s-btn.s-btn--danger @17,190 35x35 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+👁 button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @17,190 35x35 «» ⊂
+👁 s-icon.hydrated @27,200 15x15 «»
+👁 i.leading-none.hgi-stroke.hgi-cancel-01 @27,200 15x15 «» ⊂
+👁 input.comp-search-field[text] @17,241 337x38 «» ph=«ابحث في العناصر»
+👁 a.group.flex.flex-col.items-center @191,294 163x212 «ميز متجرك إنشاء عنصر بالذكاء الإصطناعي» →/themes/editor/ai-component-generator?version_id=726529779&new=1
+👁 s-ai-icon.s-ai-icon--solid.hydrated @253,345 40x40 «»
+👁 div.s-ai-icon__bg @233,325 80x80 «» ⊂
+👁 div.s-ai-icon__sparkle @261,353 24x24 «» ⊂
+👁 a.custom_component.flex.flex-col.relative @17,294 163x212 «صور متحركة (محسنة)» aria=«رائد Twig» →/themes/editor/component/custom_component/186b3f4f-25cf-4d3c-abca-cef7 ico=sicon-star2.text-[#ffc62a]
+👁 a.custom_component.flex.flex-col.relative @191,517 163x212 «روابط سريعة» aria=«رائد Twig» →/themes/editor/component/custom_component/2b1b130b-5b37-422a-9683-e0fd ico=sicon-star2.text-[#ffc62a]
+👁 a.custom_component.flex.flex-col.relative @17,517 163x212 «منتجات متحركة مع خلفية» aria=«رائد Twig» →/themes/editor/component/custom_component/9a758d20-2ce4-4782-91fe-c044 ico=sicon-star2.text-[#ffc62a]
+↕ a.custom_component.flex.flex-col.relative @191,740 163x192 «صور مربعة (محسنة)» aria=«رائد Twig» →/themes/editor/component/custom_component/b89edc4a-ce0b-468f-8323-2da4 ico=sicon-star2.text-[#ffc62a]
+↕ a.custom_component.flex.flex-col.relative @17,740 163x192 «الماركات التجارية» aria=«رائد Twig» →/themes/editor/component/custom_component/25f6cf26-a53f-4954-9b32-739b ico=sicon-star2.text-[#ffc62a]
+↕ a.custom_component.flex.flex-col.relative @191,943 163x119 «آراء عملاء مخصصة» aria=«رائد Twig» →/themes/editor/component/custom_component/541cc423-90c7-4230-8a33-a034 ico=sicon-star2.text-[#ffc62a]
+↕ a.featured_products.flex.flex-col.relative @17,943 163x119 «منتجات مميزة» →/themes/editor/component/featured_products?version_id=726529779 ico=sicon-shopping-bag2
+↕ a.fixed_banner.flex.flex-col.relative @191,1073 163x119 «بانر عريض» →/themes/editor/component/fixed_banner?version_id=726529779 ico=sicon-fit
+↕ a.photos_slider.flex.flex-col.relative @17,1073 163x119 «صور متحركة» →/themes/editor/component/photos_slider?version_id=726529779 ico=sicon-image-carousel
+↕ a.testimonial.flex.flex-col.relative @191,1203 163x119 «آراء العملاء» →/themes/editor/component/testimonial?version_id=726529779 ico=sicon-chat-person-alt
+↕ a.store_features.flex.flex-col.relative @17,1203 163x119 «مميزات المتجر» →/themes/editor/component/store_features?version_id=726529779 ico=sicon-star
+↕ a.youtube.flex.flex-col.relative @191,1333 163x119 «فيديو يوتيوب» →/themes/editor/component/youtube?version_id=726529779 ico=sicon-youtube
+↕ a.square_photos.flex.flex-col.relative @17,1333 163x119 «قائمة عناصر» →/themes/editor/component/square_photos?version_id=726529779 ico=sicon-image
+↕ a.fixed_products.flex.flex-col.relative @191,1463 163x119 «منتجات ثابتة» →/themes/editor/component/fixed_products?version_id=726529779 ico=sicon-layout-grid
+↕ a.products_slider.flex.flex-col.relative @17,1463 163x119 «منتجات متحركة» →/themes/editor/component/products_slider?version_id=726529779 ico=sicon-folders
+↕ a.promotion.flex.flex-col.relative @191,1593 163x119 «خلفية المتجر» →/themes/editor/component/promotion?version_id=726529779 ico=sicon-free-sign
+↕ div.flex.justify-between.items-center.p-2.5 @18,1735 336x42 «حزمة عناصر الذكاء الاصطناعي (1)» ico=hgi.hgi-stroke.hgi-arrow-down-01
+↕ a.bundle_component.flex.flex-col.relative @191,1792 147x119 «Placeholder» →/themes/editor/component/bundle_component/salla-blank?version_id=72652 ico=sicon-box
+↕ div.flex.justify-between.items-center.p-2.5 @18,1939 336x45 «مقترحة لك من مشمر» ico=hgi.hgi-stroke.hgi-document-validation
+↕ s-ai-icon.s-ai-icon--solid.hydrated @328,1953 16x16 «»
+↕ div.s-ai-icon__bg @320,1945 32x32 «» ⊂
+↕ div.s-ai-icon__sparkle @331,1956 10x10 «» ⊂
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «» ico=hgi.hgi-stroke.hgi-document-validation
+↕ div @61,1948 15x26 «» ⊂
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+↕ a.bundle_component.flex.flex-col.relative @191,1999 147x113 «منتجات على ذوقك» →/themes/editor/component/bundle_component/c4e8a2f1-7d3b-4f9a-b6e2-8c1d
+↕ div.flex.justify-between.items-center.p-2.5 @18,2140 336x45 «بداية» ico=hgi.hgi-stroke.hgi-document-validation
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «» ico=hgi.hgi-stroke.hgi-document-validation
+↕ div @61,2149 15x26 «» ⊂
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+↕ a.bundle_component.flex.flex-col.relative @191,2200 147x93 «بنر إعلاني متحرك» →/themes/editor/component/bundle_component/186b3f4f-29cf-4d3c-abca-cef7
+↕ a.bundle_component.flex.flex-col.relative @33,2200 147x93 «عداد تنازلي» →/themes/editor/component/bundle_component/ede11a2a-5863-4766-810c-122b
+↕ a.bundle_component.flex.flex-col.relative @191,2305 147x114 «رأس الصفحة» →/themes/editor/component/bundle_component/ede17a2a-5863-4766-810c-122b
+↕ a.bundle_component.flex.flex-col.relative @33,2305 147x114 «مقدمة الصفحة» →/themes/editor/component/bundle_component/186b3f4f-25cf-4d3c-abca-cef7
+↕ a.bundle_component.flex.flex-col.relative @191,2430 147x62 «إحصائيات» →/themes/editor/component/bundle_component/9a758d20-2ce4-4782-91fe-c044
+↕ a.bundle_component.flex.flex-col.relative @33,2430 147x62 «مميزات المنتج» →/themes/editor/component/bundle_component/2b1b130b-5b31-422a-9418-e0fd
+↕ a.bundle_component.flex.flex-col.relative @191,2503 147x76 «فوائد المنتج» →/themes/editor/component/bundle_component/9a758d20-2ce4-4782-91fe-c044
+↕ a.bundle_component.flex.flex-col.relative @33,2503 147x76 «محتوى نصي» →/themes/editor/component/bundle_component/25f6cf26-a53f-4954-9b32-719b
+↕ a.bundle_component.flex.flex-col.relative @191,2591 147x107 «معرض صور» →/themes/editor/component/bundle_component/9a758d20-2ce4-4782-91fe-c042
+↕ a.bundle_component.flex.flex-col.relative @33,2591 147x107 «اراء العملاء محسن» →/themes/editor/component/bundle_component/9a755d21-2ce4-4182-91fe-c044
+↕ a.bundle_component.flex.flex-col.relative @191,2709 147x113 «مقارنة» →/themes/editor/component/bundle_component/9a758d21-2ce4-4182-91fe-c044
+↕ a.bundle_component.flex.flex-col.relative @33,2709 147x113 «شهادات» →/themes/editor/component/bundle_component/2b1b130b-5b37-422a-9613-e0fd
+↕ a.bundle_component.flex.flex-col.relative @191,2833 147x75 «الأسئلة الشائعة» →/themes/editor/component/bundle_component/2b1b130b-5b37-422a-9418-e0fd
+↕ a.bundle_component.flex.flex-col.relative @33,2833 147x75 «معلومات المتجر» →/themes/editor/component/bundle_component/9a758d21-2ce4-4182-91fe-c044
+↕ div.flex.justify-between.items-center.p-2.5 @18,2936 336x45 «الإبداع والتميز البصري» ico=hgi.hgi-stroke.hgi-document-validation
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «» ico=hgi.hgi-stroke.hgi-document-validation
+↕ div @61,2946 15x26 «» ⊂
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+↕ a.bundle_component.flex.flex-col.relative @191,2997 147x116 «مقاييس الأداء» →/themes/editor/component/bundle_component/e9c9b7f3-9f2d-4a3e-8c9a-5f6d
+↕ a.bundle_component.flex.flex-col.relative @33,2997 147x116 «ألبوم الصور» →/themes/editor/component/bundle_component/0fe30c00-9fd1-449b-a8ac-6f61
+↕ a.bundle_component.flex.flex-col.relative @191,3123 147x116 «المحتوى النصي» →/themes/editor/component/bundle_component/f9e8d7c6-2b3a-4d9e-8f7c-1e2d
+↕ a.bundle_component.flex.flex-col.relative @33,3123 147x116 «المدونة» →/themes/editor/component/bundle_component/6e1f12e7-8dbe-47dd-8bc7-f000
+↕ a.bundle_component.flex.flex-col.relative @191,3250 147x116 «محتوى HTML» →/themes/editor/component/bundle_component/a3b4c5d6-7e8f-4a9b-0c1d-2e3f
+↕ div.flex.justify-between.items-center.p-2.5 @18,3394 336x45 «الجذب والتأثير» ico=hgi.hgi-stroke.hgi-document-validation
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «» ico=hgi.hgi-stroke.hgi-document-validation
+↕ div @61,3403 15x26 «» ⊂
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+↕ a.bundle_component.flex.flex-col.relative @191,3454 147x116 «فيديو يوتيوب» →/themes/editor/component/bundle_component/25a717d1-e79c-42e0-9a36-59c6
+↕ a.bundle_component.flex.flex-col.relative @33,3454 147x116 «مقارنة المنتجات» →/themes/editor/component/bundle_component/e29b91f5-33cb-407a-a196-12e6
+↕ a.bundle_component.flex.flex-col.relative @191,3581 147x116 «قائمة المزايا» →/themes/editor/component/bundle_component/e02147c8-81ae-400f-9355-0fe1
+↕ a.bundle_component.flex.flex-col.relative @33,3581 147x116 «خدماتنا» →/themes/editor/component/bundle_component/44ef10a2-a719-4097-a078-2f7c
+↕ div.flex.justify-between.items-center.p-2.5 @18,3724 336x45 «الثقة والاحترافية» ico=hgi.hgi-stroke.hgi-document-validation
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «» ico=hgi.hgi-stroke.hgi-document-validation
+↕ div @61,3734 15x26 «» ⊂
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+↕ a.bundle_component.flex.flex-col.relative @191,3785 147x116 «خصائص المتجر» →/themes/editor/component/bundle_component/5c97e5bc-e867-4390-9f68-508b
+↕ a.bundle_component.flex.flex-col.relative @33,3785 147x116 «معلومات التواصل» →/themes/editor/component/bundle_component/8dc34fbd-5cbb-4cca-b410-5526
+↕ a.bundle_component.flex.flex-col.relative @191,3911 147x135 «موقعك على خرائط قوقل» →/themes/editor/component/bundle_component/2594e8df-7cab-4a9f-8ee3-d640
+↕ a.bundle_component.flex.flex-col.relative @33,3911 147x135 «أسئلة على البال؟» →/themes/editor/component/bundle_component/45a8b888-b59c-4e24-bfd6-e833
+↕ a.bundle_component.flex.flex-col.relative @191,4057 147x116 «انطباعات العملاء» →/themes/editor/component/bundle_component/23814343-bb38-4cdd-a552-b7eb
+↕ div.flex.justify-between.items-center.p-2.5 @18,4201 336x45 «فرص المبيعات» ico=hgi.hgi-stroke.hgi-document-validation
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «» ico=hgi.hgi-stroke.hgi-document-validation
+↕ div @61,4210 15x26 «» ⊂
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+↕ a.bundle_component.flex.flex-col.relative @191,4261 147x113 «إعادة الطلب» →/themes/editor/component/bundle_component/5b071550-356c-485c-bcd7-c997
+↕ a.bundle_component.flex.flex-col.relative @33,4261 147x113 «منتجات الأمنيات» →/themes/editor/component/bundle_component/bfccb42b-ee04-4c1b-9e7a-6ba9
+↕ a.bundle_component.flex.flex-col.relative @191,4385 147x113 «المنتجات الأكثر بحثاً» →/themes/editor/component/bundle_component/21e4984a-d952-468c-bdb0-5811
+∅ div#navigation-rail @0,0 0x0 «»
+∅ div#chat @0,0 0x0 «»
+∅ aside#sidebar @369,0 0x633 «»
+👁 footer#bottom-bar-container @0,579 369x53 «» ico=hgi-stroke.hgi-note.editor-tab-bar__icon
+👁 a.editor-tab-bar__item.is-active @295,580 74x53 «» aria=«صفحات المتجر» →/themes/editor/homepage?version_id=726529779 ico=hgi-stroke.hgi-note.editor-tab-bar__icon
+👁 a.editor-tab-bar__item @222,580 74x53 «» aria=«هوية وبيانات المتجر» →/themes/editor/main-info?version_id=726529779 ico=hgi-stroke.hgi-rounded.hgi-paint-board
+👁 a.editor-tab-bar__item @148,580 74x53 «» aria=«خيارات التصميم» →/themes/editor/theme-options?version_id=726529779 ico=hgi-stroke.hgi-rounded.hgi-settings-01
+👁 a.editor-tab-bar__item @74,580 74x53 «» aria=«تخصيص متقدم» →/themes/editor/customization?version_id=726529779 ico=hgi-stroke.hgi-rounded.hgi-source-code
+👁 a.editor-tab-bar__item @0,580 74x53 «» aria=«خدمات إضافية» →/themes/editor/extra-services?version_id=726529779 ico=hgi-stroke.hgi-rounded.hgi-dashboard-square-add
+∅ div#fab-container @0,0 0x0 «»
+∅ div#root @0,0 0x0 «»
+👁 iframe#intercom-frame @0,0 1x1 «» aria=«Intercom»
+∅ div#intercom-tooltips-container.intercom-namespace @0,633 369x0 «»
+∅ div#intercom-css-container @0,633 369x0 «»
+∅ div#intercom-container.intercom-namespace @0,633 369x0 «»
+∅ div#intercom-modal-container @0,633 369x0 «»
+
+===== تكرارات =====
+div.p-2\.5.flex ×49 — 161x57 — «صور متحركة (محسنة)»
+p.text-sm.font-medium ×49 — 123x39 — «صور متحركة (محسنة)»
+a.bundle_component.flex ×33 — 147x119 — «Placeholder»
+div.flex.items-center ×10 — 272x38 — «ثيم رائد Twig منشور»
+span.flex.items-center ×10 — 136x26 — «رأس الصفحة»
+a.transition.rounded-xl ×8 — 317x44 — «إعدادات رأس الصفحة»
+span.inline-block.font-medium ×8 — 132x23 — «إعدادات رأس الصفحة»
+div.flex.justify-between ×8 — 337x38 — «إضافة عنصر جديد شراء عناصر»
+div.bundle-item-section.border ×7 — 337x193 — «حزمة عناصر الذكاء الاصطناعي (1) Placeholder»
+div.grid.transition-\[grid-template-rows\] ×7 — 336x149 — «Placeholder»
+div.overflow-hidden ×7 — 336x149 — «Placeholder»
+div.p-4 ×7 — 336x149 — «Placeholder»
+div.grid.grid-cols-2 ×7 — 306x119 — «Placeholder»
+a.custom_component.flex ×6 — 163x212 — «صور متحركة (محسنة)»
+div ×4 — 297x23 — «حُفظت التغييرات بنجاح.»
+span ×4 — 80x23 — «رأس الصفحة»
+header.flex.items-center ×3 — 369x56 — «رأس الصفحة»
+div.ReactCollapse--content ×3 — 369x104 — «إعدادات رأس الصفحة الشريط الإعلاني»
