@@ -1,0 +1,5 @@
+#استكشاف: themes/editor/page-options/header?version_id=726529779
+#انتظر: 12
+#شكل: div[role="dialog"]
+#كود: div[role="dialog"]|0
+#حد: 300
