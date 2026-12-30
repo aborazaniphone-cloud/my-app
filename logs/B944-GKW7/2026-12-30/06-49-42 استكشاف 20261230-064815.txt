@@ -1,0 +1,33 @@
+🔭 استكشاف «themes/editor/component/fixed_products?version_id=726529779» — أمر 20261230-064815 — نسخة 17.89 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/themes/editor/component/fixed_products?version_id=726529779
+العنوان: تخصيص الثيم — عناصر: 663 — نص: 48 حرف — ارتفاع: 632 — شاشة: 369x632
+أول الصفحة: ثيم رائد Twig منشور أنت الآن تخصِّص منتجات ثابتة
+
+===== 1) wait: 12 =====
+انتظرت
+
+===== 2) write: s-input#title|0 => منتجاتنا =====
+✏️ غيّرت input#title.input.text-start
+--- قبل ---
+أحدث المنتجات
+--- بعد ---
+منتجاتنا
+
+===== 3) write: select#limit|0 => 8 =====
+✏️ غيّرت select#limit.hidden
+--- قبل ---
+4
+--- بعد ---
+8
+
+===== 4) click: s-button#form-home-item-form-submit-button|0 =====
+ضغطت: ↕ s-button#form-home-item-form-submit-button.s-btn.s-btn--default.default.md @15,1103 337x38 «»
+بعدها — URL نفسه
+ظهر 1 عنصر جديد في 1 صندوق
+--- صندوق جديد 1: ↕ small.text-danger @32,924 305x18 «»
+<small class="text-danger ">
+ "اختر قيمة واحدة على الأقل"
+
+===== 5) wait: 5 =====
+انتظرت
