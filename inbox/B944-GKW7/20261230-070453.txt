@@ -1,0 +1,4 @@
+#استكشاف: themes/editor/customization/css?version_id=726529779
+#انتظر: 10
+#نص: div[role="dialog"]|0
+#كود: div[role="dialog"]|0 12000
