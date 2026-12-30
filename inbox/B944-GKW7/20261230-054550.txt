@@ -1,0 +1,5 @@
+#استكشاف: themes/editor/277388345?version_id=726529779
+#انتظر: 12
+#اضغط: s-button[id^="more-info-dropdown"]|0
+#انتظر: 3
+#حد: 350
