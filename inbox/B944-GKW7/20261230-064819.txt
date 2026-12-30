@@ -1,0 +1,5 @@
+#استكشاف: themes/editor/homepage?version_id=726529779
+#انتظر: 12
+#كود: a.grow|3 500
+#كم: a.grow
+#نص: div[role="dialog"]|0
