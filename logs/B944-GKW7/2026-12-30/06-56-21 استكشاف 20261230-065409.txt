@@ -1,0 +1,67 @@
+🔭 استكشاف «marketing» — أمر 20261230-065409 — نسخة 17.89 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/marketing
+العنوان: سلة | لوحة تحكم التاجر — عناصر: 206 — نص: 62 حرف — ارتفاع: 634 — شاشة: 369x634
+أول الصفحة: التسويق 404 العودة للرئيسية الرئيسية الطلبات المنتجات التقارير
+
+===== 1) wait: 9 =====
+انتظرت
+
+===== 2) cap: 200 =====
+الحد 200
+
+===== شكل الصفحة =====
+👁 div#main @0,0 369x634 «التسويق 404 العودة للرئيسية الرئيسية الطلبات المنتجات التقارير» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+∅ div#header @0,0 0x0 «التسويق» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 header#header-container.header__main @0,0 369x60 «التسويق» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 div.cursor-pointer @248,15 106x30 «التسويق» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 h2.flex.items-center.justify-center.gap-2 @248,15 106x30 «التسويق» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 div#app @0,60 369x574 «404 العودة للرئيسية» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ div#page-header-slot @0,60 369x0 «»
+∅ s-tooltip#tooltip.s-tooltip.s-tooltip--feature.rtl.hydrated @0,0 0x0 «»
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+∅ s-modal.h-full.s-modal.s-modal--default.closable{dialog} @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ div @0,0 0x0 «» ⊂
+∅ s-modal-head.hydrated @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ s-button.s-btn.s-btn--transparent.default.sm @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @0,0 0x0 «» ⊂
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ i.leading-none.hgi-stroke.hgi-cancel-01 @0,0 0x0 «» ⊂
+∅ s-modal-body.hydrated @0,0 0x0 «»
+👁 s-panel.s-panel.rtl.hydrated @15,60 339x396 «404 العودة للرئيسية»
+👁 s-panel-body.flex.items-center.justify-center.hydrated @15,60 339x396 «404 العودة للرئيسية»
+👁 s-placeholder.s-placeholder.lg.hydrated @95,137 180x243 «404 العودة للرئيسية»
+👁 h2.s-placeholder__label @113,272 144x26 «حدث خطأ غير متوقع» ⊂
+👁 h1.text-9xl.leading-[1].font-extrabold.text-gray-300 @95,137 180x120 «404»
+👁 s-button.s-btn.s-btn--default.default.md @123,342 123x38 «العودة للرئيسية»
+👁 button.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} @123,342 123x38 «» ⊂
+∅ div#navigation-rail @0,0 0x0 «»
+∅ div#chat @0,0 0x0 «»
+∅ aside#sidebar @369,0 0x634 «»
+👁 footer#bottom-bar-container @0,537 369x98 «الرئيسية الطلبات المنتجات التقارير» ico=leading-none.hgi-menu-11.hgi-stroke
+👁 s-click-outside.hydrated @15,552 339x68 «الرئيسية الطلبات المنتجات التقارير» ico=leading-none.hgi-menu-11.hgi-stroke
+👁 nav#nav-tabs.nav.nav--tabs.!static @15,552 339x68 «الرئيسية الطلبات المنتجات التقارير» ico=leading-none.hgi-menu-11.hgi-stroke
+👁 s-button.flex.h-full.w-full.items-center @303,560 51x51 «» ico=leading-none.hgi-menu-11.hgi-stroke
+👁 button.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)].!p-0[button]{button} @303,560 51x51 «» ⊂
+👁 s-icon.font-normal.text-dark.hydrated @317,574 23x23 «»
+👁 i.leading-none.hgi-menu-11.hgi-stroke @317,574 23x23 «» ⊂
+👁 a.w-full.h-full.flex.flex-col @242,557 52x58 «الرئيسية» →/ ico=sicon-light.sicon-light-salla.text-xl
+👁 a.w-full.h-full.flex.flex-col @186,557 52x58 «الطلبات» →/orders ico=hgi-stroke.hgi-delivery-box-02.text-xl
+👁 a.w-full.h-full.flex.flex-col @131,557 52x58 «المنتجات» →/products ico=hgi-stroke.hgi-shirt-01.text-xl
+👁 a.w-full.h-full.flex.flex-col @76,557 52x58 «التقارير» →/reports/performance ico=hgi-stroke.hgi-pie-chart.text-xl
+👁 button[button] @15,559 53x53 «» aria=«اسأل أو اطلب من مشمر»
+👁 s-ai-icon.s-ai-icon--solid.hydrated @19,563 45x45 «»
+👁 div.s-ai-icon__bg @-4,541 90x90 «» ⊂
+👁 div.s-ai-icon__sparkle @28,572 27x27 «» ⊂
+∅ div#fab-container @0,0 0x0 «»
+∅ div#root @0,0 0x0 «»
+👁 iframe#intercom-frame @0,0 1x1 «» aria=«Intercom»
+∅ div#intercom-tooltips-container.intercom-namespace @0,634 369x0 «»
+∅ div#intercom-css-container @0,634 369x0 «»
+∅ div#intercom-container.intercom-namespace @0,634 369x0 «»
+∅ div#intercom-modal-container @0,634 369x0 «»
+
+===== تكرارات =====
+li ×4 — 52x58 — «الرئيسية»
+a.w-full.h-full ×4 — 52x58 — «الرئيسية»
