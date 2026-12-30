@@ -1,0 +1,17 @@
+🔭 استكشاف «themes/editor/advertisements?version_id=726529779» — أمر 20261230-070023 — نسخة 17.89 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/themes/editor/advertisements?version_id=726529779
+العنوان: تخصيص الثيم — عناصر: 429 — نص: 84 حرف — ارتفاع: 634 — شاشة: 369x634
+أول الصفحة: ثيم رائد Twig منشور أنت الآن تخصِّص الشريط الإعلاني إنشاء إعلان جديد التوصيل المجاني
+
+===== 1) wait: 12 =====
+انتظرت
+
+===== 2) html: s-toggle|0 700 =====
+المطابق: 1
+<s-toggle id="ad-status-1890882780" name="ad-status-1890882780" disabled="false" class="inline-flex justify-center items-center h-full mx-2 s-toggle end sm rtl active hydrated" checked*>
+ #shadow
+  <label>
+   <input type="checkbox" aria-role="switch" id="ad-status-1890882780" name="ad-status-1890882780" value*="on" checked* ∅>
+   <div class="s-toggle__slide">
+    <span>
