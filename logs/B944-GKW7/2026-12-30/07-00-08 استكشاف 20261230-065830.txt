@@ -1,0 +1,47 @@
+🔭 استكشاف «themes/editor/advertisements/1890882780» — أمر 20261230-065830 — نسخة 17.89 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/themes/editor/advertisements/1890882780
+العنوان: تخصيص الثيم — عناصر: 787 — نص: 277 حرف — ارتفاع: 632 — شاشة: 369x632
+أول الصفحة: ثيم رائد Twig منشور أنت الآن تخصِّص التوصيل المجاني معاينة العنصر عنوان الإعلان * نص الإعلان * أيقونة الإعلان رابط الإعلان * الرابط الخارجي تاريخ انتهاء الإعلان * صفحات عرض الإعلان * قنوات العرض * اختر نسخة الثيم يمكنك اختيار نسخة أو أكثر لون النص * لون الخلفية * حفظ التغييرات
+
+===== 1) wait: 13 =====
+انتظرت
+
+===== 2) text: s-textarea#description|0 =====
+
+
+===== 3) text: form-builder|0 =====
+عنوان الإعلان
+*
+نص الإعلان
+*
+أيقونة الإعلان
+رابط الإعلان
+*
+الرابط الخارجي
+تاريخ انتهاء الإعلان
+*
+صفحات عرض الإعلان
+*
+قنوات العرض
+*
+اختر نسخة الثيم
+يمكنك اختيار نسخة أو أكثر
+لون النص
+*
+لون الخلفية
+*
+حفظ التغييرات
+  ⌨ input#title.input.text-start = «التوصيل المجاني»
+  ⌨ textarea#description.input = «مرحبًا بكم في كسرة عودة، نتشرف بخدمتكم. للتواصل واتساب اضغط هنا»
+  ⌨ select#type.name.hidden = «external_link»
+  ⌨ input#type.link.input.text-undefined = «https://api.whatsapp.com/send/?phone=966599776340&amp;amp;amp;amp;amp;amp;amp;am»
+  ⌨ input#expire_date.input.flatpickr-input = «28-07-2027»
+  ⌨ input.input.form-control.input = «يوليو 28, 2027»
+  ⌨ select.flatpickr-monthDropdown-months = «6»
+  ⌨ input.numInput.cur-year = «2027»
+  ⌨ select#pages.hidden = «all»
+  ⌨ select#applied_in.hidden = «all»
+  ⌨ select#versions.hidden = «all»
+  ⌨ input#field_style.font_color.input = «#ffffff»
+  ⌨ input#field_style.background_color.input = «#22532c»
