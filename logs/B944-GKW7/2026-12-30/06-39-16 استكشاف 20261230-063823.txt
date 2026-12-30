@@ -1,0 +1,121 @@
+🔭 استكشاف «themes/editor/homepage?version_id=726529779» — أمر 20261230-063823 — نسخة 17.89 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/themes/editor/homepage?version_id=726529779
+العنوان: تخصيص الثيم — عناصر: 1206 — نص: 1175 حرف — ارتفاع: 634 — شاشة: 369x634
+أول الصفحة: ثيم رائد Twig منشور الصفحة الرئيسية رأس الصفحة إعدادات رأس الصفحة الشريط الإعلاني عناصر الصفحة منتجات مميزة آراء العملاء مميزات المتجر منتجات على ذوقك إضافة عنصر جديد حفظ التغييرات تذييل الصفحة إعدادات تذييل الصفحة قنوات خدمة العملاء شهادة منصة الأعمال حسابات التواصل الاجتماعي تطبيق المتجر بانر تطبيق المتجر إضافة عنصر جديد شراء عناصر ميز متجرك إنشاء عنصر بالذكاء الإصطناعي صور متحركة (محسنة) روابط سريعة منتجات متحركة مع خلفية صور مربعة (محسنة) الماركات التجارية آراء عملاء مخصصة منتجات مميزة بانر عريض صور متحركة آراء العملاء مميزات المتجر فيديو يوتيوب قائمة عناصر منتجات ثابتة منتجات متحركة خلفية المتجر حزمة عناصر الذكاء الاصطناعي (1) Placeholder مقترحة لك من مشمر منتجات على ذوقك بداية بنر إعلا
+
+===== 1) wait: 11 =====
+انتظرت
+
+===== 2) html: a.grow|0 600 =====
+المطابق: 4
+<a class="grow min-w-0" href="/themes/editor/component/edit/126805731?version_id=726529779">
+ <span class="font-medium truncate block" title="منتجات مميزة">
+  "منتجات مميزة"
+
+===== 3) html: a.grow|1 600 =====
+المطابق: 4
+<a class="grow min-w-0" href="/themes/editor/component/edit/590357741?version_id=726529779">
+ <span class="font-medium truncate block" title="آراء العملاء">
+  "آراء العملاء"
+
+===== 4) html: a.grow|2 600 =====
+المطابق: 4
+<a class="grow min-w-0" href="/themes/editor/component/edit/1149947882?version_id=726529779">
+ <span class="font-medium truncate block" title="مميزات المتجر">
+  "مميزات المتجر"
+
+===== 5) html: a.grow|3 600 =====
+المطابق: 4
+<a class="grow min-w-0" href="/themes/editor/component/bundle_component/c4e8a2f1-7d3b-4f9a-b6e2-8c1d">
+ <span class="font-medium truncate block" title="منتجات على ذوقك">
+  "منتجات على ذوقك"
+
+===== 6) click: a.grow|0 =====
+ضغطت: 👁 a.grow.min-w-0 @113,301 167x23 «منتجات مميزة» →/themes/editor/component/edit/126805731?version_id=726529779
+بعدها — URL https://s.salla.sa/themes/editor/component/edit/126805731?version_id=726529779
+ظهر 274 عنصر جديد في 1 صندوق
+--- صندوق جديد 1: 👁 div.fade-enter-done @0,125 369x456 «أنت الآن تخصِّص منتجات مميزة - مجموعة منتجات فقط طريقة العرض * تبويبات» ico=hgi-stroke.hgi-arrow-left-02.-scale-x-100
+<div class="fade-enter-done">
+ <div class="bg-white-100 sticky top-0 z-10">
+  <div class="flex items-center border-b border-gray-300 px-4">
+   <a class="transition back-link flex shrink-0 rounded-full w-10 h-10 items-center justify-center border-r-transparent z-40 top-0 bg" href="/themes/editor/homepage?version_id=726529779">
+    <i class="hgi-stroke hgi-arrow-left-02 -scale-x-100 text-2xl">
+   <div class="flex flex-col flex-1 px-4 py-4 min-h-[60px]">
+    <span class="opacity-60 text-xs mb-1">
+     "أنت الآن تخصِّص"
+    <span class="flex gap-2 items-baseline -translate-y-0.5 font-bold">
+     <span title="منتجات مميزة" class="max-w-[180px] overflow-hidden inline-block whitespace-nowrap text-ellipsis">
+      "منتجات مميزة"
+     <small title="مجموعة منتجات فقط" class="opacity-60 max-w-[100px] overflow-hidden inline-block whitespace-nowrap text-ellipsis font-normal">
+      "- مجموعة منتجات فقط"
+ <div class="form-builder-outer-wrapper flex-grow relative h-full ">
+  <div class="w-full h-full">
+   <form-builder id="home-item-form">
+    <div class="salla-form-builder-horizontal salla-form-builder-home-item-form flex flex-col gap-4 w-full p-0.5">
+     <div class="form--root-wrapper relative">
+      <div class="transition-opacity duration-300 visible opacity-100">
+       <div class="flex flex-col gap-4 w-full">
+        <form class="form--elements-wrapper w-full ">
+         <s-panel class="s-panel rtl hydrated">
+          #shadow
+           <slot ∅>
+          <s-panel-body class="flex flex-col gap-4 w-full hydrated">
+           #shadow
+            <slot ∅>
+           <div class="form--static-description text-start">
+            <p class="block my-1 text-gray-500">
+             <img src="https://cdn.salla.network/images/themes/legacy-blocks/products_without">
+           <div class="field-wrapper text-start form--items-dropdown-list flex flex-col gap-2">
+            <label class="field-wrapper__label " for="show_method">
+             <div class="w-full flex flex-col gap-2">
+              <div class="flex gap-2 items-center">
+               <s-icon class="hydrated">
+                #shadow
+                 <i class="leading-none sicon-settings">
+               <div class="flex">
+                "طريقة العرض"
+                <span class="text-red-400 mr-0.5">
+                 "*"
+            <div class="items-center w-full min-w-0">
+             <s-select name="show_method" id="show_method" placeholder="يرجى الاختيار من الخيارات" class="w-full rtl hydrated">
+              #shadow
+               <div class>
+                <select id="show_method" name="show_method" class="hidden" aria-label="select dropdown" value*="products_without_special_product" ∅>
+                 <option id="0" value="special_offer_with_products" ∅>
+                  "عرض خاص + منتجات"
+                 <option id="1" value="products_without_special_product" ∅>
+                  "منتجات بدون منتج مميز"
+                 <option id="2" value="products_with_special_product" ∅>
+                  "منتج مميز + منتجات"
+…✂ (ارفع الحد)
+
+===== 7) wait: 9 =====
+انتظرت
+
+===== 8) text: form-builder|0 =====
+طريقة العرض
+*
+تبويبات المنتجات
+يمكن إضافة عدة منتجات على شكل مجموعات (تبويبات)، ويمكن للزائر التنقل بينها عن طريق النقر على اسماء التبويبات
+تبويب #1
+عنوان التبويب
+*
+AR
+مجموعة منتجات من:
+*
+إضافة
+إعدادات متقدمة
+ظهور العنصر حسب المتصفح
+اختر أين يظهر هذا العنصر حسب تجربة التصفُّح.
+ظهور العنصر حسب اللغة
+اختر اللغات التي يظهر فيها هذا العنصر، اتركه فارغاً لإظهاره في جميع اللغات.
+اختر نسخة الثيم
+يمكنك اختيار نسخة أو أكثر
+حفظ التغييرات
+  ⌨ select#show_method.hidden = «products_without_special_product»
+  ⌨ input#is_slider = «false»
+  ⌨ input#items.name.input.text-start = «أحدث المنتجات»
+  ⌨ select#items.type.hidden = «latest_products»
+  ⌨ select#channel_visibility.hidden = «mobile»
+  ⌨ select#languages.hidden = «en»
