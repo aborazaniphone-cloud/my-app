@@ -1,0 +1,115 @@
+🔭 استكشاف «themes/editor/customization/css?version_id=726529779» — أمر 20261230-070453 — نسخة 17.89 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/themes/editor/customization/css?version_id=726529779
+العنوان: تخصيص الثيم — عناصر: 428 — نص: 266 حرف — ارتفاع: 634 — شاشة: 369x634
+أول الصفحة: ثيم رائد Twig منشور أنت الآن تخصِّص تصميم متجرك باستخدام CSS استخدم محرر CSS لتعديل تنسيقات المتجر الافتراضية وتخصيص التصميم حسب هوية متجرك. 1 2 /* Add custom CSS styles below */ تحتاج خدمة؟ اكتشف خدمات تصميم احترافية تناسب احتياج متجرك. استعرض الخدمات حفظ التغييرات
+
+===== 1) wait: 10 =====
+انتظرت
+
+===== 2) text: div[role="dialog"]|0 =====
+أنت الآن تخصِّص
+تصميم متجرك باستخدام CSS
+استخدم محرر CSS لتعديل تنسيقات المتجر الافتراضية وتخصيص التصميم حسب هوية متجرك.
+1
+2
+/* Add custom CSS styles below */ 
+تحتاج خدمة؟
+اكتشف خدمات تصميم احترافية تناسب احتياج متجرك.
+استعرض الخدمات
+حفظ التغييرات
+
+===== 3) html: div[role="dialog"]|0 12000 =====
+المطابق: 1
+<div role="dialog" id="radix-:r8:" data-state="open" data-vaul-drawer-direction="bottom" data-vaul-drawer data-vaul-delayed-snap-points="true" data-vaul-snap-points="true" data-vaul-custom-container="false" data-vaul-animate="true" class="drawer fixed editor-sheet editor-sheet--with-bottom-bar drawer--allow-background-interaction drawer--sheet bottom-0 end-" aria-labelledby="radix-:r7:" aria-describedby="radix-:r9:">
+ <div class="w-full h-8">
+  <div data-vaul-drawer-visible="true" data-vaul-handle aria-hidden="true">
+   <span data-vaul-handle-hitarea aria-hidden="true">
+ <h2 id="radix-:r7:" ∅>
+ <p id="radix-:r9:" ∅>
+ <main class="drawer__slot scrollable scrollable--y editor-sheet__slot ">
+  <div class="main-sidebar__inner w-full h-full ltr:md:border-r rtl:md:border-l border-gray-300 bg-white-100 custom-scrollbar">
+   <button type="button" class="close-sidebar-btn bg-red-50 hover:bg-red-100 transition-all duration-300 md:!hidden mobile:!hidden text-2xm absolute rtl" ∅>
+    <span class="sr-only" ∅>
+     "إغلاق الشريط الجانبي"
+    <i class="hgi-stroke hgi-cancel-01 text-red-400 text-[18px]" aria-hidden="true" ∅>
+   <div class="main-sidebar bg-white-100 h-full flex menu-wrap rtl:pr-[54px] ltr:pl-[54px]">
+    <div class="relative">
+     <div class="bg-white-100 sticky top-0 z-10">
+      <div class="flex items-center border-b border-gray-300">
+       <a class="transition back-link flex shrink-0 rounded-full w-10 h-10 items-center justify-center rtl:mr-4 ltr:ml-4 border-r-transpa" href="/themes/editor/customization?version_id=726529779">
+        <i class="hgi-stroke hgi-arrow-left-02 -scale-x-100 text-2xl">
+       <div class="flex flex-col flex-1 px-3 py-4 min-h-[60px]">
+        <span class="opacity-60 text-xs mb-1">
+         "أنت الآن تخصِّص"
+        <span class="flex items-center -translate-y-0.5 font-bold">
+         "تصميم متجرك باستخدام CSS"
+        <ic-anchor-point class="intercom-namespace" ∅>
+         <div id="tooltip-anchor-142125" role="button" tabindex="0" aria-expanded="false" aria-label="مرساة التلميح" class="e63435j3 intercom-with-namespace-1dy2m99 e63435j5">
+          <svg/>
+       <div class>
+        <button class="text-slate-400 hover:text-primary w-12 h-[72px] ml-12 md:ml-0 text-center">
+         <span class="hgi-stroke hgi-information-circle text-2xm">
+      <div class="transition-all duration-300 overflow-hidden max-h-0 opacity-0" ∅>
+       <div class="bg-white-100 border-b border-gray-300 py-4 px-6 text-sm text-dark-600 dark:text-white/50 leading-6">
+        <div>
+         "استخدم"
+         <b>
+          "محرر CSS"
+         "لتعديل تنسيقات المتجر الافتراضية وتخصيص التصميم حسب هوية متجرك."
+     <div class="custom-sytle relative flex flex-col flex-grow ">
+      <div class="center flex flex-col flex-grow">
+       <div class="cm-theme-light flex-grow">
+        <div class="cm-editor ͼ1 ͼ2 ͼ4 ͼ1b ͼ15">
+         <div class="cm-announced" aria-live="polite" ∅>
+         <div tabindex="-1" class="cm-scroller">
+          <div class="cm-gutters cm-gutters-before" aria-hidden="true">
+           <div class="cm-gutter cm-lineNumbers">
+            <div class="cm-gutterElement" ∅>
+             "9"
+            <div class="cm-gutterElement cm-activeLineGutter">
+             "1"
+            <div class="cm-gutterElement">
+             "2"
+           <div class="cm-gutter cm-foldGutter">
+            <div class="cm-gutterElement" ∅>
+             <span title="Unfold line">
+              "›"
+            <div class="cm-gutterElement cm-activeLineGutter">
+          <div contenteditable="true" class="cm-content" role="textbox" aria-multiline="true" data-language="css" aria-autocomplete="list">
+           <div class="cm-activeLine cm-line">
+            <span class="ͼm">
+             "/* Add custom CSS styles below */"
+           <div class="cm-line">
+            <br ∅>
+          <div class="cm-layer cm-layer-above cm-cursorLayer" aria-hidden="true" ∅>
+           <div class="cm-cursor cm-cursor-primary" ∅>
+          <div class="cm-layer cm-selectionLayer" aria-hidden="true" ∅>
+      <s-alert-box class="s-alert-box s-alert-box--default flat rtl hydrated">
+       #shadow
+        <div class="s-alert-box__wrapper items-start">
+         <slot name="icon" ∅>
+         <div class="inner">
+          <div ∅>
+           <slot name="title" ∅>
+           <slot name="desc" ∅>
+          <slot name="action" ∅>
+       <i slot="icon" class="hgi-stroke hgi-brush text-xl">
+       <h4 slot="title">
+        "تحتاج خدمة؟"
+       <article slot="desc">
+        <p>
+         "اكتشف خدمات تصميم احترافية تناسب احتياج متجرك."
+       <div slot="action">
+        <s-alert-box-action href="https://s.salla.sa/experts/services?category=243601858" class="alert-primary-action hydrated">
+         #shadow
+          <a href="https://s.salla.sa/experts/services?category=243601858" class="s-alert-box-action s-alert-box-action--default rtl btn">
+           <slot ∅>
+         "استعرض الخدمات"
+      <div class="fixed-bottom-container">
+       <s-button type="button" class="s-btn s-btn--default default lg !w-full rtl hydrated disabled" disabled="true">
+        #shadow
+         <button class="s-btn__wrapper !w-full !h-[calc(var(--lg-height)-0.65rem)]" role="button" type="button" disabled>
+          <span class="s-btn__label text-center">
+           <slot ∅>
+        "حفظ التغييرات"
