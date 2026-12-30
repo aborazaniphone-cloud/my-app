@@ -1,0 +1,4 @@
+#استكشاف: themes/editor/customization/js?version_id=726529779
+#انتظر: 14
+#نص: div[role="dialog"]
+#حد: 300
