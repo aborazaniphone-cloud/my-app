@@ -1,0 +1,177 @@
+🔭 استكشاف «settings» — أمر 20261230-052014 — نسخة 17.88 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/settings
+العنوان: سلة | لوحة تحكم التاجر — عناصر: 488 — نص: 350 حرف — ارتفاع: 650 — شاشة: 369x650
+أول الصفحة: الإعدادات الحساب الملف الشخصي عام باقة المتجر إدارة المتاجر المتجر الرصيد والفواتير المدفوعات نطاق المتجر صفحة إتمام الطلب الضرائب قنوات البيع المخزون العمليات المنتجات جديد الطلبات الشحن والتوصيل العملاء التسويق محفظة العميل برنامج الولاء جديد نظام الإهداء جديد المدونة التقييمات المزيد الإشعارات التطبيقات المثبتة الرئيسية الطلبات المنتجات التقارير
+
+===== 1) wait: 6 =====
+انتظرت
+
+===== 2) text =====
+⛔ ما لقيته (المطابق: 0)
+
+===== 3) cap: 150 =====
+الحد 150
+
+===== شكل الصفحة =====
+👁 div#main @0,0 369x651 «الإعدادات الحساب الملف الشخصي عام باقة المتجر إدارة المتاجر المتجر الر» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+∅ div#header @0,0 0x0 «» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 header#header-container.header__main @0,0 369x53 «» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 div.cursor-pointer @249,15 105x23 «» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 h2.flex.items-center.justify-center.gap-2 @249,15 105x23 «» ico=hgi-stroke.hgi-arrow-down-01.leading-none
+👁 s-skeleton.w-20.s-skeleton.s-skeleton--inline.hydrated{status} @279,22 75x9 «»
+👁 div.w-full.flex.items-start.justify-start @279,22 75x9 «» ⊂
+👁 s-box-skeleton.w-full.hydrated @302,22 52x9 «» ⊂
+👁 s-box-skeleton.w-[15%].hydrated @279,22 8x9 «» ⊂
+👁 div#app @0,53 369x598 «الإعدادات الحساب الملف الشخصي عام باقة المتجر إدارة المتاجر المتجر الر» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ div#page-header-slot @0,53 369x0 «»
+∅ s-tooltip#tooltip.s-tooltip.s-tooltip--feature.rtl.hydrated @0,0 0x0 «»
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+∅ s-modal.h-full.s-modal.s-modal--default.closable{dialog} @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ div @0,0 0x0 «» ⊂
+∅ s-modal-head.hydrated @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ s-button.s-btn.s-btn--transparent.default.sm @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @0,0 0x0 «» ⊂
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ i.leading-none.hgi-stroke.hgi-cancel-01 @0,0 0x0 «» ⊂
+∅ s-modal-body.hydrated @0,0 0x0 «»
+👁 h2.text-lg.flex-grow.font-semibold.flex @60,68 294x41 «الإعدادات»
+👁 s-button.aspect-1.md:hidden.s-btn.s-btn--white @15,68 38x38 «» ico=leading-none.hgi.hgi-stroke
+👁 button.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)].!p-0[button]{button} @15,68 38x38 «» ⊂
+👁 s-icon.hydrated @26,80 15x15 «»
+👁 i.leading-none.hgi.hgi-stroke.hgi-arrow-expand @26,80 15x15 «» ⊂
+👁 s-input.w-full.md.rtl.hydrated @15,125 339x38 «» ico=leading-none.hgi.hgi-stroke
+👁 input.input.text-start[search] @31,126 285x36 «» ph=«ابحث في الإعدادات» ⊂
+👁 s-icon.hydrated @323,126 15x36 «»
+👁 li._nav_group_title_omkwn_122{presentation} @0,178 369x36 «الحساب»
+👁 h3 @15,193 339x17 «الحساب»
+👁 li#/profile.relative.overflow-visible @0,214 369x48 «الملف الشخصي»
+👁 a @0,214 369x48 «الملف الشخصي» →/profile
+👁 s-list-item.clickable.hydrated{button} @0,214 369x48 «الملف الشخصي»
+∅ slot @0,0 0x0 «» ⊂
+👁 div.item-inner @15,225 302x26 «» ⊂
+∅ slot @0,0 0x0 «» ⊂
+👁 s-avatar.s-avatar.s-avatar--circular.s-avatar--horizontal.rtl @325,225 26x26 «»
+👁 div.relative @325,225 26x26 «» ⊂
+👁 div.s-avatar__thumb.cover{img} @325,225 26x26 «» aria=«Avatar» ⊂
+∅ div.s-avatar__meta.empty:hidden.flex.flex-col @0,0 0x0 «» ⊂
+👁 li#/general.relative.overflow-visible @0,262 369x48 «عام»
+👁 a @0,262 369x48 «عام» →/general
+👁 s-list-item.clickable.hydrated{button} @0,262 369x48 «عام»
+∅ slot @0,0 0x0 «» ⊂
+👁 div.item-inner @15,273 302x26 «» ⊂
+∅ slot @0,0 0x0 «» ⊂
+👁 s-avatar.s-avatar.s-avatar--rounded.s-avatar--horizontal.rtl @325,273 26x26 «»
+👁 div.relative @325,273 26x26 «» ⊂
+👁 div.s-avatar__thumb.cover{img} @325,273 26x26 «» aria=«Avatar» ⊂
+∅ div.s-avatar__meta.empty:hidden.flex.flex-col @0,0 0x0 «» ⊂
+👁 li#/plan.relative.overflow-visible @0,310 369x48 «باقة المتجر» ico=leading-none.hgi.hgi-stroke
+👁 a @0,310 369x48 «باقة المتجر» →/plan ico=leading-none.hgi.hgi-stroke
+👁 s-list-item.clickable.hydrated{button} @0,310 369x48 «باقة المتجر» ico=leading-none.hgi.hgi-stroke
+∅ slot @0,0 0x0 «» ⊂
+👁 div.item-inner @15,322 302x26 «» ⊂
+∅ slot @0,0 0x0 «» ⊂
+👁 s-icon.hydrated @328,325 19x19 «»
+👁 i.leading-none.hgi.hgi-stroke.hgi-star @328,325 19x19 «» ⊂
+👁 li#/stores.relative.overflow-visible @0,359 369x48 «إدارة المتاجر» ico=leading-none.hgi.hgi-stroke
+👁 a @0,359 369x48 «إدارة المتاجر» →/stores ico=leading-none.hgi.hgi-stroke
+👁 s-list-item.clickable.hydrated{button} @0,359 369x48 «إدارة المتاجر» ico=leading-none.hgi.hgi-stroke
+∅ slot @0,0 0x0 «» ⊂
+👁 div.item-inner @15,370 302x26 «» ⊂
+∅ slot @0,0 0x0 «» ⊂
+👁 s-icon.hydrated @328,373 19x19 «»
+👁 i.leading-none.hgi.hgi-stroke.hgi-store-add-01 @328,373 19x19 «» ⊂
+👁 li.border-t.border-t-gray-300.mx-4{separator} @15,407 339x1 «»
+👁 li._nav_group_title_omkwn_122{presentation} @0,408 369x36 «المتجر»
+👁 h3 @15,423 339x17 «المتجر»
+👁 li#/billing.relative.overflow-visible @0,444 369x48 «الرصيد والفواتير» ico=leading-none.hgi.hgi-stroke
+👁 a @0,444 369x48 «الرصيد والفواتير» →/billing ico=leading-none.hgi.hgi-stroke
+👁 s-list-item.clickable.hydrated{button} @0,444 369x48 «الرصيد والفواتير» ico=leading-none.hgi.hgi-stroke
+∅ slot @0,0 0x0 «» ⊂
+👁 div.item-inner @15,455 302x26 «» ⊂
+∅ slot @0,0 0x0 «» ⊂
+👁 s-icon.hydrated @328,458 19x19 «»
+👁 i.leading-none.hgi.hgi-stroke.hgi-wallet-01 @328,458 19x19 «» ⊂
+👁 li#/payments.relative.overflow-visible @0,492 369x48 «المدفوعات» ico=leading-none.hgi.hgi-stroke
+👁 a @0,492 369x48 «المدفوعات» →/payments ico=leading-none.hgi.hgi-stroke
+👁 s-list-item.clickable.hydrated{button} @0,492 369x48 «المدفوعات» ico=leading-none.hgi.hgi-stroke
+∅ slot @0,0 0x0 «» ⊂
+👁 div.item-inner @15,503 302x26 «» ⊂
+∅ slot @0,0 0x0 «» ⊂
+👁 s-icon.hydrated @328,507 19x19 «»
+👁 i.leading-none.hgi.hgi-stroke.hgi-credit-card @328,507 19x19 «» ⊂
+👁 li#/domains.relative.overflow-visible @0,540 369x48 «نطاق المتجر» ico=leading-none.hgi.hgi-stroke
+👁 a @0,540 369x48 «نطاق المتجر» →/domains ico=leading-none.hgi.hgi-stroke
+👁 s-list-item.clickable.hydrated{button} @0,540 369x48 «نطاق المتجر» ico=leading-none.hgi.hgi-stroke
+∅ slot @0,0 0x0 «» ⊂
+👁 div.item-inner @15,551 302x26 «» ⊂
+∅ slot @0,0 0x0 «» ⊂
+👁 s-icon.hydrated @328,555 19x19 «»
+👁 i.leading-none.hgi.hgi-stroke.hgi-link-03 @328,555 19x19 «» ⊂
+👁 li#/checkout.relative.overflow-visible @0,588 369x48 «صفحة إتمام الطلب» ico=leading-none.hgi.hgi-stroke
+👁 a @0,588 369x48 «صفحة إتمام الطلب» →/checkout ico=leading-none.hgi.hgi-stroke
+👁 s-list-item.clickable.hydrated{button} @0,588 369x48 «صفحة إتمام الطلب» ico=leading-none.hgi.hgi-stroke
+∅ slot @0,0 0x0 «» ⊂
+👁 div.item-inner @15,600 302x26 «» ⊂
+∅ slot @0,0 0x0 «» ⊂
+👁 s-icon.hydrated @328,603 19x19 «»
+👁 i.leading-none.hgi.hgi-stroke.hgi-shopping-cart-check-02 @328,603 19x19 «» ⊂
+👁 li#/taxes-and-duties.relative.overflow-visible @0,636 369x48 «الضرائب» ico=leading-none.hgi.hgi-stroke
+👁 a @0,636 369x48 «الضرائب» →/taxes-and-duties ico=leading-none.hgi.hgi-stroke
+👁 s-list-item.clickable.hydrated{button} @0,636 369x48 «الضرائب» ico=leading-none.hgi.hgi-stroke
+∅ slot @0,0 0x0 «» ⊂
+👁 div.item-inner @15,648 302x26 «» ⊂
+∅ slot @0,0 0x0 «» ⊂
+↕ s-icon.hydrated @328,651 19x19 «»
+↕ i.leading-none.hgi.hgi-stroke.hgi-taxes @328,651 19x19 «» ⊂
+↕ li#/channels.relative.overflow-visible @0,685 369x48 «قنوات البيع» ico=leading-none.hgi.hgi-stroke
+↕ a @0,685 369x48 «قنوات البيع» →/channels ico=leading-none.hgi.hgi-stroke
+↕ s-list-item.clickable.hydrated{button} @0,685 369x48 «قنوات البيع» ico=leading-none.hgi.hgi-stroke
+∅ slot @0,0 0x0 «» ⊂
+↕ div.item-inner @15,696 302x26 «» ⊂
+∅ slot @0,0 0x0 «» ⊂
+↕ s-icon.hydrated @328,699 19x19 «»
+↕ i.leading-none.hgi.hgi-stroke.hgi-ellipse-selection @328,699 19x19 «» ⊂
+↕ li#/inventory.relative.overflow-visible @0,733 369x48 «المخزون» ico=leading-none.hgi.hgi-stroke
+↕ a @0,733 369x48 «المخزون» →/inventory ico=leading-none.hgi.hgi-stroke
+↕ s-list-item.clickable.hydrated{button} @0,733 369x48 «المخزون» ico=leading-none.hgi.hgi-stroke
+∅ slot @0,0 0x0 «» ⊂
+↕ div.item-inner @15,744 302x26 «» ⊂
+∅ slot @0,0 0x0 «» ⊂
+↕ s-icon.hydrated @328,748 19x19 «»
+↕ i.leading-none.hgi.hgi-stroke.hgi-store-03 @328,748 19x19 «» ⊂
+↕ li.border-t.border-t-gray-300.mx-4{separator} @15,781 339x1 «»
+↕ li._nav_group_title_omkwn_122{presentation} @0,782 369x36 «العمليات»
+↕ h3 @15,797 339x17 «العمليات»
+↕ li#/products.relative.overflow-visible @0,818 369x48 «المنتجات جديد» ico=leading-none.hgi.hgi-stroke
+↕ a @0,818 369x48 «المنتجات جديد» →/products ico=leading-none.hgi.hgi-stroke
+↕ s-list-item.clickable.hydrated{button} @0,818 369x48 «المنتجات جديد» ico=leading-none.hgi.hgi-stroke
+∅ slot @0,0 0x0 «» ⊂
+↕ div.item-inner @15,829 302x26 «» ⊂
+∅ slot @0,0 0x0 «» ⊂
+↕ s-icon.hydrated @328,833 19x19 «»
+↕ i.leading-none.hgi.hgi-stroke.hgi-shirt-01 @328,833 19x19 «» ⊂
+↕ s-tag.s-tag.s-tag--danger.s-tag--pill.whitespace-nowrap @208,830 51x25 «جديد»
+∅ slot @0,0 0x0 «» ⊂
+↕ li#/orders.relative.overflow-visible @0,866 369x48 «الطلبات» ico=leading-none.hgi.hgi-stroke
+↕ a @0,866 369x48 «الطلبات» →/orders ico=leading-none.hgi.hgi-stroke
+↕ s-list-item.clickable.hydrated{button} @0,866 369x48 «الطلبات» ico=leading-none.hgi.hgi-stroke
+∅ slot @0,0 0x0 «» ⊂
+↕ div.item-inner @15,877 302x26 «» ⊂
+∅ slot @0,0 0x0 «» ⊂
+↕ s-icon.hydrated @328,881 19x19 «»
+↕ i.leading-none.hgi.hgi-stroke.hgi-package @328,881 19x19 «» ⊂
+↕ li#/shipping.relative.overflow-visible @0,914 369x48 «الشحن والتوصيل» ico=leading-none.hgi.hgi-stroke
+↕ a @0,914 369x48 «الشحن والتوصيل» →/shipping ico=leading-none.hgi.hgi-stroke
+… و110 عنصر زيادة (ارفع #حد)
+
+===== تكرارات =====
+li.relative.overflow-visible ×23 — 369x48 — «الملف الشخصي»
+a ×23 — 369x48 — «الملف الشخصي»
+s-list-item.clickable.hydrated ×23 — 369x48 — «الملف الشخصي»
+span.inline-flex.flex-wrap ×23 — 94x23 — «الملف الشخصي»
+li ×8 — 369x36 — «الحساب»
+h3 ×4 — 339x17 — «الحساب»
+a.w-full.h-full ×4 — 52x58 — «الرئيسية»
+s-tag.s-tag.s-tag--danger ×3 — 51x25 — «جديد»
