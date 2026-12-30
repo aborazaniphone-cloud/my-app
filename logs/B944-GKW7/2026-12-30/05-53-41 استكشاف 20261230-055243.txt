@@ -1,0 +1,198 @@
+🔭 استكشاف «themes/editor/main-info?version_id=726529779» — أمر 20261230-055243 — نسخة 17.88 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/themes/editor/main-info?version_id=726529779
+العنوان: تخصيص الثيم — عناصر: 729 — نص: 924 حرف — ارتفاع: 632 — شاشة: 369x632
+أول الصفحة: ثيم رائد Twig منشور هوية وبيانات المتجر امنح متجرك مظهرًا احترافيًا عبر تخصيص بياناته الأساسية وهويته البصرية. بيانات المتجر ستُطبَّق التغييرات على كل نسخ الثيم وصفحة بيانات المتجر الأساسية. اسم المتجر * اختر اسمًا مميزًا لعلامتك التجارية. AR وصف المتجر (اختياري) اكتب وصفًا موجزًا وجذابًا يظهر لزوّار متجرك بيع العود و دهن العود ... استيراد شخصي .. جميع أنواع العود .. طبيعي - محسن - صناعي .. نرضي جميع الأذواق بحول الله .. الشحن والتوصيل إلى باب المنزل بحول الله .. AR شعار المتجر أضف شعارًا يعبِّر عن هوية متجرك بوضوح. أفضل مقاس للصورة: 260 × 260 بكسل أيقونة تبويب المتصفِّح تظهر الأيقونة كرمز صغير بجانب اسم المتجر في تبويب المتصفِّح. اختر من المعرض أفضل مقاس للأيقونة: 32 × 32 بكسل لون المتجر لو
+
+===== 1) wait: 12 =====
+انتظرت
+
+===== 2) outline: div[role="dialog"] =====
+👁 span @0,89 369x41 «»
+∅ h2#radix-:r9: @0,125 369x0 «»
+∅ p#radix-:rb: @0,125 369x0 «»
+∅ button.close-sidebar-btn.bg-red-50.hover:bg-red-100.transition-all[button] @0,0 0x0 «إغلاق الشريط الجانبي» ico=hgi-stroke.hgi-cancel-01.text-red-400
+👁 h2.font-bold.text-base @231,144 119x23 «هوية وبيانات المتجر»
+👁 header.flex.items-center.justify-between.gap-2.5{button} @0,238 369x53 «بيانات المتجر» ico=hgi.hgi-stroke.hgi-arrow-down-01
+👁 s-alert-box.s-alert-box.s-alert-box--info.flat.rtl @19,310 332x69 «ستُطبَّق التغييرات على كل نسخ الثيم وصفحة بيانات المتجر الأساسية.»
+👁 label.font-medium @19,401 332x40 «اسم المتجر * اختر اسمًا مميزًا لعلامتك التجارية.»
+👁 s-lingual-field#store_name.relative.z-[2].s-lingual-field.s-lingual-field--input @19,452 332x45 «AR» ico=leading-none.hgi-stroke.hgi-arrow-down-01
+👁 s-input.flex-1.lg.rtl.w-full @19,452 332x45 «»
+👁 input.input.text-start[text] @87,452 247x43 «كسرة عودة» ph=«اسم المتجر» ⊂
+👁 s-dropdown.h-fit.sheet.end.rtl @23,455 55x30 «AR» ico=leading-none.hgi-stroke.hgi-arrow-down-01
+👁 s-button.s-btn.s-btn--white.default.sm @23,455 55x30 «AR» ico=leading-none.hgi-stroke.hgi-arrow-down-01
+👁 button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @23,455 55x30 «» ⊂
+👁 s-icon.hydrated @31,463 15x15 «»
+👁 i.leading-none.hgi-stroke.hgi-arrow-down-01 @31,463 15x15 «» ⊂
+👁 label.font-medium @19,519 332x40 «وصف المتجر (اختياري) اكتب وصفًا موجزًا وجذابًا يظهر لزوّار متجرك»
+👁 s-lingual-field#store_description.s-lingual-field.s-lingual-field--richText.rtl.w-full @19,566 332x162 «بيع العود و دهن العود ... استيراد شخصي .. جميع أنواع العود .. طبيعي - » ico=svg
+👁 s-editor.flex-1.md.rtl.s-editor @19,566 332x162 «بيع العود و دهن العود ... استيراد شخصي .. جميع أنواع العود .. طبيعي - » ico=svg
+👁 s-editor-toolbar.hydrated @20,567 330x40 «» ico=svg
+👁 div#toolbar.s-editor__toolbar.ql-toolbar.ql-snow{toolbar} @20,567 330x40 «» aria=«شريط أدوات المحرر» ico=svg
+👁 span.ql-formats{group} @222,575 120x24 «» aria=«مجموعة خيارات التنسيق» ico=svg
+👁 button.ql-bold[button] @314,575 28x24 «» aria=«عريض» ico=svg
+👁 button.ql-italic[button] @286,575 28x24 «» aria=«مائل» ico=svg
+👁 button.ql-underline[button] @258,575 28x24 «» aria=«تسطير» ico=svg
+👁 button.ql-strike[button] @230,575 28x24 «» aria=«يتوسطه خط» ico=svg
+👁 span.ql-formats{group} @186,575 28x24 «» aria=«مجموعة خيارات التنسيق» ico=svg
+👁 span.ql-align.ql-picker.ql-icon-picker @186,575 28x24 «» aria=«محاذاة النص» ico=svg
+👁 span.ql-picker-label{button} @186,575 28x24 «» ico=svg
+∅ span#ql-picker-options-0.ql-picker-options @0,0 0x0 «» ico=svg
+∅ span.ql-picker-item{button} @0,0 0x0 «» ico=svg
+∅ span.ql-picker-item{button} @0,0 0x0 «» ico=svg
+∅ span.ql-picker-item{button} @0,0 0x0 «» ico=svg
+∅ span.ql-picker-item{button} @0,0 0x0 «» ico=svg
+∅ select.ql-align @0,0 0x0 «» aria=«محاذاة النص»
+∅ option @0,0 0x0 «editor_toolbar.options.align_start» aria=«editor_toolbar.options.align_start»
+∅ option @0,0 0x0 «توسيط» aria=«توسيط»
+∅ option @0,0 0x0 «editor_toolbar.options.align_end» aria=«editor_toolbar.options.align_end»
+∅ option @0,0 0x0 «ضبط» aria=«ضبط»
+👁 div#editor.s-editor__container.notranslate.ql-container.ql-snow @20,607 330x120 «بيع العود و دهن العود ... استيراد شخصي .. جميع أنواع العود .. طبيعي - »
+∅ a.ql-preview @0,0 0x0 «» →about:blank
+∅ input[text] @0,0 0x0 «»
+∅ a.ql-action @0,0 0x0 «»
+∅ a.ql-remove @0,0 0x0 «»
+👁 s-dropdown.h-fit.sheet.end.rtl @26,574 55x30 «AR» ico=leading-none.hgi-stroke.hgi-arrow-down-01
+👁 s-button.s-btn.s-btn--white.default.sm @26,574 55x30 «AR» ico=leading-none.hgi-stroke.hgi-arrow-down-01
+👁 button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @26,574 55x30 «» ⊂
+👁 s-icon.hydrated @35,581 15x15 «»
+👁 i.leading-none.hgi-stroke.hgi-arrow-down-01 @35,581 15x15 «» ⊂
+↕ label.font-medium @19,751 332x40 «شعار المتجر أضف شعارًا يعبِّر عن هوية متجرك بوضوح.»
+↕ s-uploader#store-logo-upload.s-uploader--selectable.s-uploader--sortable.thumbnail.rtl @19,802 332x106 «»
+∅ s-button.s-btn.s-btn--default.default.sm ⛔ @0,0 0x0 «تصفح من جهازك» ⊂
+∅ button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} ⛔ @0,0 0x0 «» ⊂
+∅ input#filepond--browser-m8ke1thnx.filepond--browser[file] @0,0 0x0 «» ⊂
+∅ div.filepond--drop-label @0,0 0x0 «Drag & Drop your files or Browse» ⊂
+∅ label#filepond--drop-label-m8ke1thnx @0,0 0x0 «Drag & Drop your files or Browse» ⊂
+∅ ul.filepond--list{list} @0,0 0x0 «GUv0yVtDPl9mJ3SVY8yqRq35kCzIADxWBWsgYNGP.pngAbortRetryRemoveUploadCanc» ico=svg ⊂
+∅ li#filepond--item-6i54tngcf.filepond--item @0,0 0x0 «GUv0yVtDPl9mJ3SVY8yqRq35kCzIADxWBWsgYNGP.pngAbortRetryRemoveUploadCanc» ico=svg ⊂
+∅ div.filepond--file @0,0 0x0 «AbortRetryRemoveUploadCancelRetryRemoveGUv0yVtDPl9mJ3SVY8yqRq35kCzIADx» ico=svg ⊂
+∅ button.filepond--file-action-button.filepond--action-abort-item-load[button] ⛔ @0,0 0x0 «Abort» ⊂
+∅ button.filepond--file-action-button.filepond--action-retry-item-load[button] ⛔ @0,0 0x0 «Retry» ico=svg ⊂
+∅ button.filepond--file-action-button.filepond--action-remove-item[button] @0,0 0x0 «Remove» ico=svg ⊂
+∅ button.filepond--file-action-button.filepond--action-process-item[button] ⛔ @0,0 0x0 «Upload» ico=svg ⊂
+∅ button.filepond--file-action-button.filepond--action-abort-item-processing[button] ⛔ @0,0 0x0 «Cancel» ⊂
+∅ button.filepond--file-action-button.filepond--action-retry-item-processing[button] ⛔ @0,0 0x0 «Retry» ico=svg ⊂
+∅ button.filepond--file-action-button.filepond--action-revert-item-processing[button] ⛔ @0,0 0x0 «Remove» ico=svg ⊂
+∅ div.filepond--panel.filepond--panel-root @0,0 0x0 «» ⊂
+∅ span#filepond--assistant-m8ke1thnx.filepond--assistant{alert} @0,0 0x0 «» ⊂
+∅ input[hidden] @0,0 0x0 «https://cdn.salla.sa/bRVA/GUv0yVtDPl9mJ3SVY8yqRq35kCzIADxWBWsgYNGP.png» ⊂
+↕ s-button.s-media-tile__image.s-btn.s-btn--transparent.default @246,802 104x104 «» aria=«GUv0yVtDPl9mJ3SVY8yqRq35kCzIADxWBWsgYNGP» ⊂
+↕ button.s-btn__wrapper.!w-full.h-full.!p-0[button]{button} @246,802 104x104 «» aria=«GUv0yVtDPl9mJ3SVY8yqRq35kCzIADxWBWsgYNGP» ⊂
+↕ s-dropdown.sheet.start.rtl.hydrated @253,810 32x30 «» ico=leading-none.hgi-stroke.hgi-more-horizontal ⊂
+↕ s-button.s-btn.s-btn--white.default.sm @253,810 32x30 «» aria=«المزيد» ico=leading-none.hgi-stroke.hgi-more-horizontal ⊂
+↕ button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @253,810 32x30 «» aria=«المزيد» ⊂
+↕ s-icon.hydrated @262,817 15x15 «» ⊂
+↕ i.leading-none.hgi-stroke.hgi-more-horizontal @262,817 15x15 «» ⊂
+∅ div#image-editor.fixed.hidden.inset-0.z-[9999] @0,0 0x0 «» ⊂
+∅ s-button.s-btn.s-btn--white.default.sm @0,0 0x0 «اختر من المعرض»
+∅ button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @0,0 0x0 «» ⊂
+↕ label.font-medium @19,958 332x40 «أيقونة تبويب المتصفِّح تظهر الأيقونة كرمز صغير بجانب اسم المتجر في تبو»
+↕ s-uploader#store-favicon-upload.s-uploader--selectable.s-uploader--sortable.thumbnail.rtl @19,1009 332x90 «اختر من المعرض»
+∅ s-button.s-btn.s-btn--default.default.sm @0,0 0x0 «تصفح من جهازك» ⊂
+∅ button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @0,0 0x0 «» ⊂
+↕ input#filepond--browser-fdmfmbye8.filepond--browser[file] @133,1010 217x6 «» ⊂
+∅ div.filepond--drop-label @0,0 0x0 «Drag & Drop your files or Browse» ⊂
+∅ label#filepond--drop-label-fdmfmbye8 @0,0 0x0 «Drag & Drop your files or Browse» ⊂
+∅ ul.filepond--list{list} @0,0 0x0 «» ⊂
+∅ div.filepond--panel.filepond--panel-root @0,0 0x0 «» ⊂
+∅ span#filepond--assistant-fdmfmbye8.filepond--assistant{alert} @0,0 0x0 «» ⊂
+∅ div#image-editor.fixed.hidden.inset-0.z-[9999] @0,0 0x0 «» ⊂
+↕ s-button.s-btn.s-btn--white.default.sm @189,1039 104x30 «اختر من المعرض»
+↕ button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @189,1039 104x30 «» ⊂
+👁 header.flex.items-center.justify-between.gap-2.5{button} @0,291 369x53 «لون المتجر» ico=hgi.hgi-stroke.hgi-arrow-down-01
+👁 label.block.font-medium.mb-5 @19,373 332x23 «لون المتجر *»
+👁 label.relative.cursor-pointer @320,415 30x30 «» ico=absolute.top-1/2.left-1/2
+∅ input.hidden[radio] ✔ @0,0 0x0 «#7c5d2b»
+👁 label.relative.cursor-pointer @279,415 30x30 «»
+∅ input.hidden[radio] @0,0 0x0 «#0099e5»
+👁 label.relative.cursor-pointer @238,415 30x30 «»
+∅ input.hidden[radio] @0,0 0x0 «#00a98f»
+👁 label.relative.cursor-pointer @197,415 30x30 «»
+∅ input.hidden[radio] @0,0 0x0 «#ed1c24»
+👁 label.relative.cursor-pointer @155,415 30x30 «»
+∅ input.hidden[radio] @0,0 0x0 «#050f2c»
+👁 label.relative.cursor-pointer @320,456 30x30 «»
+∅ input.hidden[radio] @0,0 0x0 «#004d73»
+👁 s-color-picker#defaultColorPicker.w-[110px].rtl.hydrated @19,431 110x38 «»
+👁 label##7c5d2b-hex-label @35,432 78x36 «#7c5d2b» ⊂
+👁 input#field_defaultColorPicker.input[color] @20,432 108x36 «#7c5d2b» ⊂
+👁 header.flex.items-center.justify-between.gap-2.5{button} @0,343 369x53 «خط المتجر» ico=hgi.hgi-stroke.hgi-arrow-down-01
+👁 label.font-medium.mb-1.block @19,415 332x23 «اختر الخط *»
+👁 button.flex.items-center.justify-between.w-full[button] @19,441 332x47 «»
+👁 label.font-medium.block @19,534 332x23 «خط خاص»
+👁 s-alert-box.s-alert-box.s-alert-box--info.flat.rtl @19,567 332x69 «عند إضافة خط خاص، احفظه أولًا ليكون متاحًا ضمن قائمة الخطوط بالأعلى.»
+↕ button.btn-add-new.w-full[submit] @19,647 332x44 «إضافة خط جديد» ico=sicon-add.text-primary.transition
+↕ s-alert-box.s-alert-box.s-alert-box--warning.flat.rtl @19,714 332x69 «برفع ملف خط خاص في متجرك، فأنت تقرّ بأن لديك الترخيص أو الإذن اللازم ل»
+👁 s-button.s-btn.s-btn--default.default.lg @11,523 347x45 «حفظ التغييرات»
+👁 button.s-btn__wrapper.!w-full.!h-[calc(var(--lg-height)-0.65rem)][button]{button} @11,523 347x45 «» ⊂
+
+===== 3) html: div[role="dialog"]|0 =====
+المطابق: 1
+<div role="dialog" id="radix-:ra:" data-state="open" data-vaul-drawer-direction="bottom" data-vaul-drawer data-vaul-delayed-snap-points="true" data-vaul-snap-points="true" data-vaul-custom-container="false" data-vaul-animate="true" class="drawer fixed editor-sheet editor-sheet--with-bottom-bar drawer--allow-background-interaction drawer--sheet bottom-0 end-" aria-labelledby="radix-:r9:" aria-describedby="radix-:rb:">
+ <div class="w-full h-8">
+  <div data-vaul-drawer-visible="true" data-vaul-handle aria-hidden="true">
+   <span data-vaul-handle-hitarea aria-hidden="true">
+ <h2 id="radix-:r9:" ∅>
+ <p id="radix-:rb:" ∅>
+ <main class="drawer__slot scrollable scrollable--y editor-sheet__slot ">
+  <div class="main-sidebar__inner w-full h-full ltr:md:border-r rtl:md:border-l border-gray-300 bg-white-100 custom-scrollbar">
+   <button type="button" class="close-sidebar-btn bg-red-50 hover:bg-red-100 transition-all duration-300 md:!hidden mobile:!hidden text-2xm absolute rtl" ∅>
+    <span class="sr-only" ∅>
+     "إغلاق الشريط الجانبي"
+    <i class="hgi-stroke hgi-cancel-01 text-red-400 text-[18px]" aria-hidden="true" ∅>
+   <div class="main-sidebar bg-white-100 h-full flex menu-wrap rtl:pr-[54px] ltr:pl-[54px]">
+    <div>
+     <div class="page-header flex flex-col gap-2 p-5 border-b border-gray-300">
+      <div class="flex flex-row justify-between items-center">
+       <div class="flex items-center gap-2">
+        <h2 class="font-bold text-base">
+         "هوية وبيانات المتجر"
+      <p class="text-gary-600">
+       "امنح متجرك مظهرًا احترافيًا عبر تخصيص بياناته الأساسية وهويته البصرية."
+     <div class="pb-40">
+      <div>
+       <div class="pb-10 md:pb-20 ">
+        <div>
+         <header role="button" tabindex="0" class="flex items-center justify-between gap-2.5 hover:opacity-80 cursor-pointer font-bold text-base py-4 px-5 transition-all d">
+          <span>
+           "بيانات المتجر"
+          <span class="flex items-center gap-2">
+           <span class="w-6 h-6 rounded-full bg-gray-200 flex justify-center items-center transition-all duration-300">
+            <i class="hgi hgi-stroke hgi-arrow-down-01 transition-all duration-500">
+         <div class="ReactCollapse--collapse" aria-hidden="true" ∅>
+          <div class="ReactCollapse--content">
+           <div class="flex flex-col gap-6 relative p-5">
+            <s-alert-box class="s-alert-box s-alert-box--info flat rtl hydrated">
+             #shadow
+              <div class="s-alert-box__wrapper items-center">
+               <slot name="icon" ∅>
+               <div class="inner">
+                <div ∅>
+                 <slot name="desc" ∅>
+             <article slot="desc">
+              <p>
+               "ستُطبَّق التغييرات على كل نسخ الثيم وصفحة بيانات المتجر الأساسية."
+            <div class="flex flex-col gap-3">
+             <label class="font-medium">
+              "اسم المتجر"
+              <span class="text-red-500">
+               "*"
+              <p class="flex items-center justify-start flex-wrap font-normal gap-2 text-dark-100 text-xs">
+               <span>
+                "اختر اسمًا مميزًا لعلامتك التجارية."
+             <s-lingual-field id="store_name" placeholder="اسم المتجر" name="store_name" class="relative z-[2] s-lingual-field s-lingual-field--input rtl w-full flex items-start justify-start gap-4 hydrated">
+              <s-input class="flex-1 lg rtl w-full multilingual hydrated" value="كسرة عودة">
+               #shadow
+                <div class="input-wrapper">
+                 <slot name="start" ∅>
+                 <input placeholder="اسم المتجر" type="input" class="input text-start" value*="كسرة عودة">
+                 <slot name="end" class="shift-end" ∅>
+               <div slot="end" class="s-lingual-field__actions-end s-lingual-field__actions-end--hidden" data-lingual-field-internal-slot ∅>
+                <div class="s-lingual-field__actions-end__reserve s-lingual-field__actions-end--hidden" aria-hidden="true" ∅>
+              <s-dropdown class="h-fit sheet end rtl hydrated">
+               #shadow
+…✂ (ارفع الحد)
+
+===== 4) cap: 300 =====
+الحد 300
