@@ -77,6 +77,7 @@ talk 07-talk-card '{"name":"سيد الشلمي","phone":"0500000000","city":"ج
 adb logcat -d -b crash > "$OUT/crash-talk.txt" 2>/dev/null
 adb shell "run-as $PKG sh -c 'rm -rf files/test-pages'"
 
+exit 0
 # ---- 2b. 🎁 the coupons screen: before any read, then with sixty-three made-up coupons read whole, a delete picked
 tap() { # tap «a text on the screen» [which one]
   adb shell uiautomator dump /sdcard/t.xml > /dev/null 2>&1; adb pull /sdcard/t.xml /tmp/t.xml > /dev/null 2>&1
