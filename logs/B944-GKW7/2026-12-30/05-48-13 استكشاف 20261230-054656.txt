@@ -1,0 +1,290 @@
+🔭 استكشاف «themes/editor/theme-options?version_id=726529779» — أمر 20261230-054656 — نسخة 17.88 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/themes/editor/theme-options?version_id=726529779
+العنوان: تخصيص الثيم — عناصر: 777 — نص: 344 حرف — ارتفاع: 634 — شاشة: 369x634
+أول الصفحة: ثيم رائد Twig منشور خيارات التصميم تتيح لك خيارات التصميم تخصيص العناصر الأساسية في ثيم المتجر، مثل الألوان والخطوط، بما يتناسب مع هوية متجرك البصرية. تحتاج مساعدة؟ اطَّلع على الدليل عرض صورة المنتج طريقة عرض الصور في قسم قائمة عناصر * خيارات أعلى الصفحة خيارات أسفل الصفحة خيارات صفحة المنتج طريقة عرض الصور في سليدر صور المنتج * حفظ التغييرات
+
+===== 1) wait: 14 =====
+انتظرت
+
+===== 2) cap: 300 =====
+الحد 300
+
+===== شكل الصفحة =====
+👁 div#main @0,0 369x634 «ثيم رائد Twig منشور خيارات التصميم تتيح لك خيارات التصميم تخصيص العناص» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ div#header @0,0 0x0 «»
+👁 div#app.themes-editor @0,0 369x634 «ثيم رائد Twig منشور خيارات التصميم تتيح لك خيارات التصميم تخصيص العناص» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ div#page-header-slot @0,0 369x0 «»
+∅ s-tooltip#tooltip.s-tooltip.s-tooltip--feature.rtl.hydrated @0,0 0x0 «»
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+∅ s-modal.h-full.s-modal.s-modal--default.closable{dialog} @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ div @0,0 0x0 «» ⊂
+∅ s-modal-head.hydrated @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ s-button.s-btn.s-btn--transparent.default.sm @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-cancel-01
+∅ button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @0,0 0x0 «» ⊂
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ i.leading-none.hgi-stroke.hgi-cancel-01 @0,0 0x0 «» ⊂
+∅ s-modal-body.hydrated @0,0 0x0 «»
+∅ s-button.md:hidden.mobile:hidden.w-8.s-btn @0,0 0x0 «فتح الشريط الجانبي» ico=leading-none.hgi.hgi-stroke
+∅ button.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} @0,0 0x0 «» ⊂
+∅ span.sr-only @0,0 0x0 «فتح الشريط الجانبي»
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ i.leading-none.hgi.hgi-stroke.hgi-cancel-01 @0,0 0x0 «» ⊂
+👁 s-tag.s-tag.s-tag--success.s-tag--status.whitespace-nowrap @196,11 74x29 «منشور»
+👁 s-select.w-full.md.rtl.hydrated @59,7 154x38 «»
+∅ select.hidden @0,0 0x0 «/themes/editor» aria=«select dropdown» ⊂
+∅ option#/themes/editor @0,0 0x0 «الصفحة الرئيسية» ⊂
+∅ option#/themes/editor/product @0,0 0x0 «صفحة تفاصيل المنتج» ⊂
+∅ option#/themes/editor/categories @0,0 0x0 «صفحة التصنيفات» ⊂
+∅ option#/themes/editor/pages @0,0 0x0 «الصفحات التعريفية» ⊂
+∅ option#/themes/editor/thank-you @0,0 0x0 «صفحة شكراً لطلبك» ⊂
+∅ option#/themes/editor/landing-pages @0,0 0x0 «صفحات الهبوط» ⊂
+👁 div.input-wrapper{button} @59,7 154x38 «الصفحة الرئيسية» aria=«Select dropdown» ico=leading-none.hgi-stroke.hgi-arrow-down-01 ⊂
+👁 label.input.py-1.false.truncate @98,15 100x23 «الصفحة الرئيسية» ⊂
+👁 s-icon.hydrated @75,18 15x15 «» ⊂
+👁 i.leading-none.hgi-stroke.hgi-arrow-down-01 @75,18 15x15 «» ⊂
+∅ s-tag.absolute.hidden.sm:inline-flex.top-1/2 @0,0 0x0 «تجريبي»
+∅ button.outline-none.w-10.h-10.rounded-lg[submit] @0,0 0x0 «» ico=hgi-stroke.hgi-modern-tv.text-xl
+∅ button.outline-none.w-10.h-10.rounded-lg[submit] @0,0 0x0 «» ico=hgi-stroke.hgi-smart-phone-01.text-xl
+👁 s-button#more-info-dropdown-r6.s-btn.s-btn--white.default.sm @49,11 32x30 «» ico=leading-none.hgi-stroke.hgi-more-horizontal-circle-01
+👁 button#more-info-dropdown-r6.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @49,11 32x30 «» ⊂
+👁 s-icon.hydrated @57,18 15x15 «»
+👁 i.leading-none.hgi-stroke.hgi-more-horizontal-circle-01 @57,18 15x15 «» ⊂
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «» ico=leading-none.hgi-stroke.hgi-logout-05
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+👁 s-button.s-btn.s-btn--white.default.sm @9,11 32x30 «» ico=leading-none.hgi-stroke.hgi-logout-05
+👁 button.s-btn__wrapper.!h-[calc(var(--sm-height)-0.65rem)][button]{button} @9,11 32x30 «» ⊂
+👁 s-icon.text-red-500.header-exit-icon.hydrated @18,18 15x15 «»
+👁 i.leading-none.hgi-stroke.hgi-logout-05 @18,18 15x15 «» ⊂
+∅ s-overlay.sheet.hydrated @0,0 0x0 «ثيم رائد Twig (تنسيق بدون عنوان - ترقية إلى ثيم رائد)المطور: سلةمعاينة» ico=leading-none.hgi-stroke.hgi-eye
+∅ h3.font-bold.text-sm.mb-2.5 @0,0 0x0 «ثيم رائد Twig (تنسيق بدون عنوان - ترقية إلى ثيم رائد)»
+∅ s-list-item.border-b.border-gray-300.dark:border-b-white/10.last:border-0{button} @0,0 0x0 «معاينة» ico=leading-none.hgi-stroke.hgi-eye
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ s-list-item.border-b.border-gray-300.dark:border-b-white/10.last:border-0{button} @0,0 0x0 «دليل المستخدم» ico=leading-none.hgi-stroke.hgi-book-open-01
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ s-list-item.border-b.border-gray-300.dark:border-b-white/10.last:border-0{button} @0,0 0x0 «تواصل مع الدعم» ico=leading-none.hgi-stroke.hgi-headset
+∅ s-icon.hydrated @0,0 0x0 «»
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «إخفاء القائمة الجانبية» ico=rtl:-scale-x-100.hgi-stroke.hgi-text-indent
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+∅ button.quick-nav-item.hidden.md:!flex[submit] @0,0 0x0 «» ico=rtl:-scale-x-100.hgi-stroke.hgi-text-indent
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «صفحات المتجر» ico=hgi-stroke.hgi-note.leading-none
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+∅ a.quick-nav-item @0,0 0x0 «» aria=«صفحات المتجر» →/themes/editor/homepage?version_id=726529779 ico=hgi-stroke.hgi-note.leading-none
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «هوية وبيانات المتجر» ico=hgi-stroke.hgi-rounded.hgi-paint-board
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+∅ a.quick-nav-item @0,0 0x0 «» aria=«هوية وبيانات المتجر» →/themes/editor/main-info?version_id=726529779 ico=hgi-stroke.hgi-rounded.hgi-paint-board
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «خيارات التصميم» ico=hgi-stroke.hgi-rounded.hgi-settings-01
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+∅ a.quick-nav-item.active @0,0 0x0 «» aria=«خيارات التصميم» →/themes/editor/theme-options?version_id=726529779 ico=hgi-stroke.hgi-rounded.hgi-settings-01
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «تخصيص متقدم» ico=hgi-stroke.hgi-rounded.hgi-source-code
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+∅ a.quick-nav-item @0,0 0x0 «» aria=«تخصيص متقدم» →/themes/editor/customization?version_id=726529779 ico=hgi-stroke.hgi-rounded.hgi-source-code
+∅ span.absolute.w-1.5.h-1.5.rounded-full @0,0 0x0 «» aria=«Pro feature indicator»
+∅ s-tooltip.s-tooltip.s-tooltip--default.rtl.hydrated @0,0 0x0 «خدمات إضافية» ico=hgi-stroke.hgi-rounded.hgi-dashboard-square-add
+∅ s-overlay.hydrated @0,0 0x0 «» ⊂
+∅ s-click-outside.contents.hydrated @0,0 0x0 «» ⊂
+∅ a.quick-nav-item @0,0 0x0 «» aria=«خدمات إضافية» →/themes/editor/extra-services?version_id=726529779 ico=hgi-stroke.hgi-rounded.hgi-dashboard-square-add
+👁 iframe#store_preview.rounded-t-2xl.overflow-hidden.transition-all.duration-300 @0,53 369x582 «»
+👁 div#radix-:r8:.drawer.fixed.editor-sheet.editor-sheet--with-bottom-bar{dialog} @0,95 369x539 «خيارات التصميم تتيح لك خيارات التصميم تخصيص العناصر الأساسية في ثيم ال» ico=hgi-stroke.hgi-cancel-01.text-red-400
+👁 span @0,90 369x41 «»
+∅ h2#radix-:r7: @0,125 369x0 «»
+∅ p#radix-:r9: @0,125 369x0 «»
+∅ button.close-sidebar-btn.bg-red-50.hover:bg-red-100.transition-all[button] @0,0 0x0 «إغلاق الشريط الجانبي» ico=hgi-stroke.hgi-cancel-01.text-red-400
+👁 h2.font-bold.text-base @252,144 98x23 «خيارات التصميم»
+👁 a.font-bold.hover:text-primary.group @42,219 113x28 «اطَّلع على الدليل» →https://help.salla.sa/article/516372030 ico=hgi-stroke.hgi-link-backward.ltr:-scale-x-100
+👁 form-builder#theme-options-form @0,264 369x1756 «عرض صورة المنتج طريقة عرض الصور في قسم قائمة عناصر * خيارات أعلى الصفح» ico=leading-none.sicon-list
+👁 s-panel.s-panel.rtl.hydrated @2,266 365x1660 «عرض صورة المنتج طريقة عرض الصور في قسم قائمة عناصر * خيارات أعلى الصفح» ico=leading-none.sicon-list
+👁 s-panel-body.flex.flex-col.gap-4.w-full @2,266 365x1660 «عرض صورة المنتج طريقة عرض الصور في قسم قائمة عناصر * خيارات أعلى الصفح» ico=leading-none.sicon-list
+👁 s-toggle#arabic_numbers.s-toggle.w-full.end.md @17,281 335x26 «»
+👁 label @17,281 335x26 «استخدام الأرقام العربية» ⊂
+∅ input#arabic_numbers[checkbox] @0,0 0x0 «false» ⊂
+👁 h4 @213,281 139x23 «استخدام الأرقام العربية» ⊂
+👁 s-toggle#content_copyright.s-toggle.w-full.end.md @17,322 335x65 «»
+👁 label @17,322 335x65 «حماية محتوى المتجر احم محتوى متجرك عبر منع حفظ الصور أو نسخ وصف المنتج» ⊂
+∅ input#content_copyright[checkbox] @0,0 0x0 «false» ⊂
+👁 h4 @225,322 127x23 «حماية محتوى المتجر» ⊂
+👁 s-toggle#is_breadcrumbs.s-toggle.w-full.end.md ✔ @17,418 335x26 «»
+👁 label @17,418 335x26 «ميزة مسار التنقل» ⊂
+∅ input#is_breadcrumbs[checkbox] ✔ @0,0 0x0 «true» ⊂
+👁 h4 @251,418 101x23 «ميزة مسار التنقل» ⊂
+👁 s-toggle#is_equal_cart_height.s-toggle.w-full.end.md ✔ @17,458 335x26 «»
+👁 label @17,458 335x26 «توحيد ارتفاع المنتجات في الرئيسية والتصنيفات» ⊂
+∅ input#is_equal_cart_height[checkbox] ✔ @0,0 0x0 «true» ⊂
+👁 h4 @82,458 271x23 «توحيد ارتفاع المنتجات في الرئيسية والتصنيفات» ⊂
+👁 label.field-wrapper__label @17,499 335x23 «عرض صورة المنتج» ico=leading-none.sicon-list
+👁 s-icon.hydrated @337,503 15x15 «»
+👁 s-select#equal_cart_height_type.w-full.rtl.hydrated @17,529 335x38 «» ico=sicon-list
+∅ select#equal_cart_height_type.hidden @0,0 0x0 «contain» aria=«select dropdown» ⊂
+∅ option#0 @0,0 0x0 «عرض الصورة كغلاف» ⊂
+∅ option#1 @0,0 0x0 «عرض كامل الصورة» ⊂
+👁 div.input-wrapper{button} @17,529 335x38 «عرض كامل الصورة» aria=«Select dropdown» ico=leading-none.hgi-stroke.hgi-arrow-down-01 ⊂
+👁 label.input.py-1.false.truncate @55,536 254x23 «عرض كامل الصورة» ⊂
+👁 s-icon.hydrated @33,540 15x15 «» ⊂
+👁 i.leading-none.hgi-stroke.hgi-arrow-down-01 @33,540 15x15 «» ⊂
+👁 i.sicon-list @317,538 19x19 «»
+👁 label.field-wrapper__label @17,581 335x23 «طريقة عرض الصور في قسم قائمة عناصر *» ico=leading-none.sicon-list
+👁 s-icon.hydrated @337,585 15x15 «»
+👁 s-select#squar_photo_bg_image_size.w-full.rtl.hydrated @17,611 335x38 «» ico=sicon-list
+∅ select#squar_photo_bg_image_size.hidden @0,0 0x0 «contain» aria=«select dropdown» ⊂
+∅ option#0 @0,0 0x0 «تغطية الصورة كامل المساحة مع المحافظة على أبعاد الصورة (Cover)» ⊂
+∅ option#1 @0,0 0x0 «اظهار الصورة كاملةً في المنتصف (Contain)» ⊂
+👁 div.input-wrapper{button} @17,611 335x38 «اظهار الصورة كاملةً في المنتصف (Contain)» aria=«Select dropdown» ico=leading-none.hgi-stroke.hgi-arrow-down-01 ⊂
+👁 label.input.py-1.false.truncate @55,619 254x23 «اظهار الصورة كاملةً في المنتصف (Contain)» ⊂
+👁 s-icon.hydrated @33,623 15x15 «» ⊂
+👁 i.leading-none.hgi-stroke.hgi-arrow-down-01 @33,623 15x15 «» ⊂
+👁 i.sicon-list @317,621 19x19 «»
+↕ s-toggle#square_photos_equal_size.s-toggle.w-full.end.md @17,664 335x107 «» ico=sicon-toggle-off
+↕ label @17,664 335x107 «عرض جميع الصور بنفس الحجم في قسم قائمة عناصر يؤثر على العدد الفردي فقط» ⊂
+∅ input#square_photos_equal_size[checkbox] @0,0 0x0 «false» ⊂
+↕ h4 @73,664 280x45 «عرض جميع الصور بنفس الحجم في قسم قائمة عناصر» ⊂
+↕ s-toggle#vertical_fixed_products.s-toggle.w-full.end.md @17,786 335x45 «» ico=sicon-toggle-off
+↕ label @17,786 335x45 «وضع عمودي للمنتجات في مربع المنتجات الثابتة في الصفحة الرئيسية» ⊂
+∅ input#vertical_fixed_products[checkbox] @0,0 0x0 «false» ⊂
+↕ h4 @73,786 280x45 «وضع عمودي للمنتجات في مربع المنتجات الثابتة في الصفحة الرئيسية» ⊂
+↕ s-toggle#is_more_button_enabled.s-toggle.w-full.end.md @17,846 335x26 «»
+↕ label @17,846 335x26 «عرض (زر الكل) في الصفحة الرئيسية» ⊂
+∅ input#is_more_button_enabled[checkbox] @0,0 0x0 «false» ⊂
+↕ h4 @146,846 207x23 «عرض (زر الكل) في الصفحة الرئيسية» ⊂
+↕ s-toggle#header_is_sticky.s-toggle.w-full.end.md ✔ @17,970 335x87 «» ico=sicon-toggle-off
+↕ label @17,970 335x87 «تثبت القائمة الرئيسية أعلى الصفحة عند التمرير لأسفل يُنصح بالغاء تفعيل» ⊂
+∅ input#header_is_sticky[checkbox] ✔ @0,0 0x0 «true» ⊂
+↕ h4 @73,970 280x45 «تثبت القائمة الرئيسية أعلى الصفحة عند التمرير لأسفل» ⊂
+↕ s-toggle#topnav_is_dark.s-toggle.w-full.end.md @17,1072 335x26 «» ico=sicon-toggle-off
+↕ label @17,1072 335x26 «شريط علوي داكن» ⊂
+∅ input#topnav_is_dark[checkbox] @0,0 0x0 «false» ⊂
+↕ h4 @249,1072 104x23 «شريط علوي داكن» ⊂
+↕ s-toggle#important_links.s-toggle.w-full.end.md ✔ @17,1113 335x46 «» ico=sicon-toggle-off
+↕ label @17,1113 335x46 «عرض روابط الصفحات الهامة في الشريط العلوي مثل صفحة الهبوط ، المدونة ،ا» ⊂
+∅ input#important_links[checkbox] ✔ @0,0 0x0 «true» ⊂
+↕ h4 @76,1113 276x23 «عرض روابط الصفحات الهامة في الشريط العلوي» ⊂
+↕ s-toggle#enable_more_menu.s-toggle.w-full.end.md ✔ @17,1173 335x84 «» ico=sicon-toggle-off
+↕ label @17,1173 335x84 «تفعيل قائمة المزيد في القائمة الرئيسية عند تفعيلها، ستظهر الروابط الإض» ⊂
+∅ input#enable_more_menu[checkbox] ✔ @0,0 0x0 «true» ⊂
+↕ h4 @128,1173 224x23 «تفعيل قائمة المزيد في القائمة الرئيسية» ⊂
+↕ s-toggle#footer_is_dark.s-toggle.w-full.end.md @17,1356 335x26 «» ico=sicon-toggle-off
+↕ label @17,1356 335x26 «الوضع الداكن» ⊂
+∅ input#footer_is_dark[checkbox] @0,0 0x0 «false» ⊂
+↕ h4 @272,1356 80x23 «الوضع الداكن» ⊂
+↕ s-toggle#product_show_breadcrumbs.s-toggle.w-full.end.md ✔ @17,1480 335x26 «» ico=sicon-toggle-off
+↕ label @17,1480 335x26 «إظهار مسار التنقل في صفحة المنتج» ⊂
+∅ input#product_show_breadcrumbs[checkbox] ✔ @0,0 0x0 «true» ⊂
+↕ h4 @146,1480 207x23 «إظهار مسار التنقل في صفحة المنتج» ⊂
+↕ s-toggle#product_index_show_breadcrumbs.s-toggle.w-full.end.md ✔ @17,1521 335x26 «» ico=sicon-toggle-off
+↕ label @17,1521 335x26 «إظهار مسار التنقل في صفحة قائمة المنتجات» ⊂
+∅ input#product_index_show_breadcrumbs[checkbox] ✔ @0,0 0x0 «true» ⊂
+↕ h4 @91,1521 262x23 «إظهار مسار التنقل في صفحة قائمة المنتجات» ⊂
+↕ s-toggle#enable_add_product_toast.s-toggle.w-full.end.md ✔ @17,1561 335x26 «» ico=sicon-toggle-off
+↕ label @17,1561 335x26 «تفعيل إشعار الإضافة للسلة المحسن» ⊂
+∅ input#enable_add_product_toast[checkbox] ✔ @0,0 0x0 «true» ⊂
+↕ h4 @135,1561 218x23 «تفعيل إشعار الإضافة للسلة المحسن» ⊂
+↕ s-toggle#notify_when_available_in_card.s-toggle.w-full.end.md ✔ @17,1602 335x65 «» ico=sicon-toggle-off
+↕ label @17,1602 335x65 «إظهار زر "أعلمني عند التوفر" في بطاقة المنتج يظهر زر إشعار التوفر في ب» ⊂
+∅ input#notify_when_available_in_card[checkbox] ✔ @0,0 0x0 «true» ⊂
+↕ h4 @94,1602 258x23 «إظهار زر "أعلمني عند التوفر" في بطاقة المنتج» ⊂
+↕ s-toggle#sticky_add_to_cart.s-toggle.w-full.end.md ✔ @17,1682 335x26 «» ico=sicon-toggle-off
+↕ label @17,1682 335x26 «تثبيت زر الإضافة والكمية أسفل شاشة الجوال» ⊂
+∅ input#sticky_add_to_cart[checkbox] ✔ @0,0 0x0 «true» ⊂
+↕ h4 @84,1682 269x23 «تثبيت زر الإضافة والكمية أسفل شاشة الجوال» ⊂
+↕ s-toggle#show_tags.s-toggle.w-full.end.md ✔ @17,1723 335x26 «» ico=sicon-toggle-off
+↕ label @17,1723 335x26 «اظهار الوسوم» ⊂
+∅ input#show_tags[checkbox] ✔ @0,0 0x0 «true» ⊂
+↕ h4 @271,1723 81x23 «اظهار الوسوم» ⊂
+↕ label.field-wrapper__label @17,1763 335x23 «طريقة عرض الصور في سليدر صور المنتج *» ico=leading-none.sicon-list
+↕ s-icon.hydrated @337,1767 15x15 «»
+↕ s-select#slider_background_size.w-full.rtl.hydrated @17,1793 335x38 «» ico=sicon-list
+∅ select#slider_background_size.hidden @0,0 0x0 «contain» aria=«select dropdown» ⊂
+∅ option#0 @0,0 0x0 «تغطية الصورة كامل المساحة مع المحافظة على أبعاد الصورة (Cover)» ⊂
+∅ option#1 @0,0 0x0 «اظهار الصورة كاملةً في المنتصف (Contain)» ⊂
+↕ div.input-wrapper{button} @17,1793 335x38 «اظهار الصورة كاملةً في المنتصف (Contain)» aria=«Select dropdown» ico=leading-none.hgi-stroke.hgi-arrow-down-01 ⊂
+↕ label.input.py-1.false.truncate @55,1801 254x23 «اظهار الصورة كاملةً في المنتصف (Contain)» ⊂
+↕ s-icon.hydrated @33,1805 15x15 «» ⊂
+↕ i.leading-none.hgi-stroke.hgi-arrow-down-01 @33,1805 15x15 «» ⊂
+↕ i.sicon-list @317,1802 19x19 «»
+↕ s-toggle#imageZoom.s-toggle.w-full.end.md @17,1846 335x65 «» ico=sicon-toggle-off
+↕ label @17,1846 335x65 «تكبير الصور في سليدر صور المنتج هذه الخاصية تمكنك من تكبير الصورة لتسه» ⊂
+∅ input#imageZoom[checkbox] @0,0 0x0 «false» ⊂
+↕ h4 @159,1846 193x23 «تكبير الصور في سليدر صور المنتج» ⊂
+👁 s-panel.s-panel.rtl.hydrated @2,513 365x68 «حفظ التغييرات»
+👁 s-panel-body.w-full.hydrated @2,514 365x68 «حفظ التغييرات»
+👁 s-button#form-theme-options-form-submit-button.s-btn.s-btn--default.default.md @17,529 335x38 «حفظ التغييرات»
+👁 button#form-theme-options-form-submit-button.s-btn__wrapper.!w-full.!h-[calc(var(--md-height)-0.65rem)][button]{button} @17,529 335x38 «» ⊂
+👁 s-panel.s-panel.rtl.hydrated @2,266 365x522 «»
+👁 s-panel-body.flex.flex-col.gap-4.w-full @2,266 365x522 «»
+👁 s-skeleton.w-full.s-skeleton.s-skeleton--rich-content.hydrated{status} @17,281 335x239 «»
+👁 s-list-entry-skeleton.w-full.hydrated @17,281 335x56 «» ⊂
+👁 s-box-skeleton.hydrated @277,281 75x56 «» ⊂
+👁 s-box-skeleton.hydrated @137,293 125x9 «» ⊂
+👁 s-box-skeleton.hydrated @137,317 125x9 «» ⊂
+👁 s-box-skeleton.hydrated @17,293 90x9 «» ⊂
+👁 s-box-skeleton.hydrated @17,317 45x9 «» ⊂
+👁 s-article-skeleton.w-full.hydrated @17,352 335x167 «» ⊂
+👁 s-list-entry-skeleton.w-full.hydrated @17,352 335x56 «» ⊂
+👁 s-box-skeleton.hydrated @277,352 75x56 «» ⊂
+👁 s-box-skeleton.hydrated @137,364 125x9 «» ⊂
+👁 s-box-skeleton.hydrated @137,388 125x9 «» ⊂
+👁 s-box-skeleton.hydrated @17,364 90x9 «» ⊂
+👁 s-box-skeleton.hydrated @17,388 45x9 «» ⊂
+👁 s-skeleton.w-full.s-skeleton.s-skeleton--rich-content.hydrated{status} @17,535 335x239 «»
+👁 s-list-entry-skeleton.w-full.hydrated @17,535 335x56 «» ⊂
+👁 s-box-skeleton.hydrated @277,535 75x56 «» ⊂
+👁 s-box-skeleton.hydrated @137,546 125x9 «» ⊂
+👁 s-box-skeleton.hydrated @137,570 125x9 «» ⊂
+👁 s-box-skeleton.hydrated @17,546 90x9 «» ⊂
+👁 s-box-skeleton.hydrated @17,570 45x9 «» ⊂
+👁 s-article-skeleton.w-full.hydrated @17,606 335x167 «» ⊂
+👁 s-list-entry-skeleton.w-full.hydrated @17,606 335x56 «» ⊂
+👁 s-box-skeleton.hydrated @277,606 75x56 «» ⊂
+👁 s-box-skeleton.hydrated @137,617 125x9 «» ⊂
+↕ s-box-skeleton.hydrated @137,641 125x9 «» ⊂
+👁 s-box-skeleton.hydrated @17,617 90x9 «» ⊂
+↕ s-box-skeleton.hydrated @17,641 45x9 «» ⊂
+↕ s-panel.s-panel.rtl.hydrated @2,788 365x86 «»
+↕ s-panel-body.flex.flex-col.gap-4.w-full @2,788 365x86 «»
+↕ s-skeleton.w-full.s-skeleton.s-skeleton--list-entry.hydrated{status} @17,803 335x56 «»
+↕ s-list-entry-skeleton.w-full.hydrated @17,803 335x56 «» ⊂
+↕ s-box-skeleton.hydrated @277,803 75x56 «» ⊂
+↕ s-box-skeleton.hydrated @137,815 125x9 «» ⊂
+↕ s-box-skeleton.hydrated @137,839 125x9 «» ⊂
+↕ s-box-skeleton.hydrated @17,815 90x9 «» ⊂
+↕ s-box-skeleton.hydrated @17,839 45x9 «» ⊂
+∅ div#navigation-rail @0,0 0x0 «»
+∅ div#chat @0,0 0x0 «»
+∅ aside#sidebar @369,0 0x634 «»
+👁 footer#bottom-bar-container @0,581 369x53 «» ico=hgi-stroke.hgi-note.editor-tab-bar__icon
+👁 a.editor-tab-bar__item @295,582 74x53 «» aria=«صفحات المتجر» →/themes/editor/homepage?version_id=726529779 ico=hgi-stroke.hgi-note.editor-tab-bar__icon
+👁 a.editor-tab-bar__item @222,582 74x53 «» aria=«هوية وبيانات المتجر» →/themes/editor/main-info?version_id=726529779 ico=hgi-stroke.hgi-rounded.hgi-paint-board
+👁 a.editor-tab-bar__item.is-active @148,582 74x53 «» aria=«خيارات التصميم» →/themes/editor/theme-options?version_id=726529779 ico=hgi-stroke.hgi-rounded.hgi-settings-01
+👁 a.editor-tab-bar__item @74,582 74x53 «» aria=«تخصيص متقدم» →/themes/editor/customization?version_id=726529779 ico=hgi-stroke.hgi-rounded.hgi-source-code
+👁 a.editor-tab-bar__item @0,582 74x53 «» aria=«خدمات إضافية» →/themes/editor/extra-services?version_id=726529779 ico=hgi-stroke.hgi-rounded.hgi-dashboard-square-add
+∅ div#fab-container @0,0 0x0 «»
+∅ div#root @0,0 0x0 «»
+👁 iframe#intercom-frame @0,0 1x1 «» aria=«Intercom»
+∅ div#intercom-tooltips-container.intercom-namespace @0,634 369x0 «»
+∅ div#intercom-css-container @0,634 369x0 «»
+∅ div#intercom-container.intercom-namespace @0,634 369x0 «»
+∅ div#intercom-modal-container @0,634 369x0 «»
+
+===== تكرارات =====
+label ×19 — 335x26 — «استخدام الأرقام العربية»
+article.s-toggle__info ×19 — 280x23 — «استخدام الأرقام العربية»
+h4 ×19 — 139x23 — «استخدام الأرقام العربية»
+small.text-sm ×7 — 280x39 — «احم محتوى متجرك عبر منع حفظ الصور أو نسخ وصف المنتجات»
+div ×5 — 369x634 — «ثيم رائد Twig منشور خيارات التصميم تتيح لك خيارات التصميم تخصيص العناصر الأساسية في ثيم المتجر، مثل الألوان وا»
+div.input-wrapper ×4 — 154x38 — «الصفحة الرئيسية»
+label.input.py-1 ×4 — 100x23 — «الصفحة الرئيسية»
+div.flex.items-center ×3 — 272x38 — «ثيم رائد Twig منشور»
+div.field-wrapper.text-start ×3 — 335x68 — «عرض صورة المنتج»
+label.field-wrapper__label ×3 — 335x23 — «عرض صورة المنتج»
+div.w-full.flex ×3 — 335x23 — «عرض صورة المنتج»
+div.flex.gap-2 ×3 — 335x23 — «عرض صورة المنتج»
+div.flex ×3 — 111x23 — «عرض صورة المنتج»
+div.form--static-title.text-start ×3 — 335x53 — «خيارات أعلى الصفحة»
+h6 ×3 — 335x53 — «خيارات أعلى الصفحة»
+div.rounded-lg ×3 — 335x53 — «خيارات أعلى الصفحة»
