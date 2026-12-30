@@ -4,3 +4,6 @@
 ✏️ تعديل «themes/editor/component/fixed_products?version_id=726529779» — 🏪 كسرة عودة
 🪟 طلعت من التطبيق — سلة تكمل في الخلفية
 🔭 الصفحة: https://s.salla.sa/themes/editor/component/fixed_products?version_id=726529779
+26.8s ✏️ كان «أحدث المنتجات» — صار «منتجاتنا»
+28.8s 👆 ضغطت «حفظ التغييرات»
+🔭 خلص الاستكشاف (7030 حرف)
