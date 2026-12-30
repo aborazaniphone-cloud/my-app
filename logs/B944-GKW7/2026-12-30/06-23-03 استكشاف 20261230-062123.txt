@@ -1,0 +1,103 @@
+🔭 استكشاف «themes/editor/component/featured_products?version_id=1908848117» — أمر 20261230-062123 — نسخة 17.89 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/themes/editor/component/featured_products?version_id=1908848117
+العنوان: تخصيص الثيم — عناصر: 704 — نص: 484 حرف — ارتفاع: 634 — شاشة: 369x634
+أول الصفحة: ثيم رائد Twig غير منشور أنت الآن تخصِّص منتجات مميزة طريقة العرض * تبويبات المنتجات يمكن إضافة عدة منتجات على شكل مجموعات (تبويبات)، ويمكن للزائر التنقل بينها عن طريق النقر على اسماء التبويبات تبويب #1 عنوان التبويب * AR مجموعة منتجات من: * إضافة إعدادات متقدمة ظهور العنصر حسب المتصفح اختر أين يظهر هذا العنصر حسب تجربة التصفُّح. ظهور العنصر حسب اللغة اختر اللغات التي يظهر فيها هذا العنصر، اتركه فارغاً لإظهاره في جميع اللغات. اختر نسخة الثيم يمكنك اختيار نسخة أو أكثر حفظ التغييرات
+
+===== 1) wait: 12 =====
+انتظرت
+
+===== 2) count: s-select =====
+الكل: 6 — الظاهر: 6
+
+===== 3) html: s-select|-1 6000 =====
+المطابق: 6
+<s-select name="versions" id="versions" placeholder="اختر الإصدارات" class="w-full rtl hydrated">
+ #shadow
+  <div class>
+   <select id="versions" name="versions" class="hidden" aria-label="select dropdown" value*="" ∅>
+   <slot name="toggle" ∅>
+   <div class="input-wrapper" role="button" tabindex="0" aria-label="Select dropdown" aria-expanded="false">
+    <slot name="start" ∅>
+    <label class="input py-1 false truncate leading-none placeholder">
+     "اختر الإصدارات"
+    <s-icon class="hydrated">
+     #shadow
+      <i class="leading-none hgi-stroke hgi-arrow-down-01">
+  <slot name="end" ∅>
+ <i value slot="start" placeholder class="sicon-mobile" ∅>
+
+===== 4) html: s-select|-2 3000 =====
+المطابق: 6
+<s-select name="languages" id="languages" placeholder="جميع اللغات" class="w-full rtl hydrated">
+ #shadow
+  <div class>
+   <select id="languages" name="languages" class="hidden" aria-label="select dropdown" value*="en" ∅>
+    <option id="0" value="en" ∅>
+     "English"
+    <option id="1" value="ar" ∅>
+     "العربية"
+   <slot name="toggle" ∅>
+   <div class="input-wrapper" role="button" tabindex="0" aria-label="Select dropdown" aria-expanded="false">
+    <slot name="start" ∅>
+    <label class="input py-1 false truncate leading-none placeholder">
+     "جميع اللغات"
+    <s-icon class="hydrated">
+     #shadow
+      <i class="leading-none hgi-stroke hgi-arrow-down-01">
+  <slot name="end" ∅>
+
+===== 5) html: s-select|-3 3000 =====
+المطابق: 6
+<s-select name="channel_visibility" id="channel_visibility" placeholder="اختر" class="w-full rtl hydrated">
+ #shadow
+  <div class>
+   <select id="channel_visibility" name="channel_visibility" class="hidden" aria-label="select dropdown" value*="mobile" ∅>
+    <option id="0" value="desktop" ∅>
+     "نسخة سطح المكتب"
+    <option id="1" value="mobile" ∅>
+     "نسخة الجوال"
+   <slot name="toggle" ∅>
+   <div class="input-wrapper" role="button" tabindex="0" aria-label="Select dropdown" aria-expanded="false">
+    <slot name="start" ∅>
+    <span class="flex input py-1 false overflow-x-auto">
+     <s-tag id="desktop" data-id="desktop" data-value="desktop" class="s-tag s-tag--default whitespace-nowrap outlined sm rtl hydrated">
+      #shadow
+       <slot ∅>
+      "نسخة سطح المكتب"
+     <s-tag id="mobile" data-id="mobile" data-value="mobile" class="s-tag s-tag--default whitespace-nowrap outlined sm rtl hydrated">
+      #shadow
+       <slot ∅>
+      "نسخة الجوال"
+    <span class="clear-selection flex">
+    <s-icon class="hydrated">
+     #shadow
+      <i class="leading-none hgi-stroke hgi-arrow-down-01">
+  <slot name="end" ∅>
+
+===== 6) text: form-builder|0 =====
+طريقة العرض
+*
+تبويبات المنتجات
+يمكن إضافة عدة منتجات على شكل مجموعات (تبويبات)، ويمكن للزائر التنقل بينها عن طريق النقر على اسماء التبويبات
+تبويب #1
+عنوان التبويب
+*
+AR
+مجموعة منتجات من:
+*
+إضافة
+إعدادات متقدمة
+ظهور العنصر حسب المتصفح
+اختر أين يظهر هذا العنصر حسب تجربة التصفُّح.
+ظهور العنصر حسب اللغة
+اختر اللغات التي يظهر فيها هذا العنصر، اتركه فارغاً لإظهاره في جميع اللغات.
+اختر نسخة الثيم
+يمكنك اختيار نسخة أو أكثر
+حفظ التغييرات
+  ⌨ select#show_method.hidden = «products_without_special_product»
+  ⌨ input#is_slider = «false»
+  ⌨ input#items.name.input.text-start = «أحدث المنتجات»
+  ⌨ select#items.type.hidden = «latest_products»
+  ⌨ select#channel_visibility.hidden = «mobile»
+  ⌨ select#languages.hidden = «en»
