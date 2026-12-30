@@ -1,0 +1,119 @@
+🔭 استكشاف «themes/editor/footer/customer-service?version_id=726529779» — أمر 20261230-055305 — نسخة 17.88 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/themes/editor/footer/customer-service?version_id=726529779
+العنوان: تخصيص الثيم — عناصر: 471 — نص: 317 حرف — ارتفاع: 632 — شاشة: 369x632
+أول الصفحة: ثيم رائد Twig منشور أنت الآن تخصِّص قنوات خدمة العملاء ستُطبَّق التغييرات على كل نسخ الثيم وصفحة بيانات المتجر الأساسية. رقم الجوال حفظ رقم واتساب حفظ رقم الهاتف تيليجرام البريد الإلكتروني سهِّل التواصل مع عملائك اكتشف تطبيقات المحادثة في متجر تطبيقات سلة لتجربة تواصل أسرع وأسهل. اكتشف تطبيقات المحادثة حفظ التغييرات
+
+===== 1) wait: 12 =====
+انتظرت
+
+===== 2) outline: div[role="dialog"] =====
+👁 span @0,89 369x41 «»
+∅ h2#radix-:r9: @0,125 369x0 «»
+∅ p#radix-:rb: @0,125 369x0 «»
+∅ button.close-sidebar-btn.bg-red-50.hover:bg-red-100.transition-all[button] @0,0 0x0 «إغلاق الشريط الجانبي» ico=hgi-stroke.hgi-cancel-01.text-red-400
+👁 button.transition.back-link.flex.shrink-0[submit] @317,143 38x38 «» ico=hgi-stroke.hgi-arrow-left-02.-scale-x-100
+👁 s-alert-box.s-alert-box.s-alert-box--info.flat.rtl @15,214 339x69 «ستُطبَّق التغييرات على كل نسخ الثيم وصفحة بيانات المتجر الأساسية.»
+👁 label.block.text-sm.font-medium @15,302 339x19 «رقم الجوال»
+👁 s-tel-input#telephone_input_mobile.w-[80%].border-gray-300.w-full.md @86,332 268x38 «» ico=hgi-stroke.hgi-smart-phone-01
+👁 div.iti__selected-flag{combobox} @118,337 112x28 «+966» aria=«Telephone country code» ⊂
+👁 input#telephone_input_mobile.input.flex-1.iti__tel-input[tel] @129,333 209x36 «59 977 6340» ph=«51 234 5678» ⊂
+∅ s-overlay.w-fit.max-h-56.sheet.hydrated @0,0 0x0 «» ⊂
+👁 s-button.s-btn.s-btn--default.default.md ⛔ @15,332 60x38 «حفظ»
+👁 button.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} ⛔ @15,332 60x38 «» ⊂
+👁 label.block.text-sm.font-medium @15,388 339x19 «رقم واتساب»
+👁 s-tel-input#telephone_input_whatsapp.w-[80%].border-gray-300.w-full.md @86,419 268x38 «» ico=hgi-stroke.hgi-whatsapp
+👁 div.iti__selected-flag{combobox} @118,424 112x28 «+966» aria=«Telephone country code» ⊂
+👁 input#telephone_input_whatsapp.input.flex-1.iti__tel-input[tel] @129,420 209x36 «59 977 6340» ph=«51 234 5678» ⊂
+∅ s-overlay.w-fit.max-h-56.sheet.hydrated @0,0 0x0 «» ⊂
+👁 s-button.s-btn.s-btn--default.default.md ⛔ @15,419 60x38 «حفظ»
+👁 button.s-btn__wrapper.!h-[calc(var(--md-height)-0.65rem)][button]{button} ⛔ @15,419 60x38 «» ⊂
+👁 label.block.text-sm.font-medium @15,475 339x19 «رقم الهاتف»
+👁 s-input#phone.border-gray-300.w-full.lg.rtl @15,506 339x45 «» ico=leading-none.hgi.hgi-stroke
+👁 input#phone.input.text-start[text] @31,507 282x43 «» ph=«+966 01X XXX XXXX» ⊂
+👁 s-icon.hydrated @320,507 18x43 «»
+👁 label.block.text-sm.font-medium @15,569 339x19 «تيليجرام»
+👁 s-input#telegram.border-gray-300.w-full.lg.rtl @15,600 339x45 «» ico=leading-none.hgi.hgi-stroke
+👁 input#telegram.input.text-start[text] @31,601 282x43 «» ph=«أضف رابط تيليجرام» ⊂
+👁 s-icon.hydrated @320,601 18x43 «»
+↕ label.block.text-sm.font-medium @15,664 339x19 «البريد الإلكتروني»
+↕ s-input#email.border-gray-300.w-full.lg.rtl @15,694 339x45 «» ico=leading-none.hgi.hgi-stroke
+↕ input#email.input.text-start[email] @31,695 282x43 «Kesrat.oudah@gmail.com» ph=«أدخل عنوان البريد الإلكتروني» ⊂
+↕ s-icon.hydrated @320,695 18x43 «»
+↕ s-alert-box.s-alert-box.s-alert-box--default.flat.rtl @15,758 339x144 «سهِّل التواصل مع عملائك اكتشف تطبيقات المحادثة في متجر تطبيقات سلة لتج» ico=hgi-stroke.hgi-whatsapp.text-xl
+↕ h4 @30,773 279x23 «سهِّل التواصل مع عملائك»
+↕ s-alert-box-action.hydrated @140,849 169x38 «اكتشف تطبيقات المحادثة»
+↕ a.s-alert-box-action.s-alert-box-action--default.rtl.btn @140,849 169x38 «» →https://apps.salla.sa/ar/categories?&slug=chat ⊂
+👁 s-button.s-btn.s-btn--default.default.lg @11,523 347x45 «حفظ التغييرات»
+👁 button.s-btn__wrapper.!w-full.!h-[calc(var(--lg-height)-0.65rem)][button]{button} @11,523 347x45 «» ⊂
+
+===== 3) html: div[role="dialog"]|0 =====
+المطابق: 1
+<div role="dialog" id="radix-:ra:" data-state="open" data-vaul-drawer-direction="bottom" data-vaul-drawer data-vaul-delayed-snap-points="true" data-vaul-snap-points="true" data-vaul-custom-container="false" data-vaul-animate="true" class="drawer fixed editor-sheet editor-sheet--with-bottom-bar drawer--allow-background-interaction drawer--sheet bottom-0 end-" aria-labelledby="radix-:r9:" aria-describedby="radix-:rb:">
+ <div class="w-full h-8">
+  <div data-vaul-drawer-visible="true" data-vaul-handle aria-hidden="true">
+   <span data-vaul-handle-hitarea aria-hidden="true">
+ <h2 id="radix-:r9:" ∅>
+ <p id="radix-:rb:" ∅>
+ <main class="drawer__slot scrollable scrollable--y editor-sheet__slot ">
+  <div class="main-sidebar__inner w-full h-full ltr:md:border-r rtl:md:border-l border-gray-300 bg-white-100 custom-scrollbar">
+   <button type="button" class="close-sidebar-btn bg-red-50 hover:bg-red-100 transition-all duration-300 md:!hidden mobile:!hidden text-2xm absolute rtl" ∅>
+    <span class="sr-only" ∅>
+     "إغلاق الشريط الجانبي"
+    <i class="hgi-stroke hgi-cancel-01 text-red-400 text-[18px]" aria-hidden="true" ∅>
+   <div class="main-sidebar bg-white-100 h-full flex menu-wrap rtl:pr-[54px] ltr:pl-[54px]">
+    <div>
+     <div class="bg-white-100 sticky top-0 z-10">
+      <div class="flex items-center border-b border-gray-300">
+       <button class="transition back-link flex shrink-0 rounded-full w-10 h-10 items-center justify-center rtl:mr-4 ltr:ml-4 border-r-transpa">
+        <i class="hgi-stroke hgi-arrow-left-02 -scale-x-100 text-2xl">
+       <div class="flex flex-col flex-1 px-3 py-4 min-h-[60px]">
+        <span class="opacity-60 text-xs mb-1">
+         "أنت الآن تخصِّص"
+        <span class="flex items-center -translate-y-0.5 font-bold">
+         "قنوات خدمة العملاء"
+     <div class="p-4 flex flex-col gap-5">
+      <s-alert-box class="s-alert-box s-alert-box--info flat rtl hydrated">
+       #shadow
+        <div class="s-alert-box__wrapper items-center">
+         <slot name="icon" ∅>
+         <div class="inner">
+          <div ∅>
+           <slot name="desc" ∅>
+       <article slot="desc">
+        <p>
+         "ستُطبَّق التغييرات على كل نسخ الثيم وصفحة بيانات المتجر الأساسية."
+      <div class="flex flex-col gap-3">
+       <label class="block text-sm font-medium">
+        "رقم الجوال"
+       <div class="flex flex-col gap-1">
+        <div class="flex items-center gap-3">
+         <s-tel-input id="telephone_input_mobile" name="telephone_input_mobile" value="+966599776340" class="w-[80%] border-gray-300 w-full md rtl hydrated">
+          #shadow
+           <div class="input-wrapper">
+            <slot name="start" ∅>
+            <div class="iti iti--allow-dropdown iti--separate-dial-code iti--show-flags">
+             <div class="iti__flag-container">
+              <div class="iti__selected-flag" role="combobox" aria-haspopup="listbox" aria-controls="iti-0__country-listbox" aria-expanded="false" aria-label="Telephone country code" tabindex="0" title="المملكة العربية السعودية">
+               <div class="iti__flag iti__sa">
+               <div class="iti__selected-dial-code">
+                "+966"
+               <div class="iti__arrow" ∅>
+             <input id="telephone_input_mobile" name="telephone_input_mobile" type="tel" placeholder="51 234 5678" class="input flex-1 iti__tel-input" data-intl-tel-input-id="0" value*="59 977 6340">
+           <s-overlay class="w-fit max-h-56 sheet hydrated" ∅>
+            #shadow
+          <i slot="start" class="hgi-stroke hgi-smart-phone-01">
+         <s-button type="button" disabled="true" class="s-btn s-btn--default default md disabled rtl hydrated">
+          #shadow
+           <button class="s-btn__wrapper !h-[calc(var(--md-height)-0.65rem)]" role="button" type="button" disabled>
+            <span class="s-btn__label text-center">
+             <slot ∅>
+          "حفظ"
+      <div class="flex flex-col gap-3">
+       <label class="block text-sm font-medium">
+        "رقم واتساب"
+       <div class="flex flex-col gap-1">
+…✂ (ارفع الحد)
+
+===== 4) cap: 300 =====
+الحد 300
