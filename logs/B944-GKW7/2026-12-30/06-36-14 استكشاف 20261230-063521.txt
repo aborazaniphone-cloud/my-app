@@ -1,0 +1,110 @@
+🔭 استكشاف «themes/editor/component/store_features?version_id=726529779» — أمر 20261230-063521 — نسخة 17.89 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/themes/editor/component/store_features?version_id=726529779
+العنوان: تخصيص الثيم — عناصر: 836 — نص: 440 حرف — ارتفاع: 634 — شاشة: 369x634
+أول الصفحة: ثيم رائد Twig منشور أنت الآن تخصِّص مميزات المتجر ميزة #1 العنوان الرئيسي * AR العنوان الفرعي * AR ميزة #2 العنوان الرئيسي * AR العنوان الفرعي * AR ميزة #3 العنوان الرئيسي * AR العنوان الفرعي * AR إضافة إعدادات متقدمة ظهور العنصر حسب المتصفح اختر أين يظهر هذا العنصر حسب تجربة التصفُّح. ظهور العنصر حسب اللغة اختر اللغات التي يظهر فيها هذا العنصر، اتركه فارغاً لإظهاره في جميع اللغات. اختر نسخة الثيم يمكنك اختيار نسخة أو أكثر حفظ التغييرات
+
+===== 1) wait: 12 =====
+انتظرت
+
+===== 2) write: s-input[value="تواصل معنا في أي وقت"]|0 => تواصل معنا على الواتساب =====
+✏️ غيّرت input#items.sub_title.input.text-start
+--- قبل ---
+تواصل معنا في أي وقت
+--- بعد ---
+تواصل معنا على الواتساب
+
+===== 3) write: s-input[value="شحن سريع"]|0 => توصيل لباب بيتك =====
+✏️ غيّرت input#items.main_title.input.text-start
+--- قبل ---
+شحن سريع
+--- بعد ---
+توصيل لباب بيتك
+
+===== 4) write: s-input[value="استلم طلبك في وقت قياسي"]|0 => نشحن طلبك ونوصله لك =====
+✏️ غيّرت input#items.sub_title.input.text-start
+--- قبل ---
+استلم طلبك في وقت قياسي
+--- بعد ---
+نشحن طلبك ونوصله لك
+
+===== 5) click: s-button#form-home-item-form-submit-button|0 =====
+ضغطت: 👁 s-button#form-home-item-form-submit-button.s-btn.s-btn--default.default.md @15,529 337x38 «حفظ التغييرات»
+بعدها — URL https://s.salla.sa/themes/editor/homepage?version_id=726529779
+ظهر 445 عنصر جديد في 25 صندوق
+--- صندوق جديد 1: 👁 div#1.Toastify__toast.Toastify__toast-theme--light.Toastify__toast--success.Toastify__toast--rtl @0,0 369x64 «حُفظت التغييرات بنجاح.» ico=svg
+<div id="1" data-in="true" class="Toastify__toast Toastify__toast-theme--light Toastify__toast--success Toastify__toast--rtl Toastify__toast--close-on-cli" data-pos="top">
+ <div role="alert" class="Toastify__toast-body">
+  <div class="Toastify__toast-icon Toastify--animate-icon Toastify__zoom-enter">
+   <svg/>
+  <div>
+   "حُفظت التغييرات بنجاح."
+ <button class="Toastify__close-button Toastify__close-button--light" type="button" aria-label="close">
+  <svg aria-hidden="true"/>
+ <div class="Toastify__progress-bar--wrp" data-hidden="true">
+  <div class="Toastify__progress-bar--bg Toastify__progress-bar-theme--light Toastify__progress-bar--success">
+  <div role="progressbar" aria-hidden="true" aria-label="notification timer" class="Toastify__progress-bar Toastify__progress-bar--animated Toastify__progress-bar-theme--light Toastify__progress-bar--succ">
+--- صندوق جديد 2: 👁 iframe#store_preview.rounded-t-2xl.overflow-hidden.transition-all.duration-300 @0,53 369x582 «»
+<iframe src="https://salla.sa/kesrat_oudah/theme/1298199463/edit?utm_source=dashboa" class="rounded-t-2xl overflow-hidden transition-all duration-300" id="store_preview">
+--- صندوق جديد 3: 👁 header.editor-sheet__header @0,125 369x49 «الصفحة الرئيسية»
+<header class="editor-sheet__header">
+ <h2 class="editor-sheet__title">
+  "الصفحة الرئيسية"
+--- صندوق جديد 4: 👁 div.h-full.flex.flex-col.fade-enter-done @0,174 369x408 «رأس الصفحة إعدادات رأس الصفحة الشريط الإعلاني عناصر الصفحة إضافة عنصر » ico=hgi.hgi-stroke.hgi-arrow-down-01
+<div class="h-full flex flex-col fade-enter-done">
+ <div class="h-24 flex justify-center items-center absolute top-1/2 left-1/2 -translate-y-1/2 -translate-x-1/2 z-10">
+  <span class="transition flex mx-2 justify-center items-center before:content-[''] before:inline-block before:w-6 before:h-6 before:bo">
+ <div class="border-b border-gray-300">
+  <header role="button" tabindex="0" class="flex items-center justify-between gap-2.5 hover:opacity-80 cursor-pointer font-bold text-base py-4 px-5 transition-all d">
+   <span class="flex items-center gap-2.5">
+    <i class="hgi hgi-stroke hgi-arrow-down-01 text-lg opacity-60 shrink-0 transition-all duration-500">
+    <span>
+     "رأس الصفحة"
+    <s-tooltip class="s-tooltip s-tooltip--default rtl hydrated" data-toggle="hover" ∅>
+     #shadow
+      <div>
+       <slot name="toggle" ∅>
+      <s-overlay class="hydrated" ∅>
+       #shadow
+        <s-click-outside class="contents hydrated" ∅>
+         <slot ∅>
+         <slot name="arrow" ∅>
+       <div class="s-tooltip__wrapper normal" ∅>
+        <slot name="title" ∅>
+        <slot ∅>
+       <div slot="arrow" class="arrow" ∅>
+     <button slot="toggle" class="flex items-center opacity-60 hover:opacity-100 transition duration-150 ease-in-out">
+      <i class="hgi-stroke hgi-information-circle">
+     <h4 slot="title" ∅>
+      "رأس وتذييل الصفحة"
+     <article ∅>
+      <p ∅>
+       "سهِّل تنقُّل عملائك داخل متجرك عبر تخصيص القوائم والروابط في رأس وتذييل صفحات المتجر."
+      <p class="mt-2" ∅>
+       "تحتاج مساعدة؟"
+       <a href="https://help.salla.sa/article/615197520" class="font-bold hover:text-primary group" ∅>
+        <span class="group-hover:underline" ∅>
+         "اطَّلع على الدليل"
+        <i class="hgi-stroke hgi-link-backward ltr:-scale-x-100" ∅>
+  <div class="ReactCollapse--collapse" aria-hidden="true" ∅>
+   <div class="ReactCollapse--content">
+    <nav class="pb-4">
+     <a class="bg-white-100 transition hover:bg-gray-200 rounded-xl mx-7 flex justify-between items-center py-2.5 px-3" href="/themes/editor/page-options/header?version_id=726529779">
+      <div class="flex items-center">
+       <i class="hgi-stroke hgi-settings-01 w-[18px] ltr:mr-3 rtl:mr-0 rtl:ml-3 text-[18px] leading-none">
+       <span class="inline-block font-medium">
+        "إعدادات رأس الصفحة"
+      <i class="hgi-stroke hgi-arrow-left-01 opacity-40 text-lg ltr:-scale-x-100">
+     <a class="bg-white-100 transition hover:bg-gray-200 rounded-xl mx-7 flex justify-between items-center py-2.5 px-3" href="/themes/editor/advertisements?version_id=726529779">
+      <div class="flex items-center">
+       <i class="hgi-stroke hgi-promotion w-[18px] ltr:mr-3 rtl:mr-0 rtl:ml-3 text-[18px] leading-none">
+       <span class="inline-block font-medium">
+        "الشريط الإعلاني"
+      <i class="hgi-stroke hgi-arrow-left-01 opacity-40 text-lg ltr:-scale-x-100">
+ <div class="min-h-0 overflow-y-auto">
+  <div class="header-area">
+   <header role="button" tabindex="0" class="flex items-center justify-between gap-2.5 hover:opacity-80 cursor-pointer font-bold text-base py-4 px-5 transition-all d">
+…✂ (ارفع الحد)
+
+===== 6) wait: 5 =====
+انتظرت
