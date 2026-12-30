@@ -1,0 +1,92 @@
+🔭 استكشاف «themes/editor/customization/css?version_id=726529779» — أمر 20261230-054829 — نسخة 17.88 — 🏪 كسرة عودة
+
+URL https://s.salla.sa/themes/editor/customization/css?version_id=726529779
+العنوان: تخصيص الثيم — عناصر: 413 — نص: 443 حرف — ارتفاع: 634 — شاشة: 369x634
+أول الصفحة: ثيم رائد Twig منشور أنت الآن تخصِّص تصميم متجرك باستخدام CSS استخدم محرر CSS لتعديل تنسيقات المتجر الافتراضية وتخصيص التصميم حسب هوية متجرك. تصميم متجرك باستخدام CSS متاحة في برو صمّم متجرك بحرية أكبر باستخدام CSS ميزة CSS تتيح لك مرونة أكبر في التحكم بالعناصر والتنسيقات للحصول على متجر أكثر احترافية وتميزًا. نتائج احترافية بأقل مجهود تخصيص أدق للعناصر والتفاصيل مظهر احترافي يعكس هوية علامتك مرونة أعلى لتنفيذ أفكارك اعرف أكثر ترقية إلى برو
+
+===== 1) wait: 14 =====
+انتظرت
+
+===== 2) text: div[role="dialog"] =====
+أنت الآن تخصِّص
+تصميم متجرك باستخدام CSS
+استخدم محرر CSS لتعديل تنسيقات المتجر الافتراضية وتخصيص التصميم حسب هوية متجرك.
+تصميم متجرك باستخدام CSS
+متاحة في برو
+صمّم متجرك بحرية أكبر باستخدام CSS
+ميزة CSS تتيح لك مرونة أكبر في التحكم بالعناصر والتنسيقات للحصول على متجر أكثر احترافية وتميزًا.
+نتائج احترافية بأقل مجهود
+تخصيص أدق للعناصر والتفاصيل
+مظهر احترافي يعكس هوية علامتك
+مرونة أعلى لتنفيذ أفكارك
+اعرف أكثر
+ترقية إلى برو
+
+===== 3) html: div[role="dialog"]|0 =====
+المطابق: 1
+<div role="dialog" id="radix-:ra:" data-state="open" data-vaul-drawer-direction="bottom" data-vaul-drawer data-vaul-delayed-snap-points="true" data-vaul-snap-points="true" data-vaul-custom-container="false" data-vaul-animate="true" class="drawer fixed editor-sheet editor-sheet--with-bottom-bar drawer--allow-background-interaction drawer--sheet bottom-0 end-" aria-labelledby="radix-:r9:" aria-describedby="radix-:rb:">
+ <div class="w-full h-8">
+  <div data-vaul-drawer-visible="true" data-vaul-handle aria-hidden="true">
+   <span data-vaul-handle-hitarea aria-hidden="true">
+ <h2 id="radix-:r9:" ∅>
+ <p id="radix-:rb:" ∅>
+ <main class="drawer__slot scrollable scrollable--y editor-sheet__slot ">
+  <div class="main-sidebar__inner w-full h-full ltr:md:border-r rtl:md:border-l border-gray-300 bg-white-100 custom-scrollbar">
+   <button type="button" class="close-sidebar-btn bg-red-50 hover:bg-red-100 transition-all duration-300 md:!hidden mobile:!hidden text-2xm absolute rtl" ∅>
+    <span class="sr-only" ∅>
+     "إغلاق الشريط الجانبي"
+    <i class="hgi-stroke hgi-cancel-01 text-red-400 text-[18px]" aria-hidden="true" ∅>
+   <div class="main-sidebar bg-white-100 h-full flex menu-wrap rtl:pr-[54px] ltr:pl-[54px]">
+    <div class="relative">
+     <div class="bg-white-100 sticky top-0 z-10">
+      <div class="flex items-center border-b border-gray-300">
+       <a class="transition back-link flex shrink-0 rounded-full w-10 h-10 items-center justify-center rtl:mr-4 ltr:ml-4 border-r-transpa" href="/themes/editor/customization?version_id=726529779">
+        <i class="hgi-stroke hgi-arrow-left-02 -scale-x-100 text-2xl">
+       <div class="flex flex-col flex-1 px-3 py-4 min-h-[60px]">
+        <span class="opacity-60 text-xs mb-1">
+         "أنت الآن تخصِّص"
+        <span class="flex items-center -translate-y-0.5 font-bold">
+         "تصميم متجرك باستخدام CSS"
+       <div class>
+        <button class="text-slate-400 hover:text-primary w-12 h-[72px] ml-12 md:ml-0 text-center">
+         <span class="hgi-stroke hgi-information-circle text-2xm">
+      <div class="transition-all duration-300 overflow-hidden max-h-0 opacity-0" ∅>
+       <div class="bg-white-100 border-b border-gray-300 py-4 px-6 text-sm text-dark-600 dark:text-white/50 leading-6">
+        <div>
+         "استخدم"
+         <b>
+          "محرر CSS"
+         "لتعديل تنسيقات المتجر الافتراضية وتخصيص التصميم حسب هوية متجرك."
+     <div class="custom-sytle relative flex flex-col flex-grow ">
+      <div class="basic-and-plus-alert h-full flex flex-col sm:items-center sm:justify-center">
+       <div class="basic-and-plus-alert px-6">
+        <div class="flex items-center gap-3 py-5">
+         <h2 class="text-[18px] font-medium flex-1 text-[#554300] dark:text-white">
+          "تصميم متجرك باستخدام CSS"
+         <span class="px-4 py-2 rounded-full text-sm font-medium bg-amber-50 text-[#554300] whitespace-nowrap">
+          "متاحة في برو"
+        <div class="flex justify-center pb-2">
+         <img src="https://cdn.salla.network/images/themes/store-design/marketplace-upgra" class="w-48 h-auto">
+        <div class="pb-4">
+         <h3 class="text-base font-bold mb-2">
+          "صمّم متجرك بحرية أكبر باستخدام CSS"
+         <p class="text-sm mb-4 opacity-80">
+          "ميزة CSS تتيح لك مرونة أكبر في التحكم بالعناصر والتنسيقات للحصول على متجر أكثر احترافية وتميزًا."
+         <ul class="space-y-3 mb-2">
+          <li class="flex items-center gap-2">
+           <i class="hgi-stroke hgi-checkmark-circle-02 text-green-600 flex-shrink-0">
+           <span>
+            "نتائج احترافية بأقل مجهود"
+          <li class="flex items-center gap-2">
+           <i class="hgi-stroke hgi-checkmark-circle-02 text-green-600 flex-shrink-0">
+           <span>
+            "تخصيص أدق للعناصر والتفاصيل"
+          <li class="flex items-center gap-2">
+           <i class="hgi-stroke hgi-checkmark-circle-02 text-green-600 flex-shrink-0">
+           <span>
+            "مظهر احترافي يعكس هوية علامتك"
+          <li class="flex items-center gap-2">
+…✂ (ارفع الحد)
+
+===== 4) cap: 300 =====
+الحد 300
