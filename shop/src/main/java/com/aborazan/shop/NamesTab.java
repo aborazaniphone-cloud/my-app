@@ -201,6 +201,19 @@ final class NamesTab {
     /** Your groups (the ones you publish to) whose members' numbers this app hasn't gathered yet, each with what to do about it. */
     private static void missing(MainActivity a, LinearLayout col, LinkedHashMap<String, ArrayList<Row>> by) {
         SharedPreferences p = Data.prefs(a);
+        if (!p.getBoolean("aliasFix76", false)) {   // 7.5 also tied names that only shared words («نوادر العود الطبيعي» ≠ «تجارة العود الطبيعي»)
+            SharedPreferences.Editor ed = p.edit().putBoolean("aliasFix76", true);
+            for (String g : Data.groups(a)) {
+                String al = p.getString("cnAlias:" + g, null);
+                if (al == null) continue;
+                String lg = ShopBubble.loose(ShopBubble.uncut(g)), la = ShopBubble.loose(al);
+                if (!(la.length() >= 4 && (lg.contains(la) || la.contains(lg)))) {
+                    ed.remove("cnAlias:" + g);
+                    Journal.w(a, "🔗 فكّيت ربط «" + g + "» بـ«" + al + "» — الاسمين مو نفس الجروب");
+                }
+            }
+            ed.commit();
+        }
         ArrayList<String> saved = new ArrayList<>(groups(a));   // the names contacts were saved under
         for (String k : by.keySet()) if (!saved.contains(k)) saved.add(k);
         ArrayList<String> todo = new ArrayList<>(), skipped = new ArrayList<>();
@@ -254,22 +267,12 @@ final class NamesTab {
 
     /** A saved name that is plainly this group's under another wording, or null when none (or more than one) fits. */
     static String alike(String g, List<String> saved) {
-        String lg = ShopBubble.loose(g);
-        HashSet<String> wg = words(g);
+        String lg = ShopBubble.loose(ShopBubble.uncut(g));
         String best = null; int bestScore = 0, ties = 0;
         for (String s : saved) {
             String ls = ShopBubble.loose(s);
             int score = 0;
             if (ls.length() >= 6 && lg.length() >= 6 && (lg.contains(ls) || ls.contains(lg))) score = 100;
-            else {
-                HashSet<String> ws = words(s);
-                if (!ws.isEmpty() && !wg.isEmpty()) {
-                    int both = 0;
-                    for (String w : ws) if (wg.contains(w)) both++;
-                    int small = Math.min(ws.size(), wg.size());
-                    if (both >= 1 && both * 10 >= small * 6) score = both * 10;
-                }
-            }
             if (score == 0) continue;
             if (score > bestScore) { best = s; bestScore = score; ties = 0; } else if (score == bestScore) ties++;
         }

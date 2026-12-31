@@ -628,14 +628,14 @@ public class ShopBubble extends AccessibilityService {
             while (!stack.isEmpty() && guard++ < 3000) {
                 AccessibilityNodeInfo n = stack.remove(stack.size() - 1);
                 if (n == null || n.isEditable()) continue;
-                if (n.isVisibleToUser() && fits(n, want)) { hits.add(n); continue; } // its children are the same row
+                if (n.isVisibleToUser() && fits(n, want) && !noise(n)) { hits.add(n); continue; } // its children are the same row
                 for (int i = 0; i < n.getChildCount(); i++) stack.add(n.getChild(i));
             }
         }
         if (hits.isEmpty()) {
             for (AccessibilityNodeInfo w : waRoots()) {
                 ArrayList<AccessibilityNodeInfo> rows = new ArrayList<>();
-                for (AccessibilityNodeInfo one : resultRows(w)) if (rowTexts(one).size() >= 2) rows.add(one);
+                for (AccessibilityNodeInfo one : resultRows(w)) if (rowTexts(one).size() >= 2 && !noise(one)) rows.add(one);
                 if (rows.size() == 1) hits.add(rows.get(0));
             }
         }
@@ -647,6 +647,44 @@ public class ShopBubble extends AccessibilityService {
             return n;
         }
         return null;
+    }
+
+    /** What is really typed in the search box: nothing while it only shows its hint («Search…»). */
+    private static CharSequence typedIn(AccessibilityNodeInfo field) {
+        if (field == null) return null;
+        CharSequence t = field.getText();
+        if (t == null) return null;
+        if (android.os.Build.VERSION.SDK_INT >= 26 && field.isShowingHintText()) return "";
+        CharSequence h = field.getHintText();
+        String x = t.toString().trim();
+        if ((h != null && x.equals(h.toString().trim())) || x.equalsIgnoreCase("Search…") || x.equalsIgnoreCase("Search...")
+                || x.equals("بحث…") || x.equals("بحث...") || x.equals("بحث")) return "";
+        return t;
+    }
+
+    /** WhatsApp's own controls on the search screen (filter chips, hints): never a chat to open. */
+    private static final String[] NOISE = {"swipe down to reveal", "unread", "polls", "photos", "videos", "links", "gifs", "audio",
+            "docs", "documents", "favourites", "favorites", "اسحب لأسفل", "غير المقروءة", "استطلاعات", "الصور", "الفيديوهات", "الروابط", "المستندات"};
+
+    private static boolean noise(AccessibilityNodeInfo n) {
+        for (String t : rowTexts(n)) {
+            String l = t.toLowerCase().trim();
+            for (String w : NOISE) if (l.equals(w) || l.startsWith("swipe down to reveal") || l.startsWith("اسحب لأسفل")) return true;
+        }
+        String cls = n.getClassName() == null ? "" : n.getClassName().toString();
+        String id = n.getViewIdResourceName() == null ? "" : n.getViewIdResourceName().toLowerCase();
+        return cls.contains("Chip") || id.contains("chip") || id.contains("filter");
+    }
+
+    /** A name WhatsApp cut short («V.I.P OUD KUW…») without its «…». */
+    static String uncut(String g) { return g.replaceAll("\\s*(…|\\.\\.\\.)\\s*$", "").trim(); }
+
+    /** For a name kept cut short: does the open chat's title start with it? */
+    private static boolean cutFits(String title, String g) {
+        String u = uncut(g);
+        if (u.equals(g.trim())) return false;
+        String lu = loose(u), lt = loose(title);
+        return lu.length() >= 4 && lt.startsWith(lu);
     }
 
     /** Does this node's text or description hold the name, or is it the name cut short? */
@@ -777,7 +815,7 @@ public class ShopBubble extends AccessibilityService {
             if (dStage == D_OPEN) {
                 if (chatRoot() != null) {
                     String title = chatTitle();
-                    boolean same = !title.isEmpty() && sameName(title, norm(g));
+                    boolean same = !title.isEmpty() && (sameName(title, norm(g)) || cutFits(title, g));
                     if (same || (dOpened && dExact && title.isEmpty())) {
                         Journal.w(ShopBubble.this, "📂 دخلت «" + g + "»");
                         if (dCollect) {
@@ -819,7 +857,7 @@ public class ShopBubble extends AccessibilityService {
                     return;
                 }
                 AccessibilityNodeInfo field = searchField(r);
-                CharSequence cur = field == null ? null : field.getText();
+                CharSequence cur = typedIn(field);
                 // is the group on the screen already (the chat list, or the results of what's typed so far)?
                 AccessibilityNodeInfo row = groupRow(g, cur == null ? 0 : cur.length());
                 if (row != null) {
@@ -839,7 +877,7 @@ public class ShopBubble extends AccessibilityService {
                     return;
                 }
                 // type more: letter by letter, then word by word
-                String want = typeable(g);
+                String want = dCollect ? uncut(plain(g)) : typeable(g);
                 String next = null;
                 if (dTyped < want.length()) {
                     dTyped = dTyped == 0 ? Math.min(2, want.length()) : dTyped + 1;
