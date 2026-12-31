@@ -498,6 +498,15 @@ final class Data {
         return out;
     }
 
+    /** Has this app gathered this WhatsApp group's members (saved them, or found them all saved already)? */
+    static boolean membersTaken(Context c, String waGroup) {
+        String clean = waGroup.replaceAll("[\\p{So}\\p{Cn}\\u200d\\ufe0f]", "").replaceAll("\\s+", " ").trim();
+        SharedPreferences p = prefs(c);
+        for (String n : new String[]{waGroup, clean, groupAlias(c, waGroup), groupAlias(c, clean)})
+            if (p.contains("cn:" + n) || p.getBoolean("cnAll:" + n, false)) return true;
+        return false;
+    }
+
     static ArrayList<String> groups(Context c) {
         ArrayList<String> g = new ArrayList<>();
         for (String s : prefs(c).getString("groups", "").split("\n")) if (!s.trim().isEmpty()) g.add(s.trim());

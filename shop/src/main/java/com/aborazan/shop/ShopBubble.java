@@ -538,6 +538,26 @@ public class ShopBubble extends AccessibilityService {
         });
     }
 
+    /** «اجمع جهات اتصاله» from the app: open this group in WhatsApp the way deleting does, then gather its members. */
+    private boolean dCollect;
+
+    static boolean collectStart(android.content.Context c, String group) {
+        ShopBubble b = instance;
+        if (b == null) return false;
+        b.h.post(() -> {
+            if (b.dStage != D_OFF || b.mStage != 0) { b.toast("متجري مشغول بشغلة ثانية — خلّها تخلص وارجع"); return; }
+            b.dQueue.clear(); b.dQueue.add(group); b.dMissed.clear(); b.dOk = 0; b.dCollect = true;
+            Journal.w(b, "━━ 📇 أفتح «" + group + "» عشان أجمع أرقام أعضائه");
+            b.toast("📇 أفتح «" + group + "»… لا تلمس الشاشة");
+            try {
+                Intent i = b.getPackageManager().getLaunchIntentForPackage(Data.waPkg(b));
+                if (i != null) b.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (Exception ignored) {}
+            b.delNext(false);
+        });
+        return true;
+    }
+
     private void delNext(boolean back) {
         if (dQueue.isEmpty()) { delDone(); return; }
         dStage = D_OPEN; dTries = 0; dScrolls = 0; dTyped = 0; dWord = -1; dOpened = false; dLastSeen = "";
@@ -686,13 +706,21 @@ public class ShopBubble extends AccessibilityService {
     private void delStop() {
         for (String k : dQueue) dMissed.add(k);
         dQueue.clear();
-        Journal.w(this, "⏹ وقفت الحذف بطلبك");
+        Journal.w(this, dCollect ? "⏹ وقفت فتح الجروب بطلبك" : "⏹ وقفت الحذف بطلبك");
         delDone();
     }
 
     private void delDone() {
         dStage = D_OFF;
         h.removeCallbacks(del);
+        if (dCollect) {
+            dCollect = false;
+            paintBubble();
+            String msg = "📇 ما قدرت أفتح الجروب" + (dMissed.isEmpty() ? "" : " «" + label(dMissed.get(0)) + "»") + " — افتحه بنفسك واضغط الفقاعة ← 📇";
+            Journal.w(this, "🏁 " + msg);
+            toast(msg);
+            return;
+        }
         paintBubble();
         ArrayList<String> missed = new ArrayList<>();
         for (String k : dMissed) missed.add(label(k));
@@ -752,6 +780,13 @@ public class ShopBubble extends AccessibilityService {
                     boolean same = !title.isEmpty() && sameName(title, norm(g));
                     if (same || (dOpened && dExact && title.isEmpty())) {
                         Journal.w(ShopBubble.this, "📂 دخلت «" + g + "»");
+                        if (dCollect) {
+                            dCollect = false; dStage = D_OFF; dQueue.clear();
+                            h.removeCallbacks(del);
+                            paintBubble();
+                            h.postDelayed(() -> startMembers(g), 1000);
+                            return;
+                        }
                         dStage = D_FIND; dTries = 0; dScrolls = 0;
                         h.postDelayed(this, 1200);
                     } else if (dOpened) {
@@ -1761,9 +1796,9 @@ public class ShopBubble extends AccessibilityService {
         g.setStroke(px(3), GREEN);
         bubble.setBackground(g);
         if (dStage != D_OFF) {
-            g.setColor(0xFFC0392B);
+            g.setColor(dCollect ? 0xFF7C3AED : 0xFFC0392B);
             bubble.setBackground(g);
-            bubble.setText("🗑️\n" + dQueue.size());
+            bubble.setText(dCollect ? "📇\n…" : "🗑️\n" + dQueue.size());
             bubble.setTextSize(13);
             bubble.setTextColor(WHITE);
         } else if (collecting && !pub) {
@@ -2378,7 +2413,12 @@ public class ShopBubble extends AccessibilityService {
         boolean trial = !License.licensed(this);
         ArrayList<String> nums = trial && found.size() > mLimit ? new ArrayList<>(found.subList(0, mLimit)) : found;
         Journal.w(this, "📇 لقيت " + nums.size() + " رقم غير محفوظ في «" + mGroup + "»");
-        if (nums.isEmpty()) { mSavePending = false; toast("ما لقيت أرقام غير محفوظة — كلهم عندك"); return; }
+        if (nums.isEmpty()) {
+            mSavePending = false;
+            Data.prefs(this).edit().putBoolean("cnAll:" + mGroup, true).apply(); // «الأسماء» stops flagging it
+            toast("ما لقيت أرقام غير محفوظة — كلهم عندك");
+            return;
+        }
         mSavePending = true;
         int start = Data.prefs(this).getInt("cn:" + mGroup, 0) + 1;
         String sampleOwn = "";

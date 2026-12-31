@@ -182,6 +182,7 @@ final class NamesTab {
             a.runOnUiThread(() -> {
                 if (a.isFinishing()) return;
                 col.removeView(wait);
+                missing(a, col, by);
                 if (by.isEmpty()) { col.addView(tv(a, "\nما فيه أسماء محفوظة من الجروبات للحين.", 15, MUTED, false)); return; }
                 int total = 0, fix = 0;
                 for (ArrayList<Row> l : by.values()) { total += l.size(); fix += needs(l); }
@@ -195,6 +196,27 @@ final class NamesTab {
                 for (java.util.Map.Entry<String, ArrayList<Row>> e : by.entrySet()) col.addView(groupCard(a, e.getKey(), e.getValue()));
             });
         }).start();
+    }
+
+    /** Your groups (the ones you publish to) whose members' numbers this app hasn't gathered yet, each with a button that does it. */
+    private static void missing(MainActivity a, LinearLayout col, LinkedHashMap<String, ArrayList<Row>> by) {
+        ArrayList<String> todo = new ArrayList<>();
+        for (String g : Data.groups(a)) {
+            if (Data.membersTaken(a, g) || by.containsKey(g) || by.containsKey(Data.groupAlias(a, g))) continue;
+            todo.add(g);
+        }
+        if (todo.isEmpty()) return;
+        col.addView(tv(a, "\n⚠️ " + todo.size() + " جروب من جروباتك ما أخذت أرقام أعضائه", 15, RED, true));
+        for (String g : todo) {
+            LinearLayout c = card(a);
+            c.addView(tv(a, "⚠️ " + g, 16, INK, true));
+            c.addView(tv(a, "ما أخذت جهات اتصاله للحين", 13, RED, false));
+            c.addView(button(a, "📇 اجمع جهات اتصاله", GOLD, INK, v -> {
+                if (!ShopBubble.collectStart(a, g))
+                    android.widget.Toast.makeText(a, "شغّل فقاعة متجري أول (من «الإعداد»)، وارجع اضغط الزر", android.widget.Toast.LENGTH_LONG).show();
+            }), full(a, 44, 8));
+            col.addView(c);
+        }
     }
 
     private static View groupCard(MainActivity a, String g, ArrayList<Row> l) {
