@@ -660,6 +660,7 @@ public class MainActivity extends Activity {
                                             for (String k : p.getAll().keySet())   // the WhatsApp group that saved under «old» now saves under «neu»
                                                 if (k.startsWith("cnAlias:") && old.equals(p.getString(k, ""))) ed.putString(k, neu);
                                             if (!p.contains("cnAlias:" + old)) ed.putString("cnAlias:" + old, neu);
+                                            if (p.getBoolean("cnAll:" + old, false)) ed.remove("cnAll:" + old).putBoolean("cnAll:" + neu, true);
                                             ed.apply();
                                             Data.renamePeopleGroup(this, old, neu);
                                         }

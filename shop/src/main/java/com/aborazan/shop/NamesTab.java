@@ -198,25 +198,110 @@ final class NamesTab {
         }).start();
     }
 
-    /** Your groups (the ones you publish to) whose members' numbers this app hasn't gathered yet, each with a button that does it. */
+    /** Your groups (the ones you publish to) whose members' numbers this app hasn't gathered yet, each with what to do about it. */
     private static void missing(MainActivity a, LinearLayout col, LinkedHashMap<String, ArrayList<Row>> by) {
-        ArrayList<String> todo = new ArrayList<>();
+        SharedPreferences p = Data.prefs(a);
+        ArrayList<String> saved = new ArrayList<>(groups(a));   // the names contacts were saved under
+        for (String k : by.keySet()) if (!saved.contains(k)) saved.add(k);
+        ArrayList<String> todo = new ArrayList<>(), skipped = new ArrayList<>();
         for (String g : Data.groups(a)) {
+            if (p.getBoolean("cnSkip:" + g, false)) { skipped.add(g); continue; }
             if (Data.membersTaken(a, g) || by.containsKey(g) || by.containsKey(Data.groupAlias(a, g))) continue;
+            String m = alike(g, saved);
+            if (m != null) {   // saved before under a name like this one: tie them, the next gathering adds to it
+                Data.setGroupAlias(a, g, m);
+                Journal.w(a, "🔗 ربطت جروب «" + g + "» بالأسماء المحفوظة «" + m + "»");
+                continue;
+            }
             todo.add(g);
         }
-        if (todo.isEmpty()) return;
-        col.addView(tv(a, "\n⚠️ " + todo.size() + " جروب من جروباتك ما أخذت أرقام أعضائه", 15, RED, true));
-        for (String g : todo) {
-            LinearLayout c = card(a);
-            c.addView(tv(a, "⚠️ " + g, 16, INK, true));
-            c.addView(tv(a, "ما أخذت جهات اتصاله للحين", 13, RED, false));
-            c.addView(button(a, "📇 اجمع جهات اتصاله", GOLD, INK, v -> {
-                if (!ShopBubble.collectStart(a, g))
-                    android.widget.Toast.makeText(a, "شغّل فقاعة متجري أول (من «الإعداد»)، وارجع اضغط الزر", android.widget.Toast.LENGTH_LONG).show();
-            }), full(a, 44, 8));
-            col.addView(c);
+        if (!todo.isEmpty()) {
+            col.addView(tv(a, "\n⚠️ " + todo.size() + " جروب من جروباتك ما أخذت أرقام أعضائه", 15, RED, true));
+            for (String g : todo) {
+                LinearLayout c = card(a);
+                c.addView(tv(a, "⚠️ " + g, 16, INK, true));
+                c.addView(tv(a, "ما أخذت جهات اتصاله للحين", 13, RED, false));
+                c.addView(button(a, "📇 اجمع جهات اتصاله", GOLD, INK, v -> {
+                    if (!ShopBubble.collectStart(a, g))
+                        Toast.makeText(a, "شغّل فقاعة متجري أول (من «الإعداد»)، وارجع اضغط الزر", Toast.LENGTH_LONG).show();
+                }), full(a, 44, 8));
+                LinearLayout r = new LinearLayout(a);
+                r.setPadding(0, dp(a, 6), 0, 0);
+                r.addView(button(a, "🔗 محفوظة باسم ثاني", PALE, INK, v -> link(a, g, saved, by)), new LinearLayout.LayoutParams(0, dp(a, 40), 1));
+                LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, dp(a, 40), 1);
+                sp.setMarginStart(dp(a, 6));
+                r.addView(button(a, "🙈 تجاهل", PALE, MUTED, v -> {
+                    p.edit().putBoolean("cnSkip:" + g, true).apply();
+                    Toast.makeText(a, "ما راح أنبهك على «" + g + "»", Toast.LENGTH_SHORT).show();
+                    a.refresh();
+                }), sp);
+                c.addView(r);
+                col.addView(c);
+            }
         }
+        if (!skipped.isEmpty()) {
+            TextView t = tv(a, "🙈 متجاهلة: " + String.join("، ", skipped) + " — اضغط هنا ترجعها", 12, MUTED, false);
+            t.setPadding(0, dp(a, 10), 0, 0);
+            t.setOnClickListener(v -> {
+                SharedPreferences.Editor ed = p.edit();
+                for (String g : skipped) ed.remove("cnSkip:" + g);
+                ed.apply();
+                a.refresh();
+            });
+            col.addView(t);
+        }
+    }
+
+    /** A saved name that is plainly this group's under another wording, or null when none (or more than one) fits. */
+    static String alike(String g, List<String> saved) {
+        String lg = ShopBubble.loose(g);
+        HashSet<String> wg = words(g);
+        String best = null; int bestScore = 0, ties = 0;
+        for (String s : saved) {
+            String ls = ShopBubble.loose(s);
+            int score = 0;
+            if (ls.length() >= 6 && lg.length() >= 6 && (lg.contains(ls) || ls.contains(lg))) score = 100;
+            else {
+                HashSet<String> ws = words(s);
+                if (!ws.isEmpty() && !wg.isEmpty()) {
+                    int both = 0;
+                    for (String w : ws) if (wg.contains(w)) both++;
+                    int small = Math.min(ws.size(), wg.size());
+                    if (both >= 1 && both * 10 >= small * 6) score = both * 10;
+                }
+            }
+            if (score == 0) continue;
+            if (score > bestScore) { best = s; bestScore = score; ties = 0; } else if (score == bestScore) ties++;
+        }
+        return ties == 0 ? best : null;
+    }
+
+    private static HashSet<String> words(String t) {
+        HashSet<String> out = new HashSet<>();
+        for (String w : ShopBubble.norm(t).split("\\s+")) {
+            String l = ShopBubble.loose(w);
+            if (l.length() >= 3 && !l.equals("جروب") && !l.equals("قروب") && !l.equals("مجموعه") && !l.equals("مجموعة")) out.add(l);
+        }
+        return out;
+    }
+
+    /** «🔗 محفوظة باسم ثاني»: pick the name this group's members were saved under. */
+    private static void link(MainActivity a, String g, ArrayList<String> saved, LinkedHashMap<String, ArrayList<Row>> by) {
+        if (saved.isEmpty()) { Toast.makeText(a, "ما فيه أسماء محفوظة أربطه فيها", Toast.LENGTH_LONG).show(); return; }
+        String[] items = new String[saved.size()];
+        for (int i = 0; i < saved.size(); i++) {
+            ArrayList<Row> l = by.get(saved.get(i));
+            items[i] = saved.get(i) + (l == null ? "" : " (" + l.size() + ")");
+        }
+        new AlertDialog.Builder(a).setTitle("أعضاء «" + g + "» محفوظين باسم:")
+                .setItems(items, (d, w) -> {
+                    String s = saved.get(w);
+                    Data.setGroupAlias(a, g, s);
+                    Journal.w(a, "🔗 ربطت جروب «" + g + "» بالأسماء المحفوظة «" + s + "»");
+                    Toast.makeText(a, "✅ انربط «" + g + "» بـ«" + s + "»، والأرقام الجديدة تنحفظ بنفس الاسم", Toast.LENGTH_LONG).show();
+                    a.refresh();
+                })
+                .setNegativeButton("إلغاء", null).show();
     }
 
     private static View groupCard(MainActivity a, String g, ArrayList<Row> l) {
