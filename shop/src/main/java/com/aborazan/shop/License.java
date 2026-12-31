@@ -23,7 +23,7 @@ import org.json.JSONObject;
  * Trial: 7 days from accepting the welcome screen, with limits (10 numbers saved per group,
  * 3 groups and 5 people per offer). After 7 days the app shows only the activation screen.
  * Activation: each phone has a fixed code; when the code is in shop/devices.txt (my-app, copied to the
- * fixed link by the «Shop devices» workflow) the app is full: «سنوي حتى:YYYY-MM-DD» until that day (99 riyals a
+ * fixed link by the «Shop devices» workflow) the app is full: «سنوي حتى:YYYY-MM-DD» until that day (199 riyals a
  * year), «دائم» for life (only the owner gives it, free), «مالك» for the owner's own phones.
  * Owners add and remove codes from «إدارة الأجهزة» with their own GitHub key, kept on their phone only.
  * The counters live on this phone (not in the backup), so a restore doesn't reset them.
@@ -34,7 +34,7 @@ final class License {
     static final String READ = "https://aborazaniphone-cloud.github.io/salla-releases/shop-devices.txt";
     static final String API = "https://api.github.com/repos/aborazaniphone-cloud/my-app/contents/shop/devices.txt";
     static final String OWNER = "مالك", FOREVER = "دائم", YEARLY = "سنوي", UNTIL = "حتى:";
-    static final String SELLER = "966599776340", FULL_PRICE = "199", LAUNCH_PRICE = "99", LAUNCH = "إطلاق";
+    static final String SELLER = "966599776340", FULL_PRICE = "199", LAUNCH_PRICE = "199", LAUNCH = "إطلاق";
     /** the first 50 paying phones get the launch price, and keep it on every renewal */
     static final int LAUNCH_SLOTS = 50;
     /** days before the end of a year when the app starts reminding to renew */
@@ -346,10 +346,10 @@ final class License {
     static int launchLeft(Context c) { return Math.max(0, LAUNCH_SLOTS - p(c).getInt("launchTaken", 0)); }
 
     /** This phone pays the launch price: it is a launch customer already, or places are still open. */
-    static boolean launchPrice(Context c) { return p(c).getBoolean("launch", false) || launchLeft(c) > 0; }
+    static boolean launchPrice(Context c) { return false; }   // no launch offer: 199 for everyone
 
     /** What this phone pays a year now. */
-    static String price(Context c) { return launchPrice(c) ? LAUNCH_PRICE : FULL_PRICE; }
+    static String price(Context c) { return FULL_PRICE; }
 
     /** Why the app is locked now. */
     static String over(Context c) { return expired(c) ? YEAR_OVER : TRIAL_OVER; }

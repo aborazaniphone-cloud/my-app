@@ -316,8 +316,6 @@ public class LicenseActivity extends Activity {
         LinearLayout.LayoutParams kp = new LinearLayout.LayoutParams(-1, -2);
         kp.topMargin = dp(a, 6);
         box.addView(kind, kp);
-        box.addView(launch, kp);
-        kind.setOnCheckedChangeListener((g, id) -> launch.setEnabled(id == year.getId()));
         new AlertDialog.Builder(a)
                 .setTitle("➕ فعّل جهاز")
                 .setView(box)
@@ -336,7 +334,6 @@ public class LicenseActivity extends Activity {
                         if (forLife) { e.status = License.FOREVER; e.until = ""; }
                         else {
                             e.until = License.plusYear(e.yearly() ? e.until : ""); e.status = License.YEARLY;
-                            if (launch.isChecked()) e.launch = true;
                         }
                     }, "✅ تفعّل " + c + (forLife ? " مدى الحياة" : " لين " + License.show(to)) + " — يوصله خلال دقائق");
                 })
