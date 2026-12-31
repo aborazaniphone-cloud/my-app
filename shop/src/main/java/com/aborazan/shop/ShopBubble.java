@@ -628,7 +628,7 @@ public class ShopBubble extends AccessibilityService {
             while (!stack.isEmpty() && guard++ < 3000) {
                 AccessibilityNodeInfo n = stack.remove(stack.size() - 1);
                 if (n == null || n.isEditable()) continue;
-                if (n.isVisibleToUser() && fits(n, want) && !noise(n)) { hits.add(n); continue; } // its children are the same row
+                if (n.isVisibleToUser() && !isPhoto(n) && fits(n, want) && !noise(n)) { hits.add(n); continue; } // its children are the same row
                 for (int i = 0; i < n.getChildCount(); i++) stack.add(n.getChild(i));
             }
         }
@@ -674,6 +674,34 @@ public class ShopBubble extends AccessibilityService {
         String cls = n.getClassName() == null ? "" : n.getClassName().toString();
         String id = n.getViewIdResourceName() == null ? "" : n.getViewIdResourceName().toLowerCase();
         return cls.contains("Chip") || id.contains("chip") || id.contains("filter");
+    }
+
+    /** A chat's round picture: tapping it shows the photo instead of opening the chat. */
+    private static boolean isPhoto(AccessibilityNodeInfo n) {
+        String cls = n.getClassName() == null ? "" : n.getClassName().toString();
+        String id = n.getViewIdResourceName() == null ? "" : n.getViewIdResourceName().toLowerCase();
+        return cls.contains("ImageView") || cls.contains("ImageButton") || id.contains("photo") || id.contains("avatar") || id.contains("picture");
+    }
+
+    /** The picture pop-up a tap on a chat's photo opens: its «message» button goes into the chat. */
+    private AccessibilityNodeInfo photoPopupChat() {
+        for (AccessibilityNodeInfo w : waRoots()) {
+            for (String id : new String[]{":id/message_btn", ":id/chat_btn", ":id/quick_contact_chat"}) {
+                List<AccessibilityNodeInfo> l = w.findAccessibilityNodeInfosByViewId(waPkg + id);
+                if (l != null) for (AccessibilityNodeInfo n : l) if (n.isVisibleToUser()) return n;
+            }
+        }
+        for (String d : new String[]{"Message", "Chat", "مراسلة", "رسالة", "دردشة"}) {
+            for (AccessibilityNodeInfo w : waRoots()) {
+                List<AccessibilityNodeInfo> l = w.findAccessibilityNodeInfosByText(d);
+                if (l == null) continue;
+                for (AccessibilityNodeInfo n : l) {
+                    CharSequence c = n.getContentDescription();
+                    if (c != null && c.toString().trim().equalsIgnoreCase(d) && n.isVisibleToUser()) return n;
+                }
+            }
+        }
+        return null;
     }
 
     /** A name WhatsApp cut short («V.I.P OUD KUW…») without its «…». */
@@ -844,6 +872,8 @@ public class ShopBubble extends AccessibilityService {
                     return;
                 }
                 if (dOpened) { // tapped the row, waiting for its chat to open
+                    AccessibilityNodeInfo pop = photoPopupChat();
+                    if (pop != null) { Journal.w(ShopBubble.this, "🖼️ انفتحت صورة الجروب — أضغط زر المحادثة"); tap(pop); h.postDelayed(this, 1500); return; }
                     ++dTries;
                     if (dTries == 3) { // the click was taken but nothing opened: a real touch on the row
                         AccessibilityNodeInfo again = groupRow(g, 99);
@@ -1611,7 +1641,7 @@ public class ShopBubble extends AccessibilityService {
             AccessibilityNodeInfo n = stack.remove(stack.size() - 1);
             if (n == null) continue;
             for (int i = 0; i < n.getChildCount(); i++) stack.add(n.getChild(i));
-            if (n.isEditable()) continue;
+            if (n.isEditable() || isPhoto(n)) continue;   // a chat's picture carries its name too, and opens the photo, not the chat
             for (CharSequence t : new CharSequence[]{n.getText(), n.getContentDescription()}) {
                 if (t == null || t.length() == 0) continue;
                 if (sameName(t.toString(), want)) return n;
