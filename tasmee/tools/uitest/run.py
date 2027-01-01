@@ -342,6 +342,15 @@ async def qari(p):
     speaks = lambda pg: pg.evaluate("__nat.filter(x=>x.startsWith('speak'))")
     played = lambda pg: pg.evaluate("__plays.filter(x=>x[0]!=='stop')")
 
+    # a verse longer than 20 s plays to its end (the simulated verse lasts 20 s; 4.4 cut anything at 20 s)
+    pg = await session(dict(base, a1=255, a2=260))
+    await pg.evaluate("__t.stop()"); await pg.wait_for_timeout(100)
+    await pg.evaluate("__playMs=60000"); await pg.evaluate("()=>{__t.listenAya(__t.W().find(w=>w.a===258).ai)}"); await pg.wait_for_timeout(300)
+    await pg.evaluate("__t.tick()"); await pg.evaluate("__t.ageAudio(27000)"); await pg.evaluate("__t.tick()"); await pg.wait_for_timeout(30)
+    check('long verse: still playing after 27 s', await pg.evaluate("__t.busy()") and not any('watchdog' in x for x in await pg.evaluate("__t.log()")), (await pg.evaluate("__t.log()"))[-4:])
+    await pg.evaluate("__t.ageAudio(13000)"); await pg.evaluate("__t.tick()"); await pg.evaluate("__t.ageAudio(21000)"); await pg.evaluate("__t.tick()"); await pg.wait_for_timeout(30)
+    check('stuck past its length: listening again', not await pg.evaluate("__t.busy()") and any('watchdog' in x for x in await pg.evaluate("__t.log()")))
+    await pg.b.close()
     # the settings: three choices, the reciter by default
     pg = await session()
     check('«عند الخطأ» in settings', await pg.evaluate("[...document.querySelectorAll('#onerr option')].map(o=>o.value).join(',')") == 'qari,letter,off' and await pg.evaluate("document.getElementById('onerr').value") == 'qari')

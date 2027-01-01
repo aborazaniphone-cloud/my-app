@@ -1073,9 +1073,11 @@ async function timings(s){
 /* التشغيل في مشغّل أندرويد (يقفز داخل ملف السورة الكبير بلا تعليق)، وفي المتصفح عنصر audio */
 const AWAIT={};let aseq=0,aCur=null;
 window.__audio=(id,st,msg)=>{const a=AWAIT[id];logE('audio '+st+(msg?' '+msg:''));if(!a)return;
-  if(st==='start'){a.started=true;clearTimeout(a.t);if(a.on)a.on()}
+  if(st==='start'){a.started=true;a.until=Date.now()+a.len+10000;clearTimeout(a.t);if(a.on)a.on()}
   else if(st==='end'){delete AWAIT[id];clearTimeout(a.t);a.res()}
   else if(st==='error'){delete AWAIT[id];clearTimeout(a.t);a.rej(new Error(msg||'audio'))}};
+// صوت القارئ شغّال فعلًا (أو ينتظر بدايته): الحماية ما تقطعه. تقطعه بس إذا تعدّى مدته المتوقعة بـ١٠ ثوانٍ
+function audioLive(){const a=aCur&&AWAIT[aCur];if(!a)return false;return a.started?Date.now()<a.until:Date.now()-a.t0<a.wait+2000}
 function stopAudio(){if(NAT&&NAT.stopAudio)try{NAT.stopAudio()}catch(e){}if(aCur){const a=AWAIT[aCur];delete AWAIT[aCur];aCur=null;if(a){clearTimeout(a.t);a.res()}}}
 function playRange(url,from,to,on,wait){
   stopAudio();
@@ -1083,7 +1085,7 @@ function playRange(url,from,to,on,wait){
   wait=wait||15000;
   return new Promise((res,rej)=>{
     const id=String(++aseq);aCur=id;
-    const a=AWAIT[id]={res,rej,started:false,on};
+    const a=AWAIT[id]={res,rej,started:false,on,t0:Date.now(),wait,len:Math.min(Math.max(0,to-from),300000)};
     a.t=setTimeout(()=>{if(AWAIT[id]&&!AWAIT[id].started){delete AWAIT[id];try{NAT.stopAudio()}catch(e){}rej(new Error('timeout '+wait/1000+'s'))}},wait);
     NAT.playAudio(url,Math.round(from),Math.round(to),id);
   });
@@ -1889,8 +1891,10 @@ async function driveStep(){
 let busyAt=0,qAt=0,pAt=0,annBusy=false;
 async function silTick(){
   const now=Date.now();
-  if(tqBusy){if(!busyAt)busyAt=now;else if(now-busyAt>20000){logE('watchdog: reciter stuck, listening again');busyAt=0;tqBusy=false;stopAudio();if(paused)resumeVoice()}}else busyAt=0;
-  if(qariLive||qariOn){if(!qAt)qAt=now;else if(now-qAt>20000){logE('watchdog: answer stuck, listening again');qAt=0;qariHush();resumeVoice()}}else qAt=0;
+  if(tqBusy&&audioLive())busyAt=0;
+  else if(tqBusy){if(!busyAt)busyAt=now;else if(now-busyAt>20000){logE('watchdog: reciter stuck, listening again');busyAt=0;tqBusy=false;stopAudio();if(paused)resumeVoice()}}else busyAt=0;
+  if((qariLive||qariOn)&&audioLive())qAt=0;
+  else if(qariLive||qariOn){if(!qAt)qAt=now;else if(now-qAt>20000){logE('watchdog: answer stuck, listening again');qAt=0;qariHush();resumeVoice()}}else qAt=0;
   if(paused&&!tqBusy&&!qariLive&&!annBusy){if(!pAt)pAt=now;else if(now-pAt>20000){logE('watchdog: microphone left paused');pAt=0;resumeVoice()}}else pAt=0;
   if(tMic)bubbleLabel();
   if(!tMic||paused||qariLive||qariOn||tqBusy||annBusy||!W.length)return;
@@ -2032,7 +2036,7 @@ if(/[?&]test\b/.test(location.search))window.__t={newTake:()=>newTake(),finishTa
   view:()=>view,layers:()=>LAYERS.slice(),any:()=>ANY&&ANY.phase,take:()=>TK&&{any:!!TK.any,clips:TK.clips?[...TK.clips.keys()]:[]},enterRead:()=>enterRead(),home:d=>home(d),
   // محرك وهمي: يضع التطبيق في حالة الاستماع، ثم تُغذّى أحداث المحرك يدويًا
   fake:(any,free)=>{const follow=!any&&!!sel.any&&sel.t==='page';tMic={stop:async()=>{}};listening=true;freeSes=!!(any||free||follow);if(any){ANY={phase:'seek',buf:[],amb:0,hint:false};seekUi('seek');if(view==='home')layerOpen('seek')}else{ANY=follow?{phase:'follow',buf:[],amb:0,hint:false}:null;newTake();if(follow)TK.any=true;qariPrep()}micUi()},
-  Q:()=>Q,learn:()=>LRN,cal:()=>CAL,pace:()=>paceNow(),fast:()=>fastNow(),calDone:()=>calDone(),plan:()=>PLAN,drive:()=>({on:DRIVE,tried:[...drvTried],sil:drvSil&&drvSil.stage}),key:k=>__key(k),tick:()=>silTick(),quietFor:ms=>{if(drvSil){drvSil.last=Date.now()-ms;voiceAt=Math.min(voiceAt,Date.now()-ms)}},tasks:()=>planTasks().map(t=>({k:t.k,t:t.t,h:t.h,done:t.done,sel:t.sel,drill:t.drill})),go:(i,d)=>planGo(planTasks()[i],d),rubParts:(n,D)=>rubParts(n,D),
+  listenAya:ai=>listenAya(ai),ageAudio:ms=>{const a=aCur&&AWAIT[aCur];if(a){a.t0-=ms;if(a.until)a.until-=ms}if(busyAt)busyAt-=ms},busy:()=>tqBusy,Q:()=>Q,learn:()=>LRN,cal:()=>CAL,pace:()=>paceNow(),fast:()=>fastNow(),calDone:()=>calDone(),plan:()=>PLAN,drive:()=>({on:DRIVE,tried:[...drvTried],sil:drvSil&&drvSil.stage}),key:k=>__key(k),tick:()=>silTick(),quietFor:ms=>{if(drvSil){drvSil.last=Date.now()-ms;voiceAt=Math.min(voiceAt,Date.now()-ms)}},tasks:()=>planTasks().map(t=>({k:t.k,t:t.t,h:t.h,done:t.done,sel:t.sel,drill:t.drill})),go:(i,d)=>planGo(planTasks()[i],d),rubParts:(n,D)=>rubParts(n,D),
   dr:()=>DR&&{phase:DR.phase,k:DR.k,n:DR.C.length,rep:DR.rep,need:DR.need,from:DR.from,C:DR.C,range:drillRange()},
   qari:()=>({on:qariOn,live:qariLive,muted,quiet:quietUntil>Date.now(),mode:errMode()}),ranges:(s,a,w)=>{const t=TIM['tsm-tim-'+recId()+'-'+s],x=W.find(x=>x.s===s&&x.a===a&&x.wi===w-1)||{s,a,wi:w-1};return t&&answerRanges(t,x)},
   ev:e=>{if(ANY&&ANY.phase==='seek')seekEv(e);else onT(e)},stop:()=>tStop().then(()=>finishTake()),pcm:n=>recPush(new Float32Array(n).map((_,i)=>Math.sin(i/9)*.3)),all:()=>{W.forEach(w=>{if(!w.st)w.st=1});paint()}};
